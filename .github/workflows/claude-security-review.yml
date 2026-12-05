@@ -1,0 +1,46 @@
+# Claude security review on every push to a PR. Required check "Claude security review" in the master ruleset.
+# run-every-commit makes a new push re-run the review; any finding fails the check.
+name: Claude security review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: claude-security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  claude-security-review:
+    name: Claude security review
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Security review
+        id: security
+        uses: anthropics/claude-code-security-review@0c6a49f1fa56a1d472575da86a94dbc1edb78eda # main, 2026-12-05
+        with:
+          claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude-model: claude-opus-5-5
+          comment-pr: true
+          upload-results: false
+          run-every-commit: true
+          exclude-directories: backend/vendor,frontend/node_modules
+
+      - name: Fail on findings
+        env:
+          FINDINGS: ${{ steps.security.outputs.findings-count }}
+        run: |
+          echo "Security findings: ${FINDINGS:-0}"
+          test "${FINDINGS:-0}" -eq 0
