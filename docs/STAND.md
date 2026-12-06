@@ -62,11 +62,18 @@ Bijwerken na elke gemergde PR.
   prioriteitsvolgorde uit één bron (`ProjectPriority::rank()`), aparte `RestoreProjectController`, `archived` alleen 0/1,
   422-tests voor gedeeltelijke updates; paneel zonder race bij snel wisselen, live region altijd aanwezig.
   Bewust niet gedaan: unittest voor `--password-stdin` (STDIN niet te injecteren; de rooktest in `images` dekt het pad).
+- Frontend-restpunten (PR 43): verwachte 401 herkend ongeacht querystring/slash/dot-segmenten; na een 403
+  `two_factor_required` haalt de SPA de gebruiker opnieuw op (`resyncSession`, met generatieteller tegen verouderde
+  antwoorden; verlopen sessie tijdens de resync gaat naar inloggen). Layoutcontrole: absolute/fixed boxen ontsnappen aan
+  knippende containers zoals in de browser, en `text-overflow: ellipsis` stelt alleen vrij als de ellips echt verschijnt.
+- P3a Startscherm "Vandaag" (ontwerp A, keuze Daniël): `/` toont begroeting, aantallen per status en actieve projecten
+  (`ProjectCard`); `GET /api/dashboard` in domein `Dashboard` via `ProjectOverview` (geen models van andere domeinen,
+  `docs/ARCHITECTUUR.md`). "Overzicht" vóór "Projecten" in de navigatie.
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P3 Dashboard (bord per status) | C | wacht op P1 Projecten en P2 |
+| P3b Startscherm: blok laatste ideeën + snelle idee-invoer | coördinator plant in | wacht op merge P2 Ideeën (PR 44) |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

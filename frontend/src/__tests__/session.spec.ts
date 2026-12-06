@@ -59,6 +59,23 @@ describe('markTwoFactorMissing', () => {
   })
 })
 
+describe('refreshSession after a sign-out', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
+  it('ignores a reload answer that arrives after the owner signed out', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    let answer: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const reload = refreshSession(slow)
+    await signOut(fakeApi({ 'POST /api/auth/logout': [204] }))
+    answer(new Response(JSON.stringify(owner), { status: 200 }))
+    await reload
+    expect(session.user).toBeNull()
+  })
+})
+
 describe('resyncSession', () => {
   beforeEach(() => {
     resetSessionForTests()
