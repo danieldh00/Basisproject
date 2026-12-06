@@ -9,7 +9,8 @@ import type { Page } from '@playwright/test'
  * - unintended horizontal scrolling: a box that scrolls sideways (scrollWidth > clientWidth with overflow-x
  *   auto/scroll) without `data-layout-scroll-x`. Note that `overflow-y: auto` alone computes overflow-x to
  *   auto as well, so a vertical scroll area with a too-wide child is caught here,
- * - text clipped inside its own box (overflow hidden with scrollWidth > clientWidth),
+ * - text clipped inside its own box (overflow hidden with scrollWidth > clientWidth); a form field with a long
+ *   value is exempt, because the owner can scroll inside it with the cursor,
  * - overlapping siblings (two visible, non-positioned children of one parent that intersect; inline
  *   elements are compared per line box via getClientRects, so wrapped text does not count),
  * - interactive elements smaller than 24×24 px (WCAG 2.2 target size, minimum; links in running text exempt).
@@ -72,7 +73,7 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
         problems.push(`unintended horizontal scroll: ${describe(el)} (${String(el.scrollWidth)}px in ${String(el.clientWidth)}px)`)
       }
       const clips = ['hidden', 'clip'].includes(style.overflowX)
-      if (clips && el.scrollWidth > el.clientWidth + tolerance && style.textOverflow !== 'ellipsis') {
+      if (clips && !el.matches('input, textarea, select') && el.scrollWidth > el.clientWidth + tolerance && style.textOverflow !== 'ellipsis') {
         problems.push(`clipped content: ${describe(el)}`)
       }
       // WCAG 2.5.8 exempts links inside running text (inline exception).

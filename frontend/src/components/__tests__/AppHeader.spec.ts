@@ -13,6 +13,7 @@ function makeRouter() {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: { template: '<div />' } },
+      { path: '/projecten', name: 'projects', component: { template: '<div />' } },
       { path: '/beveiliging', name: 'security', component: { template: '<div />' } },
       { path: '/inloggen', name: 'login', component: { template: '<div />' } },
     ],
@@ -39,12 +40,12 @@ describe('AppHeader', () => {
   it('renders a labelled main navigation with the active page marked', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     const router = makeRouter()
-    await router.push('/')
+    await router.push('/projecten')
     const wrapper = mount(AppHeader, { global: { plugins: [router] } })
 
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Hoofdmenu')
     const active = wrapper.get('[aria-current="page"]')
-    expect(active.text()).toBe('Overzicht')
+    expect(active.text()).toBe('Projecten')
     expect(wrapper.text()).toContain('Uitloggen')
   })
 

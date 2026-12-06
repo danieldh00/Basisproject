@@ -29,6 +29,11 @@ test.describe('layout checker', () => {
     expect((await findLayoutProblems(p)).join('\n')).toContain('clipped content')
   })
 
+  test('exempts a form field with a long value from the clipping rule', async ({ page: p }) => {
+    await p.setContent(page('<label>Naam <input style="width:80px;height:44px" value="een veel te lange waarde voor dit veld"></label>'))
+    expect(await findLayoutProblems(p)).toEqual([])
+  })
+
   test('detects too small targets', async ({ page: p }) => {
     await p.setContent(page('<button style="width:16px;height:16px;padding:0">x</button>'))
     expect((await findLayoutProblems(p)).join('\n')).toContain('target smaller than 24px')

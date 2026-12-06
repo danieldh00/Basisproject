@@ -1,0 +1,219 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+
+import { ApiError } from '@/api/errors'
+import { listProjects, restoreProject, type Project } from '@/api/projects'
+import ArchivedProjects from '@/components/projects/ArchivedProjects.vue'
+import { removeProject, upsertProject } from '@/components/projects/board'
+import ProjectBoard from '@/components/projects/ProjectBoard.vue'
+import { useSubmit } from '@/composables/useSubmit'
+
+/**
+ * Projects board (P1, design C) with the create/edit panel as child route (design "Bewerken A").
+ * The board keeps its list while the panel opens and closes; saves update it in place.
+ */
+const route = useRoute()
+const router = useRouter()
+
+const projects = ref<Project[] | null>(null)
+const loadError = ref<string | null>(null)
+const showArchive = ref(false)
+/** Last archived project, for the undo message. */
+const lastArchived = ref<Project | null>(null)
+const undo = useSubmit()
+
+const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
+const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new')
+
+onMounted(async () => {
+  try {
+    projects.value = await listProjects()
+  } catch (e) {
+    loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
+  }
+})
+
+async function onSaved(project: Project): Promise<void> {
+  lastArchived.value = null
+  projects.value = upsertProject(projects.value ?? [], project)
+  if (route.name === 'project-new') await router.replace({ name: 'project', params: { id: project.id } })
+}
+
+async function onArchived(project: Project): Promise<void> {
+  projects.value = removeProject(projects.value ?? [], project.id)
+  lastArchived.value = project
+  await router.push({ name: 'projects' })
+}
+
+function onRestored(project: Project): void {
+  projects.value = upsertProject(projects.value ?? [], project)
+}
+
+async function onUndo(): Promise<void> {
+  const project = lastArchived.value
+  if (project === null) return
+  const restored = await undo.attempt(() => restoreProject(project.id))
+  if (restored !== null) {
+    onRestored(restored)
+    lastArchived.value = null
+  }
+}
+</script>
+
+<template>
+  <div class="head">
+    <h1>Mijn projecten</h1>
+    <div class="head-actions">
+      <button
+        type="button"
+        class="btn btn-secondary"
+        :aria-pressed="showArchive"
+        @click="showArchive = !showArchive"
+      >
+        {{ showArchive ? 'Archief verbergen' : 'Archief tonen' }}
+      </button>
+      <RouterLink
+        :to="{ name: 'project-new' }"
+        class="btn btn-primary new"
+      >
+        Nieuw project
+      </RouterLink>
+    </div>
+  </div>
+
+  <div
+    class="notice"
+    role="status"
+  >
+    <template v-if="lastArchived">
+      <span>{{ lastArchived.code }} is gearchiveerd.</span>
+      <button
+        type="button"
+        class="btn-link"
+        :disabled="undo.busy.value"
+        @click="onUndo"
+      >
+        Ongedaan maken
+      </button>
+      <span
+        v-if="undo.error.value"
+        class="form-error"
+      >Terugzetten mislukt: {{ undo.error.value }}</span>
+    </template>
+  </div>
+
+  <div
+    class="layout"
+    :class="{ 'with-panel': panelOpen }"
+  >
+    <div class="board-area">
+      <p
+        v-if="loadError"
+        class="form-error"
+        role="alert"
+      >
+        Projecten laden mislukt: {{ loadError }}
+      </p>
+      <p
+        v-else-if="projects === null"
+        class="hint"
+      >
+        Projecten laden…
+      </p>
+      <template v-else>
+        <p
+          v-if="projects.length === 0 && !panelOpen"
+          class="hint"
+        >
+          Nog geen projecten. Begin met <RouterLink :to="{ name: 'project-new' }">
+            een nieuw project
+          </RouterLink>.
+        </p>
+        <ProjectBoard
+          :projects="projects"
+          :selected-id="selectedId"
+        />
+      </template>
+      <ArchivedProjects
+        v-if="showArchive"
+        @restored="onRestored"
+      />
+    </div>
+    <RouterView v-slot="{ Component }">
+      <component
+        :is="Component"
+        v-if="Component"
+        :projects="projects"
+        class="panel-area"
+        @saved="onSaved"
+        @archived="onArchived"
+      />
+    </RouterView>
+  </div>
+</template>
+
+<style scoped>
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.new {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.notice:empty {
+  display: none;
+}
+
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.board-area {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Narrow screens: the panel comes first, so it is what the owner sees after tapping a card. */
+.panel-area {
+  order: -1;
+}
+
+@media (width >= 1024px) {
+  .layout.with-panel {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 400px;
+    align-items: start;
+  }
+
+  .panel-area {
+    order: 0;
+    position: sticky;
+    top: 16px;
+  }
+}
+</style>

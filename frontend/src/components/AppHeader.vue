@@ -6,7 +6,7 @@ import { session, signOut } from '@/session'
 
 /** Main navigation. Add an item here when a feature adds a top-level route. */
 const items = [
-  { label: 'Overzicht', to: { name: 'home' } },
+  { label: 'Projecten', to: { name: 'projects' } },
   { label: 'Beveiliging', to: { name: 'security' } },
 ] as const
 
@@ -101,7 +101,7 @@ ul {
   text-decoration: none;
 }
 
-.nav-link.router-link-exact-active {
+.nav-link.router-link-active {
   background: var(--color-inverse-bg);
   color: var(--color-inverse-text);
   font-weight: 500;

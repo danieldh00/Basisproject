@@ -1,0 +1,162 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { stubFetch, type Routes } from '@/__tests__/fake-api'
+import ProjectPanel from '@/components/projects/ProjectPanel.vue'
+import { makeProject } from '@/components/projects/__tests__/project-fixture'
+
+import ProjectsView from '../ProjectsView.vue'
+
+async function mountAt(path: string, routes: Routes) {
+  const calls = stubFetch(routes)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/projecten',
+        name: 'projects',
+        component: ProjectsView,
+        children: [
+          { path: 'nieuw', name: 'project-new', component: ProjectPanel },
+          { path: ':id', name: 'project', component: ProjectPanel, props: true },
+        ],
+      },
+    ],
+  })
+  await router.push(path)
+  const wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] }, attachTo: document.body })
+  await flushPromises()
+  return { calls, router, wrapper }
+}
+
+describe('ProjectsView', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    document.body.innerHTML = ''
+  })
+
+  it('shows the board, and an empty state with a link to create one', async () => {
+    const { wrapper } = await mountAt('/projecten', { 'GET /api/projects': [200, { data: [] }] })
+    expect(wrapper.text()).toContain('Nog geen projecten.')
+    expect(wrapper.findAll('section.column')).toHaveLength(4)
+  })
+
+  it('reports a failed load', async () => {
+    const { wrapper } = await mountAt('/projecten', { 'GET /api/projects': [500, {}] })
+    expect(wrapper.get('[role="alert"]').text()).toContain('Projecten laden mislukt')
+  })
+
+  it('opens a project from the board without fetching it again, and focuses the panel', async () => {
+    const project = makeProject({ name: 'Thuisnetwerk' })
+    const { calls, router, wrapper } = await mountAt('/projecten', { 'GET /api/projects': [200, { data: [project] }] })
+    await router.push({ name: 'project', params: { id: project.id } })
+    await flushPromises()
+
+    expect(document.activeElement?.id).toBe('paneel-titel')
+    expect(wrapper.get('#paneel-titel').text()).toBe(`${project.code} bewerken`)
+    expect(wrapper.get('[aria-current="true"]').text()).toContain('Thuisnetwerk')
+    expect(calls).toEqual(['GET /api/projects'])
+  })
+
+  it('fetches a linked project that is not on the board and says when it is archived', async () => {
+    const archived = makeProject({ archived_at: '2026-12-06T10:00:00Z' })
+    const { wrapper } = await mountAt(`/projecten/${archived.id}`, {
+      'GET /api/projects': [200, { data: [] }],
+      [`GET /api/projects/${archived.id}`]: [200, { data: archived }],
+    })
+    expect(wrapper.text()).toContain('Dit project is gearchiveerd.')
+    expect(wrapper.findAll('button').some((b) => b.text() === 'Archiveren')).toBe(false)
+  })
+
+  it('reports an unknown project', async () => {
+    const id = '0193a1c2-7d4e-7f00-8a00-00000000ffff'
+    const { wrapper } = await mountAt(`/projecten/${id}`, { 'GET /api/projects': [200, { data: [] }] })
+    expect(wrapper.get('aside [role="alert"]').text()).toBe('Niet gevonden.')
+  })
+
+  it('opens a created project in the panel', async () => {
+    const created = makeProject({ name: 'Nieuw', status: 'planned' })
+    const { router, wrapper } = await mountAt('/projecten/nieuw', {
+      'GET /api/projects': [200, { data: [] }],
+      'POST /api/projects': [201, { data: created }],
+    })
+    await wrapper.get('#project-name').setValue('Nieuw')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe(`/projecten/${created.id}`)
+    expect(wrapper.get('section.column').text()).toContain('Nieuw')
+  })
+
+  it('archives with undo, and reports a failed archive', async () => {
+    const project = makeProject({ name: 'Proxmox' })
+    const archived = { ...project, archived_at: '2026-12-06T12:00:00Z' }
+    const routes: Routes = {
+      'GET /api/projects': [200, { data: [project] }],
+      [`POST /api/projects/${project.id}/archive`]: [200, { data: archived }],
+      [`DELETE /api/projects/${project.id}/archive`]: [200, { data: project }],
+    }
+    const { router, wrapper } = await mountAt(`/projecten/${project.id}`, routes)
+    await wrapper.findAll('button').find((b) => b.text() === 'Archiveren')?.trigger('click')
+    await flushPromises()
+
+    expect(router.currentRoute.value.name).toBe('projects')
+    expect(wrapper.get('[role="status"]').text()).toContain(`${project.code} is gearchiveerd.`)
+    expect(wrapper.text()).not.toContain('Proxmox')
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Ongedaan maken')?.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Proxmox')
+    expect(wrapper.get('[role="status"]').text()).toBe('')
+  })
+
+  it('shows an error when archiving fails', async () => {
+    const project = makeProject()
+    const { wrapper } = await mountAt(`/projecten/${project.id}`, {
+      'GET /api/projects': [200, { data: [project] }],
+      [`POST /api/projects/${project.id}/archive`]: [500, {}],
+    })
+    await wrapper.findAll('button').find((b) => b.text() === 'Archiveren')?.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('aside [role="alert"]').text()).toContain('Archiveren mislukt')
+  })
+
+  it('lists archived projects and restores one onto the board', async () => {
+    const archived = makeProject({ name: 'Oude NAS', status: 'done', archived_at: '2026-12-06T10:00:00Z' })
+    const restored = { ...archived, archived_at: null }
+    const { wrapper } = await mountAt('/projecten', {
+      'GET /api/projects': [200, { data: [] }],
+      'GET /api/projects?archived=1': [200, { data: [archived] }],
+      [`DELETE /api/projects/${archived.id}/archive`]: [200, { data: restored }],
+    })
+    await wrapper.findAll('button').find((b) => b.text() === 'Archief tonen')?.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.archive').text()).toContain('Oude NAS')
+
+    await wrapper.get(`[aria-label="${archived.code} terugzetten"]`).trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.archive').text()).toContain('Er zijn geen gearchiveerde projecten.')
+    expect(wrapper.findAll('section.column')[3]?.text()).toContain('Oude NAS')
+  })
+
+  it('reports a failed restore and a failed archive list', async () => {
+    const archived = makeProject({ archived_at: '2026-12-06T10:00:00Z' })
+    const { wrapper } = await mountAt('/projecten', {
+      'GET /api/projects': [200, { data: [] }],
+      'GET /api/projects?archived=1': [200, { data: [archived] }],
+      [`DELETE /api/projects/${archived.id}/archive`]: [500, {}],
+    })
+    await wrapper.findAll('button').find((b) => b.text() === 'Archief tonen')?.trigger('click')
+    await flushPromises()
+    await wrapper.get(`[aria-label="${archived.code} terugzetten"]`).trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.archive [role="alert"]').text()).toContain('Terugzetten mislukt')
+
+    vi.unstubAllGlobals()
+    const second = await mountAt('/projecten', { 'GET /api/projects': [200, { data: [] }], 'GET /api/projects?archived=1': [500, {}] })
+    await second.wrapper.findAll('button').find((b) => b.text() === 'Archief tonen')?.trigger('click')
+    await flushPromises()
+    expect(second.wrapper.get('.archive [role="alert"]').text()).toContain('Er ging iets mis')
+  })
+})
