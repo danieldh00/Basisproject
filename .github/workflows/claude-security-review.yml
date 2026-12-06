@@ -38,6 +38,16 @@ jobs:
           run-every-commit: true
           exclude-directories: backend/vendor,frontend/node_modules
 
+      - name: Fail when the review did not complete
+        # The action reports 0 findings even when Claude could not run (for example an invalid API key).
+        # Its results file then holds an "error" field; a missing or errored result must fail the check.
+        env:
+          RESULTS: ${{ runner.workspace }}/../_actions/anthropics/claude-code-security-review/0c6a49f1fa56a1d472575da86a94dbc1edb78eda/claudecode/claudecode-results.json
+        run: |
+          if [ ! -s "$RESULTS" ]; then echo "::error::No security review result"; exit 1; fi
+          if jq -e '.error' "$RESULTS" > /dev/null; then echo "::error::$(jq -r '.error' "$RESULTS" | head -c 300)"; exit 1; fi
+          echo "Security review completed"
+
       - name: Fail on findings
         env:
           FINDINGS: ${{ steps.security.outputs.findings-count }}
