@@ -3,6 +3,7 @@
 namespace App\Domains\Project;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -50,6 +51,19 @@ final class Project extends Model
     public function getCodeAttribute(): string
     {
         return sprintf('PRJ-%04d', $this->number);
+    }
+
+    /**
+     * Board order, the one source for every project list: high priority first, then most recently changed.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function inBoardOrder(Builder $query): Builder
+    {
+        [$prioritySql, $priorityBindings] = ProjectPriority::orderBySql();
+
+        return $query->orderByRaw($prioritySql, $priorityBindings)->orderByDesc('updated_at')->orderBy('number');
     }
 
     /** Loads one project with the API columns, or throws ModelNotFoundException (404). */

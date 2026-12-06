@@ -73,11 +73,13 @@ Bijwerken na elke gemergde PR.
 - P3a Startscherm "Vandaag" (ontwerp A, keuze Daniël): `/` toont begroeting, aantallen per status en actieve projecten
   (`ProjectCard`); `GET /api/dashboard` in domein `Dashboard` via `ProjectOverview` (geen models van andere domeinen,
   `docs/ARCHITECTUUR.md`). "Overzicht" vóór "Projecten" in de navigatie.
+- P3b Startscherm: blok "Laatste ideeën" (5 open ideeën, zonder gearchiveerde en omgezette) met snelle invoer
+  (`QuickCapture` hergebruikt) via `IdeaOverview`; bordvolgorde op één plek (`Project::inBoardOrder`). P3 hiermee af.
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P3b Startscherm: blok laatste ideeën + snelle idee-invoer | thread startscherm | volgt na deze PR |
+| P4 en verder | volgens pakketplan | coördinator plant in |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

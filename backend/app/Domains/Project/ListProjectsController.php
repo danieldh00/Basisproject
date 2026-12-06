@@ -16,15 +16,11 @@ final class ListProjectsController
     {
         $archived = $request->validated('archived') === '1';
         $status = $request->validated('status');
-        [$prioritySql, $priorityBindings] = ProjectPriority::orderBySql();
 
-        $projects = Project::query()
+        $projects = Project::inBoardOrder(Project::query())
             ->select(Project::COLUMNS)
             ->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->when(is_string($status), fn ($q) => $q->where('status', $status))
-            ->orderByRaw($prioritySql, $priorityBindings)
-            ->orderByDesc('updated_at')
-            ->orderBy('number')
             ->limit(self::LIMIT)
             ->get();
 
