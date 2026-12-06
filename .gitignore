@@ -2,3 +2,7 @@
 .env
 .idea/
 .vscode/
+
+# Claude Code
+.claude/settings.local.json
+.claude/other-projects.local.txt
