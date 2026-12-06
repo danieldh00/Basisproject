@@ -72,13 +72,13 @@ final class TwoFactorTest extends TestCase
 
     public function test_password_confirmation_is_throttled(): void
     {
-        $this->actingAs(User::factory()->create());
+        $this->actingAs($user = User::factory()->create());
 
         for ($i = 0; $i < 10; $i++) {
             $this->postJson('/api/auth/user/confirm-password', ['password' => 'fout'])->assertUnprocessable();
         }
 
-        $this->assertSame(10, AuditEntry::query()->where('event', 'auth.password_confirmation_failed')->count());
+        $this->assertSame(10, AuditEntry::query()->where('event', 'auth.password_confirmation_failed')->where('user_id', $user->id)->count());
 
         $this->postJson('/api/auth/user/confirm-password', ['password' => 'fout'])->assertTooManyRequests();
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->exists());

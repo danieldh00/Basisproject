@@ -15,7 +15,7 @@ Tot de livegang: overal `noindex` (header `X-Robots-Tag` en `robots.txt` uit Cad
 ## Beheer
 - [ ] Back-ups versleuteld met off-site kopie, automatische hersteltest groen (P0.8)
 - [ ] Schijfbewaking met waarschuwing onder 20% vrij (P0.8)
-- [ ] Mail-outbox via Microsoft Graph getest (P0.8)
+- [ ] Mail via Microsoft Graph aan en getest met `mail:test` (ops/README.md "Mail via Microsoft Graph", ADR 0012)
 - [ ] Incidentdraaiboek in `docs/` (P0.8)
 - [ ] Timer `dashboard-update@dashboard-prod` actief en een update met terugrollen geoefend
 

@@ -36,7 +36,12 @@ x-laravel-env: &laravel-env
   TRUSTED_PROXIES: '*'
   CACHE_STORE: database
   QUEUE_CONNECTION: database
+  # Mail via Microsoft Graph (ADR 0012): MAIL_MAILER=graph once the app registration exists.
   MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+  GRAPH_TENANT_ID: ${GRAPH_TENANT_ID:-}
+  GRAPH_CLIENT_ID: ${GRAPH_CLIENT_ID:-}
+  GRAPH_CLIENT_SECRET_FILE: /run/secrets/graph_client_secret
 
 x-laravel: &laravel
   <<: *defaults
@@ -48,7 +53,7 @@ x-laravel: &laravel
     - /var/www/html/bootstrap/cache:uid=82,gid=82
   volumes:
     - storage:/var/www/html/storage
-  secrets: [app_key, db_app_password]
+  secrets: [app_key, db_app_password, graph_client_secret]
   environment:
     <<: *laravel-env
     DB_USERNAME: app
@@ -86,7 +91,7 @@ services:
     <<: *laravel
     command: ['migrate']
     restart: 'no'
-    secrets: [app_key, db_migrate_password]
+    secrets: [app_key, db_migrate_password, graph_client_secret]
     # Own DB role (DDL); the shared variables come from x-laravel-env.
     environment:
       <<: *laravel-env
@@ -190,6 +195,8 @@ secrets:
   db_migrate_password: { file: '${SECRETS_DIR}/db_migrate_password' }
   db_app_password: { file: '${SECRETS_DIR}/db_app_password' }
   tunnel_token: { file: '${SECRETS_DIR}/tunnel_token' }
+  # May be empty while mail stays on the log mailer (0001/0002 create an empty placeholder).
+  graph_client_secret: { file: '${SECRETS_DIR}/graph_client_secret' }
 
 networks:
   data: { internal: true }

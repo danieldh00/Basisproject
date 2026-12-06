@@ -8,7 +8,7 @@
 # Secrets can be passed as files: <NAME>_FILE=/run/secrets/... sets <NAME> from that file.
 set -eu
 
-for var in APP_KEY DB_PASSWORD MAIL_PASSWORD; do
+for var in APP_KEY DB_PASSWORD MAIL_PASSWORD GRAPH_CLIENT_SECRET; do
   file_var="${var}_FILE"
   eval "file=\${$file_var:-}"
   if [ -n "$file" ]; then

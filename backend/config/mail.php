@@ -53,6 +53,11 @@ return [
             'transport' => 'ses',
         ],
 
+        // Microsoft Graph sendMail (ADR 0012), registered in AppServiceProvider.
+        'graph' => [
+            'transport' => 'graph',
+        ],
+
         'postmark' => [
             'transport' => 'postmark',
             // 'message_stream_id' => env('POSTMARK_MESSAGE_STREAM_ID'),

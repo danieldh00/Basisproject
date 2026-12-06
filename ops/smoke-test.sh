@@ -12,7 +12,7 @@ export APP_URL=http://localhost APP_DOMAIN=localhost
 
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
-for s in db_superuser_password db_migrate_password db_app_password tunnel_token; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
+for s in db_superuser_password db_migrate_password db_app_password tunnel_token graph_client_secret; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
 chmod 444 "$SECRETS_DIR"/*
 
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }

@@ -17,6 +17,14 @@ use_stack() {
 
 require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' ontbreekt"; done; }
 
+# Creates an empty secret file when missing (compose requires the file; empty = feature off). Never overwrites.
+optional_secret() {
+  local file="$STACK_DIR/secrets/$1"
+  [ -e "$file" ] && return 0
+  ( umask 077; : >"$file" ); chmod 0444 "$file"
+  log "lege plaatshouder secrets/$1 aangemaakt"
+}
+
 # Free space check: refuse to work with less than 20% free on the Docker data disk.
 require_disk() {
   local path="${1:-${DOCKER_DATA_ROOT:-/var/lib/docker}}" free
