@@ -17,13 +17,15 @@ Bijwerken na elke gemergde PR.
 - Claude-reviews ook op Dependabot-PR's (PR 12); `TRUSTED_PROXIES='*'` werkt als wildcard (PR 15).
 - P0.3 Release (PR 11): fragmenten in `changes/`, check `version-must-increase`, tags + GitHub Releases (ADR 0006).
   Dependabot gegroepeerd per ecosysteem. Actie Daniël: ruleset-JSON opnieuw importeren (version-must-increase, guards, e2e).
+- P0.7 Docker en deploy (PR 13, ADR 0005): images `basisproject-app` (PHP 8.5-FPM) en `basisproject-web` (Caddy + SPA) op GHCR
+  via workflow `images` (rooktest + Trivy vóór taggen), compose-stack met twee DB-rollen, servertaken 0001-0003 met
+  systemd-timer, tunneltoken als geheim. Go-live-afvinklijst in `docs/GO-LIVE.md`; eerste installatie volgens `ops/README.md`.
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
 | P0.6 Auth en beveiliging | A | volgende |
-| P0.7 Docker en deploy | B | PR 13; auth-afhankelijke go-live-punten wachten op P0.6 |
-| P0.8 Beheer | A | na P0.7 |
+| P0.8 Beheer | A | na P0.6 |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

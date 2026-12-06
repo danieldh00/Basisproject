@@ -5,7 +5,7 @@
 #            de vorige digests.
 # Gebruik:   ops/servertaken/0002-stack-bijwerken.sh <dashboard-test|dashboard-prod> [--force]
 #            Draait ook automatisch via dashboard-update@<stack>.timer (ops/systemd/).
-# Vereist:   0001 uitgevoerd en .env ingevuld; root of lid van de docker-groep.
+# Vereist:   0001 uitgevoerd en .env ingevuld; root (de stackmap en .env zijn alleen voor root leesbaar).
 # Idempotent: zonder nieuwe digest gebeurt er niets. Mislukte digests (images.failed.env) worden
 #            overgeslagen tot --force of een nieuwere image; de run faalt dan zichtbaar.
 # Let op:    migraties gaan alleen vooruit. Een teruggerolde image draait op het nieuwe schema;
@@ -16,6 +16,7 @@ source "$(dirname "$0")/lib.sh"
 use_stack "${1:-}"
 FORCE="${2:-}"
 [[ -z "$FORCE" || "$FORCE" == --force ]] || die "onbekende optie: $FORCE (alleen --force)"
+[ "$(id -u)" = 0 ] || die "draai als root"
 require_cmd docker flock
 [ -f "$STACK_DIR/.env" ] || die "$STACK_DIR/.env ontbreekt; draai eerst 0001"
 exec 9>"$STACK_DIR/.update.lock"
@@ -27,6 +28,8 @@ APP_IMAGE_REPO="$(env_get APP_IMAGE_REPO "$STACK_DIR/.env")"
 WEB_IMAGE_REPO="$(env_get WEB_IMAGE_REPO "$STACK_DIR/.env")"
 [[ "$IMAGE_CHANNEL" =~ ^(master|stable)$ ]] || die "IMAGE_CHANNEL moet master of stable zijn"
 [ -n "$APP_IMAGE_REPO" ] && [ -n "$WEB_IMAGE_REPO" ] || die "APP_IMAGE_REPO/WEB_IMAGE_REPO ontbreken in .env"
+APP_URL="$(env_get APP_URL "$STACK_DIR/.env")"; APP_DOMAIN="$(env_get APP_DOMAIN "$STACK_DIR/.env")"
+[[ -n "$APP_URL" && -n "$APP_DOMAIN" && "$APP_URL$APP_DOMAIN" != *'<hostnaam>'* ]] || die "vul APP_URL en APP_DOMAIN in $STACK_DIR/.env in"
 [ -s "$STACK_DIR/secrets/tunnel_token" ] || die "secrets/tunnel_token ontbreekt of is leeg (ops/README.md)"
 
 # errexit does not apply inside $(...): a failed pull must not fall back to the stale local tag.
