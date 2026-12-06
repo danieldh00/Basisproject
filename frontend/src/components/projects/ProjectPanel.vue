@@ -148,7 +148,7 @@ async function onArchive(): Promise<void> {
       />
       <ProjectTasks
         v-if="project"
-        :key="`taken-${project.id}`"
+        :key="`taken-${project.id}-${project.github_repo ?? ''}`"
         :project="project"
         @changed="onTasksChanged"
       />
