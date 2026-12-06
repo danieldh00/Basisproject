@@ -186,12 +186,14 @@ final class IdeaApiTest extends TestCase
         $new = $this->idea(['title' => 'Nieuw']);
         $this->owner()->postJson("/api/ideas/{$old->id}/convert")->assertCreated();
 
+        $projectCode = Project::query()->sole(['id', 'number'])->code;
+
         DB::enableQueryLog();
         $this->getJson('/api/ideas')->assertOk()
             ->assertJsonPath('data.0.id', $new->id)
             ->assertJsonPath('data.1.id', $parked->id)
             ->assertJsonPath('data.2.id', $old->id)
-            ->assertJsonPath('data.2.project.code', Project::query()->sole(['id', 'number'])->code);
+            ->assertJsonPath('data.2.project.code', $projectCode);
         $ideaQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains((string) $q['query'], '"ideas"') || str_contains((string) $q['query'], '"projects"'));
         $this->assertCount(2, $ideaQueries, 'ideas + one eager load of projects');
 
