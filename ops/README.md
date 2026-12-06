@@ -115,9 +115,9 @@ Zolang `secrets/github_token` leeg is, staat de sync uit en toont het dashboard 
       herinnering om te vernieuwen.
 - [ ] Token (plakken, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/github_token && chmod 0444 /opt/dashboard/<stack>/secrets/github_token'`
-- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart queue en scheduler).
+- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart de queue).
 
-Alleen `queue` en `scheduler` krijgen het token en hebben uitgaand verkeer; `app` niet. Het entrypoint zet
+Alleen `queue` krijgt het token (de scheduler zet alleen sync-jobs klaar); `app` heeft geen uitgaand verkeer. Het entrypoint zet
 `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = lege waarde = sync uit).
 
 ## Servertaken

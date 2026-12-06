@@ -68,8 +68,8 @@ Bijwerken na elke gemergde PR.
   snel vastleggen, lijst met statusfilter, zijpaneel met omzetten, archief. Menu-item Ideeën. Idea gebruikt Project
   alleen via de service `ProjectLinks` (aanmaken, samenvattingen in één query).
   Bekende beperking: lijsten (projecten en ideeën) stoppen stil bij 500 regels; P4 (zoeken, paginering) lost dat op.
-- Ops voor GitHub-sync (P1d): optioneel geheim `github_token` (leeg = sync uit) voor `queue` en `scheduler`
-  (`GITHUB_TOKEN_FILE`), plaatshouder via 0001/0002, afvinklijst fine-grained token in `ops/README.md`.
+- Ops voor GitHub-sync (P1d): optioneel geheim `github_token` (leeg = sync uit) voor `queue`
+  (`GITHUB_TOKEN_FILE`, entrypoint zet om naar `GITHUB_TOKEN`), plaatshouder via 0001/0002, afvinklijst fine-grained token in `ops/README.md`.
 
 ## Volgende
 
