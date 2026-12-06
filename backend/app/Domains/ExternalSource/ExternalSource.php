@@ -6,7 +6,6 @@ use App\Domains\ExternalSource\Client\SourceError;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Another app whose data the dashboard mirrors and edits through its admin API (ADR 0018). Each source has its own
@@ -48,14 +47,6 @@ final class ExternalSource extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
-    }
-
-    /**
-     * @return HasMany<ExternalCollection, $this>
-     */
-    public function collections(): HasMany
-    {
-        return $this->hasMany(ExternalCollection::class, 'source_id');
     }
 
     /** Loads one source with the API columns, or throws ModelNotFoundException (404). */
