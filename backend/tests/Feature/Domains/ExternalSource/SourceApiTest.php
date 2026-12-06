@@ -125,6 +125,8 @@ final class SourceApiTest extends TestCase
         $this->assertSame(1, ExternalRecord::query()->where('source_id', $source->id)->count());
         $this->owner();
         Queue::fake();
+        $version = ExternalRecord::query()->where('source_id', $source->id)->value('remote_version');
+        $this->putJson("/api/external-sources/{$source->id}/collections/books/records/b1", ['data' => ['title' => 'Open'], 'version' => $version])->assertAccepted();
 
         $this->patchJson("/api/external-sources/{$source->id}", ['base_url' => 'https://notities.example'])
             ->assertOk()
@@ -132,6 +134,12 @@ final class SourceApiTest extends TestCase
             ->assertJsonPath('data.collections', []);
 
         $this->assertSame(0, ExternalCollection::query()->where('source_id', $source->id)->count());
+        $this->assertSame(0, DB::table('external_changes')->where('source_id', $source->id)->count());
+        $context = DB::table('audit_log')->where('event', 'external_source.updated')->value('context');
+        $this->assertIsString($context);
+        $decoded = json_decode($context, true);
+        $this->assertIsArray($decoded);
+        $this->assertSame(1, $decoded['dropped_changes'] ?? null, 'the dropped open change is counted in the audit');
         Queue::assertPushed(SyncExternalSourceJob::class);
     }
 

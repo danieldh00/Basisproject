@@ -24,8 +24,11 @@ final class UpdateSourceController
         $urlChanged = $model->isDirty('base_url');
         $resync = $urlChanged || $model->isDirty('secret_ref') || ($model->isDirty('enabled') && $model->enabled);
 
-        DB::transaction(function () use ($model, $urlChanged): void {
+        $droppedChanges = 0;
+        DB::transaction(function () use ($model, $urlChanged, &$droppedChanges): void {
             if ($urlChanged) {
+                // Open changes belong to the old app; they go with its collections (cascade) and are counted in the audit.
+                $droppedChanges = DB::table('external_changes')->where('source_id', $model->id)->whereIn('status', ['pending', 'conflict', 'failed'])->count();
                 DB::table('external_collections')->where('source_id', $model->id)->delete();
                 $model->contract_version = null;
                 $model->app_name = null;
@@ -37,7 +40,7 @@ final class UpdateSourceController
             $model->save();
         });
 
-        $audit->record('external_source.updated', StoreSourceController::userId($request), ['source' => $model->name, 'url_changed' => $urlChanged]);
+        $audit->record('external_source.updated', StoreSourceController::userId($request), ['source' => $model->name, 'url_changed' => $urlChanged, 'dropped_changes' => $droppedChanges]);
         if ($resync && $model->enabled) {
             SyncExternalSourceJob::dispatch($model->id);
         }
