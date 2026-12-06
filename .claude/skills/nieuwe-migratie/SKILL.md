@@ -19,6 +19,10 @@ Ben je niet de eigenaar, stem dan eerst af.
    - foreign keys met `foreignUuid(...)->constrained()` en een bewuste `onDelete`
    - indexen op kolommen waarop gefilterd of gesorteerd wordt
    - een werkende `down()`
+   - achterwaarts compatibel met de vorige image (expand/contract): de servertaak rolt bij een mislukte
+     update alleen de image terug, niet de database. Een kolom of tabel weghalen of hernoemen gaat in twee
+     PR's: eerst stopt de code met gebruiken (en schrijft eventueel naar beide), pas in een latere release
+     verdwijnt hij. Een nieuwe kolom is nullable of heeft een default.
 4. Zet het nieuwe nummer in `backend/database/laatste-migratie.txt`.
 5. Draai `cd backend && php artisan test --filter='MigrationNumberingTest|DatabaseConventionsTest'`
    en daarna de volledige backend-tests.

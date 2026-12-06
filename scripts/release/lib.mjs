@@ -10,6 +10,9 @@ const APP_PATHS = [
   /^frontend\/(src|public)\//,
   /^frontend\/(index\.html|vite\.config\.ts)$/,
   /^frontend\/package(-lock)?\.json$/,
+  // Everything that ends up in the published images.
+  /^ops\/docker\//,
+  /^\.dockerignore$/,
 ]
 
 /** Changelog fragment path: changes/<name>.md at the top level, README excluded. */
