@@ -119,6 +119,8 @@ Zolang `secrets/github_token` leeg is, staat de sync uit en toont het dashboard 
 
 Alleen `queue` krijgt het token (de scheduler zet alleen sync-jobs klaar); `app` heeft geen uitgaand verkeer. Het entrypoint zet
 `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = lege waarde = sync uit).
+Let op voor de app: `app` heeft het token niet, dus de API kan de tokenstatus niet uit `config()` halen; de sync-job
+slaat die status op en de API leest hem uit de database.
 
 ## Servertaken
 
