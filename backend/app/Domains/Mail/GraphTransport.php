@@ -13,8 +13,8 @@ use Symfony\Component\Mime\MessageConverter;
 /**
  * Laravel mail transport `graph`: sends through Microsoft Graph /users/{sender}/sendMail (ADR 0012).
  *
- * Always sends as the configured sender mailbox, whatever From the message carries; an Exchange
- * application access policy limits the app registration to that mailbox. Mail is sent from queued
+ * Always sends as the configured sender mailbox, whatever From the message carries; Exchange Online
+ * RBAC for Applications limits the app registration to that mailbox. Mail is sent from queued
  * jobs only: the queue container has egress, the app container has not.
  */
 final class GraphTransport extends AbstractTransport
@@ -33,7 +33,8 @@ final class GraphTransport extends AbstractTransport
 
     protected function doSend(SentMessage $message): void
     {
-        if ($this->sender === '') {
+        // config/mail.php falls back to an example.com placeholder when MAIL_FROM_ADDRESS is empty.
+        if ($this->sender === '' || str_ends_with(strtolower($this->sender), '@example.com')) {
             throw new RuntimeException('Microsoft Graph sender mailbox is not configured (MAIL_FROM_ADDRESS).');
         }
 

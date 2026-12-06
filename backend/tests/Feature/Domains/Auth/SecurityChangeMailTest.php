@@ -7,6 +7,12 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Laravel\Fortify\Events\PasswordUpdatedViaController;
+use Laravel\Fortify\Events\RecoveryCodeReplaced;
+use Laravel\Fortify\Events\RecoveryCodesGenerated;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 final class SecurityChangeMailTest extends TestCase
@@ -38,6 +44,34 @@ final class SecurityChangeMailTest extends TestCase
             ->deleteJson('/api/auth/user/two-factor-authentication')->assertOk();
 
         Mail::assertQueued(SecurityChangeMail::class, fn (SecurityChangeMail $m) => $m->change === 'tweestapsverificatie uitgeschakeld');
+    }
+
+    /**
+     * @return iterable<string, array{\Closure(User): object, string}>
+     */
+    public static function securityEvents(): iterable
+    {
+        yield 'password' => [fn (User $u) => new PasswordUpdatedViaController($u), 'wachtwoord gewijzigd'];
+        yield '2fa confirmed' => [fn (User $u) => new TwoFactorAuthenticationConfirmed($u), 'tweestapsverificatie ingeschakeld'];
+        yield '2fa disabled' => [fn (User $u) => new TwoFactorAuthenticationDisabled($u), 'tweestapsverificatie uitgeschakeld'];
+        yield 'recovery codes' => [fn (User $u) => new RecoveryCodesGenerated($u), 'nieuwe herstelcodes aangemaakt'];
+        yield 'recovery code used' => [fn (User $u) => new RecoveryCodeReplaced($u, 'oude-code'), 'herstelcode gebruikt om in te loggen'];
+    }
+
+    /**
+     * Guards against Fortify renaming an event or its `user` property, which would silently stop the mail.
+     *
+     * @param  \Closure(User): object  $event
+     */
+    #[DataProvider('securityEvents')]
+    public function test_every_security_event_mails_the_owner(\Closure $event, string $change): void
+    {
+        Mail::fake();
+        $user = User::factory()->create();
+
+        event($event($user));
+
+        Mail::assertQueued(SecurityChangeMail::class, fn (SecurityChangeMail $m) => $m->hasTo($user->email) && $m->change === $change);
     }
 
     public function test_a_failed_password_change_sends_nothing(): void

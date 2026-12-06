@@ -90,6 +90,21 @@ final class GraphTransportTest extends TestCase
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'graph.microsoft.com'));
     }
 
+    public function test_refuses_the_placeholder_sender(): void
+    {
+        config(['mail.from.address' => 'hello@example.com']);
+        Http::fake();
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('MAIL_FROM_ADDRESS');
+
+        try {
+            Mail::to('eigenaar@example.test')->send(new TestMail);
+        } finally {
+            Http::assertNothingSent();
+        }
+    }
+
     public function test_refuses_to_send_without_configuration(): void
     {
         config(['services.microsoft_graph.client_secret' => '']);
