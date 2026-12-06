@@ -67,9 +67,12 @@ fi
 if [ "$TUNNEL_MODE" != shared ] && [[ "$SHARED_CLOUDFLARED" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] &&
    docker container inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$SHARED_CLOUDFLARED" 2>/dev/null |
      tr ' ' '\n' | grep -qx "${STACK}_tunnel"; then
-  docker network disconnect "${STACK}_tunnel" "$SHARED_CLOUDFLARED" >/dev/null 2>&1 &&
-    log "cloudflared-container '$SHARED_CLOUDFLARED' losgekoppeld van ${STACK}_tunnel (TUNNEL_MODE=$TUNNEL_MODE)" || true
-  MODE_SWITCHED=1
+  if docker network disconnect "${STACK}_tunnel" "$SHARED_CLOUDFLARED" >/dev/null 2>&1; then
+    log "cloudflared-container '$SHARED_CLOUDFLARED' losgekoppeld van ${STACK}_tunnel (TUNNEL_MODE=$TUNNEL_MODE)"
+    MODE_SWITCHED=1
+  else
+    log "waarschuwing: kon '$SHARED_CLOUDFLARED' niet loskoppelen van ${STACK}_tunnel" >&2
+  fi
 fi
 
 # Switching from loopback to own/shared: web still publishes its 127.0.0.1 port until it is recreated.
