@@ -14,8 +14,9 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 
 ## Ruleset op `master` (Settings → Rules → Rulesets)
 
-- Verplichte checks: `test`, `typecheck`, `lint`, `build`, `Claude code review`, `Claude security review`.
-  Later aangevuld met coverage, e2e/layout, axe, version-must-increase, gitleaks en trivy (pakket P0).
+- Verplichte checks: `test`, `typecheck`, `lint`, `build`, `coverage`, `secrets`, `trivy`,
+  `codeql (javascript-typescript)`, `codeql (actions)`, `Claude code review`, `Claude security review`.
+  Later aangevuld met e2e/layout, axe en version-must-increase. Importeerbare versie: `docs/github/ruleset-master.json`.
 - 0 approvals, reviewdraadjes moeten opgelost zijn.
 - Block force pushes, Restrict deletions.
 - Geen bypass-lijst.
