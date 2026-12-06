@@ -111,11 +111,30 @@ describe('IdeasView', () => {
     const idea = makeIdea()
     const { wrapper } = await mountAt(`/ideeen/${idea.id}`, {
       'GET /api/ideas': [200, { data: [idea] }],
-      [`POST /api/ideas/${idea.id}/convert`]: [409, { message: 'x', code: 'already_converted' }],
+      [`POST /api/ideas/${idea.id}/convert`]: [500, {}],
     })
     await button(wrapper, 'Omzetten naar project')?.trigger('click')
     await flushPromises()
     expect(wrapper.get('aside [role="alert"]').text()).toContain('Omzetten mislukt')
+  })
+
+  it('shows the server state when the idea was converted elsewhere (409)', async () => {
+    const idea = makeIdea()
+    const elsewhere = {
+      ...idea,
+      status: 'converted' as const,
+      project: { id: '0193a1c2-7d4e-7f00-8a00-000000000098', code: 'PRJ-0008', name: idea.title },
+      converted_at: '2026-12-06T12:00:00Z',
+    }
+    const { wrapper } = await mountAt(`/ideeen/${idea.id}`, {
+      'GET /api/ideas': [200, { data: [idea] }],
+      [`GET /api/ideas/${idea.id}`]: [200, { data: elsewhere }],
+      [`POST /api/ideas/${idea.id}/convert`]: [409, { message: 'x', code: 'already_converted' }],
+    })
+    await button(wrapper, 'Omzetten naar project')?.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('aside').text()).toContain('Omgezet naar project')
+    expect(wrapper.get('.project-link').text()).toBe('PRJ-0008 ' + idea.title)
   })
 
   it('archives with undo and restores from the archive', async () => {

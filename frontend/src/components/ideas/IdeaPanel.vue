@@ -72,7 +72,15 @@ function onSaved(saved: Idea): void {
 async function onConvert(): Promise<void> {
   const current = idea.value
   if (current === null) return
-  const converted = await converting.attempt(() => convertIdea(current.id))
+  const converted = await converting.attempt(async () => {
+    try {
+      return await convertIdea(current.id)
+    } catch (e) {
+      // Converted elsewhere in the meantime (409): show the server's state, then report the error.
+      if (e instanceof ApiError && e.status === 409) onSaved(await fetchIdea(current.id))
+      throw e
+    }
+  })
   if (converted !== null) onSaved(converted)
 }
 
