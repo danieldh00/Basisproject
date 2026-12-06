@@ -104,6 +104,19 @@ final class Project extends Model
         return self::query()->select('id')->findOrFail($id)->id;
     }
 
+    /**
+     * Board order, the one source for every project list: high priority first, then most recently changed.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function inBoardOrder(Builder $query): Builder
+    {
+        [$prioritySql, $priorityBindings] = ProjectPriority::orderBySql();
+
+        return $query->orderByRaw($prioritySql, $priorityBindings)->orderByDesc('updated_at')->orderBy('number');
+    }
+
     /** Loads one project with the API columns and task counts, or throws ModelNotFoundException (404). */
     public static function findForApi(string $id): self
     {

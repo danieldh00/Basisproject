@@ -76,6 +76,42 @@ describe('refreshSession after a sign-out', () => {
   })
 })
 
+describe('overlapping reloads', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
+  it('keeps the newer answer when an older reload arrives first', async () => {
+    let answerOld: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answerOld = resolve)) })
+    const older = refreshSession(slow)
+    let answerNew: (response: Response) => void = () => undefined
+    const later = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answerNew = resolve)) })
+    const newer = refreshSession(later)
+
+    answerOld(new Response(JSON.stringify({ ...owner, two_factor_enabled: false }), { status: 200 }))
+    await older
+    answerNew(new Response(JSON.stringify(owner), { status: 200 }))
+    await expect(newer).resolves.toEqual(owner)
+    expect(session.user?.two_factor_enabled).toBe(true)
+  })
+
+  it('keeps the newer answer when an older reload arrives last', async () => {
+    let answerOld: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answerOld = resolve)) })
+    const older = refreshSession(slow)
+    let answerNew: (response: Response) => void = () => undefined
+    const later = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answerNew = resolve)) })
+    const newer = refreshSession(later)
+
+    answerNew(new Response(JSON.stringify(owner), { status: 200 }))
+    await newer
+    answerOld(new Response(JSON.stringify({ ...owner, two_factor_enabled: false }), { status: 200 }))
+    await expect(older).resolves.toEqual(owner)
+    expect(session.user?.two_factor_enabled).toBe(true)
+  })
+})
+
 describe('resyncSession', () => {
   beforeEach(() => {
     resetSessionForTests()

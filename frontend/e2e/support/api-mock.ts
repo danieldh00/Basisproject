@@ -363,7 +363,7 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
   })
 }
 
-/** Mocked start screen API, derived from `state.projects` so it matches the board. */
+/** Mocked start screen API, derived from `state.projects` and `state.ideas` so it matches the other screens. */
 async function mockDashboard(page: Page, state: MockState): Promise<void> {
   await page.route('**/api/dashboard', (route) => {
     const current = state.projects.filter((p) => p.archived_at === null)
@@ -375,6 +375,8 @@ async function mockDashboard(page: Page, state: MockState): Promise<void> {
         data: {
           project_counts: { planned: count('planned'), active: count('active'), on_hold: count('on_hold'), done: count('done') },
           active_projects: active.slice(0, 8),
+          // state.ideas is kept newest first (a new idea is unshifted), like the API orders them.
+          recent_ideas: state.ideas.filter((i) => i.archived_at === null && i.status !== 'converted').slice(0, 5),
         },
       },
     })

@@ -40,14 +40,9 @@ final class ProjectOverview
      */
     public function active(int $limit): array
     {
-        [$prioritySql, $priorityBindings] = ProjectPriority::orderBySql();
-
-        $projects = Project::queryForApi()
+        $projects = Project::inBoardOrder(Project::queryForApi())
             ->whereNull('archived_at')
             ->where('status', ProjectStatus::Active)
-            ->orderByRaw($prioritySql, $priorityBindings)
-            ->orderByDesc('updated_at')
-            ->orderBy('number')
             ->limit($limit)
             ->get();
 

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 
-/** Core flow P3: the start screen shows key figures and the active projects, and leads to the board. */
+/** Core flow P3: the start screen shows key figures, active projects and open ideas, and captures an idea. */
 test('shows key figures per status and the active projects, high priority first', async ({ page }) => {
   await mockApi(page)
   await page.goto('/')
@@ -29,4 +29,24 @@ test('says so when there are no active projects', async ({ page }) => {
   state.projects = state.projects.filter((p) => p.status !== 'active')
   await page.goto('/')
   await expect(page.getByText('Geen actieve projecten.')).toBeVisible()
+})
+
+test('shows the newest open ideas and captures a new one on top', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/')
+  const ideas = page.getByRole('region', { name: 'Laatste ideeën' }).getByRole('listitem')
+  await expect(ideas).toHaveCount(3) // archived and converted ideas are left out
+  await expect(ideas.first()).toContainText('Kassasysteem')
+
+  await page.getByLabel('Nieuw idee').fill('Wekelijkse back-uprapportage per mail')
+  await page.getByRole('button', { name: 'Vastleggen' }).click()
+  await expect(ideas.first()).toContainText('Wekelijkse back-uprapportage per mail')
+  await expect(page.getByLabel('Nieuw idee')).toBeFocused()
+})
+
+test('opens an idea in its panel', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/')
+  await page.getByRole('link', { name: /Back-up van de NAS/ }).click()
+  await expect(page).toHaveURL(/\/ideeen\/[0-9a-f-]{36}$/)
 })

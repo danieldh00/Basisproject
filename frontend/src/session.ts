@@ -12,12 +12,18 @@ const user = ref<Me | null>(null)
 const loaded = ref(false)
 /** Bumped on every authoritative change (reload, sign-out, expiry), so an older background answer is ignored. */
 let generation = 0
+/** Bumped only when the session ends locally (sign-out, expiry): a reload sent before that must not undo it. */
+let sessionEnds = 0
+/** Sequence numbers of reloads: the most recently *sent* reload wins, whatever order the answers arrive in. */
+let reloadsSent = 0
+let reloadApplied = 0
 
 export const session = readonly({ user, loaded })
 
 /** Reloads the user from the API. A 401 means "not signed in"; other errors propagate. */
 export async function refreshSession(client?: ApiClient): Promise<Me | null> {
-  const started = generation
+  const endsAtStart = sessionEnds
+  const sequence = ++reloadsSent
   let fresh: Me | null
   try {
     fresh = await fetchMe(client)
@@ -28,8 +34,9 @@ export async function refreshSession(client?: ApiClient): Promise<Me | null> {
     fresh = null
   }
   loaded.value = true
-  // A sign-out or expiry (or another reload) finished meanwhile: that state is newer than this answer.
-  if (generation !== started) return user.value
+  // A sign-out or expiry finished meanwhile, or a reload sent later already answered: both are newer.
+  if (sessionEnds !== endsAtStart || sequence < reloadApplied) return user.value
+  reloadApplied = sequence
   // This answer is newer than any background resync still on its way: those are now ignored.
   generation += 1
   user.value = fresh
@@ -50,12 +57,14 @@ export async function signOut(client?: ApiClient): Promise<void> {
     }
   }
   generation += 1
+  sessionEnds += 1
   user.value = null
 }
 
 /** The API reported the session as gone (expired elsewhere): forget the user without a request. */
 export function forgetUser(): void {
   generation += 1
+  sessionEnds += 1
   user.value = null
 }
 
@@ -114,6 +123,9 @@ export function safeRedirect(target: unknown): string {
 export function resetSessionForTests(): void {
   pendingResync = null
   generation = 0
+  sessionEnds = 0
+  reloadsSent = 0
+  reloadApplied = 0
   user.value = null
   loaded.value = false
 }

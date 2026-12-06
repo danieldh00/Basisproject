@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\Dashboard;
 
+use App\Domains\Idea\Idea;
 use App\Domains\Project\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,6 +45,7 @@ final class DashboardApiTest extends TestCase
             ->assertExactJson(['data' => [
                 'project_counts' => ['planned' => 0, 'active' => 0, 'on_hold' => 0, 'done' => 0],
                 'active_projects' => [],
+                'recent_ideas' => [],
             ]]);
     }
 
@@ -59,6 +61,40 @@ final class DashboardApiTest extends TestCase
         $this->owner()->getJson('/api/dashboard')
             ->assertOk()
             ->assertJsonPath('data.project_counts', ['planned' => 0, 'active' => 2, 'on_hold' => 1, 'done' => 1]);
+
+        $names = $this->getJson('/api/dashboard')->json('data.active_projects.*.name');
+        $this->assertIsArray($names);
+        sort($names);
+        $this->assertSame(['A', 'B'], $names);
+    }
+
+    public function test_recent_ideas_are_the_newest_open_ones(): void
+    {
+        foreach (['Oud', 'Midden', 'Nieuw'] as $i => $title) {
+            Idea::query()->create(['title' => $title])->forceFill(['created_at' => now()->subDays(3 - $i)])->save();
+        }
+        Idea::query()->create(['title' => 'Gearchiveerd'])->forceFill(['archived_at' => now()])->save();
+        $converted = Idea::query()->create(['title' => 'Omgezet']);
+        $this->owner()->postJson("/api/ideas/{$converted->id}/convert")->assertCreated();
+
+        $response = $this->getJson('/api/dashboard')->assertOk();
+
+        $this->assertSame(['Nieuw', 'Midden', 'Oud'], $response->json('data.recent_ideas.*.title'));
+        $first = $response->json('data.recent_ideas.0');
+        $this->assertIsArray($first);
+        $this->assertSame(
+            ['id', 'code', 'title', 'description', 'status', 'project', 'converted_at', 'archived_at', 'created_at', 'updated_at'],
+            array_keys($first),
+        );
+    }
+
+    public function test_recent_ideas_are_capped_at_five(): void
+    {
+        for ($i = 1; $i <= 7; $i++) {
+            Idea::query()->create(['title' => "Idee {$i}"]);
+        }
+
+        $this->owner()->getJson('/api/dashboard')->assertOk()->assertJsonCount(5, 'data.recent_ideas');
     }
 
     public function test_active_projects_in_board_order_with_the_project_fields_only(): void
@@ -95,6 +131,7 @@ final class DashboardApiTest extends TestCase
     {
         for ($i = 1; $i <= 5; $i++) {
             $this->project("Actief {$i}", ['status' => 'active']);
+            Idea::query()->create(['title' => "Idee {$i}"]);
         }
         $this->owner();
 
@@ -104,6 +141,8 @@ final class DashboardApiTest extends TestCase
 
         $projectQueries = array_values(array_filter($queries, fn (string $sql): bool => str_contains($sql, '"projects"')));
         $this->assertCount(2, $projectQueries, implode("\n", $projectQueries));
+        $ideaQueries = array_values(array_filter($queries, fn (string $sql): bool => str_contains($sql, '"ideas"')));
+        $this->assertCount(1, $ideaQueries, implode("\n", $ideaQueries));
         foreach ($queries as $sql) {
             $this->assertStringNotContainsString('select *', strtolower($sql));
         }
