@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Servertaak 0007 — basisbeveiliging van de host (audit M0-03).
+# Doel:      controleren en (met --apply) instellen:
+#            1. automatische beveiligingsupdates (unattended-upgrades), ook voor Docker Engine als die uit
+#               de Docker-apt-repository komt (uitzetten: HARDEN_DOCKER_UPDATES=0);
+#            2. SSH alleen met sleutels: geen wachtwoorden, root alleen met sleutel, max. 3 pogingen;
+#            3. tijdsynchronisatie (NTP) aan en gesynchroniseerd;
+#            4. geen luisterende poorten naar buiten behalve SSH (alleen melden: de firewall hoort op
+#               Proxmox, zie ops/README.md "Host beveiligen").
+# Gebruik:   sudo ops/servertaken/0007-host-beveiligen.sh            # alleen controleren
+#            sudo ops/servertaken/0007-host-beveiligen.sh --apply    # instellen, daarna controleren
+# Vereist:   root; Debian of Ubuntu met systemd. Voor stap 2: minstens één authorized_keys met een sleutel
+#            (anders slaat de taak SSH over, zodat je jezelf niet buitensluit).
+# Duur:      < 2 minuten.
+# Idempotent: ja; schrijft alleen eigen bestanden en overschrijft die met dezelfde inhoud.
+# Terugdraaien: verwijder /etc/ssh/sshd_config.d/10-dashboard.conf en `systemctl reload ssh`;
+#            verwijder /etc/apt/apt.conf.d/52dashboard-unattended en 20auto-upgrades.
+# Uitkomst:  exitcode 0 als alles in orde is, 1 met een lijst open punten.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+# Prefix for all host paths; only the tests set it.
+R="${HARDEN_ROOT:-}"
+APPLY=0
+case "${1:-}" in
+  --apply) APPLY=1 ;;
+  "") ;;
+  *) die "gebruik: $0 [--apply]" ;;
+esac
+[ "$(id -u)" = 0 ] || die "draai als root"
+require_cmd systemctl timedatectl ss sshd
+[ -r "$R/etc/os-release" ] || die "/etc/os-release ontbreekt"
+os_id="$(. "$R/etc/os-release" && echo "${ID:-}")"
+[[ "$os_id" =~ ^(debian|ubuntu)$ ]] || die "alleen Debian of Ubuntu ondersteund (gevonden: ${os_id:-onbekend})"
+
+SSHD_DROPIN="$R/etc/ssh/sshd_config.d/10-dashboard.conf"
+UU_CONF="$R/etc/apt/apt.conf.d/52dashboard-unattended"
+AUTO_CONF="$R/etc/apt/apt.conf.d/20auto-upgrades"
+
+# Writes a file only when the content differs; prints whether it changed.
+write_file() {
+  local file="$1" content="$2"
+  if [ -f "$file" ] && [ "$(cat "$file")" = "$content" ]; then return 1; fi
+  mkdir -p "$(dirname "$file")"
+  printf '%s\n' "$content" >"$file.tmp" && chmod 0644 "$file.tmp" && mv "$file.tmp" "$file"
+}
+
+docker_from_apt_repo() {
+  grep -rqs 'download.docker.com' "$R/etc/apt/sources.list" "$R/etc/apt/sources.list.d/"
+}
+
+# A usable key exists for root or a user in /home (otherwise key-only SSH would lock everyone out).
+has_ssh_key() {
+  local f
+  for f in "$R/root/.ssh/authorized_keys" "$R"/home/*/.ssh/authorized_keys; do
+    [ -f "$f" ] && grep -qE '^[^#]*(ssh-(ed25519|rsa)|ecdsa-sha2-|sk-ssh-ed25519@|sk-ecdsa-sha2-)' "$f" && return 0
+  done
+  return 1
+}
+
+apply_updates() {
+  log "automatische updates instellen"
+  apt-get install -y -qq unattended-upgrades >/dev/null
+  local uu='// Managed by ops/servertaken/0007. Security updates come from the distribution defaults
+// (50unattended-upgrades); this file only adds what the dashboard host needs.
+Unattended-Upgrade::Automatic-Reboot "false";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";'
+  if [ "${HARDEN_DOCKER_UPDATES:-1}" = 1 ] && docker_from_apt_repo; then
+    # Docker restarts the containers after an engine update (restart: unless-stopped brings them back).
+    uu+=$'\nUnattended-Upgrade::Origins-Pattern:: "origin=Docker";'
+  fi
+  write_file "$UU_CONF" "$uu" && log "  $UU_CONF bijgewerkt" || true
+  write_file "$AUTO_CONF" 'APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";' && log "  $AUTO_CONF bijgewerkt" || true
+}
+
+apply_ssh() {
+  if ! has_ssh_key; then
+    log "SSH overgeslagen: geen authorized_keys met een sleutel gevonden (eerst een sleutel plaatsen)"
+    return 0
+  fi
+  grep -qsE '^[[:space:]]*Include[[:space:]]+/etc/ssh/sshd_config\.d/' "$R/etc/ssh/sshd_config" ||
+    { log "SSH overgeslagen: sshd_config leest sshd_config.d/ niet in"; return 0; }
+  log "SSH alleen met sleutels"
+  # sshd uses the first value it reads; 10- sorts before cloud-init's 50- file that enables passwords.
+  local had=0; [ -f "$SSHD_DROPIN" ] && had=1 && cp "$SSHD_DROPIN" "$SSHD_DROPIN.bak"
+  if write_file "$SSHD_DROPIN" '# Managed by ops/servertaken/0007.
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin prohibit-password
+PermitEmptyPasswords no
+MaxAuthTries 3
+X11Forwarding no'; then
+    if ! sshd -t; then
+      if [ "$had" = 1 ]; then mv "$SSHD_DROPIN.bak" "$SSHD_DROPIN"; else rm -f "$SSHD_DROPIN"; fi
+      die "sshd-configuratie ongeldig; wijziging teruggedraaid"
+    fi
+    systemctl reload ssh 2>/dev/null || systemctl reload sshd
+    log "  sshd herladen (bestaande sessies blijven open; test een nieuwe sessie vóór je uitlogt)"
+  fi
+  rm -f "$SSHD_DROPIN.bak"
+}
+
+apply_ntp() {
+  [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] && return 0
+  log "tijdsynchronisatie aanzetten"
+  timedatectl set-ntp true
+}
+
+if [ "$APPLY" = 1 ]; then
+  apply_updates
+  apply_ssh
+  apply_ntp
+fi
+
+# ---- Check (always, also after --apply) ----
+problems=()
+
+[ -f "$AUTO_CONF" ] && grep -q 'Unattended-Upgrade "1"' "$AUTO_CONF" ||
+  problems+=("automatische updates staan niet aan")
+systemctl is-enabled --quiet apt-daily-upgrade.timer 2>/dev/null ||
+  problems+=("apt-daily-upgrade.timer staat niet aan")
+
+sshd_effective="$(sshd -T 2>/dev/null || true)"
+grep -qx 'passwordauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert wachtwoorden")
+grep -qx 'kbdinteractiveauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert keyboard-interactive")
+grep -qxE 'permitrootlogin (no|prohibit-password|without-password)' <<<"$sshd_effective" ||
+  problems+=("root mag met wachtwoord inloggen via SSH")
+
+[ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] || problems+=("NTP staat uit")
+[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || problems+=("klok niet gesynchroniseerd")
+
+# Listening sockets that are not loopback-only and not SSH (Docker publishes nothing: traffic comes via the tunnel).
+open_ports="$(ss -H -tuln | awk '{print $5}' |
+  grep -vE '^(127\.[0-9.]+|\[::1\]|::1|\[::ffff:127\.[0-9.]+\]):' |
+  grep -vE ':22$' | sort -u | tr '\n' ' ')" || true
+[ -z "${open_ports// /}" ] || problems+=("luisterende poorten naar buiten: $open_ports(sluit ze of blokkeer ze in de Proxmox-firewall)")
+
+if [ "${#problems[@]}" -eq 0 ]; then
+  log "host in orde"
+  exit 0
+fi
+log "open punten:"
+for p in "${problems[@]}"; do log "  - $p"; done
+[ "$APPLY" = 1 ] || log "draai met --apply om updates, SSH en NTP in te stellen"
+exit 1

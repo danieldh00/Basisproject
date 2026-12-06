@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# Tests servertaak 0007 with a fake host root and fake apt-get/sshd/systemctl/timedatectl/ss on PATH.
+# Run: bash ops/servertaken/tests/0007.test.sh
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+TASK="$HERE/../0007-host-beveiligen.sh"
+WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+export HARDEN_ROOT="$WORK/root" FAKE_STATE="$WORK/state"
+R="$HARDEN_ROOT"
+mkdir -p "$R/etc/ssh/sshd_config.d" "$R/etc/apt/apt.conf.d" "$R/etc/apt/sources.list.d" "$R/root/.ssh" "$WORK/bin" "$FAKE_STATE"
+echo 'ID=debian' >"$R/etc/os-release"
+printf 'Include /etc/ssh/sshd_config.d/*.conf\nPasswordAuthentication yes\n' >"$R/etc/ssh/sshd_config"
+echo 'deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian trixie stable' >"$R/etc/apt/sources.list.d/docker.list"
+
+fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$WORK/bin/$1"; chmod +x "$WORK/bin/$1"; }
+fake id 'echo 0'
+fake apt-get 'echo "$*" >>"$FAKE_STATE/apt"'
+# sshd -T reports the drop-in's values (lowercased) or the insecure defaults.
+fake sshd '
+dropin="$HARDEN_ROOT/etc/ssh/sshd_config.d/10-dashboard.conf"
+case "$1" in
+  -t) [ ! -e "$FAKE_STATE/sshd_bad" ] ;;
+  -T) if [ -f "$dropin" ]; then grep -v "^#" "$dropin" | tr "[:upper:]" "[:lower:]"
+      else printf "passwordauthentication yes\nkbdinteractiveauthentication yes\npermitrootlogin yes\n"; fi ;;
+esac'
+fake systemctl '
+case "$1" in
+  reload) echo "$2" >>"$FAKE_STATE/reloads" ;;
+  is-enabled) true ;;
+esac'
+fake timedatectl '
+case "$1" in
+  show) [ -e "$FAKE_STATE/ntp" ] && echo yes || echo no ;;
+  set-ntp) touch "$FAKE_STATE/ntp" ;;
+esac'
+fake ss 'cat "$FAKE_STATE/ss" 2>/dev/null || printf "tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\ntcp LISTEN 0 128 127.0.0.1:5432 0.0.0.0:*\ntcp LISTEN 0 128 [::1]:631 [::]:*\n"'
+export PATH="$WORK/bin:$PATH"
+
+pass() { echo "ok - $1"; }
+fail() { echo "FAIL - $1"; cat "$WORK/out" 2>/dev/null; exit 1; }
+run() { bash "$TASK" "$@" >"$WORK/out" 2>&1; }
+
+if run; then fail "check on an unhardened host must fail"; fi
+grep -q 'SSH accepteert wachtwoorden' "$WORK/out" || fail "password finding"
+grep -q 'NTP staat uit' "$WORK/out" || fail "ntp finding"
+[ ! -e "$FAKE_STATE/apt" ] && [ ! -e "$R/etc/ssh/sshd_config.d/10-dashboard.conf" ] || fail "check mode must not change anything"
+pass "check mode reports findings and changes nothing"
+
+run --apply && fail "apply without an SSH key must still report SSH"
+grep -q 'SSH overgeslagen: geen authorized_keys' "$WORK/out" || fail "skip reason"
+[ ! -e "$R/etc/ssh/sshd_config.d/10-dashboard.conf" ] || fail "no drop-in without a key"
+pass "without an authorized key SSH is left alone (no lock-out)"
+
+echo 'ssh-ed25519 AAAAC3Nza test' >"$R/root/.ssh/authorized_keys"
+run --apply || fail "apply with a key must leave the host clean"
+grep -q 'origin=Docker' "$R/etc/apt/apt.conf.d/52dashboard-unattended" || fail "docker origin"
+grep -q 'Unattended-Upgrade "1"' "$R/etc/apt/apt.conf.d/20auto-upgrades" || fail "auto-upgrades"
+grep -q 'PasswordAuthentication no' "$R/etc/ssh/sshd_config.d/10-dashboard.conf" || fail "drop-in"
+[ "$(wc -l <"$FAKE_STATE/reloads")" = 1 ] || fail "sshd reloaded once"
+pass "apply configures updates (incl. Docker), key-only SSH and NTP"
+
+run --apply || fail "second apply must pass"
+[ "$(wc -l <"$FAKE_STATE/reloads")" = 1 ] || fail "unchanged drop-in must not reload sshd again"
+pass "apply is idempotent"
+
+rm "$R/etc/ssh/sshd_config.d/10-dashboard.conf"; touch "$FAKE_STATE/sshd_bad"
+if run --apply; then fail "invalid sshd config must fail"; fi
+grep -q 'teruggedraaid' "$WORK/out" || fail "rollback reason"
+[ ! -e "$R/etc/ssh/sshd_config.d/10-dashboard.conf" ] || fail "invalid drop-in must be removed"
+rm "$FAKE_STATE/sshd_bad"; run --apply || fail "recover"
+pass "an invalid sshd config is rolled back"
+
+printf 'tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\ntcp LISTEN 0 128 0.0.0.0:8080 0.0.0.0:*\nudp UNCONN 0 0 [::]:111 [::]:*\n' >"$FAKE_STATE/ss"
+if run; then fail "open ports must fail"; fi
+grep -q '0.0.0.0:8080' "$WORK/out" && grep -q '\[::\]:111' "$WORK/out" || fail "open ports listed"
+rm "$FAKE_STATE/ss"; pass "ports listening beyond loopback (other than SSH) are reported"
+
+echo 'ID=alpine' >"$R/etc/os-release"
+if run; then fail "unsupported OS must fail"; fi
+grep -q 'alleen Debian of Ubuntu' "$WORK/out" || fail "os reason"
+pass "unsupported OS is refused"
+
+echo "all 0007 tests passed"
