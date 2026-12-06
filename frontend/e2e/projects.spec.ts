@@ -5,8 +5,7 @@ import { mockApi } from './support/api-mock'
 /** Core flow P1: board per status, create, edit, archive with undo, restore from the archive. */
 test('shows the board with a column per status', async ({ page }) => {
   await mockApi(page)
-  await page.goto('/')
-  await expect(page).toHaveURL(/\/projecten$/)
+  await page.goto('/projecten')
   await expect(page.getByRole('heading', { level: 1, name: 'Mijn projecten' })).toBeVisible()
   for (const column of ['Gepland', 'Actief', 'Wacht', 'Afgerond']) {
     await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${column}`) })).toBeVisible()

@@ -19,6 +19,9 @@ productie volgt releases), images uit GHCR, updates via servertaken en een syste
 
 - Backend: één map per domein in `backend/app/Domains/<Onderwerp>/`. Routes per domein in
   `<onderwerp>-routes.php`. `routes/api.php` laadt ze alleen.
+- Een domein dat gegevens van een ander domein nodig heeft (bijv. `Dashboard`), gebruikt diens
+  overzichtsservice (`ProjectOverview`), nooit diens models. Die service levert alleen leesbare,
+  expliciet gekozen velden en houdt de queries in het eigen domein.
 - Frontend: één API-client per domein in `frontend/src/api/`.
 - Kleine bestanden. Groeit een bestand richting 200 regels, dan splitsen vóór het groter wordt.
 

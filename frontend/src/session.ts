@@ -17,6 +17,7 @@ export const session = readonly({ user, loaded })
 
 /** Reloads the user from the API. A 401 means "not signed in"; other errors propagate. */
 export async function refreshSession(client?: ApiClient): Promise<Me | null> {
+  const started = generation
   let fresh: Me | null
   try {
     fresh = await fetchMe(client)
@@ -26,10 +27,12 @@ export async function refreshSession(client?: ApiClient): Promise<Me | null> {
     }
     fresh = null
   }
+  loaded.value = true
+  // A sign-out or expiry (or another reload) finished meanwhile: that state is newer than this answer.
+  if (generation !== started) return user.value
   // This answer is newer than any background resync still on its way: those are now ignored.
   generation += 1
   user.value = fresh
-  loaded.value = true
   return user.value
 }
 

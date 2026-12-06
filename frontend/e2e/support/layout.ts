@@ -78,7 +78,7 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
       ['block', 'inline-block', 'list-item', 'flow-root', 'table-cell'].includes(style.display) &&
       Array.from(el.children).every((child) => {
         const childStyle = getComputedStyle(child)
-        return childStyle.display === 'none' || childStyle.display.startsWith('inline') || ['absolute', 'fixed'].includes(childStyle.position)
+        return ['none', 'contents'].includes(childStyle.display) || childStyle.display.startsWith('inline') || ['absolute', 'fixed'].includes(childStyle.position)
       })
     const intersects = (a: DOMRect, b: DOMRect): boolean =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > tolerance && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tolerance
