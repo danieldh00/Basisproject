@@ -19,8 +19,9 @@ require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' o
 
 # Free space check: refuse to work with less than 20% free on the Docker data disk.
 require_disk() {
-  local path="${1:-/var/lib/docker}" free
-  free=$(df -P "$path" | awk 'NR==2 { gsub("%", "", $5); print 100 - $5 }')
+  local path="${1:-${DOCKER_DATA_ROOT:-/var/lib/docker}}" free
+  free=$(df -P "$path" 2>/dev/null | awk 'NR==2 { gsub("%", "", $5); print 100 - $5 }')
+  [[ "$free" =~ ^[0-9]+$ ]] || die "kon vrije ruimte op $path niet bepalen"
   [ "$free" -ge 20 ] || die "minder dan 20% vrij op $path ($free%)"
 }
 

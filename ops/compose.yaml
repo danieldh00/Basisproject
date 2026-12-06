@@ -13,6 +13,31 @@ x-defaults: &defaults
     driver: json-file
     options: { max-size: 10m, max-file: '5' }
 
+x-laravel-env: &laravel-env
+  APP_NAME: Dashboard
+  APP_ENV: production
+  APP_DEBUG: 'false'
+  APP_URL: ${APP_URL:?APP_URL ontbreekt}
+  APP_KEY_FILE: /run/secrets/app_key
+  APP_LOCALE: nl
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DB_CONNECTION: pgsql
+  DB_HOST: db
+  DB_PORT: '5432'
+  DB_DATABASE: app
+  SESSION_DRIVER: database
+  SESSION_ENCRYPT: 'true'
+  SESSION_SECURE_COOKIE: 'true'
+  SESSION_SAME_SITE: strict
+  SANCTUM_STATEFUL_DOMAINS: ${APP_DOMAIN:?APP_DOMAIN ontbreekt}
+  # PHP-FPM is reachable from web and from our own containers on `data` (db, migrate, queue, scheduler);
+  # never from cloudflared or the internet. Caddy sets X-Forwarded-For to the real client IP.
+  TRUSTED_PROXIES: '*'
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  MAIL_MAILER: ${MAIL_MAILER:-log}
+
 x-laravel: &laravel
   <<: *defaults
   image: ${APP_IMAGE:?APP_IMAGE ontbreekt}
@@ -25,31 +50,9 @@ x-laravel: &laravel
     - storage:/var/www/html/storage
   secrets: [app_key, db_app_password]
   environment:
-    APP_NAME: Dashboard
-    APP_ENV: production
-    APP_DEBUG: 'false'
-    APP_URL: ${APP_URL:?APP_URL ontbreekt}
-    APP_KEY_FILE: /run/secrets/app_key
-    APP_LOCALE: nl
-    LOG_CHANNEL: stderr
-    LOG_LEVEL: ${LOG_LEVEL:-info}
-    DB_CONNECTION: pgsql
-    DB_HOST: db
-    DB_PORT: '5432'
-    DB_DATABASE: app
+    <<: *laravel-env
     DB_USERNAME: app
     DB_PASSWORD_FILE: /run/secrets/db_app_password
-    SESSION_DRIVER: database
-    SESSION_ENCRYPT: 'true'
-    SESSION_SECURE_COOKIE: 'true'
-    SESSION_SAME_SITE: strict
-    SANCTUM_STATEFUL_DOMAINS: ${APP_DOMAIN:?APP_DOMAIN ontbreekt}
-    # PHP-FPM is reachable from web and from our own containers on `data` (db, migrate, queue, scheduler);
-    # never from cloudflared or the internet. Caddy sets X-Forwarded-For to the real client IP.
-    TRUSTED_PROXIES: '*'
-    CACHE_STORE: database
-    QUEUE_CONNECTION: database
-    MAIL_MAILER: ${MAIL_MAILER:-log}
 
 services:
   db:
@@ -84,16 +87,9 @@ services:
     command: ['migrate']
     restart: 'no'
     secrets: [app_key, db_migrate_password]
-    # Replaces x-laravel's environment entirely (YAML merge does not combine maps): add new keys here too.
+    # Own DB role (DDL); the shared variables come from x-laravel-env.
     environment:
-      APP_ENV: production
-      APP_KEY_FILE: /run/secrets/app_key
-      APP_URL: ${APP_URL}
-      LOG_CHANNEL: stderr
-      DB_CONNECTION: pgsql
-      DB_HOST: db
-      DB_PORT: '5432'
-      DB_DATABASE: app
+      <<: *laravel-env
       DB_MIGRATE_USERNAME: app_migrate
       DB_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
     networks: [data]

@@ -31,7 +31,7 @@ case "$1" in
 esac
 SH
 chmod +x "$WORK/bin/docker"
-export PATH="$WORK/bin:$PATH"
+export PATH="$WORK/bin:$PATH" DOCKER_DATA_ROOT="$WORK"
 run() { bash "$TASK" dashboard-test "$@" >"$WORK/out" 2>&1; }
 ups() { wc -l <"$FAKE_STATE/ups" 2>/dev/null | tr -d ' ' || echo 0; }
 pass() { echo "ok - $*"; }
