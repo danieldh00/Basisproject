@@ -156,6 +156,12 @@ final class SourceSyncTest extends TestCase
         $this->sync($source);
         $this->assertSame('Later toegevoegd', $this->record($source, 'books', 'b2')['data']['title']);
         $this->assertSame(1_800_000_000_000, ExternalRecord::query()->where('source_id', $source->id)->where('remote_id', 'b1')->value('remote_version'));
+
+        // A device with a correct clock then edits b1: a lower version, but a later change at the source. It must land.
+        $this->books->put('books', 'b1', ['title' => 'Van de laptop']);
+        $this->sync($source);
+        $this->assertSame('Van de laptop', $this->record($source, 'books', 'b1')['data']['title']);
+        $this->assertLessThan(1_800_000_000_000, $this->record($source, 'books', 'b1')['version']);
     }
 
     public function test_a_run_that_started_before_the_address_changed_brings_nothing_back(): void

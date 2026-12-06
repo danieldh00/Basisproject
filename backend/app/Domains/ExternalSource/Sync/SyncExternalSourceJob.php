@@ -6,6 +6,7 @@ use App\Domains\ExternalSource\ExternalSource;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
 
 /**
  * Syncs one source in the queue worker (the only container with egress and the secrets). One job per source:
@@ -26,6 +27,16 @@ final class SyncExternalSourceJob implements ShouldBeUniqueUntilProcessing, Shou
     public function uniqueId(): string
     {
         return $this->sourceId;
+    }
+
+    /**
+     * The unique lock ends when the job starts; this keeps a second run of the same source from overlapping a long one.
+     *
+     * @return list<object>
+     */
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping($this->sourceId))->dontRelease()->expireAfter($this->timeout + 60)];
     }
 
     public function handle(SourceSync $sync): void

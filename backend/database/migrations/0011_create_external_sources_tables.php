@@ -56,6 +56,8 @@ return new class extends Migration
             $table->foreignUuid('collection_id')->constrained('external_collections')->cascadeOnDelete();
             $table->string('remote_id', 200);
             $table->bigInteger('remote_version');
+            // The source's own order (changedAt, else the version): decides which of two versions is newer.
+            $table->bigInteger('remote_order');
             $table->boolean('deleted')->default(false);
             $table->jsonb('data');
             $table->timestampTz('synced_at');
