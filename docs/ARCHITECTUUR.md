@@ -12,7 +12,8 @@ Browser ─ Cloudflare (Access + Tunnel) ─ apps01 (Docker)
                                            └─ db: PostgreSQL (eigen rol, geen superuser)
 ```
 
-Hosting en Docker-inrichting worden uitgewerkt in pakket P0 (zie `docs/STAND.md`).
+Docker-inrichting en deploy: `ops/README.md` en ADR 0005. Twee stacks op apps01 (test volgt `master`,
+productie volgt releases), images uit GHCR, updates via servertaken en een systemd-timer.
 
 ## Modulegrenzen
 

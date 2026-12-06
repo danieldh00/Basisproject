@@ -31,6 +31,14 @@ Dependabot-PR's zien de Actions-secrets niet, alleen deze lijst.
 - Block force pushes, Restrict deletions.
 - Geen bypass-lijst.
 
+## Packages (GHCR)
+
+- Na de eerste push op `master` bestaan `basisproject-app` en `basisproject-web` onder Packages.
+  Zet beide op Public (Package settings → Change visibility); er zitten geen geheimen in.
+  Anders heeft apps01 een token met alleen `read:packages` nodig.
+- Package settings → Manage Actions access: deze repo met rol Write.
+- Na P0.7: `images` als verplichte check.
+
 ## Overig
 
 - De repo is publiek (ADR 0003). Settings → Actions → General: "Require approval for all external contributors".
