@@ -16,7 +16,7 @@ const cwd = process.cwd()
 try {
   const changed = changedFiles(base, cwd)
   const appChanges = changed.filter(isAppPath)
-  const newFragments = changed.filter((p) => /^changes\/[^/]+\.md$/.test(p))
+  const newFragments = changedFiles(base, cwd, 'A').filter((p) => /^changes\/[^/]+\.md$/.test(p))
 
   const tag = lastReleaseTag(cwd)
   const current = tag ? tag.slice(1) : '0.0.0'

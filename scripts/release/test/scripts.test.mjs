@@ -56,6 +56,20 @@ test('check passes with a fragment and reports the next version', () => {
   assert.match(result.stdout, /Versie na merge: 1\.3\.0/)
 })
 
+test('check fails when only an existing fragment is edited', () => {
+  const r = repo()
+  r.write('changes/old.md', '---\nbump: patch\n---\n\nOud.\n')
+  r.commit('old fragment')
+  r.git('tag', 'v1.0.0')
+  r.git('checkout', '-q', '-b', 'feature')
+  r.write('backend/app/Foo.php', '<?php')
+  r.write('changes/old.md', '---\nbump: patch\n---\n\nOud, aangepast.\n')
+  r.commit('app change, edited old fragment')
+  const result = run(checkScript, ['master'], r.dir)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /zonder fragment/)
+})
+
 test('check passes for docs-only changes without a fragment', () => {
   const r = repo()
   r.git('checkout', '-q', '-b', 'docs')

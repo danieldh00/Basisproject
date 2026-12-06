@@ -23,7 +23,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           expiry=$(tr -d '[:space:]' < .github/release-token-expiry 2>/dev/null || true)
-          if ! date -d "$expiry" +%F >/dev/null 2>&1; then
+          if ! [[ "$expiry" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || ! date -d "$expiry" +%F >/dev/null 2>&1; then
             title="Vervaldatum release-token niet vastgelegd"
             body="Leg de vervaldatum van RELEASE_TOKEN vast in .github/release-token-expiry (YYYY-MM-DD). Zie docs/RELEASE.md."
           else

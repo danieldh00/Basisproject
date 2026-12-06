@@ -111,7 +111,7 @@ jobs:
         run: node --test scripts/release/test/*.test.mjs
       - name: Fragment present and version increases
         # Dependabot cannot write fragments; its dependency updates ship with the next release.
-        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: node scripts/release/check.mjs "origin/$BASE_REF"

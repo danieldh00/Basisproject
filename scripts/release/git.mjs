@@ -18,9 +18,9 @@ export function lastReleaseTag(cwd) {
   }
 }
 
-/** Files changed between the merge base of `base` and HEAD. */
-export function changedFiles(base, cwd) {
-  const out = git(['diff', '--name-only', `${base}...HEAD`], cwd)
+/** Files changed between the merge base of `base` and HEAD, optionally limited by --diff-filter. */
+export function changedFiles(base, cwd, filter) {
+  const out = git(['diff', '--name-only', ...(filter ? [`--diff-filter=${filter}`] : []), `${base}...HEAD`], cwd)
   return out === '' ? [] : out.split('\n')
 }
 
