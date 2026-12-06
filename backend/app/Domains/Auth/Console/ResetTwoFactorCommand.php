@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Domains\Auth\Console;
+
+use App\Domains\Audit\AuditLog;
+use App\Models\User;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Emergency brake for a lost authenticator: removes 2FA and ends all sessions. Only from the server CLI.
+ */
+final class ResetTwoFactorCommand extends Command
+{
+    protected $signature = 'auth:reset-2fa {email : E-mail address of the account}';
+
+    protected $description = 'Noodrem: zet 2FA uit en beëindig alle sessies (bij verloren authenticator)';
+
+    public function handle(AuditLog $audit): int
+    {
+        $user = User::query()->select(['id', 'email'])->where('email', $this->argument('email'))->first();
+        if ($user === null) {
+            $this->error('Account niet gevonden.');
+
+            return self::FAILURE;
+        }
+
+        $user->forceFill([
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+            'remember_token' => null,
+        ])->save();
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $audit->record('2fa.reset', $user->id, ['via' => 'cli']);
+
+        $this->warn('2FA staat uit. Log in en stel direct een nieuwe authenticator in.');
+
+        return self::SUCCESS;
+    }
+}
