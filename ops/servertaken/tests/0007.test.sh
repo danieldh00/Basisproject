@@ -23,7 +23,8 @@ dir="$HARDEN_ROOT/etc/ssh/sshd_config.d"
 if [ "${2:-}" = -f ]; then dir="$(sed -n "s#^Include \(.*\)/\*\.conf#\1#p" "$3")"; fi
 case "$1" in
   -t) [ ! -e "$FAKE_STATE/sshd_bad" ] ;;
-  -T) cat "$dir"/*.conf 2>/dev/null | grep -v "^#" | tr "[:upper:]" "[:lower:]"
+  -T) [ -e "$FAKE_STATE/sshd_T_fails" ] && { echo "sshd: cannot read config" >&2; exit 255; }
+      cat "$dir"/*.conf 2>/dev/null | grep -v "^#" | tr "[:upper:]" "[:lower:]"
       cat "$FAKE_STATE/sshd_base" 2>/dev/null ||
         printf "passwordauthentication yes\nkbdinteractiveauthentication yes\npermitrootlogin yes\nmaxauthtries 6\n" ;;
 esac'
@@ -36,7 +37,7 @@ esac'
 fake timedatectl '
 case "$1" in
   show) [ -e "$FAKE_STATE/ntp" ] && echo yes || echo no ;;
-  set-ntp) touch "$FAKE_STATE/ntp" ;;
+  set-ntp) [ -e "$FAKE_STATE/no_ntp_client" ] && { echo "NTP not supported" >&2; exit 1; }; touch "$FAKE_STATE/ntp" ;;
 esac'
 fake ss 'cat "$FAKE_STATE/ss" 2>/dev/null || printf "tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\ntcp LISTEN 0 128 127.0.0.1:5432 0.0.0.0:*\ntcp LISTEN 0 128 [::1]:631 [::]:*\n"'
 export PATH="$WORK/bin:$PATH"
@@ -129,5 +130,21 @@ SUDO_USER=ander run --apply && fail "with SUDO_USER only that user's keys count"
 SUDO_USER=beheer run --apply || fail "SUDO_USER with a key"
 cp "$WORK/keys.root" "$R/root/.ssh/authorized_keys"
 pass "keys with command= do not count, and SUDO_USER's own key is required when set"
+
+rm "$R/etc/ssh/sshd_config.d/10-dashboard.conf"; touch "$FAKE_STATE/sshd_T_fails"
+run --apply && fail "apply must stop when sshd -T fails"
+grep -q 'kon de effectieve sshd-config' "$WORK/out" || fail "sshd -T failure is reported"
+[ ! -e "$R/etc/ssh/sshd_config.d/10-dashboard.conf" ] || fail "no drop-in with unknown effective values"
+run && fail "check must fail when sshd -T fails"
+grep -q 'kon de sshd-config niet lezen' "$WORK/out" || fail "check reports the unreadable config"
+! grep -q 'SSH accepteert wachtwoorden' "$WORK/out" || fail "no misleading SSH findings"
+rm "$FAKE_STATE/sshd_T_fails"; pass "a failing sshd -T stops apply (fail closed) and is reported by the check"
+
+run --apply || fail "restore drop-in"
+rm "$FAKE_STATE/ntp"; touch "$FAKE_STATE/no_ntp_client"
+run --apply && fail "NTP off must still be a finding"
+grep -q 'NTP aanzetten mislukt' "$WORK/out" || fail "set-ntp failure is reported"
+grep -q 'NTP staat uit' "$WORK/out" || fail "check still runs after set-ntp failed"
+rm "$FAKE_STATE/no_ntp_client"; pass "a host without NTP client gets a message instead of an aborted run"
 
 echo "all 0007 tests passed"

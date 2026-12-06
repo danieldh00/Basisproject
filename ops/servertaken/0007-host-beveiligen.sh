@@ -14,7 +14,8 @@
 # Duur:      < 2 minuten.
 # Idempotent: ja; schrijft alleen eigen bestanden en overschrijft die met dezelfde inhoud.
 # Terugdraaien: verwijder /etc/ssh/sshd_config.d/10-dashboard.conf en `systemctl reload ssh`;
-#            verwijder /etc/apt/apt.conf.d/52dashboard-unattended en 20auto-upgrades.
+#            verwijder /etc/apt/apt.conf.d/52dashboard-unattended. Laat 20auto-upgrades staan: dat bestand
+#            hoort bij het pakket unattended-upgrades (deze taak zet er alleen de standaardwaarden in).
 # Uitkomst:  exitcode 0 als alles in orde is, 1 met een lijst open punten.
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -70,7 +71,8 @@ sshd_effective_without_dropin() {
   mkdir -p "$TMP/sshd.d"
   find "$R/etc/ssh/sshd_config.d" -maxdepth 1 -name '*.conf' ! -name "$(basename "$SSHD_DROPIN")" -exec cp {} "$TMP/sshd.d/" \; 2>/dev/null || true
   sed "s#^[[:space:]]*Include[[:space:]]\+/etc/ssh/sshd_config\.d/#Include $TMP/sshd.d/#" "$R/etc/ssh/sshd_config" >"$TMP/sshd_config"
-  sshd -T -f "$TMP/sshd_config" 2>/dev/null || true
+  # Fail closed: with empty output the caller would write looser defaults over a stricter setting.
+  sshd -T -f "$TMP/sshd_config" || die "kon de effectieve sshd-config (zonder eigen drop-in) niet bepalen; SSH niet gewijzigd"
 }
 
 apply_updates() {
@@ -108,9 +110,10 @@ apply_ssh() {
   [ -f "$SSHD_DROPIN" ] && had=1 && cp "$SSHD_DROPIN" "$SSHD_DROPIN.bak"
   # Never loosen a stricter existing setting: read the effective values without our own drop-in.
   local effective root_login max_tries
-  effective="$(sshd_effective_without_dropin)"
+  effective="$(sshd_effective_without_dropin)" || exit 1
   root_login="$(awk '/^permitrootlogin /{print $2}' <<<"$effective")"
   max_tries="$(awk '/^maxauthtries /{print $2}' <<<"$effective")"
+  [ -n "$root_login" ] || die "sshd -T gaf geen PermitRootLogin; SSH niet gewijzigd"
   local content='# Managed by ops/servertaken/0007.
 PasswordAuthentication no
 KbdInteractiveAuthentication no
@@ -137,7 +140,8 @@ X11Forwarding no'
 apply_ntp() {
   [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] && return 0
   log "tijdsynchronisatie aanzetten"
-  timedatectl set-ntp true
+  # Minimal installs may lack an NTP client; report it instead of stopping before the check.
+  timedatectl set-ntp true || log "  NTP aanzetten mislukt: installeer systemd-timesyncd of chrony"
 }
 
 if [ "$APPLY" = 1 ]; then
@@ -151,14 +155,20 @@ problems=()
 
 [ -f "$AUTO_CONF" ] && grep -q 'Unattended-Upgrade "1"' "$AUTO_CONF" ||
   problems+=("automatische updates staan niet aan")
-systemctl is-enabled --quiet apt-daily-upgrade.timer 2>/dev/null ||
-  problems+=("apt-daily-upgrade.timer staat niet aan")
+# apt-daily refreshes the package lists, apt-daily-upgrade installs; without the first no new fixes arrive.
+for timer in apt-daily.timer apt-daily-upgrade.timer; do
+  systemctl is-enabled --quiet "$timer" 2>/dev/null || problems+=("$timer staat niet aan")
+done
 
-sshd_effective="$(sshd -T 2>/dev/null || true)"
-grep -qx 'passwordauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert wachtwoorden")
-grep -qx 'kbdinteractiveauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert keyboard-interactive")
-grep -qxE "permitrootlogin ($STRICT_ROOT_LOGIN)" <<<"$sshd_effective" ||
-  problems+=("root mag met wachtwoord inloggen via SSH")
+if sshd_effective="$(sshd -T 2>/dev/null)" && [ -n "$sshd_effective" ]; then
+  grep -qx 'passwordauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert wachtwoorden")
+  grep -qx 'kbdinteractiveauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert keyboard-interactive")
+  grep -qxE "permitrootlogin ($STRICT_ROOT_LOGIN)" <<<"$sshd_effective" ||
+    problems+=("root mag met wachtwoord inloggen via SSH")
+else
+  sshd_effective=""
+  problems+=("kon de sshd-config niet lezen (sshd -T faalt)")
+fi
 
 [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] || problems+=("NTP staat uit")
 [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || problems+=("klok niet gesynchroniseerd")
