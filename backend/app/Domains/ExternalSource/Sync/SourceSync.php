@@ -83,11 +83,16 @@ final class SourceSync
                 $name = $description['name'];
                 assert(is_string($name) && is_string($description['label']));
                 $collection = $existing->get($name) ?? new ExternalCollection;
+                $oldFields = $collection->exists ? $collection->fieldNames() : [];
                 $collection->source_id = $source->id;
                 $collection->name = $name;
                 $collection->label = $description['label'];
                 /** @var array{name: string, label: string, writable: bool, creatable: bool, deletable: bool, titleField: string|null, count: int|null, fields: list<array<string, mixed>>} $description */
                 $collection->meta = $description;
+                if ($collection->exists && array_diff($collection->fieldNames(), $oldFields) !== []) {
+                    // Records are mirrored with the fields /meta knew then; a new field needs a full pull to be filled in.
+                    $collection->cursor_since = null;
+                }
                 $collection->contract_version = $meta->contractVersion;
                 $collection->removed_at = null;
                 $collection->save();

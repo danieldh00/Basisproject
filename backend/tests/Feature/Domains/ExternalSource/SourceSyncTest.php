@@ -266,6 +266,23 @@ final class SourceSyncTest extends TestCase
         $this->assertSame('1.3.0', ExternalCollection::findActive($source->id, 'shelves')->contract_version);
     }
 
+    public function test_a_new_field_in_an_existing_collection_is_filled_in_for_old_records(): void
+    {
+        $this->books->put('books', 'b1', ['title' => 'Dune', 'isbn' => '978-0441013593']);
+        $source = $this->source($this->books, 'Boeken', 'boeken');
+        $this->sync($source);
+        $this->assertArrayNotHasKey('isbn', $this->record($source, 'books', 'b1')['data']);
+
+        // A minor bump adds the field; b1 itself did not change at the source.
+        $this->books->contractVersion = '1.1.0';
+        $fields = $this->books->collections[0]['fields'];
+        $this->assertIsArray($fields);
+        $fields[] = ['name' => 'isbn', 'label' => 'ISBN', 'type' => 'text', 'editable' => true];
+        $this->books->collections[0]['fields'] = $fields;
+        $this->assertNull($this->sync($source));
+        $this->assertSame('978-0441013593', $this->record($source, 'books', 'b1')['data']['isbn']);
+    }
+
     public function test_invalid_meta_is_refused_and_nothing_changes(): void
     {
         $source = $this->source($this->books, 'Boeken', 'boeken');
