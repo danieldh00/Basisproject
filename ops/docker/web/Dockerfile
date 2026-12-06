@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1
+# Web image: Caddy serves the built Vue SPA and forwards /api, /sanctum and /up to PHP-FPM (`app`).
+# Build from the repo root: docker build -f ops/docker/web/Dockerfile .
+
+FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+WORKDIR /build
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build-only
+
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
+COPY ops/docker/web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /build/dist /srv
+# Caddy needs a writable data/config dir; run unprivileged on a high port (TLS is done by Cloudflare).
+RUN mkdir -p /data /config && chown -R 1000:1000 /data /config
+ENV XDG_DATA_HOME=/data XDG_CONFIG_HOME=/config
+USER 1000:1000
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD wget -qO /dev/null http://127.0.0.1:8080/healthz || exit 1

@@ -1,0 +1,23 @@
+# Build context is the repo root; only backend/ and frontend/ sources are needed.
+.git
+.github
+.claude
+.githooks
+docs
+changes
+scripts
+ops/servertaken
+ops/systemd
+**/.env
+**/.env.*
+!**/.env.example
+backend/vendor
+backend/storage/logs/*
+backend/storage/framework/cache/data/*
+backend/storage/framework/sessions/*
+backend/storage/framework/views/*
+backend/bootstrap/cache/*.php
+frontend/node_modules
+frontend/dist
+frontend/coverage
+**/.DS_Store

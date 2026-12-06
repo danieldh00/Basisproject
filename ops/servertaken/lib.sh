@@ -1,0 +1,29 @@
+# Shared helpers for server tasks. Sourced, not executed.
+# shellcheck shell=bash
+
+DASHBOARD_ROOT="${DASHBOARD_ROOT:-/opt/dashboard}"
+
+log() { printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+die() { log "FOUT: $*" >&2; exit 1; }
+
+# Validates the stack name and sets STACK_DIR, REPO_DIR, COMPOSE_FILE.
+use_stack() {
+  STACK="${1:-}"
+  [[ "$STACK" =~ ^dashboard-(test|prod)$ ]] || die "stacknaam moet dashboard-test of dashboard-prod zijn"
+  STACK_DIR="$DASHBOARD_ROOT/$STACK"
+  REPO_DIR="$STACK_DIR/repo"
+  COMPOSE_FILE="$REPO_DIR/ops/compose.yaml"
+}
+
+require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' ontbreekt"; done; }
+
+# Free space check: refuse to work with less than 20% free on the Docker data disk.
+require_disk() {
+  local path="${1:-/var/lib/docker}" free
+  free=$(df -P "$path" | awk 'NR==2 { gsub("%", "", $5); print 100 - $5 }')
+  [ "$free" -ge 20 ] || die "minder dan 20% vrij op $path ($free%)"
+}
+
+compose() {
+  docker compose -f "$COMPOSE_FILE" --env-file "$STACK_DIR/.env" --env-file "$STACK_DIR/images.env" "$@"
+}
