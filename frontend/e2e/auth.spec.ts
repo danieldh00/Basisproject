@@ -99,3 +99,17 @@ test('sends the owner to the login screen when the session expired elsewhere', a
   await expect(page).toHaveURL(/\/inloggen\?terug=(%2F|\/)projecten$/)
   await expect(page.getByRole('navigation')).toHaveCount(0)
 })
+
+test('sends the owner to the login screen when the session expires while 2FA is being rechecked', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/beveiliging')
+  await expect(page.getByRole('heading', { level: 1, name: 'Beveiliging' })).toBeVisible()
+
+  // The API asks for 2FA, and the reload of the user finds the session already gone.
+  await page.route('**/api/projects', (route) => route.fulfill({ status: 403, json: { message: 'Tweestapsverificatie is verplicht.', code: 'two_factor_required' } }))
+  await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } }))
+  await page.getByRole('link', { name: 'Projecten' }).click()
+
+  await expect(page).toHaveURL(/\/inloggen\?terug=/)
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+})
