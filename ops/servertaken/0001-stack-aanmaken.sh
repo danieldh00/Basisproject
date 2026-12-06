@@ -40,6 +40,7 @@ secret app_key 'printf "base64:%s" "$(openssl rand -base64 32)"'
 secret db_superuser_password 'openssl rand -hex 24'
 secret db_migrate_password 'openssl rand -hex 24'
 secret db_app_password 'openssl rand -hex 24'
+optional_secret graph_client_secret
 
 if [ ! -f "$STACK_DIR/.env" ]; then
   channel=master; [ "$STACK" = dashboard-prod ] && channel=stable

@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withCommands([__DIR__.'/../app/Domains/Access/Console', __DIR__.'/../app/Domains/Auth/Console'])
+    ->withCommands([__DIR__.'/../app/Domains/Access/Console', __DIR__.'/../app/Domains/Auth/Console', __DIR__.'/../app/Domains/Mail/Console'])
     ->withMiddleware(function (Middleware $middleware): void {
         // Defense in depth: every request must carry a valid Cloudflare Access JWT (ADR 0013).
         $middleware->prepend(RequireCloudflareAccess::class);

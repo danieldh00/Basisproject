@@ -36,7 +36,12 @@ x-laravel-env: &laravel-env
   TRUSTED_PROXIES: '*'
   CACHE_STORE: database
   QUEUE_CONNECTION: database
+  # Mail via Microsoft Graph (ADR 0012): MAIL_MAILER=graph once the app registration exists.
   MAIL_MAILER: ${MAIL_MAILER:-log}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+  GRAPH_TENANT_ID: ${GRAPH_TENANT_ID:-}
+  GRAPH_CLIENT_ID: ${GRAPH_CLIENT_ID:-}
+  # GRAPH_CLIENT_SECRET_FILE is set on `queue` only: the only service that sends mail (and has the secret).
   # Cloudflare Access check at the origin (ADR 0013); empty = off.
   CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
   CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
@@ -118,6 +123,13 @@ services:
   queue:
     <<: *laravel
     command: ['queue']
+    # Only the queue worker sends mail, so only it gets the Graph secret.
+    secrets: [app_key, db_app_password, graph_client_secret]
+    environment:
+      <<: [*laravel-env]
+      DB_USERNAME: app
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+      GRAPH_CLIENT_SECRET_FILE: /run/secrets/graph_client_secret
     networks: [data, egress]
     mem_limit: 256m
     healthcheck:
@@ -193,6 +205,8 @@ secrets:
   db_migrate_password: { file: '${SECRETS_DIR}/db_migrate_password' }
   db_app_password: { file: '${SECRETS_DIR}/db_app_password' }
   tunnel_token: { file: '${SECRETS_DIR}/tunnel_token' }
+  # May be empty while mail stays on the log mailer (0001/0002 create an empty placeholder).
+  graph_client_secret: { file: '${SECRETS_DIR}/graph_client_secret' }
 
 networks:
   data: { internal: true }

@@ -2,15 +2,23 @@
 
 namespace App\Providers;
 
+use App\Domains\Mail\GraphTokenProvider;
+use App\Domains\Mail\GraphTransport;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        // One token per worker process, kept in memory (see GraphTokenProvider).
+        $this->app->singleton(GraphTokenProvider::class, static fn (): GraphTokenProvider => new GraphTokenProvider(
+            config()->string('services.microsoft_graph.tenant_id'),
+            config()->string('services.microsoft_graph.client_id'),
+            config()->string('services.microsoft_graph.client_secret'),
+        ));
     }
 
     public function boot(): void
@@ -21,6 +29,12 @@ class AppServiceProvider extends ServiceProvider
         // Behind Cloudflare Tunnel and the web container: trust only the configured proxies, so the
         // client IP used for rate limiting comes from X-Forwarded-For as set by the web container.
         TrustProxies::at(self::trustedProxies(config()->array('app.trusted_proxies')));
+
+        // Mailer `graph` (ADR 0012): Microsoft Graph sendMail as the configured sender mailbox.
+        Mail::extend('graph', fn (): GraphTransport => new GraphTransport(
+            $this->app->make(GraphTokenProvider::class),
+            config()->string('mail.from.address'),
+        ));
     }
 
     /**

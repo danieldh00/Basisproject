@@ -12,7 +12,7 @@ export APP_URL=http://localhost APP_DOMAIN=localhost
 
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
-for s in db_superuser_password db_migrate_password db_app_password tunnel_token; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
+for s in db_superuser_password db_migrate_password db_app_password tunnel_token graph_client_secret; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
 chmod 444 "$SECRETS_DIR"/*
 
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
@@ -65,5 +65,12 @@ psql_as app "INSERT INTO audit_log (id, event, occurred_at) VALUES (gen_random_u
 if psql_as app "UPDATE audit_log SET event = 'x'" >/dev/null 2>&1; then fail "app can update audit_log"; fi
 if psql_as app 'DELETE FROM audit_log' >/dev/null 2>&1; then fail "app can delete audit_log"; fi
 ok "database roles: app has DML only, nobody is superuser, audit_log append-only"
+
+# Default mail setup (log mailer, no MAIL_FROM_ADDRESS): a queued mail must be processed, not end in failed_jobs.
+compose exec -T queue php artisan mail:test smoke@example.test >/dev/null || fail "mail:test failed"
+for _ in $(seq 1 20); do [ "$(psql_as postgres 'SELECT count(*) FROM jobs')" = 0 ] && break; sleep 1; done
+[ "$(psql_as postgres 'SELECT count(*) FROM jobs')" = 0 ] || fail "queued mail was not processed"
+[ "$(psql_as postgres 'SELECT count(*) FROM failed_jobs')" = 0 ] || fail "queued mail failed (see failed_jobs)"
+ok "queued mail is processed by the queue worker with the default log mailer"
 
 echo "SMOKE OK"

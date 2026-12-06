@@ -18,7 +18,7 @@ Tot de livegang: overal `noindex` (header `X-Robots-Tag` en `robots.txt` uit Cad
 ## Beheer
 - [ ] Back-ups versleuteld met off-site kopie, automatische hersteltest groen (`ops/README.md`, ADR 0010)
 - [ ] Gezondheidscheck (schijf < 20% vrij, containers, mislukte units, back-upleeftijd) actief en de ping-dienst waarschuwt
-- [ ] Mail-outbox via Microsoft Graph getest (P0.8)
+- [ ] Mail via Microsoft Graph aan en getest met `mail:test` (ops/README.md "Mail via Microsoft Graph", ADR 0012)
 - [ ] `docs/INCIDENT.md` doorgelezen en een herstel uit back-up één keer met de hand geoefend
 - [ ] Timer `dashboard-update@dashboard-prod` actief en een update met terugrollen geoefend
 

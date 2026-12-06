@@ -17,6 +17,14 @@ use_stack() {
 
 require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' ontbreekt"; done; }
 
+# Creates an empty secret file when missing (compose requires the file; empty = feature off). Never overwrites.
+optional_secret() {
+  local file="$STACK_DIR/secrets/$1"
+  [ -e "$file" ] && return 0
+  ( umask 077; : >"$file" ); chmod 0444 "$file"
+  log "lege plaatshouder secrets/$1 aangemaakt"
+}
+
 # Both stacks share one restic repository; `forget --prune` needs an exclusive repository lock, so
 # backup/forget/restore of the two stacks are serialized host-wide (works with every restic version).
 restic_repo_lock() {

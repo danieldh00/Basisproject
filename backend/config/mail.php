@@ -53,6 +53,11 @@ return [
             'transport' => 'ses',
         ],
 
+        // Microsoft Graph sendMail (ADR 0012), registered in AppServiceProvider.
+        'graph' => [
+            'transport' => 'graph',
+        ],
+
         'postmark' => [
             'transport' => 'postmark',
             // 'message_stream_id' => env('POSTMARK_MESSAGE_STREAM_ID'),
@@ -111,7 +116,9 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+        // `?:` and not a default: compose passes an empty MAIL_FROM_ADDRESS until mail is set up, and an empty
+        // From makes every send fail (also on the log mailer).
+        'address' => env('MAIL_FROM_ADDRESS') ?: 'hello@example.com',
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 
