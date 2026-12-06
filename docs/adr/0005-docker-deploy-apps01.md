@@ -55,6 +55,8 @@ zelf images trekken; Claude mag geen losse servercommando's uitvoeren.
 - Draait de bestaande cloudflared met `network_mode: host`, dan kan hij niet aan een stacknetwerk. In dat geval kiest 0005
   zelf `TUNNEL_MODE=loopback`: web publiceert alleen op `127.0.0.1:18080` (test) of `18081` (prod), via
   `ops/compose.loopback.yaml`, en de route wordt `http://localhost:<poort>`. Dit is de enige hostpoort, en hij is
-  alleen bereikbaar vanaf apps01 zelf. Keuze van Claude (Daniël was onbereikbaar), omkeerbaar door TUNNEL_MODE te wijzigen.
+  alleen bereikbaar vanaf apps01 zelf. Docker publiceert geen poorten voor een container die alleen aan interne netwerken
+  hangt. Daarom krijgt web in deze modus één extra bridgenetwerk, met masquerading uit (geen uitgaand internet), en
+  0005 controleert `/up` vanaf de host. Keuze van Claude (Daniël was onbereikbaar), omkeerbaar door TUNNEL_MODE te wijzigen.
 - Servertaak 0004 draait op de Proxmox-host en richt de VM apps01 in één keer in via de QEMU guest agent
   (of via ssh). Invoer zoals hostnamen en tokens gaat alleen via stdin naar servertaak 0005 in de VM.

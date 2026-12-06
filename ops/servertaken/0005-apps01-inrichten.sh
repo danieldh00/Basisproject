@@ -172,6 +172,12 @@ for stack in $BP_STACKS; do
   docker compose -f "$stack_dir/repo/ops/compose.yaml" --env-file "$stack_dir/.env" --env-file "$stack_dir/images.env" \
     exec -T web wget -q -O /dev/null http://127.0.0.1:8080/up </dev/null || die "$stack: /up geeft geen 200"
   log "$stack: /up geeft 200"
+  if [ "$BP_TUNNEL_MODE" = loopback ]; then
+    # From the host as well: proves the port is really published (cloudflared on the host network uses it).
+    curl -fsS -o /dev/null --max-time 10 "http://127.0.0.1:$(loopback_port "$stack")/up" ||
+      die "$stack: /up op 127.0.0.1:$(loopback_port "$stack") niet bereikbaar vanaf de host"
+    log "$stack: /up via 127.0.0.1:$(loopback_port "$stack") geeft 200"
+  fi
   case "$BP_TUNNEL_MODE" in
     shared) log "$stack: zet in je bestaande tunnel de public hostname $domain -> http://$stack-web:8080" ;;
     loopback) log "$stack: zet in je bestaande tunnel de public hostname $domain -> http://localhost:$(loopback_port "$stack")" ;;

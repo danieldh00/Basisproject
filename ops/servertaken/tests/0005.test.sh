@@ -37,6 +37,7 @@ esac
 SH
 printf '#!/usr/bin/env bash\necho "systemctl $*" >>"$WORK/calls"\n' >"$WORK/bin/systemctl"
 printf '#!/usr/bin/env bash\necho 0\n' >"$WORK/bin/id"
+printf '#!/usr/bin/env bash\necho "curl ${*: -1}" >>"$WORK/calls"; [ ! -e "$WORK/curlfail" ]\n' >"$WORK/bin/curl"
 chmod +x "$WORK/bin/"*
 export PATH="$WORK/bin:$PATH" WORK BP_REPO_URL="$REPO" DASHBOARD_ROOT="$WORK/root" SYSTEMD_DIR="$WORK/systemd"
 
@@ -70,6 +71,9 @@ echo host >"$WORK/netmode"
 run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b || fail "host network"
 grep -qx 'TUNNEL_MODE=loopback' "$ENV" || fail "loopback mode"; grep -qx 'WEB_LOOPBACK_PORT=18080' "$ENV" || fail "port"
 grep -q 'http://localhost:18080' "$WORK/out" || fail "loopback route shown"
+grep -q 'curl http://127.0.0.1:18080/up' "$WORK/calls" || fail "host check on loopback port"
+touch "$WORK/curlfail"; if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b; then fail "unpublished port"; fi
+grep -q 'niet bereikbaar vanaf de host' "$WORK/out" || fail "unpublished msg"; rm "$WORK/curlfail"
 echo container:abc >"$WORK/netmode"
 if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b; then fail "container netmode"; fi
 rm "$WORK/netmode"; pass "cloudflared with host networking switches to loopback; container networking is refused"

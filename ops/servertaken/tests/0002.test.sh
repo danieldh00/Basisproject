@@ -26,6 +26,8 @@ cat >"$WORK/bin/docker" <<'SH'
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pullfail" ] || exit 1; exit 0 ;;
   tag) echo "$2 $3" >>"$FAKE_STATE/tags"; exit 0 ;;
+  ps) cat "$FAKE_STATE/orphan" 2>/dev/null; exit 0 ;;
+  rm) echo "$*" >>"$FAKE_STATE/rms"; exit 0 ;;
   network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) echo "$3 $4" >>"$FAKE_STATE/connects" ;; esac ;;
   container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
   image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
@@ -89,8 +91,10 @@ sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=dashboard.example.test#' "$STACK_DIR/.env"; 
 mv "$STACK_DIR/secrets/tunnel_token" "$WORK/token.bak"
 printf 'TUNNEL_MODE=shared\nSHARED_CLOUDFLARED_CONTAINER=cloudflared\n' >>"$STACK_DIR/.env"
 touch "$FAKE_STATE/net"; echo "bridge " >"$FAKE_STATE/cf"
+echo abc123 >"$FAKE_STATE/orphan"
 run || fail "shared no-op"; grep -qx 'dashboard-test_tunnel cloudflared' "$FAKE_STATE/connects" || fail "connected"
-pass "shared tunnel attaches the existing cloudflared without a token"
+grep -qx 'rm -f abc123' "$FAKE_STATE/rms" || fail "old own cloudflared removed"; rm "$FAKE_STATE/orphan"
+pass "shared tunnel attaches the existing cloudflared without a token and removes the old own one"
 echo "bridge dashboard-test_tunnel " >"$FAKE_STATE/cf"; n=$(wc -l <"$FAKE_STATE/connects")
 run || fail "shared already connected"; [ "$(wc -l <"$FAKE_STATE/connects")" = "$n" ] || fail "no double connect"
 pass "shared tunnel is idempotent"
@@ -107,4 +111,5 @@ sed -i '/^TUNNEL_MODE=/d;/^SHARED_CLOUDFLARED_CONTAINER=/d' "$STACK_DIR/.env"; m
 
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"
 if run; then fail "invalid channel"; fi; pass "invalid IMAGE_CHANNEL is refused"
+[ "$(wc -l <"$FAKE_STATE/rms")" = 1 ] || fail "own mode never removes cloudflared"; pass "own mode keeps its cloudflared"
 echo "all 0002 tests passed"

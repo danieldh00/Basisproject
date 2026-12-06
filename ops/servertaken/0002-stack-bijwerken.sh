@@ -46,6 +46,16 @@ case "$TUNNEL_MODE" in
   *) die "TUNNEL_MODE moet own, shared of loopback zijn" ;;
 esac
 
+# Switching from own to shared/loopback: --remove-orphans skips services of a disabled profile, so the
+# stack's own cloudflared would keep running with the old token. Remove it explicitly.
+if [ "$TUNNEL_MODE" != own ]; then
+  old_cf="$(docker ps -aq --filter "label=com.docker.compose.project=$STACK" --filter label=com.docker.compose.service=cloudflared)"
+  if [ -n "$old_cf" ]; then
+    # shellcheck disable=SC2086 # one id per word
+    docker rm -f $old_cf >/dev/null && log "eigen cloudflared van $STACK verwijderd (TUNNEL_MODE=$TUNNEL_MODE)"
+  fi
+fi
+
 # TUNNEL_MODE=shared: keep the existing cloudflared container attached to this stack's tunnel network.
 # Runs on every timer tick, so it heals itself when that container is recreated. Returns 1 on failure
 # and lets the caller decide (a failed attachment must not skip tagging or hide a rollback message).
