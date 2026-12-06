@@ -148,6 +148,27 @@ final class RecordApiTest extends TestCase
         $this->getJson($this->url('/b1'))->assertJsonPath('data.data.title', 'Mijn versie')->assertJsonPath('data.data.pages', 500)->assertJsonPath('data.change', null);
     }
 
+    public function test_retry_checks_the_source_and_collection_again_and_is_audited(): void
+    {
+        $version = $this->version('b1');
+        $this->books->put('books', 'b1', ['title' => 'Elders gewijzigd']);
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Mijn versie'], 'version' => $version])->assertAccepted();
+        $change = ExternalChange::query()->firstOrFail();
+        $retry = "/api/external-sources/{$this->source->id}/changes/{$change->id}/retry";
+
+        DB::table('external_sources')->where('id', $this->source->id)->update(['enabled' => false]);
+        $this->postJson($retry)->assertUnprocessable()->assertJsonValidationErrors('enabled');
+
+        DB::table('external_sources')->where('id', $this->source->id)->update(['enabled' => true]);
+        DB::table('external_collections')->where('id', $change->collection_id)->update(['meta' => DB::raw("jsonb_set(meta, '{writable}', 'false')")]);
+        $this->postJson($retry)->assertStatus(405);
+        $this->assertSame('conflict', ExternalChange::query()->findOrFail($change->id)->status->value);
+
+        DB::table('external_collections')->where('id', $change->collection_id)->update(['meta' => DB::raw("jsonb_set(meta, '{writable}', 'true')")]);
+        $this->postJson($retry)->assertAccepted();
+        $this->assertDatabaseHas('audit_log', ['event' => 'external_source.change_retried']);
+    }
+
     public function test_dismissing_a_conflict_keeps_the_source_version(): void
     {
         $version = $this->version('b1');

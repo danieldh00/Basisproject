@@ -59,8 +59,9 @@ final class ChangeQueue
     }
 
     /** Sends a failed or conflicting change again (after the owner looked at it). Conflict: with the newest version. */
-    public function retry(ExternalChange $change, ?int $baseVersion): void
+    public function retry(ExternalChange $change, ?int $baseVersion, ?string $userId): void
     {
+        $previous = $change->request_id;
         $change->status = ChangeStatus::Pending;
         $change->error = null;
         $change->message = null;
@@ -71,6 +72,10 @@ final class ChangeQueue
         // A new request id: the source sees a new attempt, both audit logs stay matchable.
         $change->request_id = (string) Str::uuid();
         $change->save();
+        $this->audit->record('external_source.change_retried', $userId, [
+            'action' => $change->action->value, 'remote_id' => $change->remote_id,
+            'previous_request_id' => $previous, 'request_id' => $change->request_id,
+        ]);
         SendExternalChangeJob::dispatch($change->id, $change->request_id);
     }
 }
