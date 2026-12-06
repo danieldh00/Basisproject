@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+
+import { ApiContractError, ApiError, ApiValidationError } from '../errors'
+import { createApiClient, readCookie } from '../http'
+
+interface Call {
+  url: string
+  init: RequestInit | undefined
+}
+
+/** Fake backend: answers each call with the next queued response and records the requests. */
+function fakeBackend(responses: Response[], initialCookies = '') {
+  const calls: Call[] = []
+  let cookies = initialCookies
+  const fetcher: typeof fetch = (input, init) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    calls.push({ url, init })
+    if (url === '/sanctum/csrf-cookie') {
+      cookies = 'XSRF-TOKEN=fresh%3Dtoken'
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    const next = responses.shift()
+    if (next === undefined) {
+      throw new Error(`Unexpected request to ${url}`)
+    }
+    return Promise.resolve(next)
+  }
+  const client = createApiClient({ fetcher, readCookies: () => cookies })
+  return { client, calls }
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+}
+
+function headersOf(call: Call | undefined): Record<string, string> {
+  return (call?.init?.headers ?? {}) as Record<string, string>
+}
+
+const itemSchema = z.object({ id: z.uuid(), name: z.string() })
+const item = { id: '0193a1c2-7d4e-7f00-8a00-000000000001', name: 'Test' }
+
+describe('readCookie', () => {
+  it('finds and decodes a cookie among others', () => {
+    expect(readCookie('a=1; XSRF-TOKEN=abc%3D%3D; b=2', 'XSRF-TOKEN')).toBe('abc==')
+  })
+
+  it('returns null when the cookie is absent', () => {
+    expect(readCookie('a=1', 'XSRF-TOKEN')).toBeNull()
+  })
+})
+
+describe('api client', () => {
+  it('validates a GET response and sends no CSRF header', async () => {
+    const { client, calls } = fakeBackend([json(200, item)])
+    await expect(client.request('/api/items/1', { schema: itemSchema })).resolves.toEqual(item)
+    expect(calls).toHaveLength(1)
+    expect(headersOf(calls[0])['X-XSRF-TOKEN']).toBeUndefined()
+    expect(calls[0]?.init?.credentials).toBe('same-origin')
+  })
+
+  it('throws ApiContractError when the response does not match the schema', async () => {
+    const { client } = fakeBackend([json(200, { id: 'not-a-uuid', name: 'Test' })])
+    await expect(client.request('/api/items/1', { schema: itemSchema })).rejects.toBeInstanceOf(ApiContractError)
+  })
+
+  it('fetches the CSRF cookie before the first mutating request', async () => {
+    const { client, calls } = fakeBackend([json(201, item)])
+    await client.request('/api/items', { method: 'POST', body: { name: 'Test' }, schema: itemSchema })
+    expect(calls.map((c) => c.url)).toEqual(['/sanctum/csrf-cookie', '/api/items'])
+    expect(headersOf(calls[1])['X-XSRF-TOKEN']).toBe('fresh=token')
+    expect(headersOf(calls[1])['Content-Type']).toBe('application/json')
+    expect(calls[1]?.init?.body).toBe(JSON.stringify({ name: 'Test' }))
+  })
+
+  it('reuses an existing CSRF cookie', async () => {
+    const { client, calls } = fakeBackend([new Response(null, { status: 204 })], 'XSRF-TOKEN=existing')
+    await client.request('/api/items/1', { method: 'DELETE' })
+    expect(calls.map((c) => c.url)).toEqual(['/api/items/1'])
+    expect(headersOf(calls[0])['X-XSRF-TOKEN']).toBe('existing')
+  })
+
+  it('refreshes the CSRF cookie once and retries on HTTP 419', async () => {
+    const { client, calls } = fakeBackend([json(419, { message: 'CSRF token mismatch.' }), json(200, item)], 'XSRF-TOKEN=stale')
+    await expect(client.request('/api/items/1', { method: 'PATCH', body: {}, schema: itemSchema })).resolves.toEqual(item)
+    expect(calls.map((c) => c.url)).toEqual(['/api/items/1', '/sanctum/csrf-cookie', '/api/items/1'])
+    expect(headersOf(calls[2])['X-XSRF-TOKEN']).toBe('fresh=token')
+  })
+
+  it('maps HTTP 422 to ApiValidationError with field errors', async () => {
+    const body = { message: 'De naam is verplicht.', errors: { name: ['De naam is verplicht.'] } }
+    const { client } = fakeBackend([json(422, body)], 'XSRF-TOKEN=t')
+    const error: unknown = await client.request('/api/items', { method: 'POST', body: {} }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiValidationError)
+    expect((error as ApiValidationError).fieldErrors).toEqual({ name: ['De naam is verplicht.'] })
+    expect((error as ApiValidationError).userMessage).toBe('De naam is verplicht.')
+  })
+
+  it.each([
+    [401, 'Je bent niet (meer) ingelogd.'],
+    [403, 'Je hebt geen toegang tot deze actie.'],
+    [404, 'Niet gevonden.'],
+  ])('maps HTTP %i to an ApiError with a Dutch message', async (status, message) => {
+    const { client } = fakeBackend([json(status, { message: 'x' })])
+    const error: unknown = await client.request('/api/items/1').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(status)
+    expect((error as ApiError).userMessage).toBe(message)
+  })
+
+  it('throws when no CSRF cookie can be obtained', async () => {
+    const fetcher: typeof fetch = () => Promise.resolve(new Response(null, { status: 500 }))
+    const client = createApiClient({ fetcher, readCookies: () => '' })
+    await expect(client.request('/api/items', { method: 'POST' })).rejects.toThrow('CSRF token')
+  })
+})

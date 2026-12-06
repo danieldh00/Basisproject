@@ -1,0 +1,109 @@
+import type { z } from 'zod'
+
+import { ApiContractError, ApiError, errorFromResponse } from './errors'
+
+/**
+ * Small JSON client for the Laravel API on the same origin.
+ *
+ * - Every response body is validated with a Zod schema; a mismatch throws `ApiContractError`.
+ * - Mutating requests carry Sanctum's CSRF token: the `XSRF-TOKEN` cookie is fetched from
+ *   `/sanctum/csrf-cookie` when missing and sent back as the `X-XSRF-TOKEN` header.
+ *   On HTTP 419 (token expired) the cookie is refreshed once and the request retried.
+ * - Cookies stay same-origin; no tokens are kept in JavaScript-readable storage.
+ */
+
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+
+export interface RequestOptions<T> {
+  method?: HttpMethod
+  /** JSON-serialisable request body. */
+  body?: unknown
+  /** Schema the response body must satisfy. Omit only for 204 No Content responses. */
+  schema?: z.ZodType<T>
+  signal?: AbortSignal
+}
+
+export interface ApiClientDeps {
+  fetcher?: typeof fetch
+  /** Returns the raw `document.cookie` string; injectable for tests. */
+  readCookies?: () => string
+}
+
+const CSRF_COOKIE = 'XSRF-TOKEN'
+const CSRF_ENDPOINT = '/sanctum/csrf-cookie'
+
+export function readCookie(cookies: string, name: string): string | null {
+  for (const part of cookies.split(';')) {
+    const [key, ...rest] = part.trim().split('=')
+    if (key === name) {
+      return decodeURIComponent(rest.join('='))
+    }
+  }
+  return null
+}
+
+export function createApiClient(deps: ApiClientDeps = {}) {
+  const fetcher = deps.fetcher ?? ((input, init) => fetch(input, init))
+  const readCookies = deps.readCookies ?? (() => document.cookie)
+
+  async function ensureCsrfToken(forceRefresh: boolean): Promise<string> {
+    const existing = readCookie(readCookies(), CSRF_COOKIE)
+    if (existing !== null && !forceRefresh) {
+      return existing
+    }
+    const response = await fetcher(CSRF_ENDPOINT, { credentials: 'same-origin' })
+    const token = readCookie(readCookies(), CSRF_COOKIE)
+    if (!response.ok || token === null) {
+      throw new ApiError('Could not obtain a CSRF token', response.status, 'De server is niet bereikbaar.')
+    }
+    return token
+  }
+
+  async function send(path: string, method: HttpMethod, body: unknown, signal: AbortSignal | undefined, refreshCsrf: boolean): Promise<Response> {
+    const headers: Record<string, string> = {
+      Accept: 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    }
+    if (method !== 'GET') {
+      headers['X-XSRF-TOKEN'] = await ensureCsrfToken(refreshCsrf)
+    }
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+    }
+    return fetcher(path, {
+      method,
+      headers,
+      credentials: 'same-origin',
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
+    })
+  }
+
+  async function request<T>(path: string, options: RequestOptions<T> = {}): Promise<T> {
+    const method = options.method ?? 'GET'
+    let response = await send(path, method, options.body, options.signal, false)
+    if (response.status === 419 && method !== 'GET') {
+      response = await send(path, method, options.body, options.signal, true)
+    }
+
+    const payload: unknown = response.status === 204 ? undefined : await response.json().catch(() => undefined)
+    if (!response.ok) {
+      throw errorFromResponse(path, response.status, payload)
+    }
+    if (options.schema === undefined) {
+      return undefined as T
+    }
+    const parsed = options.schema.safeParse(payload)
+    if (!parsed.success) {
+      throw new ApiContractError(path, parsed.error.issues)
+    }
+    return parsed.data
+  }
+
+  return { request }
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>
+
+/** Shared client for the app. Domain modules in `src/api/<onderwerp>.ts` build on this. */
+export const api = createApiClient()

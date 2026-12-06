@@ -5,7 +5,12 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 
 ## Structuur
 
-- `src/api/<onderwerp>.ts`: API-client per domein, met validatie van het antwoord.
+- `src/api/<onderwerp>.ts`: API-client per domein. Elk antwoord heeft een Zod-schema; types komen uit
+  `z.infer`, nooit los ernaast getypt. Voorbeeld: `src/api/status.ts`.
+- `src/api/http.ts`: gedeelde client (`api.request(pad, { method, body, schema })`). Regelt Sanctum-CSRF
+  (`XSRF-TOKEN` → `X-XSRF-TOKEN`, één retry bij 419) en same-origin cookies. Nooit zelf `fetch` aanroepen.
+- `src/api/errors.ts`: `ApiError` (met Nederlandse `userMessage`), `ApiValidationError` (422, `fieldErrors`)
+  en `ApiContractError` (antwoord wijkt af van het schema).
 - `src/views/`: schermen (één per route). `src/components/`: herbruikbare onderdelen.
 - Tests naast de code in `__tests__/`.
 

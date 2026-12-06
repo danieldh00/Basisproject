@@ -1,0 +1,67 @@
+import { z } from 'zod'
+
+/**
+ * Error types thrown by the API client. Views catch `ApiError` and show `userMessage`;
+ * the technical `message` is meant for logs and tests.
+ */
+
+/** Shape of Laravel's validation error body (HTTP 422). */
+const validationBodySchema = z.object({
+  message: z.string(),
+  errors: z.record(z.string(), z.array(z.string())),
+})
+
+export type FieldErrors = Record<string, string[]>
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly userMessage: string,
+  ) {
+    super(message)
+    this.name = 'ApiError'
+  }
+}
+
+/** The server rejected the input (HTTP 422); `fieldErrors` maps field names to messages. */
+export class ApiValidationError extends ApiError {
+  constructor(
+    readonly fieldErrors: FieldErrors,
+    userMessage: string,
+  ) {
+    super('Validation failed (HTTP 422)', 422, userMessage)
+    this.name = 'ApiValidationError'
+  }
+}
+
+/** The response did not match the expected Zod schema: a contract break between API and SPA. */
+export class ApiContractError extends ApiError {
+  constructor(
+    readonly path: string,
+    readonly issues: z.core.$ZodIssue[],
+  ) {
+    super(`Response of ${path} has an unexpected shape`, 0, 'De server gaf een onverwacht antwoord.')
+    this.name = 'ApiContractError'
+  }
+}
+
+const userMessages: Record<number, string> = {
+  401: 'Je bent niet (meer) ingelogd.',
+  403: 'Je hebt geen toegang tot deze actie.',
+  404: 'Niet gevonden.',
+  419: 'Je sessie is verlopen. Vernieuw de pagina.',
+  429: 'Te veel verzoeken. Probeer het zo opnieuw.',
+}
+
+/** Builds the right error for a non-2xx response. `body` is the parsed JSON, or undefined. */
+export function errorFromResponse(path: string, status: number, body: unknown): ApiError {
+  if (status === 422) {
+    const parsed = validationBodySchema.safeParse(body)
+    if (parsed.success) {
+      return new ApiValidationError(parsed.data.errors, parsed.data.message)
+    }
+  }
+  const userMessage = userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.'
+  return new ApiError(`Request to ${path} failed with HTTP ${String(status)}`, status, userMessage)
+}
