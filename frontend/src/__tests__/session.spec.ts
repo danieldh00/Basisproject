@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { markTwoFactorMissing, refreshSession, resetSessionForTests, resyncSession, safeRedirect, session, signOut } from '../session'
 import { createApiClient } from '../api/http'
@@ -80,6 +80,15 @@ describe('resyncSession', () => {
     await signOut(fakeApi({ 'POST /api/auth/logout': [204] }))
     answer(new Response(JSON.stringify(owner), { status: 200 }))
     await resync
+    expect(session.user).toBeNull()
+  })
+
+  it('reports a session that expired meanwhile to the caller', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const onExpired = vi.fn()
+    await resyncSession(fakeApi({ 'GET /api/me': [401, {}] }), onExpired)
+    expect(onExpired).toHaveBeenCalledOnce()
+    await resyncSession(fakeApi({ 'GET /api/me': [401, {}] }))
     expect(session.user).toBeNull()
   })
 

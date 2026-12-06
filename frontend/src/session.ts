@@ -65,9 +65,11 @@ let pendingResync: Promise<void> | null = null
  * Reloads the user in the background after the API contradicted the local session (403
  * `two_factor_required`). Parallel failures share one request; errors are swallowed, because the
  * request that failed already reports its own error. An answer that arrives after a sign-out (or an
- * expired session) is dropped, so it cannot bring the signed-out user back.
+ * expired session) is dropped, so it cannot bring the signed-out user back. A 401 here means the
+ * session expired meanwhile: `/api/me` is an expected 401 for the client, so `onExpired` lets the
+ * caller (the router) handle it like any expired session.
  */
-export function resyncSession(client?: ApiClient): Promise<void> {
+export function resyncSession(client?: ApiClient, onExpired?: () => void): Promise<void> {
   const started = generation
   pendingResync ??= fetchMe(client)
     .then(
@@ -75,7 +77,9 @@ export function resyncSession(client?: ApiClient): Promise<void> {
         if (generation === started) user.value = me
       },
       (error: unknown) => {
-        if (generation === started && isUnauthenticated(error)) user.value = null
+        if (generation !== started || !isUnauthenticated(error)) return
+        if (onExpired) onExpired()
+        else forgetUser()
       },
     )
     .finally(() => {
