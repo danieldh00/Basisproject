@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { api } from '@/api/http'
-import { forgetUser } from '@/session'
+import { forgetUser, markTwoFactorMissing } from '@/session'
 
 import HomeView from '../views/HomeView.vue'
 import { authGuard, onAuthFailure } from './guard'
@@ -30,7 +30,8 @@ const router = createRouter({
 
 router.beforeEach(authGuard)
 api.setAuthFailureHandler((reason) => {
-  void router.replace(onAuthFailure(reason, router.currentRoute.value, forgetUser))
+  const target = onAuthFailure(reason, router.currentRoute.value, { forget: forgetUser, markTwoFactorMissing })
+  if (target !== null) void router.replace(target)
 })
 
 export default router

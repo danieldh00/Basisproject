@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { refreshSession, resetSessionForTests, safeRedirect, session, signOut } from '../session'
+import { markTwoFactorMissing, refreshSession, resetSessionForTests, safeRedirect, session, signOut } from '../session'
 import { fakeApi, owner } from './fake-api'
 
 describe('session', () => {
@@ -41,6 +41,20 @@ describe('session', () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     await expect(signOut(fakeApi({ 'POST /api/auth/logout': [500, {}] }))).rejects.toThrow()
     expect(session.user).toEqual(owner)
+  })
+})
+
+describe('markTwoFactorMissing', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
+  it('turns the local 2FA flag off and leaves a guest alone', async () => {
+    markTwoFactorMissing()
+    expect(session.user).toBeNull()
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    markTwoFactorMissing()
+    expect(session.user?.two_factor_enabled).toBe(false)
   })
 })
 

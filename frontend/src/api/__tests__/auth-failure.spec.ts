@@ -19,11 +19,24 @@ describe('auth failure handler', () => {
     expect(handler).toHaveBeenCalledWith('unauthenticated')
   })
 
-  it('ignores a 401 from /api/me and the auth routes (handled by the session and the login screen)', async () => {
-    const { client, handler } = clientWith({ 'GET /api/me': [401, {}], 'POST /api/auth/login': [401, {}] })
+  it('ignores a 401 where it is an expected answer (session check, login, 2FA challenge, logout)', async () => {
+    const { client, handler } = clientWith({
+      'GET /api/me': [401, {}],
+      'POST /api/auth/login': [401, {}],
+      'POST /api/auth/two-factor-challenge': [401, {}],
+      'POST /api/auth/logout': [401, {}],
+    })
     await expect(client.request('/api/me')).rejects.toThrow()
-    await expect(client.request('/api/auth/login', { method: 'POST' })).rejects.toThrow()
+    for (const path of ['/api/auth/login', '/api/auth/two-factor-challenge', '/api/auth/logout']) {
+      await expect(client.request(path, { method: 'POST' })).rejects.toThrow()
+    }
     expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('reports an expired session on the account routes under /api/auth/user', async () => {
+    const { client, handler } = clientWith({ 'GET /api/auth/user/confirmed-password-status': [401, {}] })
+    await expect(client.request('/api/auth/user/confirmed-password-status')).rejects.toThrow()
+    expect(handler).toHaveBeenCalledWith('unauthenticated')
   })
 
   it('reports a required 2FA on a 403 with code two_factor_required', async () => {
