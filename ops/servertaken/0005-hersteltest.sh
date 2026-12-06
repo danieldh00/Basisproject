@@ -47,11 +47,12 @@ log "terugzetten in wegwerpcontainer"
 # tmpfs: the restored production data never touches disk (and leaves no anonymous volume behind).
 docker run -d --name "$CONTAINER" --network none --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=hersteltest \
   -e POSTGRES_DB=app "$PG_IMAGE" >/dev/null
+# Over TCP: during init the image runs a temporary socket-only server, which must not count as ready.
 for _ in $(seq 1 30); do
-  docker exec "$CONTAINER" pg_isready -U postgres -d app >/dev/null 2>&1 && break
+  docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d app >/dev/null 2>&1 && break
   sleep 2
 done
-docker exec "$CONTAINER" pg_isready -U postgres -d app >/dev/null || die "wegwerpdatabase start niet"
+docker exec "$CONTAINER" pg_isready -h 127.0.0.1 -U postgres -d app >/dev/null || die "wegwerpdatabase start niet"
 # Same roles and ownership as production (ops/docker/db/10-roles.sh), so the dump's GRANTs to `app`
 # apply and the restore follows the exact procedure from docs/INCIDENT.md.
 docker exec -i "$CONTAINER" psql -v ON_ERROR_STOP=1 -U postgres -d app >/dev/null <<'SQL'

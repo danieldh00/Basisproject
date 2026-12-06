@@ -65,7 +65,7 @@ case "$1" in
   compose)
     if [[ "$args" == *" pg_dump "* ]]; then [ -e "$FAKE_STATE/emptydump" ] || echo PGDMP-data; exit 0; fi
     if [[ "$args" == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
-    if [[ "$args" == *" ps --all "* ]]; then cat "$FAKE_STATE/ps" 2>/dev/null || printf 'dashboard-test-app-1 running healthy\ndashboard-test-migrate-1 exited \ndashboard-test-web-1 running healthy\n'; exit 0; fi
+    if [[ "$args" == *" ps --all "* ]]; then cat "$FAKE_STATE/ps" 2>/dev/null || printf 'dashboard-test-app-1 running 0 healthy\ndashboard-test-migrate-1 exited 0 \ndashboard-test-web-1 running 0 healthy\n'; exit 0; fi
     if [[ "$args" == *" ps --services "* ]]; then echo app; exit 0; fi
     exit 0 ;;
   run|rm) echo "$*" >>"$FAKE_STATE/docker_log"; exit 0 ;;
@@ -132,10 +132,19 @@ run 0006-gezondheid.sh || fail "healthy"
 [ "$(lastping)" = https://ping.example/check ] || fail "check ping"
 pass "healthy stack pings OK"
 
-printf 'dashboard-test-app-1 running unhealthy\n' >"$FAKE_STATE/ps"
+printf 'dashboard-test-app-1 running 0 unhealthy\n' >"$FAKE_STATE/ps"
 if run 0006-gezondheid.sh; then fail "unhealthy must fail"; fi
 grep -q 'unhealthy' "$WORK/out" || fail "reason logged"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "fail ping"
 rm "$FAKE_STATE/ps"; pass "unhealthy container fails the check"
+
+printf 'dashboard-test-app-1 running 0 healthy\ndashboard-test-migrate-1 exited 1 \n' >"$FAKE_STATE/ps"
+if run 0006-gezondheid.sh; then fail "failed migrate must fail"; fi
+grep -q 'migrate-1: exited (exitcode 1)' "$WORK/out" || fail "migrate reason logged"
+rm "$FAKE_STATE/ps"; pass "migrate container that exited with an error fails the check"
+
+if CHECK_DISK_PATHS="$WORK/bestaat-niet" run 0006-gezondheid.sh; then fail "unknown disk must fail"; fi
+grep -q 'onbekend' "$WORK/out" || fail "disk reason logged"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "disk fail ping"
+pass "unreadable disk path is reported and pings /fail"
 
 echo 'dashboard-backup@dashboard-test.service loaded failed failed' >"$FAKE_STATE/failed_units"
 if run 0006-gezondheid.sh; then fail "failed unit must fail"; fi

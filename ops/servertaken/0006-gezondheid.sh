@@ -20,18 +20,22 @@ problems=()
 free_pct() { df -P "$1" 2>/dev/null | awk 'NR==2 { gsub("%", "", $5); print 100 - $5 }'; }
 # shellcheck disable=SC2086 # word splitting is intended (list of paths)
 for path in ${CHECK_DISK_PATHS:-${DOCKER_DATA_ROOT:-/var/lib/docker} /}; do
-  free="$(free_pct "$path")"
+  # A failing df (wrong path) must become a reported problem, not an errexit without a /fail ping.
+  free="$(free_pct "$path")" || free=""
   if [[ ! "$free" =~ ^[0-9]+$ ]]; then problems+=("vrije ruimte op $path onbekend")
   elif [ "$free" -lt 20 ]; then problems+=("$path: nog $free% vrij"); fi
 done
 
-# Every running service must be healthy or have no healthcheck; one-shot migrate is allowed to have exited.
-while read -r name state health; do
+# Every running service must be healthy or have no healthcheck; one-shot migrate must have exited with 0.
+while read -r name state code health; do
   [ -n "$name" ] || continue
-  case "$name" in *-migrate-*) continue ;; esac
+  case "$name" in *-migrate-*)
+    [ "$state" = exited ] && [ "$code" = 0 ] || problems+=("container $name: $state (exitcode $code)")
+    continue ;;
+  esac
   [ "$state" = running ] || { problems+=("container $name: $state"); continue; }
   [[ "$health" =~ ^(healthy|)$ ]] || problems+=("container $name: $health")
-done < <(compose ps --all --format '{{.Name}} {{.State}} {{.Health}}')
+done < <(compose ps --all --format '{{.Name}} {{.State}} {{.ExitCode}} {{.Health}}')
 [ "$(compose ps --services --status running | wc -l)" -gt 0 ] || problems+=("geen draaiende containers")
 
 # Only this stack's units; the health checks themselves are left out (the ping service already reports
