@@ -97,6 +97,25 @@ jobs:
         working-directory: frontend
         run: npm run coverage
 
+  version-must-increase:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags and the merge base are needed to compute the version
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Release script tests
+        run: node --test scripts/release/test/*.test.mjs
+      - name: Fragment present and version increases
+        # Dependabot cannot write fragments; its dependency updates ship with the next release.
+        if: github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/release/check.mjs "origin/$BASE_REF"
+
   typecheck:
     runs-on: ubuntu-24.04
     steps:

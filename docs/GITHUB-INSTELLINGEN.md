@@ -6,6 +6,7 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 
 | Secret | Waarvoor | Hoe |
 |---|---|---|
+| `RELEASE_TOKEN` | Release-workflow: tag en GitHub Release | Fine-grained PAT, alleen deze repo, Contents R/W (`docs/RELEASE.md`) |
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude code review en Claude security review | Token van je Claude-abonnement: `claude setup-token` |
 
 ## GitHub App
@@ -15,8 +16,8 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 ## Ruleset op `master` (Settings → Rules → Rulesets)
 
 - Verplichte checks: `test`, `typecheck`, `lint`, `build`, `coverage`, `secrets`, `trivy`,
-  `codeql (javascript-typescript)`, `codeql (actions)`, `Claude code review`, `Claude security review`.
-  Later aangevuld met e2e/layout, axe en version-must-increase. Importeerbare versie: `docs/github/ruleset-master.json`.
+  `codeql (javascript-typescript)`, `codeql (actions)`, `version-must-increase`, `Claude code review`,
+  `Claude security review`. Later aangevuld met `e2e` en `guards`. Importeerbare versie: `docs/github/ruleset-master.json`.
 - 0 approvals, reviewdraadjes moeten opgelost zijn.
 - Block force pushes, Restrict deletions.
 - Geen bypass-lijst.

@@ -8,16 +8,17 @@ Bijwerken na elke gemergde PR.
 - P0.1 Basissetup (PR 1): Laravel 13-API (`backend/`), Vue 3-SPA (`frontend/`), PostgreSQL in tests,
   PHPStan level max, Pint, ESLint strict, CI en Claude code/security review.
 - Fase 1-opzet en pakketplan goedgekeurd op 2026-12-06 (inclusief afwijkingen en keuzes).
-- P0.2 CI-uitbreiding: coverage-drempel 80% (backend en frontend), gitleaks, Trivy + SBOM, CodeQL, Dependabot.
+- P0.2 CI-uitbreiding (PR 2): coverage-drempel 80%, gitleaks, Trivy + SBOM, CodeQL, Dependabot;
+  Claude-reviews op het abonnementstoken (ADR 0004).
+- P0.3 Release: fragmenten in `changes/`, check `version-must-increase`, tags + GitHub Releases (ADR 0005).
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P0.3 Release-workflow | A | volgt na P0.2 |
 | P0.4 Claude Code-inrichting | B | in uitvoering |
 | P0.5 Frontend-fundament | C | in uitvoering (mockup met 3 opties eerst) |
-| P0.6 Auth en beveiliging | A | na P0.3 |
+| P0.6 Auth en beveiliging | A | volgende |
 | P0.7 Docker en deploy | B | na P0.4 |
 | P0.8 Beheer | A | na P0.7 |
 
