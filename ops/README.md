@@ -101,7 +101,8 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 - [ ] Per stack in `.env`: `MAIL_MAILER=graph`, `MAIL_FROM_ADDRESS=<afzenderpostvak>`, `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`.
 - [ ] Clientgeheim (plakken, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/graph_client_secret && chmod 0444 /opt/dashboard/<stack>/secrets/graph_client_secret'`
-- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart met de nieuwe instellingen).
+- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (past de `.env`-wijzigingen toe),
+      daarna `sudo docker compose -p <stack> restart queue` (het entrypoint leest het geheim alleen bij de start).
 - [ ] Controle: `sudo docker compose -p <stack> exec queue php artisan mail:test <jouw adres>`; komt er niets, dan
       `sudo docker compose -p <stack> exec queue php artisan queue:failed`.
 
@@ -115,7 +116,8 @@ Zolang `secrets/github_token` leeg is, staat de sync uit en toont het dashboard 
       herinnering om te vernieuwen.
 - [ ] Token (plakken, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/github_token && chmod 0444 /opt/dashboard/<stack>/secrets/github_token'`
-- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart de queue).
+- [ ] `sudo docker compose -p <stack> restart queue` (het entrypoint leest het token alleen bij de start; 0002 maakt
+      de container bij gelijke images niet opnieuw aan).
 
 Alleen `queue` krijgt het token (de scheduler zet alleen sync-jobs klaar); `app` heeft geen uitgaand verkeer. Het entrypoint zet
 `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = lege waarde = sync uit).
