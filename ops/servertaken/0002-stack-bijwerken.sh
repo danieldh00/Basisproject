@@ -48,6 +48,7 @@ esac
 
 # Stacks created before mail existed: compose needs the file, an empty one keeps mail on `log`.
 optional_secret graph_client_secret
+optional_secret github_token
 # compose.yaml declares tunnel_token at top level; shared/loopback never write it (own still requires it non-empty).
 [ "$TUNNEL_MODE" = own ] || optional_secret tunnel_token
 

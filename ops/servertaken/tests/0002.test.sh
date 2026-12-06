@@ -145,6 +145,9 @@ sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=master/' "$STACK_DIR/.env"
 [ ! -s "$STACK_DIR/secrets/graph_client_secret" ] || fail "graph placeholder must be empty"
 rm -f "$STACK_DIR/secrets/graph_client_secret"; echo keep >"$STACK_DIR/secrets/graph_client_secret"; run || true
 grep -qx keep "$STACK_DIR/secrets/graph_client_secret" || fail "existing graph secret overwritten"
-pass "empty graph_client_secret placeholder is created once and never overwritten"
+[ -f "$STACK_DIR/secrets/github_token" ] && [ ! -s "$STACK_DIR/secrets/github_token" ] || fail "github_token placeholder"
+rm -f "$STACK_DIR/secrets/github_token"; echo keep >"$STACK_DIR/secrets/github_token"; run || true
+grep -qx keep "$STACK_DIR/secrets/github_token" || fail "existing github_token overwritten"
+pass "empty graph_client_secret and github_token placeholders are created once and never overwritten"
 [ "$(wc -l <"$FAKE_STATE/rms")" = 2 ] || fail "own mode never removes cloudflared"; pass "own mode keeps its cloudflared"
 echo "all 0002 tests passed"

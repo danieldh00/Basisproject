@@ -65,7 +65,11 @@ Bijwerken na elke gemergde PR.
 - P2 Ideeën (migratie 0008, ADR 0015): API met code `IDE-0001`, status Nieuw/Uitwerken/Geparkeerd/Omgezet,
   archiveren, en omzetten naar een project in één transactie (idee blijft gekoppeld, tweede keer is 409).
   Scherm `/ideeen` volgens ontwerp "Ideeën A" (door Claude gekozen bij afwezigheid Daniël, canvas IdeeenA-C):
-  snel vastleggen, lijst met statusfilter, zijpaneel met omzetten, archief. Menu-item Ideeën.
+  snel vastleggen, lijst met statusfilter, zijpaneel met omzetten, archief. Menu-item Ideeën. Idea gebruikt Project
+  alleen via de service `ProjectLinks` (aanmaken, samenvattingen in één query).
+  Bekende beperking: lijsten (projecten en ideeën) stoppen stil bij 500 regels; P4 (zoeken, paginering) lost dat op.
+- Ops voor GitHub-sync (P1d): optioneel geheim `github_token` (leeg = sync uit) voor `queue`
+  (`GITHUB_TOKEN_FILE`, entrypoint zet om naar `GITHUB_TOKEN`), plaatshouder via 0001/0002, afvinklijst fine-grained token in `ops/README.md`.
 - Frontend-restpunten (PR 43): verwachte 401 herkend ongeacht querystring/slash/dot-segmenten; na een 403
   `two_factor_required` haalt de SPA de gebruiker opnieuw op (`resyncSession`, met generatieteller tegen verouderde
   antwoorden; verlopen sessie tijdens de resync gaat naar inloggen). Layoutcontrole: absolute/fixed boxen ontsnappen aan
