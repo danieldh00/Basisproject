@@ -21,7 +21,7 @@ WORK="$(mktemp -d "$STACK_DIR/.restore.XXXXXX")"
 CONTAINER="hersteltest-$STACK-$$"
 finish() {
   local rc=$?
-  docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
+  docker rm -f -v "$CONTAINER" >/dev/null 2>&1 || true
   rm -rf "$WORK"
   [ "$rc" = 0 ] || ping_url "${RESTORE_PING_URL:-}" /fail
 }
@@ -44,7 +44,8 @@ done
 [ -s "$SNAP_DIR/stack.env" ] || die "stack.env ontbreekt in de snapshot"
 
 log "terugzetten in wegwerpcontainer"
-docker run -d --name "$CONTAINER" --network none -e POSTGRES_PASSWORD=hersteltest \
+# tmpfs: the restored production data never touches disk (and leaves no anonymous volume behind).
+docker run -d --name "$CONTAINER" --network none --tmpfs /var/lib/postgresql/data -e POSTGRES_PASSWORD=hersteltest \
   -e POSTGRES_DB=app "$PG_IMAGE" >/dev/null
 for _ in $(seq 1 30); do
   docker exec "$CONTAINER" pg_isready -U postgres -d app >/dev/null 2>&1 && break
