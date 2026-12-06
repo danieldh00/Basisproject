@@ -68,6 +68,7 @@ if run "$SHA" --vm </dev/null; then fail "missing value"; fi; grep -q 'vraagt ee
 pass "option without value is refused with a message"
 if run "$SHA" --own-tunnel --loopback </dev/null; then fail "exclusive modes"; fi; grep -q 'sluiten elkaar uit' "$WORK/out" || fail "exclusive msg"
 pass "--own-tunnel and --loopback together are refused"
+if printf 'j\n' | run "$SHA"; then fail "eof"; fi; grep -q 'geen invoer' "$WORK/out" || fail "eof msg"; pass "EOF on a prompt stops with a message"
 printf 'j\ndashboard.example.test\n' | run "$SHA" --loopback || fail "loopback run"
 grep -q 'BP_TUNNEL_MODE=loopback' "$WORK/out" || fail "loopback passed on"; pass "--loopback is passed on to 0009"
 echo "all 0008 tests passed"

@@ -59,8 +59,8 @@ eind; live meekijken kan in de VM met `tail -f /var/log/dashboard-inrichten.log`
 Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je wilt draaien.
 Gebruik je je bestaande cloudflared-container, zet dan in `.env` `TUNNEL_MODE=shared` en
 `SHARED_CLOUDFLARED_CONTAINER=<naam>` en sla de tunnel- en tokenstappen over.
-Wissel je later van `own` naar `shared`, haal dan de oude container weg: in de stackmap
-`docker rm -f <stack>-cloudflared-1` (compose ruimt een service uit een uitgeschakeld profiel niet zelf op).
+Wissel je later van modus (`TUNNEL_MODE` in `.env`), draai dan `0002-stack-bijwerken.sh <stack> --force`.
+0002 ruimt een oude eigen cloudflared zelf op en koppelt een gedeelde los; de volgende timerrun doet dat ook.
 
 - [ ] Cloudflare Zero Trust: maak een tunnel (remote-managed) per stack en kopieer het token.
       Public hostname van de tunnel → service `http://web:8080`.

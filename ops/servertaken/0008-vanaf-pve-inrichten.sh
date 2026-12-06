@@ -103,17 +103,17 @@ Tot P0.6 (eigen login + 2FA) is Cloudflare Access de enige beveiliging: zet hem 
 
 TXT
 fi
-read -r -p "Access-applicatie staat aan voor de hostname(s)? [j/N] " ok
+read -r -p "Access-applicatie staat aan voor de hostname(s)? [j/N] " ok || die "geen invoer"
 [[ "$ok" =~ ^[jJyY]$ ]] || die "eerst Cloudflare Access inrichten"
 
 declare -A DOMAIN TOKEN
 for stack in $STACKS; do
-  read -r -p "Hostnaam voor $stack (bijv. dashboard.voorbeeld.nl): " DOMAIN[$stack]
+  read -r -p "Hostnaam voor $stack (bijv. dashboard.voorbeeld.nl): " DOMAIN[$stack] || die "geen invoer voor $stack"
   DOMAIN[$stack]="${DOMAIN[$stack]#https://}"; DOMAIN[$stack]="${DOMAIN[$stack]%/}"
   [[ "${DOMAIN[$stack]}" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && "${DOMAIN[$stack]}" == *.* ]] ||
     die "ongeldige hostnaam: ${DOMAIN[$stack]}"
   if [ "$TUNNEL_MODE" = own ]; then
-    read -r -s -p "Tunneltoken voor $stack (wordt niet getoond): " TOKEN[$stack]; echo
+    read -r -s -p "Tunneltoken voor $stack (wordt niet getoond): " TOKEN[$stack] || die "geen invoer voor $stack"; echo
     [[ "${TOKEN[$stack]}" =~ ^[A-Za-z0-9+/=_-]{20,}$ ]] || die "dat lijkt geen tunneltoken (lege of vreemde invoer)"
   fi
 done
