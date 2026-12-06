@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { markTwoFactorMissing, refreshSession, resetSessionForTests, safeRedirect, session, signOut } from '../session'
-import { fakeApi, owner } from './fake-api'
+import { markTwoFactorMissing, refreshSession, resetSessionForTests, resyncSession, safeRedirect, session, signOut } from '../session'
+import { createApiClient } from '../api/http'
+import { fakeApi, owner, routeFetcher } from './fake-api'
 
 describe('session', () => {
   beforeEach(() => {
@@ -55,6 +56,24 @@ describe('markTwoFactorMissing', () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     markTwoFactorMissing()
     expect(session.user?.two_factor_enabled).toBe(false)
+  })
+})
+
+describe('resyncSession', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
+  it('reloads the user from the server and shares one request between parallel calls', async () => {
+    const calls: string[] = []
+    const client = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: routeFetcher({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }, calls) })
+    await Promise.all([resyncSession(client), resyncSession(client)])
+    expect(calls).toEqual(['GET /api/me'])
+    expect(session.user?.two_factor_enabled).toBe(false)
+  })
+
+  it('swallows errors, because the failed request reports its own', async () => {
+    await expect(resyncSession(fakeApi({ 'GET /api/me': [500, {}] }))).resolves.toBeUndefined()
   })
 })
 

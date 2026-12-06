@@ -57,7 +57,7 @@ describe('authGuard', () => {
 
 describe('onAuthFailure', () => {
   const current = (name: string, fullPath: string) => ({ name, fullPath }) as unknown as Parameters<typeof onAuthFailure>[1]
-  const fakeSession = () => ({ forget: vi.fn(), markTwoFactorMissing: vi.fn() })
+  const fakeSession = () => ({ forget: vi.fn(), markTwoFactorMissing: vi.fn(), resync: vi.fn() })
 
   it('forgets the user and returns to the current page after signing in again', () => {
     const session = fakeSession()
@@ -73,6 +73,7 @@ describe('onAuthFailure', () => {
     const session = fakeSession()
     expect(onAuthFailure('two-factor-required', current('home', '/'), session)).toEqual({ name: 'security' })
     expect(session.markTwoFactorMissing).toHaveBeenCalledOnce()
+    expect(session.resync).toHaveBeenCalledOnce()
     expect(session.forget).not.toHaveBeenCalled()
     expect(onAuthFailure('two-factor-required', current('security', '/beveiliging'), session)).toBeNull()
   })

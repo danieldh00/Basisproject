@@ -34,6 +34,43 @@ test.describe('layout checker', () => {
     expect(await findLayoutProblems(p)).toEqual([])
   })
 
+  test('accepts single-line text that ends in an ellipsis', async ({ page: p }) => {
+    await p.setContent(page('<p style="width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">een veel te lange tekst</p>'))
+    expect(await findLayoutProblems(p)).toEqual([])
+  })
+
+  test('flags an ellipsis box whose cut-off content is a block-level child (no ellipsis renders)', async ({ page: p }) => {
+    await p.setContent(page('<div style="width:80px;overflow:hidden;text-overflow:ellipsis"><div style="width:200px;height:20px">blok</div></div>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('clipped content')
+  })
+
+  test('flags an ellipsis on a flex box (no ellipsis renders on flex items)', async ({ page: p }) => {
+    await p.setContent(page('<div style="display:flex;width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">een veel te lange tekst</div>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('clipped content')
+  })
+
+  test('flags a fixed box outside the viewport even inside a clipping container', async ({ page: p }) => {
+    await p.setViewportSize({ width: 375, height: 600 })
+    await p.setContent(page('<div style="overflow:hidden;height:40px"><div style="position:fixed;left:300px;top:0;width:200px;height:20px">vast</div></div>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('outside viewport')
+  })
+
+  test('flags an absolute box that escapes a clipping container below its containing block', async ({ page: p }) => {
+    await p.setViewportSize({ width: 375, height: 600 })
+    await p.setContent(
+      page('<div style="position:relative"><div style="overflow:hidden;height:40px"><div style="position:absolute;left:300px;top:0;width:200px;height:20px">los</div></div></div>'),
+    )
+    expect((await findLayoutProblems(p)).join('\n')).toContain('outside viewport')
+  })
+
+  test('reports an absolute box cut by its own containing block as clipped, not as outside the viewport', async ({ page: p }) => {
+    await p.setViewportSize({ width: 375, height: 600 })
+    await p.setContent(
+      page('<div style="position:relative;overflow:hidden;height:40px"><div style="position:absolute;left:300px;top:0;width:200px;height:20px">binnen</div></div>'),
+    )
+    expect(await findLayoutProblems(p)).toEqual(['clipped content: <div> "binnen"'])
+  })
+
   test('detects too small targets', async ({ page: p }) => {
     await p.setContent(page('<button style="width:16px;height:16px;padding:0">x</button>'))
     expect((await findLayoutProblems(p)).join('\n')).toContain('target smaller than 24px')

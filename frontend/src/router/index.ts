@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { api } from '@/api/http'
-import { forgetUser, markTwoFactorMissing } from '@/session'
+import { forgetUser, markTwoFactorMissing, resyncSession } from '@/session'
 
 import ProjectsView from '../views/ProjectsView.vue'
 import { authGuard, onAuthFailure } from './guard'
@@ -49,7 +49,11 @@ const router = createRouter({
 
 router.beforeEach(authGuard)
 api.setAuthFailureHandler((reason) => {
-  const target = onAuthFailure(reason, router.currentRoute.value, { forget: forgetUser, markTwoFactorMissing })
+  const target = onAuthFailure(reason, router.currentRoute.value, {
+    forget: forgetUser,
+    markTwoFactorMissing,
+    resync: () => void resyncSession(),
+  })
   if (target !== null) void router.replace(target)
 })
 

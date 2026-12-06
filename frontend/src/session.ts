@@ -55,6 +55,22 @@ export function markTwoFactorMissing(): void {
   }
 }
 
+let pendingResync: Promise<unknown> | null = null
+
+/**
+ * Reloads the user in the background after the API contradicted the local session (403
+ * `two_factor_required`). Parallel failures share one request; errors are swallowed, because the
+ * request that failed already reports its own error.
+ */
+export function resyncSession(client?: ApiClient): Promise<unknown> {
+  pendingResync ??= refreshSession(client)
+    .catch(() => undefined)
+    .finally(() => {
+      pendingResync = null
+    })
+  return pendingResync
+}
+
 function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
