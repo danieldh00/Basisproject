@@ -29,6 +29,8 @@ export const projectSchema = z.object({
   priority: projectPrioritySchema,
   /** Done/total of the tasks once the project has tasks (ADR 0016), else the value set by hand. */
   progress: z.number().int().min(0).max(100),
+  /** The hand-set value; it counts again once the project has no tasks. */
+  manual_progress: z.number().int().min(0).max(100),
   progress_from_tasks: z.boolean(),
   tasks_done: z.number().int().min(0),
   tasks_total: z.number().int().min(0),

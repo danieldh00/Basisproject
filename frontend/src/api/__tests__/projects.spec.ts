@@ -13,6 +13,7 @@ const project: Project = {
   status: 'active',
   priority: 'high',
   progress: 40,
+  manual_progress: 40,
   progress_from_tasks: false,
   tasks_done: 0,
   tasks_total: 0,

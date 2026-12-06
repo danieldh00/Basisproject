@@ -43,7 +43,7 @@ final class GithubIssueSyncTest extends TestCase
      */
     private static function issue(int $number, string $title, string $state = 'open', ?string $closedAt = null, bool $pr = false): array
     {
-        $issue = ['number' => $number, 'title' => $title, 'state' => $state, 'closed_at' => $closedAt, 'user' => ['login' => 'x']];
+        $issue = ['number' => $number, 'title' => $title, 'state' => $state, 'closed_at' => $closedAt, 'updated_at' => '2026-12-06T10:00:00Z', 'user' => ['login' => 'x']];
 
         return $pr ? $issue + ['pull_request' => ['url' => 'https://api.github.com/x']] : $issue;
     }
@@ -111,6 +111,25 @@ final class GithubIssueSyncTest extends TestCase
         $this->sync($this->project());
         $this->assertSame(101, Task::query()->count());
         Http::assertSentCount(2);
+    }
+
+    public function test_a_capped_fetch_resumes_where_it_stopped(): void
+    {
+        $page = fn (int $from): array => array_map(
+            // Mostly pull requests (they count for paging, not as tasks), so the task limit stays out of the way.
+            fn (int $n): array => ['updated_at' => sprintf('2026-12-06T09:%02d:00Z', intdiv($n, 20))] + self::issue($n, "Item {$n}", 'open', null, $n % 100 !== 0),
+            range($from, $from + 99),
+        );
+        $sequence = Http::fakeSequence(self::ISSUES_URL);
+        foreach (range(0, 9) as $i) {
+            $sequence->push($page($i * 100 + 1));
+        }
+        $project = $this->project();
+
+        $this->assertNull($this->sync($project));
+        $this->assertSame(10, Task::query()->count());
+        // Resume at the last change read (issue 1000: 09:50), not at the start of the run.
+        $this->assertSame('2026-12-06T09:50:00Z', Project::findForApi($project->id)->github_synced_at?->utc()->toIso8601ZuluString());
     }
 
     /**

@@ -9,7 +9,7 @@ namespace App\Domains\Project;
 final class ProjectResource
 {
     /**
-     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, progress_from_tasks: bool, tasks_done: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_error: string|null, archived_at: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_error: string|null, archived_at: string|null, created_at: string, updated_at: string}
      */
     public static function make(Project $project): array
     {
@@ -21,6 +21,7 @@ final class ProjectResource
             'status' => $project->status->value,
             'priority' => $project->priority->value,
             'progress' => $project->effectiveProgress(),
+            'manual_progress' => $project->progress,
             'progress_from_tasks' => $project->tasks_count > 0,
             'tasks_done' => $project->tasks_done_count,
             'tasks_total' => $project->tasks_count,

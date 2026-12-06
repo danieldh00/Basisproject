@@ -52,6 +52,7 @@ export interface MockProject {
   status: 'planned' | 'active' | 'on_hold' | 'done'
   priority: 'low' | 'normal' | 'high'
   progress: number
+  manual_progress: number
   progress_from_tasks: boolean
   tasks_done: number
   tasks_total: number
@@ -75,6 +76,7 @@ export function sampleProjects(): MockProject[] {
     status,
     priority: 'normal',
     progress,
+    manual_progress: progress,
     progress_from_tasks: false,
     tasks_done: 0,
     tasks_total: 0,
@@ -154,7 +156,7 @@ function withTaskCounts(project: MockProject, tasks: MockTask[] | undefined): Mo
   const total = tasks?.length ?? 0
   const done = tasks?.filter((t) => t.done).length ?? 0
   return total === 0
-    ? { ...project, progress_from_tasks: false, tasks_done: 0, tasks_total: 0 }
+    ? { ...project, progress: project.manual_progress, progress_from_tasks: false, tasks_done: 0, tasks_total: 0 }
     : { ...project, progress: Math.round((100 * done) / total), progress_from_tasks: true, tasks_done: done, tasks_total: total }
 }
 
@@ -213,6 +215,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         priority: 'normal',
         status: 'planned',
         progress: 0,
+        manual_progress: 0,
         progress_from_tasks: false,
         tasks_done: 0,
         tasks_total: 0,
@@ -221,6 +224,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         github_sync_error: null,
         ...body,
       }
+      created.manual_progress = created.progress
       state.projects.push(created)
       return route.fulfill({ status: 201, json: { data: created } })
     }
@@ -235,7 +239,10 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
       project.archived_at = method === 'POST' ? stamp : null
       return route.fulfill(one(project))
     }
-    if (method === 'PATCH') Object.assign(project, request.postDataJSON() as Partial<MockProject>)
+    if (method === 'PATCH') {
+      const body = request.postDataJSON() as Partial<MockProject>
+      Object.assign(project, body, body.progress === undefined ? {} : { manual_progress: body.progress })
+    }
     return route.fulfill(one(project))
   })
 }
@@ -288,6 +295,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         status: 'planned',
         priority: 'normal',
         progress: 0,
+        manual_progress: 0,
         progress_from_tasks: false,
         tasks_done: 0,
         tasks_total: 0,

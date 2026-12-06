@@ -14,6 +14,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     status: 'active',
     priority: 'normal',
     progress: 0,
+    manual_progress: 0,
     progress_from_tasks: false,
     tasks_done: 0,
     tasks_total: 0,

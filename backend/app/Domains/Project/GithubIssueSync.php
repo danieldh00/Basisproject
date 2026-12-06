@@ -37,8 +37,8 @@ final class GithubIssueSync
         $since = $project->github_synced_at?->subMinutes(self::OVERLAP_MINUTES);
 
         try {
-            $issues = $this->client->issues($repo, $since);
-            if (! $this->apply($project->id, $repo, $issues)) {
+            $batch = $this->client->issues($repo, $since);
+            if (! $this->apply($project->id, $repo, $batch->issues)) {
                 // The owner linked another repository while we were fetching; its own sync is queued.
                 return null;
             }
@@ -58,7 +58,8 @@ final class GithubIssueSync
             return $e->reason;
         }
 
-        $this->record($project->id, $repo, $startedAt, null);
+        // A capped fetch resumes at the last change it read; the overlap re-reads a few, which is harmless.
+        $this->record($project->id, $repo, $batch->complete ? $startedAt : ($batch->resumeFrom ?? $startedAt), null);
 
         return null;
     }

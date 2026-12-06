@@ -13,7 +13,7 @@ final class UpdateTaskController
         $model = Task::findForApi(Project::findKeyForApi($project), $task);
         if ($model->github_issue_number !== null && ($request->has('title') || $request->has('done'))) {
             // GitHub is the source for issue tasks (ADR 0017); only their place in the list is ours.
-            throw ValidationException::withMessages(['done' => __('tasks.github_managed', ['number' => $model->github_issue_number])]);
+            throw ValidationException::withMessages([($request->has('title') ? 'title' : 'done') => __('tasks.github_managed', ['number' => $model->github_issue_number])]);
         }
 
         if ($request->has('title')) {

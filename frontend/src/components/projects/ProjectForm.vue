@@ -23,7 +23,8 @@ const form = reactive<Required<Omit<ProjectInput, 'github_repo'>> & { github_rep
   description: props.project?.description ?? '',
   status: props.project?.status ?? 'planned',
   priority: props.project?.priority ?? 'normal',
-  progress: props.project?.progress ?? 0,
+  // The hand-set value, also while tasks drive progress, so it survives until the tasks are gone.
+  progress: props.project?.manual_progress ?? 0,
   github_repo: props.project?.github_repo ?? '',
 })
 const { attempt, busy, error, fieldError } = useSubmit()
