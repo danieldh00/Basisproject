@@ -16,11 +16,13 @@ final class CreateOwnerCommandTest extends TestCase
 
     private const PASSWORD = 'een-lang-genoeg-wachtwoord';
 
+    /** Body of the faked HIBP range API; empty = no suffix matches, so the password counts as not leaked. */
+    private string $hibpBody = '';
+
     protected function setUp(): void
     {
         parent::setUp();
-        // HIBP range API: no suffix matches, so every password counts as not leaked.
-        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+        Http::fake(['api.pwnedpasswords.com/*' => fn () => Http::response($this->hibpBody)]);
     }
 
     private function command(string $email, string $password, ?string $repeat = null): PendingCommand
@@ -57,7 +59,7 @@ final class CreateOwnerCommandTest extends TestCase
 
     public function test_mismatched_passwords_create_nothing(): void
     {
-        $this->command('eigenaar@example.com', self::PASSWORD, 'iets-heel-anders-123')->assertFailed()->run();
+        $this->command('eigenaar@example.com', self::PASSWORD, self::PASSWORD.'x')->assertFailed()->run();
 
         $this->assertFalse(User::query()->exists());
     }
@@ -68,5 +70,26 @@ final class CreateOwnerCommandTest extends TestCase
         $this->command('geen-adres', self::PASSWORD)->assertFailed()->run();
 
         $this->assertFalse(User::query()->exists());
+    }
+
+    public function test_leaked_password_is_refused(): void
+    {
+        // HIBP returns the SHA-1 suffix of the password: it appears in a breach.
+        $suffix = strtoupper(substr(sha1(self::PASSWORD), 5));
+        $this->hibpBody = "{$suffix}:42\n";
+
+        $this->command('eigenaar@example.com', self::PASSWORD)->assertFailed()->run();
+
+        $this->assertFalse(User::query()->exists());
+    }
+
+    public function test_empty_password_without_terminal_gets_a_clear_message(): void
+    {
+        $command = $this->artisan('auth:create-owner', ['email' => 'eigenaar@example.com']);
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->expectsQuestion('Wachtwoord (min. 12 tekens)', '')
+            ->expectsOutputToContain('--password-stdin')
+            ->assertFailed()
+            ->run();
     }
 }

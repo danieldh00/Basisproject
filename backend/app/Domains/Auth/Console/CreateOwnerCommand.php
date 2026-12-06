@@ -55,12 +55,22 @@ final class CreateOwnerCommand extends Command
             return self::FAILURE;
         }
 
-        $user = DB::transaction(function () use ($email, $name, $password, $audit): User {
+        $user = DB::transaction(function () use ($email, $name, $password, $audit): ?User {
+            // Serializes concurrent runs: the second one waits, then sees the first account and stops.
+            DB::statement('SELECT pg_advisory_xact_lock(hashtext(?))', ['auth:create-owner']);
+            if (User::query()->exists()) {
+                return null;
+            }
             $user = User::query()->create(['name' => $name, 'email' => $email, 'password' => $password]);
             $audit->record('owner.created', $user->id, ['via' => 'cli']);
 
             return $user;
         });
+        if ($user === null) {
+            $this->error('Er bestaat al een account. Dit dashboard heeft precies één gebruiker.');
+
+            return self::FAILURE;
+        }
 
         $this->info("Account {$user->email} aangemaakt. Log in en stel direct 2FA in (verplicht).");
 
@@ -70,8 +80,12 @@ final class CreateOwnerCommand extends Command
     private function askPassword(): ?string
     {
         $password = $this->secret('Wachtwoord (min. 12 tekens)');
-        $repeat = $this->secret('Herhaal het wachtwoord');
-        if (! is_string($password) || $password !== $repeat) {
+        if (! is_string($password) || $password === '') {
+            $this->error('Geen wachtwoord ingevoerd; gebruik een terminal of --password-stdin.');
+
+            return null;
+        }
+        if ($password !== $this->secret('Herhaal het wachtwoord')) {
             $this->error('De wachtwoorden komen niet overeen.');
 
             return null;
