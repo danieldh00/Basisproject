@@ -50,9 +50,10 @@ jobs:
 
       - name: Fail on blocking issues
         env:
-          BLOCKING: ${{ fromJSON(steps.review.outputs.structured_output).blocking_issues }}
-          SUMMARY: ${{ fromJSON(steps.review.outputs.structured_output).summary }}
+          RESULT: ${{ steps.review.outputs.structured_output }}
         run: |
-          echo "Blocking issues: $BLOCKING"
-          echo "$SUMMARY"
-          test "$BLOCKING" -eq 0
+          # An empty result means the review did not finish; that must fail the check too.
+          blocking=$(jq -er '.blocking_issues' <<<"$RESULT") || { echo "No review result"; exit 1; }
+          echo "Blocking issues: $blocking"
+          jq -r '.summary' <<<"$RESULT"
+          test "$blocking" -eq 0
