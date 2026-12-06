@@ -42,7 +42,10 @@ const selectedId = computed(() => (typeof route.params.recordId === 'string' ? r
 const panelOpen = computed(() => route.name === 'external-record' || route.name === 'external-record-new')
 const meta = computed(() => page.value?.collection ?? null)
 const syncError = computed(() => sourceErrorLabel(source.value?.sync_error ?? null))
-const hasPending = computed(() => page.value?.data.some((record) => record.change?.status === 'pending') === true)
+// A new record has no row on the page until its create is done, so the source's own count of pending changes counts too.
+const hasPending = computed(
+  () => (source.value?.open_changes.pending ?? 0) > 0 || page.value?.data.some((record) => record.change?.status === 'pending') === true,
+)
 const query = computed(() => ({ q: search.value.trim(), deleted: deleted.value }))
 
 let unmounted = false

@@ -101,6 +101,16 @@ final class MetaParser
         ];
     }
 
+    /** A rule that accepts only a JSON number (an int, or with $integer false also a float), never a string. */
+    private static function strictNumber(bool $integer): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($integer): void {
+            if (! is_int($value) && ($integer || ! is_float($value))) {
+                $fail($attribute.' is not a number');
+            }
+        };
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -115,9 +125,10 @@ final class MetaParser
             'type' => ['required', 'string', 'max:32'],
             'editable' => ['sometimes', 'boolean:strict'],
             'required' => ['sometimes', 'boolean:strict'],
-            'maxLength' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
-            'min' => ['sometimes', 'numeric'],
-            'max' => ['sometimes', 'numeric'],
+            // Strict: Laravel's integer/numeric also take numeric strings, which the SPA schema (z.number) refuses.
+            'maxLength' => ['sometimes', self::strictNumber(integer: true), 'min:1', 'max:1000000'],
+            'min' => ['sometimes', self::strictNumber(integer: false)],
+            'max' => ['sometimes', self::strictNumber(integer: false)],
             'options' => ['sometimes', 'array', 'list', 'max:500'],
             'options.*.value' => ['required', function (string $attribute, mixed $value, \Closure $fail): void {
                 if (! is_string($value) && ! is_int($value)) {

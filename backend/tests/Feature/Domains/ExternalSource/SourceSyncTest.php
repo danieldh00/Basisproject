@@ -324,6 +324,25 @@ final class SourceSyncTest extends TestCase
         $this->assertSame(0, ExternalRecord::query()->where('source_id', $source->id)->count());
     }
 
+    public function test_a_field_limit_sent_as_text_is_a_contract_error(): void
+    {
+        $original = $this->books->collections;
+        foreach (['maxLength' => '200', 'min' => '1'] as $key => $text) {
+            $collection = $original[0];
+            $fields = $collection['fields'];
+            $this->assertIsArray($fields);
+            $first = $fields[0];
+            $this->assertIsArray($first);
+            $first[$key] = $text;
+            $fields[0] = $first;
+            $collection['fields'] = $fields;
+            $this->books->collections = [$collection, ...array_slice($original, 1)];
+            $source = $this->source($this->books, 'Boeken '.$key, 'boeken-'.strtolower($key));
+
+            $this->assertSame(SourceError::InvalidResponse, $this->sync($source), $key);
+        }
+    }
+
     public function test_invalid_items_fail_that_collection_only(): void
     {
         $this->books->items['books']['b1'] = ['id' => 'b1', 'title' => 'Zonder versie'];
