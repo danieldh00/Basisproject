@@ -59,7 +59,7 @@ export function markTwoFactorMissing(): void {
   }
 }
 
-let pendingResync: Promise<void> | null = null
+let pendingResync: { generation: number; promise: Promise<void> } | null = null
 
 /**
  * Reloads the user in the background after the API contradicted the local session (403
@@ -71,7 +71,9 @@ let pendingResync: Promise<void> | null = null
  */
 export function resyncSession(client?: ApiClient, onExpired?: () => void): Promise<void> {
   const started = generation
-  pendingResync ??= fetchMe(client)
+  // Only join a request from the same session; one from before a sign-out would be discarded.
+  if (pendingResync?.generation === started) return pendingResync.promise
+  const promise = fetchMe(client)
     .then(
       (me) => {
         if (generation === started) user.value = me
@@ -83,9 +85,10 @@ export function resyncSession(client?: ApiClient, onExpired?: () => void): Promi
       },
     )
     .finally(() => {
-      pendingResync = null
+      if (pendingResync?.promise === promise) pendingResync = null
     })
-  return pendingResync
+  pendingResync = { generation: started, promise }
+  return promise
 }
 
 function isUnauthenticated(error: unknown): boolean {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { markTwoFactorMissing, refreshSession, resetSessionForTests, resyncSession, safeRedirect, session, signOut } from '../session'
+import { forgetUser, markTwoFactorMissing, refreshSession, resetSessionForTests, resyncSession, safeRedirect, session, signOut } from '../session'
 import { createApiClient } from '../api/http'
 import { fakeApi, owner, routeFetcher } from './fake-api'
 
@@ -81,6 +81,15 @@ describe('resyncSession', () => {
     answer(new Response(JSON.stringify(owner), { status: 200 }))
     await resync
     expect(session.user).toBeNull()
+  })
+
+  it('does not join a resync from before a sign-out', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>(() => undefined) })
+    void resyncSession(slow)
+    forgetUser()
+    await resyncSession(fakeApi({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }))
+    expect(session.user?.two_factor_enabled).toBe(false)
   })
 
   it('reports a session that expired meanwhile to the caller', async () => {
