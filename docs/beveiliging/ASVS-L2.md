@@ -13,7 +13,7 @@ Bijwerken wanneer een pakket een eis raakt. ✓ = gedekt, ◐ = deels, ○ = ope
 | V7 Logging | ◐ | `audit_log` voor beveiligingsgebeurtenissen; centrale logs via stderr (P0.7), monitoring in P0.8 |
 | V8 Gegevensbescherming | ◐ | Antwoorden met expliciete velden; back-ups versleuteld (P0.8) |
 | V9 Communicatie | ✓ | TLS via Cloudflare, HSTS in Caddy (P0.7) |
-| V10 Kwaadaardige code | ✓ | Gepinde actions, Dependabot, Trivy, CodeQL, gitleaks |
+| V10 Kwaadaardige code | ✓ | Gepinde actions, Dependabot, Trivy, CodeQL (TS, Actions), Semgrep (PHP, Laravel), gitleaks |
 | V11 Bedrijfslogica | ○ | Vanaf P1 |
 | V12 Bestanden | n.v.t. | Nog geen uploads |
 | V13 API | ◐ | JSON-only, CSRF via Sanctum, throttle per route |

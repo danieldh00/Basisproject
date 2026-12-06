@@ -156,7 +156,8 @@ return [
     |
     */
 
-    'domain' => env('SESSION_DOMAIN'),
+    // Host-only cookie: the SPA and API share one origin, so no Domain attribute (never shared with subdomains).
+    'domain' => null,
 
     /*
     |--------------------------------------------------------------------------

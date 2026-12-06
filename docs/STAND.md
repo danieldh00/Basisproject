@@ -34,6 +34,8 @@ Bijwerken na elke gemergde PR.
   **Actie Daniël:** afvinklijst "Back-ups en bewaking" in `ops/README.md`.
 - Mail via Microsoft Graph (PR 27, ADR 0012): mailer `graph` via de databasewachtrij, beveiligingsmail na elke wijziging
   van inloggegevens, `mail:test`. **Actie Daniël:** app-registratie in Entra ID (ops/README.md). P0 hiermee afgerond.
+- PHP-SAST (audit M0-06): workflow `semgrep` met de open PHP- en Laravel-regels op een vaste commit; sessiecookie altijd
+  host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
 
 ## Volgende
 
