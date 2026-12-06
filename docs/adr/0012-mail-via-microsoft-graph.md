@@ -21,7 +21,7 @@ internet; alleen `queue` en `scheduler` zitten op `egress`.
 - Altijd verzonden als het vaste afzenderpostvak (`MAIL_FROM_ADDRESS`). In Exchange Online beperkt
   **RBAC for Applications** (rol "Application Mail.Send" met een management scope op dat ene postvak) de
   app-registratie; géén tenantbrede `Mail.Send` in Entra.
-- Clientgeheim als `secrets/graph_client_secret` (`GRAPH_CLIENT_SECRET_FILE`). Servertaken 0001/0002 maken een lege
+- Clientgeheim als `secrets/graph_client_secret` (`GRAPH_CLIENT_SECRET_FILE`), alleen gemount in `queue`. Servertaken 0001/0002 maken een lege
   plaatshouder, zodat bestaande stacks blijven starten; tot de registratie bestaat blijft `MAIL_MAILER=log`.
 - `php artisan mail:test <adres>` zet een testmail in de wachtrij en test zo het echte pad.
 
