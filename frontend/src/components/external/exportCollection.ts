@@ -9,7 +9,8 @@ export const MAX_EXPORT_PAGES = 80
 
 /** Fetches every page of the current view (search and deleted filter) and offers it as an .xlsx file. */
 export async function exportCollection(sourceId: string, sourceName: string, collection: string, query: RecordQuery): Promise<number> {
-  // Paged on the record id: a sync during the export never moves a record between pages (no gaps, no doubles).
+  // Paged on the record id: a changed record never moves between pages. Records created or deleted during the
+  // export can still shift the pages (a double or a gap); acceptable for a personal export.
   const stable: RecordQuery = { ...query, sort: '_id', dir: 'asc' }
   const first = await listRecords(sourceId, collection, { ...stable, page: 1, perPage: 100 })
   if (first.meta.last_page > MAX_EXPORT_PAGES) {

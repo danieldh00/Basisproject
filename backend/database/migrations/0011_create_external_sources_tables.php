@@ -47,13 +47,16 @@ return new class extends Migration
             $table->timestampTz('removed_at')->nullable();
             $table->timestampsTz();
             $table->unique(['source_id', 'name']);
+            // Target of the composite foreign keys below: a record or change always belongs to its collection's source.
+            $table->unique(['id', 'source_id']);
         });
         DB::statement("ALTER TABLE external_collections ADD CONSTRAINT external_collections_name_check CHECK (name ~ '^[A-Za-z][A-Za-z0-9_-]{0,63}$')");
 
         Schema::create('external_records', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('source_id')->constrained('external_sources')->cascadeOnDelete();
-            $table->foreignUuid('collection_id')->constrained('external_collections')->cascadeOnDelete();
+            $table->uuid('collection_id');
+            $table->foreign(['collection_id', 'source_id'])->references(['id', 'source_id'])->on('external_collections')->cascadeOnDelete();
             $table->string('remote_id', 200);
             $table->bigInteger('remote_version');
             // The source's own order (changedAt, else the version): decides which of two versions is newer.
@@ -69,7 +72,8 @@ return new class extends Migration
         Schema::create('external_changes', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->foreignUuid('source_id')->constrained('external_sources')->cascadeOnDelete();
-            $table->foreignUuid('collection_id')->constrained('external_collections')->cascadeOnDelete();
+            $table->uuid('collection_id');
+            $table->foreign(['collection_id', 'source_id'])->references(['id', 'source_id'])->on('external_collections')->cascadeOnDelete();
             $table->string('remote_id', 200)->nullable();
             $table->string('action', 8);
             $table->jsonb('payload')->nullable();
