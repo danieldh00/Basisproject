@@ -1,5 +1,5 @@
 # CodeQL is free for public repositories (ADR 0003). PHP is not supported by CodeQL;
-# the backend is covered by PHPStan level max and the Claude security review.
+# the backend is covered by Semgrep (semgrep.yml), PHPStan level max and the Claude security review.
 name: CodeQL
 
 on:
