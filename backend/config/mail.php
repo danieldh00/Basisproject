@@ -116,7 +116,9 @@ return [
     */
 
     'from' => [
-        'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+        // `?:` and not a default: compose passes an empty MAIL_FROM_ADDRESS until mail is set up, and an empty
+        // From makes every send fail (also on the log mailer).
+        'address' => env('MAIL_FROM_ADDRESS') ?: 'hello@example.com',
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
     ],
 

@@ -66,4 +66,11 @@ if psql_as app "UPDATE audit_log SET event = 'x'" >/dev/null 2>&1; then fail "ap
 if psql_as app 'DELETE FROM audit_log' >/dev/null 2>&1; then fail "app can delete audit_log"; fi
 ok "database roles: app has DML only, nobody is superuser, audit_log append-only"
 
+# Default mail setup (log mailer, no MAIL_FROM_ADDRESS): a queued mail must be processed, not end in failed_jobs.
+compose exec -T queue php artisan mail:test smoke@example.test >/dev/null || fail "mail:test failed"
+for _ in $(seq 1 20); do [ "$(psql_as postgres 'SELECT count(*) FROM jobs')" = 0 ] && break; sleep 1; done
+[ "$(psql_as postgres 'SELECT count(*) FROM jobs')" = 0 ] || fail "queued mail was not processed"
+[ "$(psql_as postgres 'SELECT count(*) FROM failed_jobs')" = 0 ] || fail "queued mail failed (see failed_jobs)"
+ok "queued mail is processed by the queue worker with the default log mailer"
+
 echo "SMOKE OK"
