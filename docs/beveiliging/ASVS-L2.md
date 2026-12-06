@@ -18,3 +18,8 @@ Bijwerken wanneer een pakket een eis raakt. ✓ = gedekt, ◐ = deels, ○ = ope
 | V12 Bestanden | n.v.t. | Nog geen uploads |
 | V13 API | ◐ | JSON-only, CSRF via Sanctum, throttle per route |
 | V14 Configuratie | ◐ | Security-headers in Caddy, geheimen via `*_FILE`, debug uit in productie (P0.7) |
+
+## Bekende gaten (opvolging)
+
+- Een mislukte wachtwoordbevestiging (`/api/auth/user/confirm-password`) komt nog niet in het audit log, alleen de lockout na 10 pogingen (V7.1). Pakken we op in P0.8.
+- Append-only van `audit_log` is nu een afspraak in de code. In P0.8 komt `REVOKE UPDATE, DELETE` voor de DB-rol `app` (V7.3).
