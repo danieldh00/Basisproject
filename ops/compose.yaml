@@ -41,7 +41,11 @@ x-laravel-env: &laravel-env
   MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
   GRAPH_TENANT_ID: ${GRAPH_TENANT_ID:-}
   GRAPH_CLIENT_ID: ${GRAPH_CLIENT_ID:-}
-  # Mounted in `queue` only; elsewhere the entrypoint would fail on an unreadable file, so it is set there.
+  # GRAPH_CLIENT_SECRET_FILE is set on `queue` only: the only service that sends mail and has the secret mounted;
+  # elsewhere the entrypoint would fail on an unreadable file.
+  # Cloudflare Access check at the origin (ADR 0013); empty = off.
+  CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+  CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
 
 x-laravel: &laravel
   <<: *defaults
