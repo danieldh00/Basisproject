@@ -50,7 +50,8 @@ jobs:
         run: |
           {
             echo 'E2E_CHANGED_FILES<<__E2E_EOF__'
-            git diff --name-only "origin/${BASE_REF}...HEAD" -- . | sed 's#^frontend/##'
+            # Paths relative to frontend/; the e2e workflow itself counts as shared test setup.
+            git diff --name-only "origin/${BASE_REF}...HEAD" -- . ../.github/workflows/e2e.yml | sed 's#^frontend/##'
             echo '__E2E_EOF__'
           } >> "$GITHUB_ENV"
       - name: Playwright tests

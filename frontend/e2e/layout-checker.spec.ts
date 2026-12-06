@@ -64,6 +64,10 @@ test.describe('screen selection', () => {
     expect(selectScreens('e2e/support/layout.ts', all)).toEqual(all)
   })
 
+  test('runs all screens when the e2e workflow changed', () => {
+    expect(selectScreens('.github/workflows/e2e.yml', all)).toEqual(all)
+  })
+
   test('runs nothing for a PR without frontend changes', () => {
     expect(selectScreens('', all)).toEqual([])
   })

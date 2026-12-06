@@ -62,7 +62,9 @@ describe('api client', () => {
 
   it('throws ApiContractError when the response does not match the schema', async () => {
     const { client } = fakeBackend([json(200, { id: 'not-a-uuid', name: 'Test' })])
-    await expect(client.request('/api/items/1', { schema: itemSchema })).rejects.toBeInstanceOf(ApiContractError)
+    const error: unknown = await client.request('/api/items/1', { schema: itemSchema }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiContractError)
+    expect((error as ApiContractError).status).toBe(200)
   })
 
   it('fetches the CSRF cookie before the first mutating request', async () => {

@@ -12,7 +12,7 @@ export interface Screen {
 export const screens: Screen[] = [{ name: 'home', path: '/', view: 'src/views/HomeView.vue' }]
 
 /** Files outside `src/views/` that can change how every screen looks or is tested. */
-const sharedPrefixes = ['src/', 'e2e/', 'public/', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'playwright.config.ts']
+const sharedPrefixes = ['.github/workflows/e2e.yml', 'src/', 'e2e/', 'public/', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'playwright.config.ts']
 
 /**
  * On a PR only the changed screens are checked (E2E_CHANGED_FILES, newline separated, paths

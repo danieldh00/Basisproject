@@ -7,12 +7,7 @@ const items = [{ label: 'Overzicht', to: { name: 'home' } }] as const
 
 <template>
   <header class="app-header">
-    <RouterLink
-      class="brand"
-      :to="{ name: 'home' }"
-    >
-      Dashboard
-    </RouterLink>
+    <span class="brand">Dashboard</span>
     <nav aria-label="Hoofdmenu">
       <ul>
         <li
@@ -47,10 +42,8 @@ const items = [{ label: 'Overzicht', to: { name: 'home' } }] as const
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
-  color: var(--color-text);
   font-weight: 700;
   font-size: 1.125rem;
-  text-decoration: none;
 }
 
 ul {

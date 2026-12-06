@@ -124,7 +124,7 @@ export function createApiClient(deps: ApiClientDeps = {}) {
     }
     const parsed = options.schema.safeParse(payload)
     if (!parsed.success) {
-      throw new ApiContractError(path, parsed.error.issues)
+      throw new ApiContractError(path, response.status, parsed.error.issues)
     }
     return parsed.data
   }

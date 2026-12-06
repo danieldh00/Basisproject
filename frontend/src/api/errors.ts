@@ -13,6 +13,7 @@ const validationBodySchema = z.object({
 
 export type FieldErrors = Record<string, string[]>
 
+/** `status` is the HTTP status, or 0 only for a network failure (no response at all). */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -39,9 +40,10 @@ export class ApiValidationError extends ApiError {
 export class ApiContractError extends ApiError {
   constructor(
     readonly path: string,
+    status: number,
     readonly issues: z.core.$ZodIssue[],
   ) {
-    super(`Response of ${path} has an unexpected shape`, 0, 'De server gaf een onverwacht antwoord.')
+    super(`Response of ${path} has an unexpected shape`, status, 'De server gaf een onverwacht antwoord.')
     this.name = 'ApiContractError'
   }
 }
