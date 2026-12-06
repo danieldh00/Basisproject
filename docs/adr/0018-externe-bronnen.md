@@ -46,3 +46,6 @@ dat.
 - De bron moet het contract implementeren; afwijkingen horen in het contract, niet in het dashboard.
 - Vertraging tot 5 minuten voor wijzigingen aan de kant van de bron.
 - Geen live doorschrijven als de queue stilstaat; wijzigingen blijven dan `pending` en worden als "vast" getoond na 10 minuten.
+- Een `create` is niet idempotent: valt de bron weg (time-out of 5xx) nadat ze het record al heeft aangemaakt, dan maakt
+  een handmatige retry een tweede record. Bewust buiten contract v1 (de eerste bron kent geen idempotency-sleutel); het
+  dubbele record is na de volgende sync zichtbaar en te verwijderen. Een `Idempotency-Key` kan in een minor-versie erbij.

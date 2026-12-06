@@ -34,7 +34,8 @@ final class ChangeSender
 
     /**
      * Sends the change for one attempt. Only the job of the current attempt sends: a retry gives the change a new
-     * request id, so a job still waiting from an earlier attempt finds another id and does nothing (no double create).
+     * request id, so a job still waiting from an earlier attempt finds another id and does nothing. This guards against
+     * stale jobs only: a create retried after a timeout may still make a second record at the source (ADR 0018).
      * A retry of a pending change is only offered after 10 minutes (OpenChange), far beyond the job timeout, so an
      * attempt that is still running cannot overlap with its retry.
      */
