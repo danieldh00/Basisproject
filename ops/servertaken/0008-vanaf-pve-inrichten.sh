@@ -37,8 +37,10 @@ while [ $# -gt 0 ]; do
     --ssh) [ $# -ge 2 ] || die "--ssh vraagt een waarde"; SSH_TARGET="$2"; shift 2 ;;
     --prod) STACKS="dashboard-test dashboard-prod"; shift ;;
     --cloudflared) [ $# -ge 2 ] || die "--cloudflared vraagt een waarde"; CLOUDFLARED="$2"; shift 2 ;;
-    --own-tunnel) TUNNEL_MODE="own"; shift ;;
-    --loopback) TUNNEL_MODE="loopback"; shift ;;
+    --own-tunnel|--loopback)
+      [ "$TUNNEL_MODE" = shared ] || die "--own-tunnel en --loopback sluiten elkaar uit"
+      if [ "$1" = --own-tunnel ]; then TUNNEL_MODE="own"; else TUNNEL_MODE="loopback"; fi
+      shift ;;
     -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     -*) die "onbekende optie: $1" ;;
     *) [ -z "$SHA" ] || die "onverwacht argument: $1"; SHA="$1"; shift ;;

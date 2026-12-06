@@ -3,8 +3,8 @@
 # the LAN); the public hostname then points to http://localhost:<WEB_LOOPBACK_PORT>. Added by servertaak 0002.
 #
 # Docker ignores `ports:` for a container that is only on internal networks (web and tunnel are), so web
-# joins one extra, non-internal network here. Masquerading is off on it: the published port works, but
-# web still has no outbound internet. Map form, so the tunnel alias from compose.yaml is kept.
+# joins one extra, non-internal network here. Masquerading is off on it: the published port works, and
+# outbound packets leave without NAT (private source address), so in practice no replies come back. Map form, so the tunnel alias from compose.yaml is kept.
 services:
   web:
     ports:
