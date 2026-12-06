@@ -26,3 +26,4 @@ zelfstandig veilig zijn (eigen 2FA). De SPA praat via Sanctum-sessiecookies met 
   passkeys-feature uit. Geaccepteerd: officieel Laravel-pakket, geen eigen 2FA-code.
 - De wachtwoordcheck vraagt de eerste 5 tekens van de SHA-1-hash op bij Have I Been Pwned (k-anonymity) en faalt open.
 - Een verloren authenticator zonder herstelcodes vergt serverwerk (noodrem), bewust zonder webroute.
+- Na een wachtwoordwijziging blijft de eigen sessie geldig (`password_hash_web` wordt bijgewerkt). Alle andere sessies worden bij hun volgende `/api`-verzoek afgemeld door Sanctums `AuthenticateSession` (ASVS 3.3.3).

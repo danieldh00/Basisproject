@@ -30,6 +30,27 @@ final class PasswordChangeTest extends TestCase
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.password_changed')->where('user_id', $user->id)->exists());
     }
 
+    public function test_own_session_survives_and_other_sessions_lose_their_hash(): void
+    {
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+        $user = User::factory()->create();
+        $spa = ['Referer' => 'http://localhost/', 'Origin' => 'http://localhost'];
+
+        // First stateful request stores the password hash in the session (Sanctum AuthenticateSession).
+        $this->actingAs($user)->withHeaders($spa)->getJson('/api/me')->assertOk();
+        $oldHash = session('password_hash_web');
+        $this->assertIsString($oldHash);
+
+        $this->withHeaders($spa)->putJson('/api/auth/user/password', [
+            'current_password' => 'password',
+            'password' => self::NEW_PASSWORD,
+            'password_confirmation' => self::NEW_PASSWORD,
+        ])->assertOk();
+
+        $this->assertNotSame($oldHash, session('password_hash_web'));
+        $this->withHeaders($spa)->getJson('/api/me')->assertOk();
+    }
+
     public function test_wrong_current_password_is_rejected(): void
     {
         Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
