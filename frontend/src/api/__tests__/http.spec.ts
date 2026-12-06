@@ -132,7 +132,7 @@ describe('api client', () => {
     await expect(client.request('/api/items', { method: 'POST' })).rejects.toBeInstanceOf(ApiError)
   })
 
-  it.each(['https://evil.example/api', '//evil.example/api', 'api/items'])('refuses the non same-origin path %s', async (path) => {
+  it.each(['https://evil.example/api', '//evil.example/api', '/\\evil.example/api', 'api/items'])('refuses the non same-origin path %s', async (path) => {
     const { client, calls } = fakeBackend([])
     await expect(client.request(path, { method: 'POST' })).rejects.toThrow('same-origin')
     expect(calls).toHaveLength(0)
