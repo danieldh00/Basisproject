@@ -30,6 +30,17 @@ class User extends Authenticatable
     use HasFactory, HasUuids, Notifiable, TwoFactorAuthenticatable;
 
     /**
+     * Defaults so a freshly created model has the 2FA columns loaded (strict mode forbids missing attributes).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'two_factor_secret' => null,
+        'two_factor_recovery_codes' => null,
+        'two_factor_confirmed_at' => null,
+    ];
+
+    /**
      * Get the attributes that should be cast.
      *
      * @return array<string, string>
