@@ -10,13 +10,15 @@ import type { ApiClient } from './api/http'
  */
 const user = ref<Me | null>(null)
 const loaded = ref(false)
-/** Bumped whenever the session ends locally, so a background answer sent before that is ignored. */
+/** Bumped on every authoritative change (reload, sign-out, expiry), so an older background answer is ignored. */
 let generation = 0
 
 export const session = readonly({ user, loaded })
 
 /** Reloads the user from the API. A 401 means "not signed in"; other errors propagate. */
 export async function refreshSession(client?: ApiClient): Promise<Me | null> {
+  // A newer, awaited reload wins over a background resync that is still on its way.
+  generation += 1
   try {
     user.value = await fetchMe(client)
   } catch (error) {

@@ -83,6 +83,16 @@ describe('resyncSession', () => {
     expect(session.user).toBeNull()
   })
 
+  it('lets a newer reload win over a resync that is still on its way', async () => {
+    let answer: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const resync = resyncSession(slow)
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    answer(new Response(JSON.stringify({ ...owner, two_factor_enabled: false }), { status: 200 }))
+    await resync
+    expect(session.user?.two_factor_enabled).toBe(true)
+  })
+
   it('does not join a resync from before a sign-out', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>(() => undefined) })
