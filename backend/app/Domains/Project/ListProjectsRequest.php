@@ -14,8 +14,8 @@ final class ListProjectsRequest extends FormRequest
     {
         return [
             'status' => ['sometimes', Rule::enum(ProjectStatus::class)],
-            // false (default): the active list; true: only the archive.
-            'archived' => ['sometimes', 'boolean'],
+            // 0 (default): the active list; 1: only the archive. Only these two, so validation and reading agree.
+            'archived' => ['sometimes', Rule::in(['0', '1'])],
         ];
     }
 }

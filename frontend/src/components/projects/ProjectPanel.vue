@@ -31,10 +31,13 @@ const project = computed<Project | null>(() => {
 async function load(): Promise<void> {
   loadError.value = null
   if (props.id === undefined || props.projects === null || project.value !== null) return
+  const id = props.id
   try {
-    loaded.value = await fetchProject(props.id)
+    const fetched = await fetchProject(id)
+    // The owner may have opened another project meanwhile; a late answer must not land on it.
+    if (props.id === id) loaded.value = fetched
   } catch (e) {
-    loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
+    if (props.id === id) loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
   }
 }
 
@@ -60,6 +63,12 @@ watch(
   () => props.projects === null,
   () => load(),
 )
+
+/** Keep a fetched (archived) project current too; the board only holds active ones. */
+function onSaved(saved: Project): void {
+  if (loaded.value?.id === saved.id) loaded.value = saved
+  emit('saved', saved)
+}
 
 async function onArchive(): Promise<void> {
   const current = project.value
@@ -123,7 +132,7 @@ async function onArchive(): Promise<void> {
       <ProjectForm
         :key="project?.id ?? 'nieuw'"
         :project="project"
-        @saved="(p) => emit('saved', p)"
+        @saved="onSaved"
       />
       <div
         v-if="project && !project.archived_at"

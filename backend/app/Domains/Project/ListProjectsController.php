@@ -14,14 +14,15 @@ final class ListProjectsController
 
     public function __invoke(ListProjectsRequest $request): JsonResponse
     {
-        $archived = $request->boolean('archived');
+        $archived = $request->validated('archived') === '1';
         $status = $request->validated('status');
+        [$prioritySql, $priorityBindings] = ProjectPriority::orderBySql();
 
         $projects = Project::query()
             ->select(Project::COLUMNS)
             ->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->when(is_string($status), fn ($q) => $q->where('status', $status))
-            ->orderByRaw("CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END")
+            ->orderByRaw($prioritySql, $priorityBindings)
             ->orderByDesc('updated_at')
             ->orderBy('number')
             ->limit(self::LIMIT)

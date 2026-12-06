@@ -190,4 +190,52 @@ describe('ProjectsView', () => {
     await flushPromises()
     expect(calls.calls.filter((c) => c === 'GET /api/projects?archived=1')).toHaveLength(3)
   })
+
+  it('ignores a late error of a project the owner already left', async () => {
+    const shown = makeProject({ name: 'Zichtbaar' })
+    const slowId = '0193a1c2-7d4e-7f00-8a00-00000000eeee'
+    let failSlow: () => void = () => undefined
+    const calls = stubFetch({ 'GET /api/projects': [200, { data: [shown] }] })
+    const routed = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
+      if (url === `/api/projects/${slowId}`) {
+        return new Promise<Response>((resolve) => {
+          failSlow = () => { resolve(new Response(JSON.stringify({ message: 'x' }), { status: 500 })) }
+        })
+      }
+      return routed(input, init)
+    })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/projecten', name: 'projects', component: ProjectsView, children: [
+        { path: 'nieuw', name: 'project-new', component: ProjectPanel },
+        { path: ':id', name: 'project', component: ProjectPanel, props: true },
+      ] }],
+    })
+    await router.push(`/projecten/${slowId}`)
+    const wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] }, attachTo: document.body })
+    await flushPromises()
+    await router.push(`/projecten/${shown.id}`)
+    await flushPromises()
+    failSlow()
+    await flushPromises()
+
+    expect(calls).toContain('GET /api/projects')
+    expect(wrapper.get('#paneel-titel').text()).toBe(`${shown.code} bewerken`)
+    expect(wrapper.find('aside [role="alert"]').exists()).toBe(false)
+  })
+
+  it('shows the new change time after saving an archived project', async () => {
+    const archived = makeProject({ archived_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z' })
+    const { wrapper } = await mountAt(`/projecten/${archived.id}`, {
+      'GET /api/projects': [200, { data: [] }],
+      [`GET /api/projects/${archived.id}`]: [200, { data: archived }],
+      [`PATCH /api/projects/${archived.id}`]: [200, { data: { ...archived, updated_at: '2026-12-06T11:40:00Z' } }],
+    })
+    expect(wrapper.get('aside').text()).toContain('11:00')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('aside').text()).toContain('12:40')
+  })
 })

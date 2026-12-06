@@ -3,6 +3,7 @@
 namespace Tests\Feature\Domains\Project;
 
 use App\Domains\Project\Project;
+use App\Domains\Project\ProjectPriority;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -98,6 +99,37 @@ final class ProjectApiTest extends TestCase
         $this->patchJson("/api/projects/{$project->id}", ['description' => null])->assertOk()->assertJsonPath('data.description', null);
     }
 
+    /**
+     * @return iterable<string, array{array<string, mixed>, string}>
+     */
+    public static function invalidPartialUpdates(): iterable
+    {
+        yield 'status null' => [['status' => null], 'status'];
+        yield 'unknown priority' => [['priority' => 'urgent'], 'priority'];
+        yield 'progress above 100' => [['progress' => 101], 'progress'];
+        yield 'progress null' => [['progress' => null], 'progress'];
+    }
+
+    /**
+     * A partial update must not let null or invalid values reach NOT NULL / CHECK columns (that would be a 500).
+     *
+     * @param  array<string, mixed>  $input
+     */
+    #[DataProvider('invalidPartialUpdates')]
+    public function test_invalid_partial_update_is_422(array $input, string $field): void
+    {
+        $project = $this->project();
+        $this->owner()->patchJson("/api/projects/{$project->id}", $input)->assertUnprocessable()->assertJsonValidationErrors($field);
+    }
+
+    public function test_priority_ranks_are_unique_and_high_comes_first(): void
+    {
+        $ranks = array_map(fn (ProjectPriority $p): int => $p->rank(), ProjectPriority::cases());
+        sort($ranks);
+        $this->assertSame(range(0, count(ProjectPriority::cases()) - 1), $ranks);
+        $this->assertSame(0, ProjectPriority::High->rank());
+    }
+
     public function test_archive_and_restore(): void
     {
         $project = $this->project();
@@ -132,6 +164,8 @@ final class ProjectApiTest extends TestCase
         $this->getJson('/api/projects?status=active')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $high->id);
         $this->getJson('/api/projects?status=busy')->assertUnprocessable()->assertJsonValidationErrors('status');
         $this->getJson('/api/projects?archived=maybe')->assertUnprocessable()->assertJsonValidationErrors('archived');
+        $this->getJson('/api/projects?archived=true')->assertUnprocessable()->assertJsonValidationErrors('archived');
+        $this->getJson('/api/projects?archived=0')->assertOk();
     }
 
     /**

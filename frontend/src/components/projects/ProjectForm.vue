@@ -131,9 +131,12 @@ async function onSubmit(): Promise<void> {
         min="0"
         max="100"
         step="5"
+        :aria-invalid="fieldError('progress') ? 'true' : undefined"
+        :aria-describedby="fieldError('progress') ? 'project-progress-error' : undefined"
       >
       <p
         v-if="fieldError('progress')"
+        id="project-progress-error"
         class="field-error"
       >
         {{ fieldError('progress') }}
