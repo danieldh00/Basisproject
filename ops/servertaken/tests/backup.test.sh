@@ -69,6 +69,8 @@ case "$1" in
     if [[ "$args" == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
     if [[ "$args" == *" ps --all "* ]]; then cat "$FAKE_STATE/ps" 2>/dev/null || printf 'dashboard-test-app-1 running 0 healthy\ndashboard-test-migrate-1 exited 0 \ndashboard-test-web-1 running 0 healthy\n'; exit 0; fi
     if [[ "$args" == *" ps --services "* ]]; then echo app; exit 0; fi
+    if [[ "$args" == *"FROM failed_jobs"* ]]; then cat "$FAKE_STATE/failed_jobs" 2>/dev/null || echo 0; exit 0; fi
+    if [[ "$args" == *" logs "* ]]; then cat "$FAKE_STATE/logs" 2>/dev/null; exit 0; fi
     exit 0 ;;
   run|rm) echo "$*" >>"$FAKE_STATE/docker_log"; exit 0 ;;
   exec)
@@ -104,6 +106,11 @@ if run 0004-backup.sh; then fail "empty dump must fail"; fi
 [ "$(lastping)" = https://ping.example/backup/fail ] || fail "fail ping"
 rm "$FAKE_STATE/emptydump"; pass "empty dump fails and pings /fail"
 
+mv "$STACK_DIR/images.env" "$WORK/images.env.bak"
+if run 0004-backup.sh; then fail "missing images.env must fail"; fi
+grep -q 'images.env ontbreekt' "$WORK/out" || fail "images.env reason"; [ "$(lastping)" = https://ping.example/backup/fail ] || fail "images.env fail ping"
+mv "$WORK/images.env.bak" "$STACK_DIR/images.env"; pass "missing images.env fails the backup instead of a silent incomplete snapshot"
+
 mv "$BACKUP_ENV" "$WORK/b.env"
 if run 0004-backup.sh; then fail "missing backup.env must fail"; fi
 grep -q 'backup.env ontbreekt' "$WORK/out" || fail "clear message"
@@ -138,6 +145,28 @@ printf 'dashboard-test-app-1 running 0 unhealthy\n' >"$FAKE_STATE/ps"
 if run 0006-gezondheid.sh; then fail "unhealthy must fail"; fi
 grep -q 'unhealthy' "$WORK/out" || fail "reason logged"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "fail ping"
 rm "$FAKE_STATE/ps"; pass "unhealthy container fails the check"
+
+printf 'dashboard-test-app-1 running 0 starting\n' >"$FAKE_STATE/ps"
+run 0006-gezondheid.sh || fail "starting must pass"
+rm "$FAKE_STATE/ps"; pass "a container that is still starting does not fail the check"
+
+echo 2 >"$FAKE_STATE/failed_jobs"
+if run 0006-gezondheid.sh; then fail "failed jobs must fail"; fi
+grep -q 'mislukte job' "$WORK/out" || fail "failed jobs reason"
+rm "$FAKE_STATE/failed_jobs"; pass "failed queue jobs fail the check"
+
+printf '[2026-12-06 10:00:00] production.ERROR: boom\n[2026-12-06 10:00:01] production.INFO: ok\n' >"$FAKE_STATE/logs"
+if run 0006-gezondheid.sh; then fail "error logs must fail"; fi
+grep -q '1 foutregel' "$WORK/out" || fail "error count reason"
+echo 'CHECK_MAX_ERRORS=1' >>"$BACKUP_ENV"
+run 0006-gezondheid.sh || fail "errors within CHECK_MAX_ERRORS must pass"
+sed -i '/^CHECK_MAX_ERRORS=/d' "$BACKUP_ENV"; rm "$FAKE_STATE/logs"
+pass "error lines in the app logs fail the check above CHECK_MAX_ERRORS"
+
+echo 'CHECK_MAX_ERRORS=abc' >>"$BACKUP_ENV"
+if run 0006-gezondheid.sh; then fail "invalid CHECK_MAX_ERRORS must fail"; fi
+grep -q 'CHECK_MAX_ERRORS ongeldig' "$WORK/out" || fail "invalid CHECK_MAX_ERRORS reason"
+sed -i '/^CHECK_MAX_ERRORS=/d' "$BACKUP_ENV"; pass "an invalid CHECK_MAX_ERRORS is reported as such"
 
 printf 'dashboard-test-app-1 running 0 healthy\ndashboard-test-migrate-1 exited 1 \n' >"$FAKE_STATE/ps"
 if run 0006-gezondheid.sh; then fail "failed migrate must fail"; fi

@@ -159,4 +159,35 @@ describe('ProjectsView', () => {
     await flushPromises()
     expect(second.wrapper.get('.archive [role="alert"]').text()).toContain('Er ging iets mis')
   })
+
+  it('keeps an edited archived project off the board', async () => {
+    const archived = makeProject({ name: 'Oud', archived_at: '2026-12-06T10:00:00Z' })
+    const { wrapper } = await mountAt(`/projecten/${archived.id}`, {
+      'GET /api/projects': [200, { data: [] }],
+      [`GET /api/projects/${archived.id}`]: [200, { data: archived }],
+      [`PATCH /api/projects/${archived.id}`]: [200, { data: { ...archived, name: 'Oud bewerkt' } }],
+    })
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('.board').text()).not.toContain('Oud')
+  })
+
+  it('reloads an open archive after archiving and after undo', async () => {
+    const project = makeProject({ name: 'Proxmox' })
+    const archived = { ...project, archived_at: '2026-12-06T12:00:00Z' }
+    const calls = await mountAt(`/projecten/${project.id}`, {
+      'GET /api/projects': [200, { data: [project] }],
+      'GET /api/projects?archived=1': [200, { data: [] }],
+      [`POST /api/projects/${project.id}/archive`]: [200, { data: archived }],
+      [`DELETE /api/projects/${project.id}/archive`]: [200, { data: project }],
+    })
+    const { wrapper } = calls
+    await wrapper.findAll('button').find((b) => b.text() === 'Archief tonen')?.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Archiveren')?.trigger('click')
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Ongedaan maken')?.trigger('click')
+    await flushPromises()
+    expect(calls.calls.filter((c) => c === 'GET /api/projects?archived=1')).toHaveLength(3)
+  })
 })

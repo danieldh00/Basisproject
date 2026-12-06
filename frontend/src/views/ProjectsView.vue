@@ -22,6 +22,8 @@ const showArchive = ref(false)
 /** Last archived project, for the undo message. */
 const lastArchived = ref<Project | null>(null)
 const undo = useSubmit()
+/** Bumped when the archive changes elsewhere (archive, undo), so an open archive list reloads. */
+const archiveVersion = ref(0)
 
 const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
 const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new')
@@ -36,13 +38,15 @@ onMounted(async () => {
 
 async function onSaved(project: Project): Promise<void> {
   lastArchived.value = null
-  projects.value = upsertProject(projects.value ?? [], project)
+  // An archived project opened via a direct link can be edited, but it does not belong on the board.
+  if (project.archived_at === null) projects.value = upsertProject(projects.value ?? [], project)
   if (route.name === 'project-new') await router.replace({ name: 'project', params: { id: project.id } })
 }
 
 async function onArchived(project: Project): Promise<void> {
   projects.value = removeProject(projects.value ?? [], project.id)
   lastArchived.value = project
+  archiveVersion.value += 1
   await router.push({ name: 'projects' })
 }
 
@@ -57,6 +61,7 @@ async function onUndo(): Promise<void> {
   if (restored !== null) {
     onRestored(restored)
     lastArchived.value = null
+    archiveVersion.value += 1
   }
 }
 </script>
@@ -137,6 +142,7 @@ async function onUndo(): Promise<void> {
       </template>
       <ArchivedProjects
         v-if="showArchive"
+        :key="archiveVersion"
         @restored="onRestored"
       />
     </div>

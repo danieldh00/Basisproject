@@ -42,7 +42,7 @@ Bijwerken na elke gemergde PR.
   host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
 
 - M0 Audit fundament: 14 bevindingen in Excel (buiten de publieke repo). Opgevolgd in PR 30-35: dreigingsmodel, Access-JWT,
-  bewaking, Dependabot voor Docker, host beveiligen, Semgrep en full-stack e2e. Ruleset-check `images` verplicht (Daniël).
+  bewaking, Dependabot voor Docker, host beveiligen, Semgrep en full-stack e2e. Ruleset-checks `images` en `semgrep` verplicht (Daniël).
 - P1 Projecten, deel 1: API (migratie 0007, ADR 0014) en SPA-client met Zod.
 - P1 Projecten, deel 2: schermen. `/projecten` is het bord per status (ontwerp C) en voorlopig het startscherm (`/` verwijst
   ernaar tot P3 Dashboard). Aanmaken en bewerken in een zijpaneel als child-route (`/projecten/nieuw`, `/projecten/:id`),

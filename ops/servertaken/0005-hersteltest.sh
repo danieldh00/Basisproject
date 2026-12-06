@@ -43,6 +43,7 @@ for f in app_key db_superuser_password db_migrate_password db_app_password; do
   [ -s "$SNAP_DIR/secrets/$f" ] || die "geheim $f ontbreekt in de snapshot"
 done
 [ -s "$SNAP_DIR/stack.env" ] || die "stack.env ontbreekt in de snapshot"
+[ -s "$SNAP_DIR/images.env" ] || die "images.env ontbreekt in de snapshot"
 
 log "terugzetten in wegwerpcontainer"
 # tmpfs: the restored production data never touches disk (and leaves no anonymous volume behind).

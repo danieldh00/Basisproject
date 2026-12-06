@@ -7,10 +7,10 @@ Bijwerken wanneer een pakket een eis raakt. ✓ = gedekt, ◐ = deels, ○ = ope
 | V1 Architectuur | ◐ | ADR's 0001-0012; dreigingsmodel per vertrouwensgrens (`DREIGINGSMODEL.md`); open punten uit audit M0 |
 | V2 Authenticatie | ✓ | Fortify, TOTP-2FA + herstelcodes, min. 12 tekens + HIBP, rate limits (ADR 0009) |
 | V3 Sessiebeheer | ✓ | DB-sessies, versleuteld, HttpOnly/Secure/SameSite=strict, logout, noodrem |
-| V4 Toegangscontrole | ◐ | `auth:sanctum` op elke route; één gebruiker, geen rollen. Policies per domein vanaf P1 |
+| V4 Toegangscontrole | ◐ | Cloudflare Access-JWT gecontroleerd aan de origin (ADR 0013); `auth:sanctum` op elke route; één gebruiker, geen rollen. Policies per domein vanaf P1 |
 | V5 Invoervalidatie | ◐ | FormRequests per endpoint (regel in CLAUDE.md); Zod in de SPA |
 | V6 Cryptografie | ✓ | Laravel-encrypter (APP_KEY) voor 2FA-geheim, herstelcodes en sessies; bcrypt voor wachtwoorden |
-| V7 Logging | ◐ | `audit_log` voor beveiligingsgebeurtenissen; centrale logs via stderr (P0.7), monitoring in P0.8 |
+| V7 Logging | ✓ | `audit_log` (append-only) voor beveiligingsgebeurtenissen; logs via stderr; gezondheidscheck meldt mislukte jobs en foutregels (0006) |
 | V8 Gegevensbescherming | ◐ | Antwoorden met expliciete velden; back-ups versleuteld (P0.8) |
 | V9 Communicatie | ✓ | TLS via Cloudflare, HSTS in Caddy (P0.7) |
 | V10 Kwaadaardige code | ✓ | Gepinde actions, Dependabot, Trivy, CodeQL (TS, Actions), Semgrep (PHP, Laravel), gitleaks |

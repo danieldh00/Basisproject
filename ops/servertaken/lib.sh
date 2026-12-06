@@ -60,7 +60,7 @@ load_backup_env() {
   [ -f "$BACKUP_ENV" ] || die "$BACKUP_ENV ontbreekt (sjabloon: ops/backup.env.example)"
   local key value
   for key in RESTIC_REPOSITORY RESTIC_PASSWORD_FILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
-    B2_ACCOUNT_ID B2_ACCOUNT_KEY; do
+    B2_ACCOUNT_ID B2_ACCOUNT_KEY DOCKER_DATA_ROOT CHECK_DISK_PATHS CHECK_MAX_ERRORS; do
     value="$(env_get "$key" "$BACKUP_ENV")"
     [ -z "$value" ] || export "$key=$value"
   done
