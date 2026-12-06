@@ -70,6 +70,22 @@ test('check fails when only an existing fragment is edited', () => {
   assert.match(result.stderr, /zonder fragment/)
 })
 
+test('check fails when the only new fragment re-adds a path that existed at the last tag', () => {
+  const r = repo()
+  r.write('changes/old.md', '---\nbump: patch\n---\n\nOud.\n')
+  r.commit('old fragment')
+  r.git('tag', 'v1.0.0')
+  r.git('rm', '-q', 'changes/old.md')
+  r.commit('remove old fragment')
+  r.git('checkout', '-q', '-b', 'feature')
+  r.write('backend/app/Foo.php', '<?php')
+  r.write('changes/old.md', '---\nbump: minor\n---\n\nOpnieuw.\n')
+  r.commit('app change, re-added fragment')
+  const result = run(checkScript, ['master'], r.dir)
+  assert.equal(result.status, 1)
+  assert.match(result.stderr, /niet hoger/)
+})
+
 test('check passes for docs-only changes without a fragment', () => {
   const r = repo()
   r.git('checkout', '-q', '-b', 'docs')

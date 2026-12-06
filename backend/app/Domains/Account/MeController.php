@@ -20,6 +20,8 @@ final class MeController
             'id' => $user->id,
             'name' => $user->name,
             'email' => $user->email,
+            // The SPA sends the owner to 2FA setup while this is false (RequireConfirmedTwoFactor).
+            'two_factor_enabled' => $user->two_factor_confirmed_at !== null,
         ]);
     }
 }

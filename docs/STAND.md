@@ -20,12 +20,17 @@ Bijwerken na elke gemergde PR.
 - P0.7 Docker en deploy (PR 13, ADR 0005): images `basisproject-app` (PHP 8.5-FPM) en `basisproject-web` (Caddy + SPA) op GHCR
   via workflow `images` (rooktest + Trivy vóór taggen), compose-stack met twee DB-rollen, servertaken 0001-0003 met
   systemd-timer, tunneltoken als geheim. Go-live-afvinklijst in `docs/GO-LIVE.md`; eerste installatie volgens `ops/README.md`.
+- P0.6 Auth en beveiliging (PR 19, ADR 0009): Fortify headless onder `/api/auth` (inloggen, TOTP-2FA met herstelcodes,
+  wachtwoord wijzigen met HIBP), rate limits met lockout in het audit log, sessies versleuteld/Secure/strict, andere sessies
+  vervallen na wachtwoordwijziging, noodrem `auth:revoke-sessions` / `auth:reset-2fa`, domein `Audit`, Nederlandse teksten,
+  `docs/beveiliging/ASVS-L2.md`. Check `images` in de ruleset-JSON: **actie Daniël: ruleset opnieuw importeren**.
+- 2FA verplicht op alle API-routes, `two_factor_enabled` in `/api/me` (voor de SPA, PR 23 van thread C).
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P0.6 Auth en beveiliging | A | volgende |
-| P0.8 Beheer | A | na P0.6 |
+| P0.8 Beheer | A | back-ups/hersteltest/gezondheid in PR 22; daarna audit-aanvullingen en mail-outbox |
+| SPA inloggen en 2FA | C | PR 23 |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

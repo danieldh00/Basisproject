@@ -26,6 +26,15 @@ final class MeTest extends TestCase
                 'id' => $user->id,
                 'name' => 'Eigenaar',
                 'email' => 'eigenaar@example.com',
+                'two_factor_enabled' => false,
             ]);
+    }
+
+    public function test_two_factor_enabled_is_true_after_confirmation(): void
+    {
+        $this->actingAs(User::factory()->withTwoFactor()->create())
+            ->getJson('/api/me')
+            ->assertOk()
+            ->assertJsonPath('two_factor_enabled', true);
     }
 }

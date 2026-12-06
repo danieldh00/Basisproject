@@ -33,7 +33,7 @@ try {
 
   const bump = highestBump(pending)
   const next = bump ? bumpVersion(current, bump) : current
-  // Safety net: unreachable while the fragment guard above holds, kept as the check this job is named after.
+  // Also catches a "new" fragment whose path already existed at the last tag (deleted and re-added): it is not pending.
   if (appChanges.length > 0 && compareVersions(next, current) <= 0) {
     console.error(`Versie ${next} is niet hoger dan de laatste release ${current}.`)
     process.exit(1)
