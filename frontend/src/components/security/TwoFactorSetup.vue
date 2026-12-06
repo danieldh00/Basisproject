@@ -25,7 +25,7 @@ const props = defineProps<{ enabled: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const { busy, error, fieldError, run } = useSubmit()
 
-type Step = 'idle' | 'confirm-password' | 'scan' | 'codes'
+type Step = 'idle' | 'confirm-password' | 'scan' | 'codes' | 'codes-failed'
 const step = ref<Step>('idle')
 const qr = ref<TwoFactorQrCode | null>(null)
 const code = ref('')
@@ -66,27 +66,38 @@ async function startSetup(): Promise<void> {
 }
 
 async function submitCode(): Promise<void> {
+  const ok = await run(() => confirmTwoFactor(code.value.replace(/\s/g, '')))
+  code.value = ''
+  if (!ok) return
+  // 2FA is on at the server now: tell the parent right away, then fetch the codes as a separate step.
+  qr.value = null
+  emit('changed')
+  await loadRecoveryCodes()
+}
+
+/** Shows the recovery codes; a failure offers a retry instead of sending the owner back to the scan step. */
+async function loadRecoveryCodes(): Promise<void> {
   const ok = await run(async () => {
-    await confirmTwoFactor(code.value.replace(/\s/g, ''))
     recoveryCodes.value = await fetchRecoveryCodes()
   })
+  step.value = ok ? 'codes' : 'codes-failed'
+}
+
+/** Stops halfway through the setup. 2FA stays unconfirmed, so it does not count as enabled. */
+function cancelSetup(): void {
+  step.value = 'idle'
+  qr.value = null
   code.value = ''
-  if (ok) step.value = 'codes'
 }
 
 async function newRecoveryCodes(): Promise<void> {
-  const ok = await run(async () => {
-    await regenerateRecoveryCodes()
-    recoveryCodes.value = await fetchRecoveryCodes()
-  })
-  if (ok) step.value = 'codes'
+  const ok = await run(() => regenerateRecoveryCodes())
+  if (ok) await loadRecoveryCodes()
 }
 
 function finish(): void {
   step.value = 'idle'
-  qr.value = null
   recoveryCodes.value = []
-  emit('changed')
 }
 </script>
 
@@ -136,14 +147,35 @@ function finish(): void {
           autocomplete="one-time-code"
           required
         >
-        <button
-          class="btn btn-primary"
-          type="submit"
-          :disabled="busy"
-        >
-          Bevestigen
-        </button>
+        <div class="actions">
+          <button
+            class="btn btn-primary"
+            type="submit"
+            :disabled="busy"
+          >
+            Bevestigen
+          </button>
+          <button
+            class="btn btn-secondary"
+            type="button"
+            @click="cancelSetup"
+          >
+            Annuleren
+          </button>
+        </div>
       </form>
+    </div>
+
+    <div v-else-if="step === 'codes-failed'">
+      <p>Tweestapsverificatie staat aan, maar de herstelcodes konden niet worden opgehaald.</p>
+      <button
+        class="btn btn-primary"
+        type="button"
+        :disabled="busy"
+        @click="loadRecoveryCodes"
+      >
+        Opnieuw proberen
+      </button>
     </div>
 
     <RecoveryCodes
@@ -187,6 +219,12 @@ function finish(): void {
 </template>
 
 <style scoped>
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 h2 {
   margin: 0 0 12px;
   font-size: 1.125rem;

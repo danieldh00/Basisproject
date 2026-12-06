@@ -87,4 +87,45 @@ describe('TwoFactorSetup', () => {
     expect(wrapper.text()).toContain('De code is ongeldig.')
     expect(wrapper.find('img').exists()).toBe(true)
   })
+
+  it('tells the parent once 2FA is confirmed and offers a retry when the codes fail to load', async () => {
+    const routes = {
+      'GET /api/auth/user/confirmed-password-status': [200, { confirmed: true }],
+      'POST /api/auth/user/two-factor-authentication': [200, {}],
+      'GET /api/auth/user/two-factor-qr-code': [200, qr],
+      'POST /api/auth/user/confirmed-two-factor-authentication': [200, {}],
+      'GET /api/auth/user/two-factor-recovery-codes': [500, {}],
+    } satisfies Record<string, [number, unknown?]>
+    stubFetch(routes)
+    const wrapper = mount(TwoFactorSetup, { props: { enabled: false } })
+    await buttonByText(wrapper, 'Tweestapsverificatie instellen').trigger('click')
+    await flushPromises()
+    await wrapper.get('#setup-code').setValue('123456')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.text()).toContain('konden niet worden opgehaald')
+
+    stubFetch({ ...routes, 'GET /api/auth/user/two-factor-recovery-codes': [200, codes] })
+    await buttonByText(wrapper, 'Opnieuw proberen').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('aaaa-1111')
+  })
+
+  it('can cancel halfway through the setup', async () => {
+    stubFetch({
+      'GET /api/auth/user/confirmed-password-status': [200, { confirmed: true }],
+      'POST /api/auth/user/two-factor-authentication': [200, {}],
+      'GET /api/auth/user/two-factor-qr-code': [200, qr],
+    })
+    const wrapper = mount(TwoFactorSetup, { props: { enabled: false } })
+    await buttonByText(wrapper, 'Tweestapsverificatie instellen').trigger('click')
+    await flushPromises()
+    await buttonByText(wrapper, 'Annuleren').trigger('click')
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Tweestapsverificatie is verplicht')
+    expect(wrapper.emitted('changed')).toBeUndefined()
+  })
 })

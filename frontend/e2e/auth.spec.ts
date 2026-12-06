@@ -85,3 +85,17 @@ test('sets up 2FA and shows the recovery codes once', async ({ page }) => {
   await expect(page.getByText('Tweestapsverificatie staat aan.')).toBeVisible()
   await expect(page.getByRole('navigation')).toBeVisible()
 })
+
+test('sends the owner to the login screen when the session expired elsewhere', async ({ page }) => {
+  const state = await mockApi(page)
+  await page.goto('/beveiliging')
+  await expect(page.getByRole('heading', { level: 1, name: 'Beveiliging' })).toBeVisible()
+
+  // The session ends server-side; the next API call answers 401.
+  state.visitor = 'guest'
+  await page.route('**/api/status', (route) => route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } }))
+  await page.getByRole('link', { name: 'Overzicht' }).click()
+
+  await expect(page).toHaveURL(/\/inloggen\?terug=(%2F|\/)$/)
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+})

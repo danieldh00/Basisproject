@@ -31,6 +31,13 @@ export interface NoContentRequestOptions extends BaseRequestOptions {
   schema?: undefined
 }
 
+/**
+ * Why the API refused a request for session reasons:
+ * - `unauthenticated`: 401 on a route other than `/api/me` and `/api/auth/*` (session expired);
+ * - `two-factor-required`: 403 with code `two_factor_required` (2FA not set up yet, ADR 0009).
+ */
+export type AuthFailure = 'unauthenticated' | 'two-factor-required'
+
 export interface ApiClientDeps {
   fetcher?: typeof fetch
   /** Returns the raw `document.cookie` string; injectable for tests. */
@@ -72,6 +79,23 @@ function guardNetwork(rawFetch: typeof fetch): typeof fetch {
 export function createApiClient(deps: ApiClientDeps = {}) {
   const fetcher = guardNetwork(deps.fetcher ?? ((input, init) => fetch(input, init)))
   const readCookies = deps.readCookies ?? (() => document.cookie)
+
+  let onAuthFailure: ((reason: AuthFailure) => void) | null = null
+
+  /** Registers one app-wide handler (router + session) for session-level refusals. The error still propagates. */
+  function setAuthFailureHandler(handler: ((reason: AuthFailure) => void) | null): void {
+    onAuthFailure = handler
+  }
+
+  function authFailureOf(path: string, status: number, payload: unknown): AuthFailure | null {
+    if (status === 401 && path !== '/api/me' && !path.startsWith('/api/auth/')) {
+      return 'unauthenticated'
+    }
+    if (status === 403 && typeof payload === 'object' && payload !== null && 'code' in payload && payload.code === 'two_factor_required') {
+      return 'two-factor-required'
+    }
+    return null
+  }
 
   // Concurrent requests share one in-flight cookie refresh, so Laravel does not rotate the token repeatedly.
   let pendingRefresh: Promise<string> | null = null
@@ -131,6 +155,8 @@ export function createApiClient(deps: ApiClientDeps = {}) {
 
     const payload: unknown = response.status === 204 ? undefined : await response.json().catch(() => undefined)
     if (!response.ok) {
+      const failure = authFailureOf(path, response.status, payload)
+      if (failure !== null) onAuthFailure?.(failure)
       throw errorFromResponse(path, response.status, payload)
     }
     if (options.schema === undefined) {
@@ -143,7 +169,7 @@ export function createApiClient(deps: ApiClientDeps = {}) {
     return parsed.data
   }
 
-  return { request }
+  return { request, setAuthFailureHandler }
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>

@@ -43,6 +43,11 @@ export async function signOut(client?: ApiClient): Promise<void> {
   user.value = null
 }
 
+/** The API reported the session as gone (expired elsewhere): forget the user without a request. */
+export function forgetUser(): void {
+  user.value = null
+}
+
 function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401
 }
