@@ -26,7 +26,7 @@ cat >"$WORK/bin/docker" <<'SH'
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pullfail" ] || exit 1; exit 0 ;;
   tag) echo "$2 $3" >>"$FAKE_STATE/tags"; exit 0 ;;
-  ps) cat "$FAKE_STATE/orphan" 2>/dev/null; exit 0 ;;
+  ps) if [[ " $* " == *"service=web"* ]]; then cat "$FAKE_STATE/webport" 2>/dev/null; else cat "$FAKE_STATE/orphan" 2>/dev/null; fi; exit 0 ;;
   rm) echo "$*" >>"$FAKE_STATE/rms"; exit 0 ;;
   network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) [ ! -e "$FAKE_STATE/connectfail" ] || exit 1; echo "$3 $4" >>"$FAKE_STATE/connects" ;;
              disconnect) echo "$3 $4" >>"$FAKE_STATE/disconnects" ;; esac ;;
@@ -124,6 +124,10 @@ grep -qx 'dashboard-test_tunnel cloudflared' "$FAKE_STATE/disconnects" || fail "
 grep -q 'compose.loopback.yaml' "$FAKE_STATE/lastup" || fail "loopback override used"
 ! grep -q 'profile tunnel' "$FAKE_STATE/lastup" || fail "no own cloudflared in loopback"
 pass "loopback mode publishes web via the loopback override and detaches the shared cloudflared"
+sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=shared/' "$STACK_DIR/.env"; echo web123 >"$FAKE_STATE/webport"; echo "bridge dashboard-test_tunnel " >"$FAKE_STATE/cf"; rm -f "$FAKE_STATE/lastup"
+run || fail "back from loopback"; [ -e "$FAKE_STATE/lastup" ] || fail "web recreated after leaving loopback"
+! grep -q 'compose.loopback.yaml' "$FAKE_STATE/lastup" || fail "no loopback override after leaving loopback"; rm "$FAKE_STATE/webport" "$FAKE_STATE/cf"
+pass "leaving loopback recreates web without the host port, also without new images"
 sed -i '/^WEB_LOOPBACK_PORT=/d' "$STACK_DIR/.env"
 sed -i '/^TUNNEL_MODE=/d;/^SHARED_CLOUDFLARED_CONTAINER=/d' "$STACK_DIR/.env"; mv "$WORK/token.bak" "$STACK_DIR/secrets/tunnel_token"
 

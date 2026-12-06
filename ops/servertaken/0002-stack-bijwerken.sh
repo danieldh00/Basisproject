@@ -72,6 +72,13 @@ if [ "$TUNNEL_MODE" != shared ] && [[ "$SHARED_CLOUDFLARED" =~ ^[A-Za-z0-9][A-Za
   MODE_SWITCHED=1
 fi
 
+# Switching from loopback to own/shared: web still publishes its 127.0.0.1 port until it is recreated.
+if [ "$TUNNEL_MODE" != loopback ] &&
+   [ -n "$(docker ps -q --filter "label=com.docker.compose.project=$STACK" --filter label=com.docker.compose.service=web --filter publish=8080)" ]; then
+  log "web publiceert nog een hostpoort terwijl TUNNEL_MODE=$TUNNEL_MODE; web wordt opnieuw aangemaakt"
+  MODE_SWITCHED=1
+fi
+
 # TUNNEL_MODE=shared: keep the existing cloudflared container attached to this stack's tunnel network.
 # Runs on every timer tick, so it heals itself when that container is recreated. Returns 1 on failure
 # and lets the caller decide (a failed attachment must not skip tagging or hide a rollback message).

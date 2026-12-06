@@ -108,12 +108,12 @@ read -r -p "Access-applicatie staat aan voor de hostname(s)? [j/N] " ok || die "
 
 declare -A DOMAIN TOKEN
 for stack in $STACKS; do
-  read -r -p "Hostnaam voor $stack (bijv. dashboard.voorbeeld.nl): " DOMAIN[$stack] || die "geen invoer voor $stack"
+  read -r -p "Hostnaam voor $stack (bijv. dashboard.voorbeeld.nl): " "DOMAIN[$stack]" || die "geen invoer voor $stack"
   DOMAIN[$stack]="${DOMAIN[$stack]#https://}"; DOMAIN[$stack]="${DOMAIN[$stack]%/}"
   [[ "${DOMAIN[$stack]}" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && "${DOMAIN[$stack]}" == *.* ]] ||
     die "ongeldige hostnaam: ${DOMAIN[$stack]}"
   if [ "$TUNNEL_MODE" = own ]; then
-    read -r -s -p "Tunneltoken voor $stack (wordt niet getoond): " TOKEN[$stack] || die "geen invoer voor $stack"; echo
+    read -r -s -p "Tunneltoken voor $stack (wordt niet getoond): " "TOKEN[$stack]" || die "geen invoer voor $stack"; echo
     [[ "${TOKEN[$stack]}" =~ ^[A-Za-z0-9+/=_-]{20,}$ ]] || die "dat lijkt geen tunneltoken (lege of vreemde invoer)"
   fi
 done
