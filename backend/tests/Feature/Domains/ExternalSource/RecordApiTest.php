@@ -206,6 +206,12 @@ final class RecordApiTest extends TestCase
         $this->assertSame(0, ExternalChange::query()->count());
     }
 
+    public function test_the_export_order_is_the_record_id(): void
+    {
+        $this->getJson($this->url('?sort=_id&dir=asc'))->assertOk()
+            ->assertJsonPath('data.0.remote_id', 'b1')->assertJsonPath('data.1.remote_id', 'b2')->assertJsonPath('data.2.remote_id', 'b3');
+    }
+
     public function test_create_and_delete(): void
     {
         $this->postJson($this->url(), ['data' => ['title' => 'Nieuw boek', 'status' => 'wish']])

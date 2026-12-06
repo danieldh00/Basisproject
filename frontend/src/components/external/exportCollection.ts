@@ -9,13 +9,15 @@ export const MAX_EXPORT_PAGES = 80
 
 /** Fetches every page of the current view (search and deleted filter) and offers it as an .xlsx file. */
 export async function exportCollection(sourceId: string, sourceName: string, collection: string, query: RecordQuery): Promise<number> {
-  const first = await listRecords(sourceId, collection, { ...query, page: 1, perPage: 100 })
+  // Paged on the record id: a sync during the export never moves a record between pages (no gaps, no doubles).
+  const stable: RecordQuery = { ...query, sort: '_id', dir: 'asc' }
+  const first = await listRecords(sourceId, collection, { ...stable, page: 1, perPage: 100 })
   if (first.meta.last_page > MAX_EXPORT_PAGES) {
     throw new ApiError('export too large', 413, `Deze weergave heeft meer dan ${String(MAX_EXPORT_PAGES * 100)} records. Verfijn de zoekopdracht en exporteer opnieuw.`)
   }
   const records = [...first.data]
   for (let page = 2; page <= first.meta.last_page; page++) {
-    records.push(...(await listRecords(sourceId, collection, { ...query, page, perPage: 100 })).data)
+    records.push(...(await listRecords(sourceId, collection, { ...stable, page, perPage: 100 })).data)
   }
   const fields = first.collection.fields
   const header = ['Id', ...fields.map((field) => field.label), 'Versie', 'Verwijderd']

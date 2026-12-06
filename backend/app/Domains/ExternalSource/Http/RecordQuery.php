@@ -43,7 +43,10 @@ final class RecordQuery
 
         $sort = is_string($input['sort'] ?? null) ? $input['sort'] : 'version';
         $direction = ($input['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
-        if ($sort === 'version') {
+        if ($sort === '_id') {
+            // Stable order for paging through everything (the export): a sync never moves a record between pages.
+            $query->orderBy('remote_id', $direction);
+        } elseif ($sort === 'version') {
             $query->orderBy('remote_version', $direction);
         } elseif (in_array($sort, $fieldNames, true)) {
             // jsonb ordering: numbers as numbers, text as text; nulls last either way.

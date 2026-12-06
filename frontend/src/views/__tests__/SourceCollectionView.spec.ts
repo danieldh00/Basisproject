@@ -135,12 +135,12 @@ describe('SourceCollectionView', () => {
     const { calls, wrapper } = await mountAt(`/bronnen/${sourceId}/books`, {
       [`GET ${base}`]: [200, { data: makeSource() }],
       [`GET ${records}?page=1&per_page=25`]: [200, makePage([makeRecord()])],
-      [`GET ${records}?page=1&per_page=100`]: [200, { ...makePage([makeRecord()]), meta: { page: 1, per_page: 100, total: 2, last_page: 2 } }],
-      [`GET ${records}?page=2&per_page=100`]: [200, makePage([makeRecord({ remote_id: 'b2' })])],
+      [`GET ${records}?page=1&per_page=100&sort=_id&dir=asc`]: [200, { ...makePage([makeRecord()]), meta: { page: 1, per_page: 100, total: 2, last_page: 2 } }],
+      [`GET ${records}?page=2&per_page=100&sort=_id&dir=asc`]: [200, makePage([makeRecord({ remote_id: 'b2' })])],
     })
     await button(wrapper, 'Excel')?.trigger('click')
     await flushPromises()
-    expect(calls).toContain(`GET ${records}?page=2&per_page=100`)
+    expect(calls).toContain(`GET ${records}?page=2&per_page=100&sort=_id&dir=asc`)
     expect(created[0]?.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     expect(click).toHaveBeenCalled()
     expect(wrapper.text()).toContain('2 records geëxporteerd.')
@@ -153,11 +153,11 @@ describe('SourceCollectionView', () => {
     const { calls, wrapper } = await mountAt(`/bronnen/${sourceId}/books`, {
       [`GET ${base}`]: [200, { data: makeSource() }],
       [`GET ${records}?page=1&per_page=25`]: [200, makePage([makeRecord()])],
-      [`GET ${records}?page=1&per_page=100`]: [200, { ...makePage([makeRecord()]), meta: { page: 1, per_page: 100, total: 8_001, last_page: 81 } }],
+      [`GET ${records}?page=1&per_page=100&sort=_id&dir=asc`]: [200, { ...makePage([makeRecord()]), meta: { page: 1, per_page: 100, total: 8_001, last_page: 81 } }],
     })
     await button(wrapper, 'Excel')?.trigger('click')
     await flushPromises()
-    expect(calls).not.toContain(`GET ${records}?page=2&per_page=100`)
+    expect(calls).not.toContain(`GET ${records}?page=2&per_page=100&sort=_id&dir=asc`)
     expect(wrapper.text()).toContain('meer dan 8000 records')
   })
 })
