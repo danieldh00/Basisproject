@@ -49,7 +49,7 @@ if [ ! -f "$STACK_DIR/.env" ]; then
       -e "s#^SECRETS_DIR=.*#SECRETS_DIR=$STACK_DIR/secrets#" \
       "$REPO_DIR/ops/stack.env.example" >"$STACK_DIR/.env"
   chmod 0600 "$STACK_DIR/.env"
-  log ".env aangemaakt: vul APP_URL en APP_DOMAIN in; tunneltoken in secrets/tunnel_token (ops/README.md)"
+  log ".env aangemaakt: vul APP_URL en APP_DOMAIN in; kies TUNNEL_MODE (own: tunneltoken in secrets/tunnel_token; shared/loopback: zie ops/README.md)"
 fi
 touch "$STACK_DIR/images.env"
 
