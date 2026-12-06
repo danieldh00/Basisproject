@@ -4,7 +4,7 @@ Bijwerken wanneer een pakket een eis raakt. ✓ = gedekt, ◐ = deels, ○ = ope
 
 | Hoofdstuk | Stand | Hoe |
 |---|---|---|
-| V1 Architectuur | ◐ | ADR's 0001-0009; dreigingsmodel volgt bij audit M0 |
+| V1 Architectuur | ◐ | ADR's 0001-0012; dreigingsmodel per vertrouwensgrens (`DREIGINGSMODEL.md`); open punten uit audit M0 |
 | V2 Authenticatie | ✓ | Fortify, TOTP-2FA + herstelcodes, min. 12 tekens + HIBP, rate limits (ADR 0009) |
 | V3 Sessiebeheer | ✓ | DB-sessies, versleuteld, HttpOnly/Secure/SameSite=strict, logout, noodrem |
 | V4 Toegangscontrole | ◐ | `auth:sanctum` op elke route; één gebruiker, geen rollen. Policies per domein vanaf P1 |
