@@ -10,6 +10,7 @@ use App\Domains\Project\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -153,6 +154,31 @@ final class GithubIssueSyncTest extends TestCase
         config(['services.github.token' => '']);
         $this->assertSame(GithubSyncError::NoToken, $this->sync($this->project()));
         Http::assertNothingSent();
+    }
+
+    public function test_a_repository_change_during_the_fetch_writes_nothing(): void
+    {
+        $project = $this->project();
+        Http::fake(function () use ($project) {
+            // The owner links another repository while GitHub is still answering.
+            DB::table('projects')->where('id', $project->id)->update(['github_repo' => 'daniel/ander']);
+
+            return Http::response([self::issue(1, 'Van de oude repo')]);
+        });
+
+        $this->assertNull($this->sync($project));
+        $this->assertSame(0, Task::query()->count());
+        $this->assertNull(Project::findForApi($project->id)->github_synced_at);
+    }
+
+    public function test_a_database_error_is_recorded_not_thrown(): void
+    {
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Een')])]);
+        $project = $this->project();
+        DB::statement('ALTER TABLE project_tasks ADD CONSTRAINT test_no_tasks CHECK (false) NOT VALID');
+
+        $this->assertSame(GithubSyncError::InvalidResponse, $this->sync($project));
+        $this->assertSame(GithubSyncError::InvalidResponse, Project::findForApi($project->id)->github_sync_error);
     }
 
     public function test_the_task_limit_stops_the_sync(): void

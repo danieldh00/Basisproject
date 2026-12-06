@@ -29,6 +29,7 @@ app-container heeft geen internet.
   heropend = weer open, de titel volgt. In de app zijn issuetaken alleen-lezen (alleen de volgorde is van ons);
   taken die je in de app maakt, raakt de sync nooit. Er wordt niets naar GitHub geschreven.
 - Een andere of geen repository koppelen verwijdert de issuetaken van de oude repository en zet een nieuwe sync klaar.
+  Wissel en sync nemen dezelfde rijlock op het project; een sync die de oude repository ophaalde, schrijft dan niets.
 - Token: fine-grained PAT met alleen **Issues: read** en **Metadata: read** op de gewenste repository's, als geheim
   `GITHUB_TOKEN_FILE` alleen in de queue-container (het entrypoint zet `GITHUB_TOKEN`). Leeg = sync uit: de job slaat
   de code `no_token` op het project op (zichtbaar in het paneel) en logt niets.

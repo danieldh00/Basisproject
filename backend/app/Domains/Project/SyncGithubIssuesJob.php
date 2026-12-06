@@ -2,15 +2,16 @@
 
 namespace App\Domains\Project;
 
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
  * "Nu synchroniseren": runs in the queue worker, which has egress (the app container does not).
- * Unique per project, so repeated clicks queue one sync.
+ * Unique per project until it starts, so repeated clicks queue one sync, while a sync queued during a running one
+ * (for example after a repository change) still runs.
  */
-final class SyncGithubIssuesJob implements ShouldBeUnique, ShouldQueue
+final class SyncGithubIssuesJob implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
 

@@ -7,6 +7,7 @@ use App\Domains\Github\GithubIssueClient;
 use App\Domains\Github\GithubSyncError;
 use App\Domains\Github\GithubSyncFailed;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -37,7 +38,16 @@ final class GithubIssueSync
 
         try {
             $issues = $this->client->issues($repo, $since);
-            $this->apply($project->id, $issues);
+            if (! $this->apply($project->id, $repo, $issues)) {
+                // The owner linked another repository while we were fetching; its own sync is queued.
+                return null;
+            }
+        } catch (QueryException $e) {
+            // E.g. a constraint the issues did not meet: report like any other failed run, never as a failed job.
+            Log::warning('GitHub issue sync failed', ['project' => $project->code, 'repo' => $repo, 'reason' => $e->getMessage()]);
+            $this->record($project->id, $repo, null, GithubSyncError::InvalidResponse);
+
+            return GithubSyncError::InvalidResponse;
         } catch (GithubSyncFailed $e) {
             // No token is a setting, not a failure: shown in the panel, not logged every five minutes.
             if ($e->reason !== GithubSyncError::NoToken) {
@@ -54,13 +64,22 @@ final class GithubIssueSync
     }
 
     /**
+     * Writes the issues as tasks, only while the project still links $repo. The project row is locked first;
+     * UpdateProjectController takes the same lock when it changes the repository, so the two never interleave.
+     *
      * @param  list<GithubIssue>  $issues
+     * @return bool false when the repository changed meanwhile (nothing written)
      *
      * @throws GithubSyncFailed when the project would pass the task limit
+     * @throws QueryException
      */
-    private function apply(string $projectId, array $issues): void
+    private function apply(string $projectId, string $repo, array $issues): bool
     {
-        DB::transaction(function () use ($projectId, $issues): void {
+        return DB::transaction(function () use ($projectId, $repo, $issues): bool {
+            $current = DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('github_repo');
+            if ($current !== $repo) {
+                return false;
+            }
             $existing = Task::query()
                 ->select(['id', 'project_id', 'title', 'done_at', 'github_issue_number'])
                 ->where('project_id', $projectId)
@@ -90,6 +109,8 @@ final class GithubIssueSync
                     $task->save();
                 }
             }
+
+            return true;
         });
     }
 

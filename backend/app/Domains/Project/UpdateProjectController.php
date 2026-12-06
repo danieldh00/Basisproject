@@ -15,6 +15,8 @@ final class UpdateProjectController
 
         DB::transaction(function () use ($model, $repoChanged): void {
             if ($repoChanged) {
+                // Same lock as GithubIssueSync::apply(), so a running sync of the old repository cannot write after this.
+                DB::table('projects')->where('id', $model->id)->lockForUpdate()->value('id');
                 // Issue tasks belong to the old repository (ADR 0017); app tasks stay.
                 Task::query()->where('project_id', $model->id)->whereNotNull('github_issue_number')->delete();
                 $model->github_synced_at = null;
