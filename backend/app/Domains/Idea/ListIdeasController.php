@@ -25,6 +25,6 @@ final class ListIdeasController
             ->limit(self::LIMIT)
             ->get();
 
-        return new JsonResponse(['data' => $ideas->map(IdeaResource::make(...))->all()]);
+        return new JsonResponse(['data' => IdeaResource::collection($ideas)]);
     }
 }

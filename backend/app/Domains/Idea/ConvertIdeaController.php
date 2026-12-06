@@ -2,7 +2,7 @@
 
 namespace App\Domains\Idea;
 
-use App\Domains\Project\Project;
+use App\Domains\Project\ProjectLinks;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -25,10 +25,9 @@ final class ConvertIdeaController
                 return 'archived';
             }
 
-            $project = Project::query()->create(['name' => $model->title, 'description' => $model->description]);
             $model->forceFill([
                 'status' => IdeaStatus::Converted,
-                'project_id' => $project->id,
+                'project_id' => ProjectLinks::create($model->title, $model->description),
                 'converted_at' => CarbonImmutable::now(),
             ])->save();
 

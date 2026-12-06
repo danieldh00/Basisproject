@@ -2,6 +2,8 @@
 
 namespace App\Domains\Idea;
 
+use App\Domains\Project\ProjectLinks;
+
 /**
  * The API shape of an idea. Explicit fields only; times as ISO 8601 in UTC.
  */
@@ -12,15 +14,36 @@ final class IdeaResource
      */
     public static function make(Idea $idea): array
     {
-        $project = $idea->project;
+        return self::shape($idea, $idea->project_id === null ? [] : ProjectLinks::summaries([$idea->project_id]));
+    }
 
+    /**
+     * Many ideas with their linked projects in one extra query (no N+1).
+     *
+     * @param  iterable<Idea>  $ideas
+     * @return list<array<string, mixed>>
+     */
+    public static function collection(iterable $ideas): array
+    {
+        $ideas = [...$ideas];
+        $projects = ProjectLinks::summaries(array_values(array_filter(array_map(fn (Idea $idea): ?string => $idea->project_id, $ideas))));
+
+        return array_map(fn (Idea $idea): array => self::shape($idea, $projects), $ideas);
+    }
+
+    /**
+     * @param  array<string, array{id: string, code: string, name: string}>  $projects
+     * @return array{id: string, code: string, title: string, description: string|null, status: string, project: array{id: string, code: string, name: string}|null, converted_at: string|null, archived_at: string|null, created_at: string, updated_at: string}
+     */
+    private static function shape(Idea $idea, array $projects): array
+    {
         return [
             'id' => $idea->id,
             'code' => $idea->code,
             'title' => $idea->title,
             'description' => $idea->description,
             'status' => $idea->status->value,
-            'project' => $project === null ? null : ['id' => $project->id, 'code' => $project->code, 'name' => $project->name],
+            'project' => $idea->project_id === null ? null : ($projects[$idea->project_id] ?? null),
             'converted_at' => $idea->converted_at?->utc()->toIso8601ZuluString(),
             'archived_at' => $idea->archived_at?->utc()->toIso8601ZuluString(),
             'created_at' => $idea->created_at->utc()->toIso8601ZuluString(),

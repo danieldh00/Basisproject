@@ -2,12 +2,10 @@
 
 namespace App\Domains\Idea;
 
-use App\Domains\Project\Project;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * A loose thought or opportunity that is not a project yet (P2, ADR 0015). Can be converted into a project.
@@ -23,7 +21,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read string $code
- * @property-read Project|null $project
  */
 final class Idea extends Model
 {
@@ -31,9 +28,6 @@ final class Idea extends Model
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
     public const array COLUMNS = ['id', 'number', 'title', 'description', 'status', 'project_id', 'converted_at', 'archived_at', 'created_at', 'updated_at'];
-
-    /** The project fields shown with a converted idea. */
-    public const string PROJECT_COLUMNS = 'project:id,number,name';
 
     /** @var list<string> */
     protected $fillable = ['title', 'description', 'status'];
@@ -59,21 +53,13 @@ final class Idea extends Model
     }
 
     /**
-     * @return BelongsTo<Project, $this>
-     */
-    public function project(): BelongsTo
-    {
-        return $this->belongsTo(Project::class);
-    }
-
-    /**
-     * The API columns plus the linked project, in one extra query for any number of ideas (no N+1).
+     * The API columns. The linked project comes from ProjectLinks (IdeaResource), not from a relation.
      *
      * @return Builder<self>
      */
     public static function queryForApi(): Builder
     {
-        return self::query()->select(self::COLUMNS)->with(self::PROJECT_COLUMNS);
+        return self::query()->select(self::COLUMNS);
     }
 
     /** Loads one idea for the API, or throws ModelNotFoundException (404). */

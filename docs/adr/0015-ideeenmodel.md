@@ -29,7 +29,9 @@ notities, zoeken) moeten erop kunnen bouwen.
 - API zoals bij projecten: `GET/POST /api/ideas`, `GET/PATCH /api/ideas/{id}`, archiveren met
   `POST`/`DELETE /api/ideas/{id}/archive`. De lijst is nieuwste eerst, standaard zonder archief (`?archived=1`,
   `?status=`), bovengrens 500. Het gekoppelde project (`id`, `code`, `name`) komt mee in één extra query.
-- Afhankelijkheid gaat één kant op: het domein Idea gebruikt het Project-model, Project weet niets van ideeën.
+- Afhankelijkheid gaat één kant op: het domein Idea gebruikt de service `ProjectLinks` (aanmaken, en id/code/naam
+  voor een lijst project-id's in één query). Idea raakt het Project-model niet aan (backend/CLAUDE.md), Project weet
+  niets van ideeën.
 
 ## Schermen
 
