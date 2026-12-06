@@ -11,7 +11,7 @@ Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecom
 
 | Map | Inhoud |
 |---|---|
-| `backend/` | Laravel 13 (PHP 8.3) als pure JSON-API. Zie `backend/CLAUDE.md`. |
+| `backend/` | Laravel 13 (PHP 8.5) als pure JSON-API. Zie `backend/CLAUDE.md`. |
 | `frontend/` | Vue 3 + TypeScript strict + Vite als losse SPA. Zie `frontend/CLAUDE.md`. |
 | `docs/` | Architectuur, besluiten (`docs/adr/`), stand van zaken (`docs/STAND.md`). |
 | `changes/` | Changelog-fragmenten per PR. |
