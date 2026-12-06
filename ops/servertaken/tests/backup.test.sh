@@ -32,9 +32,15 @@ cat >"$WORK/bin/curl" <<'SH'
 #!/usr/bin/env bash
 echo "${@: -1}" >>"$FAKE_STATE/pings"
 SH
+# Fake systemctl: honours the unit pattern (last argument) like the real list-units.
 cat >"$WORK/bin/systemctl" <<'SH'
 #!/usr/bin/env bash
-cat "$FAKE_STATE/failed_units" 2>/dev/null || true
+pattern="${@: -1}"
+while read -r unit rest; do
+  [ -n "$unit" ] || continue
+  # shellcheck disable=SC2053 # glob match is intended
+  [[ "$unit" == $pattern ]] && echo "$unit $rest"
+done <"$FAKE_STATE/failed_units" 2>/dev/null || true
 SH
 # Fake restic: a "snapshot" is a copy of the backed-up directory.
 cat >"$WORK/bin/restic" <<'SH'
@@ -135,6 +141,10 @@ echo 'dashboard-backup@dashboard-test.service loaded failed failed' >"$FAKE_STAT
 if run 0006-gezondheid.sh; then fail "failed unit must fail"; fi
 grep -q 'mislukte units: dashboard-backup@' "$WORK/out" || fail "unit named"
 rm "$FAKE_STATE/failed_units"; pass "failed systemd unit fails the check"
+
+printf 'dashboard-gezondheid@dashboard-prod.service loaded failed failed\ndashboard-backup@dashboard-prod.service loaded failed failed\ndashboard-gezondheid@dashboard-test.service loaded failed failed\n' >"$FAKE_STATE/failed_units"
+run 0006-gezondheid.sh || fail "other stack's units and own health check must not count"
+rm "$FAKE_STATE/failed_units"; pass "units of the other stack and the health checks themselves are ignored"
 
 date -u -d '-2 days' +%Y-%m-%dT%H:%M:%SZ >"$FAKE_STATE/snap_time"  # newest is 2 days old
 if run 0006-gezondheid.sh; then fail "old backup must fail"; fi

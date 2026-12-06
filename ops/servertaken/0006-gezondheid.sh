@@ -34,7 +34,10 @@ while read -r name state health; do
 done < <(compose ps --all --format '{{.Name}} {{.State}} {{.Health}}')
 [ "$(compose ps --services --status running | wc -l)" -gt 0 ] || problems+=("geen draaiende containers")
 
-failed="$(systemctl list-units --failed --plain --no-legend 'dashboard-*' | awk '{print $1}' | tr '\n' ' ')"
+# Only this stack's units; the health checks themselves are left out (the ping service already reports
+# them), otherwise two stacks would keep each other in a failed state forever.
+failed="$(systemctl list-units --failed --plain --no-legend "dashboard-*@$STACK.service" |
+  awk '{print $1}' | grep -v '^dashboard-gezondheid@' | tr '\n' ' ')" || true
 [ -z "${failed// /}" ] || problems+=("mislukte units: $failed")
 
 # Newest snapshot time (ISO 8601 sorts lexically; restic writes UTC-offset times consistently per host).
