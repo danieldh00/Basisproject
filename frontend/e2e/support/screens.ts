@@ -26,8 +26,10 @@ export function selectScreens(changedFiles: string | undefined, all: Screen[] = 
     return all
   }
   const files = changedFiles.split('\n').map((f) => f.trim()).filter((f) => f !== '')
-  const views = files.filter((f) => f.startsWith('src/views/'))
-  const shared = files.filter((f) => !f.startsWith('src/views/') && sharedPrefixes.some((p) => f.startsWith(p)))
+  const screenViews = new Set(all.map((screen) => screen.view))
+  const views = files.filter((f) => screenViews.has(f))
+  // Anything else under src/views/ (a helper or sub-component next to a view) may affect any screen.
+  const shared = files.filter((f) => !screenViews.has(f) && sharedPrefixes.some((p) => f.startsWith(p)))
   if (shared.length > 0) {
     return all
   }

@@ -60,6 +60,10 @@ test.describe('screen selection', () => {
     expect(selectScreens('src/views/BView.vue\nsrc/components/Card.vue', all)).toEqual(all)
   })
 
+  test('runs all screens when a non-screen file under src/views changed', () => {
+    expect(selectScreens('src/views/projects/ProjectCard.vue', all)).toEqual(all)
+  })
+
   test('runs all screens when the test setup changed', () => {
     expect(selectScreens('e2e/support/layout.ts', all)).toEqual(all)
   })
