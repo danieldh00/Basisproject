@@ -138,6 +138,14 @@ describe('api client', () => {
     expect(calls).toHaveLength(0)
   })
 
+  it('lets an abort with a custom reason through unchanged', async () => {
+    const controller = new AbortController()
+    controller.abort('route change')
+    const fetcher: typeof fetch = (_input, init) => Promise.reject(init?.signal?.reason as Error)
+    const client = createApiClient({ fetcher, readCookies: () => '' })
+    await expect(client.request('/api/status', { signal: controller.signal })).rejects.toBe('route change')
+  })
+
   it('lets an abort through unchanged', async () => {
     const abort = new DOMException('Aborted', 'AbortError')
     const fetcher: typeof fetch = () => Promise.reject(abort)

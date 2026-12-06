@@ -56,7 +56,7 @@ function guardNetwork(rawFetch: typeof fetch): typeof fetch {
     try {
       return await rawFetch(input, init)
     } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
+      if (init?.signal?.aborted === true || (error instanceof DOMException && error.name === 'AbortError')) {
         throw error
       }
       const reason = error instanceof Error ? error.message : 'unknown error'
