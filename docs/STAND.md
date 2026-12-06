@@ -44,6 +44,8 @@ Bijwerken na elke gemergde PR.
 - Host beveiligen (servertaak 0007, audit M0-03): automatische updates, SSH alleen met sleutels, NTP, controle op open
   poorten. **Actie Daniël:** afvinklijst "Host beveiligen" in `ops/README.md` (incl. Proxmox-firewall).
 
+- Ops-vervolg (review PR 32/33): 0006 meldt `reboot-required` en test de paden 'niet leesbaar'; 0007 controleert het pakket
+  unattended-upgrades, wacht kort op NTP-synchronisatie en heeft een terugdraairegel die ook bij socket-activatie klopt.
 - M0 Audit fundament: 14 bevindingen in Excel (buiten de publieke repo). Opgevolgd in PR 30-35: dreigingsmodel, Access-JWT,
   bewaking, Dependabot voor Docker, host beveiligen, Semgrep en full-stack e2e. Ruleset-checks `images` en `semgrep` verplicht (Daniël).
 - P1 Projecten, deel 1: API (migratie 0007, ADR 0014) en SPA-client met Zod.

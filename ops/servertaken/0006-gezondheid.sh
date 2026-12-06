@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Servertaak 0006 — gezondheidscheck van één stack (schijf, containers, mislukte taken, back-upleeftijd).
+# Servertaak 0006 — gezondheidscheck van één stack (schijf, containers, jobs, logs, units, back-up, herstart).
 # Doel:      één signaal naar de monitoring: OK als alles klopt, anders /fail met de reden in het journal.
 #            Controleert: vrije ruimte (>= 20% op Docker-schijf en /), alle containers van de stack
-#            draaien en zijn gezond, geen mislukte dashboard-systemd-units, laatste snapshot < 36 uur.
+#            draaien en zijn gezond, geen rijen in failed_jobs, foutregels in de app-logs (max. CHECK_MAX_ERRORS
+#            per 11 minuten), geen mislukte dashboard-systemd-units, laatste snapshot < 36 uur, en geen
+#            openstaande herstart na updates (/var/run/reboot-required; de host herstart niet zelf).
 # Gebruik:   sudo ops/servertaken/0006-gezondheid.sh <dashboard-test|dashboard-prod>
 #            Draait elke 10 minuten via dashboard-gezondheid@<stack>.timer (ops/systemd/).
 # Vereist:   root; docker, restic, curl, systemctl; /etc/dashboard/backup.env.
@@ -55,6 +57,11 @@ elif ! app_logs="$(compose logs --no-color --since 11m app queue scheduler 2>/de
 else
   errors="$(printf '%s\n' "$app_logs" | grep -cE '\.(ERROR|CRITICAL|ALERT|EMERGENCY):')" || true
   [ "${errors:-0}" -le "${CHECK_MAX_ERRORS:-0}" ] || problems+=("$errors foutregel(s) in de app-logs van de laatste 11 minuten")
+fi
+
+# Unattended upgrades do not reboot (servertaak 0007); kernel and libc fixes only apply after a manual reboot.
+if [ -e "${REBOOT_REQUIRED_FILE:-/var/run/reboot-required}" ]; then
+  problems+=("herstart nodig om updates te activeren (plan een herstart van de VM)")
 fi
 
 # Only this stack's units; the health checks themselves are left out (the ping service already reports
