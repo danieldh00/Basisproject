@@ -19,6 +19,13 @@ final class ResetTwoFactorCommand extends Command
 
     public function handle(AuditLog $audit): int
     {
+        // Deleting rows only ends sessions with the database driver; anything else would report a false success.
+        if (config('session.driver') !== 'database') {
+            $this->error('Sessiedriver is niet "database"; sessies kunnen zo niet worden beëindigd.');
+
+            return self::FAILURE;
+        }
+
         $user = User::query()->select(['id', 'email'])->where('email', Str::lower((string) $this->argument('email')))->first();
         if ($user === null) {
             $this->error('Account niet gevonden.');

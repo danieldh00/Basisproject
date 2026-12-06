@@ -13,6 +13,13 @@ final class EmergencyBrakeTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Production uses the database driver (ops/compose.yaml); phpunit.xml defaults to array.
+        config(['session.driver' => 'database']);
+    }
+
     public function test_revoke_sessions_deletes_all_sessions_of_the_account(): void
     {
         $user = User::factory()->create(['email' => 'eigenaar@example.com']);
@@ -46,6 +53,16 @@ final class EmergencyBrakeTest extends TestCase
     {
         $this->assertSame(1, Artisan::call('auth:revoke-sessions', ['email' => 'niemand@example.com']));
         $this->assertSame(1, Artisan::call('auth:reset-2fa', ['email' => 'niemand@example.com']));
+    }
+
+    public function test_commands_refuse_when_sessions_are_not_in_the_database(): void
+    {
+        User::factory()->create(['email' => 'eigenaar@example.com']);
+        config(['session.driver' => 'file']);
+
+        $this->assertSame(1, Artisan::call('auth:revoke-sessions', ['email' => 'eigenaar@example.com']));
+        $this->assertSame(1, Artisan::call('auth:reset-2fa', ['email' => 'eigenaar@example.com']));
+        $this->assertFalse(AuditEntry::query()->exists());
     }
 
     private function insertSession(string $id, ?string $userId): void
