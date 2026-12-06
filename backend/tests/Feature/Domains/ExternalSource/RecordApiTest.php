@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\ExternalSource;
 
+use App\Domains\ExternalSource\Changes\ChangeSender;
 use App\Domains\ExternalSource\Changes\SendExternalChangeJob;
 use App\Domains\ExternalSource\ExternalChange;
 use App\Domains\ExternalSource\ExternalSource;
@@ -170,8 +171,15 @@ final class RecordApiTest extends TestCase
         $this->getJson($this->url('/b1'))->assertJsonPath('data.change.status', 'pending');
 
         // A pending change older than 10 minutes counts as stuck (its job died) and may be retried.
+        $oldRequestId = ExternalChange::query()->findOrFail($changeId)->request_id;
         DB::table('external_changes')->update(['updated_at' => now()->subMinutes(11)]);
         $this->postJson("/api/external-sources/{$this->source->id}/changes/{$changeId}/retry")->assertAccepted();
+
+        // The job of the earlier attempt may still turn up; it must not send the change a second time.
+        $this->books->requests = [];
+        app(ChangeSender::class)->send($changeId, $oldRequestId);
+        $this->assertSame([], $this->books->requests);
+        $this->getJson($this->url('/b1'))->assertJsonPath('data.change.status', 'pending');
     }
 
     public function test_create_and_delete(): void

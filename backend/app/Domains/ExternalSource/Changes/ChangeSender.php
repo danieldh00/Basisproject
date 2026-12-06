@@ -32,15 +32,16 @@ final class ChangeSender
         private readonly AuditLog $audit,
     ) {}
 
-    public function send(string $changeId): void
+    /**
+     * Sends the change for one attempt. Only the job of the current attempt sends: a retry gives the change a new
+     * request id, so a job still waiting from an earlier attempt finds another id and does nothing (no double create).
+     * A retry of a pending change is only offered after 10 minutes (OpenChange), far beyond the job timeout, so an
+     * attempt that is still running cannot overlap with its retry.
+     */
+    public function send(string $changeId, string $requestId): void
     {
-        // Claim the change: only a pending one is sent, and only once even if the job runs twice.
-        $change = DB::transaction(function () use ($changeId): ?ExternalChange {
-            $change = ExternalChange::query()->select(ExternalChange::COLUMNS)->lockForUpdate()->find($changeId);
-
-            return $change?->status === ChangeStatus::Pending ? $change : null;
-        });
-        if ($change === null) {
+        $change = ExternalChange::query()->select(ExternalChange::COLUMNS)->find($changeId);
+        if ($change === null || $change->status !== ChangeStatus::Pending || $change->request_id !== $requestId) {
             return;
         }
         $source = ExternalSource::query()->select(ExternalSource::COLUMNS)->find($change->source_id);

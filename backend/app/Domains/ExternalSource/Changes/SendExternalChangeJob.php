@@ -17,10 +17,11 @@ final class SendExternalChangeJob implements ShouldQueue
 
     public int $timeout = 60;
 
-    public function __construct(public readonly string $changeId) {}
+    /** `requestId` is the attempt this job was dispatched for; a retry gives the change a new one. */
+    public function __construct(public readonly string $changeId, public readonly string $requestId) {}
 
     public function handle(ChangeSender $sender): void
     {
-        $sender->send($this->changeId);
+        $sender->send($this->changeId, $this->requestId);
     }
 }

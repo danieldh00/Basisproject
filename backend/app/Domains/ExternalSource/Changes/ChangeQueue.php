@@ -53,7 +53,7 @@ final class ChangeQueue
             'source' => $source->name, 'collection' => $collection->name, 'action' => $action->value,
             'remote_id' => $remoteId, 'request_id' => $change->request_id,
         ]);
-        SendExternalChangeJob::dispatch($change->id);
+        SendExternalChangeJob::dispatch($change->id, $change->request_id);
 
         return $change;
     }
@@ -71,6 +71,6 @@ final class ChangeQueue
         // A new request id: the source sees a new attempt, both audit logs stay matchable.
         $change->request_id = (string) Str::uuid();
         $change->save();
-        SendExternalChangeJob::dispatch($change->id);
+        SendExternalChangeJob::dispatch($change->id, $change->request_id);
     }
 }
