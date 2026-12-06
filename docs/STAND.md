@@ -67,6 +67,12 @@ Bijwerken na elke gemergde PR.
   Scherm `/ideeen` volgens ontwerp "Ideeën A" (door Claude gekozen bij afwezigheid Daniël, canvas IdeeenA-C):
   snel vastleggen, lijst met statusfilter, zijpaneel met omzetten, archief. Menu-item Ideeën.
 
+- Dependabot slaat PHP-minors en -majors over (PR 42): Daniël blijft op PHP 8.5 (aanvulling ADR 0008), herbeoordelen voorjaar 2027.
+- P1b/P1c/P1d Taken, prompt en GitHub (migraties 0009-0010, ADR 0016-0017): taken per project in het zijpaneel,
+  voortgang volgt uit afgerond/totaal, knop "Prompt genereren" (Markdown naar het klembord), GitHub-repository per
+  project met issues als taken (pull elke 5 minuten via de queue, "Nu synchroniseren"). **Actie Daniël:**
+  fine-grained token (Issues read, Metadata read) als `secrets/github_token` (afvinklijst in `ops/README.md`).
+
 ## Volgende
 
 | Pakket | Thread | Stand |

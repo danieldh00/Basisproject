@@ -2,9 +2,12 @@
 
 namespace App\Domains\Project;
 
+use App\Domains\Github\GithubSyncError;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Something the owner actively works on (P1, ADR 0014).
@@ -16,20 +19,28 @@ use Illuminate\Database\Eloquent\Model;
  * @property ProjectStatus $status
  * @property ProjectPriority $priority
  * @property int $progress
+ * @property string|null $github_repo owner/name (ADR 0017)
+ * @property CarbonImmutable|null $github_synced_at
+ * @property GithubSyncError|null $github_sync_error
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  * @property-read string $code
+ * @property-read int $tasks_count only after withTaskCounts()
+ * @property-read int $tasks_done_count only after withTaskCounts()
  */
 final class Project extends Model
 {
     use HasUuids;
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'number', 'name', 'description', 'status', 'priority', 'progress', 'archived_at', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'number', 'name', 'description', 'status', 'priority', 'progress', 'github_repo', 'github_synced_at', 'github_sync_error', 'archived_at', 'created_at', 'updated_at'];
+
+    /** owner/name as GitHub allows it (also a CHECK constraint in migration 0010). */
+    public const string GITHUB_REPO_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/';
 
     /** @var list<string> */
-    protected $fillable = ['name', 'description', 'status', 'priority', 'progress'];
+    protected $fillable = ['name', 'description', 'status', 'priority', 'progress', 'github_repo'];
 
     /**
      * @return array<string, string>
@@ -41,10 +52,43 @@ final class Project extends Model
             'status' => ProjectStatus::class,
             'priority' => ProjectPriority::class,
             'progress' => 'integer',
+            'github_synced_at' => 'immutable_datetime',
+            'github_sync_error' => GithubSyncError::class,
             'archived_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * @return HasMany<Task, $this>
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    /**
+     * The API columns plus task counts, in one query (two subselects, no N+1).
+     *
+     * @return Builder<self>
+     */
+    public static function queryForApi(): Builder
+    {
+        return self::query()->select(self::COLUMNS)->withCount([
+            'tasks',
+            'tasks as tasks_done_count' => fn (Builder $q) => $q->whereNotNull('done_at'),
+        ]);
+    }
+
+    /**
+     * Progress in percent: done/total once the project has tasks (ADR 0016), else the value set by hand.
+     */
+    public function effectiveProgress(): int
+    {
+        $total = (int) $this->tasks_count;
+
+        return $total > 0 ? (int) round(100 * (int) $this->tasks_done_count / $total) : $this->progress;
     }
 
     public function getCodeAttribute(): string
@@ -52,9 +96,15 @@ final class Project extends Model
         return sprintf('PRJ-%04d', $this->number);
     }
 
-    /** Loads one project with the API columns, or throws ModelNotFoundException (404). */
+    /** The id of an existing project (archived included), or ModelNotFoundException (404). For nested resources. */
+    public static function findKeyForApi(string $id): string
+    {
+        return self::query()->select('id')->findOrFail($id)->id;
+    }
+
+    /** Loads one project with the API columns and task counts, or throws ModelNotFoundException (404). */
     public static function findForApi(string $id): self
     {
-        return self::query()->select(self::COLUMNS)->findOrFail($id);
+        return self::queryForApi()->findOrFail($id);
     }
 }

@@ -18,8 +18,7 @@ final class ListProjectsController
         $status = $request->validated('status');
         [$prioritySql, $priorityBindings] = ProjectPriority::orderBySql();
 
-        $projects = Project::query()
-            ->select(Project::COLUMNS)
+        $projects = Project::queryForApi()
             ->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->when(is_string($status), fn ($q) => $q->where('status', $status))
             ->orderByRaw($prioritySql, $priorityBindings)

@@ -3,14 +3,31 @@
 namespace App\Domains\Project;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 
 final class UpdateProjectController
 {
     public function __invoke(UpdateProjectRequest $request, string $project): JsonResponse
     {
         $model = Project::findForApi($project);
-        $model->fill($request->validated())->save();
+        $model->fill($request->validated());
+        $repoChanged = $model->isDirty('github_repo');
 
-        return new JsonResponse(['data' => ProjectResource::make($model)]);
+        DB::transaction(function () use ($model, $repoChanged): void {
+            if ($repoChanged) {
+                // Issue tasks belong to the old repository (ADR 0017); app tasks stay.
+                Task::query()->where('project_id', $model->id)->whereNotNull('github_issue_number')->delete();
+                $model->github_synced_at = null;
+                $model->github_sync_error = null;
+            }
+            $model->save();
+        });
+
+        if ($repoChanged && $model->github_repo !== null) {
+            SyncGithubIssuesJob::dispatch($model->id);
+        }
+
+        // Reload: task counts may have changed with the repository.
+        return new JsonResponse(['data' => ProjectResource::make($repoChanged ? Project::findForApi($model->id) : $model)]);
     }
 }

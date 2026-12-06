@@ -16,6 +16,7 @@ export interface Screen {
 export const screens: Screen[] = [
   { name: 'projects', path: '/projecten', view: 'src/views/ProjectsView.vue' },
   { name: 'project-edit', path: '/projecten/0193a1c2-7d4e-7f00-8b00-000000000002', view: 'src/views/ProjectsView.vue' },
+  { name: 'project-tasks', path: '/projecten/0193a1c2-7d4e-7f00-8b00-000000000001', view: 'src/views/ProjectsView.vue' },
   { name: 'project-new', path: '/projecten/nieuw', view: 'src/views/ProjectsView.vue' },
   { name: 'ideas', path: '/ideeen', view: 'src/views/IdeasView.vue' },
   { name: 'idea-edit', path: '/ideeen/0193a1c2-7d4e-7f00-8d00-000000000004', view: 'src/views/IdeasView.vue' },

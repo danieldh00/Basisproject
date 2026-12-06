@@ -27,7 +27,7 @@ describe('ProjectForm', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(bodies).toEqual([{ name: 'Back-up', description: null, status: 'planned', priority: 'normal', progress: 0 }])
+    expect(bodies).toEqual([{ name: 'Back-up', description: null, status: 'planned', priority: 'normal', progress: 0, github_repo: null }])
     expect(wrapper.emitted('saved')).toEqual([[created]])
   })
 
@@ -43,5 +43,40 @@ describe('ProjectForm', () => {
     expect(wrapper.get('#project-name-error').text()).toBe('Te lang.')
     expect(wrapper.get('#project-name').attributes('aria-invalid')).toBe('true')
     expect(wrapper.emitted('saved')).toBeUndefined()
+  })
+  it('shows progress from tasks instead of the slider, and does not send it', async () => {
+    const project = makeProject({ progress: 67, progress_from_tasks: true, tasks_done: 2, tasks_total: 3 })
+    const bodies: unknown[] = []
+    stubFetch({ [`PATCH /api/projects/${project.id}`]: [200, { data: project }] })
+    const fetcher = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body)
+      return fetcher(input, init)
+    })
+    const wrapper = mount(ProjectForm, { props: { project } })
+
+    expect(wrapper.find('#project-progress').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Voortgang: 67%')
+    expect(wrapper.text()).toContain('2 van 3 taken afgerond')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodies[0]).not.toHaveProperty('progress')
+  })
+
+  it('turns a pasted GitHub URL into owner/name', async () => {
+    const project = makeProject()
+    const bodies: unknown[] = []
+    stubFetch({ [`PATCH /api/projects/${project.id}`]: [200, { data: { ...project, github_repo: 'daniel/dashboard' } }] })
+    const fetcher = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      bodies.push(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body)
+      return fetcher(input, init)
+    })
+    const wrapper = mount(ProjectForm, { props: { project } })
+
+    await wrapper.get('#project-github').setValue(' https://github.com/daniel/dashboard.git ')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodies[0]).toMatchObject({ github_repo: 'daniel/dashboard' })
   })
 })

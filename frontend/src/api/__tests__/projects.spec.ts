@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeApi } from '@/__tests__/fake-api'
 
 import { ApiContractError } from '../errors'
-import { archiveProject, createProject, fetchProject, listProjects, restoreProject, updateProject, type Project } from '../projects'
+import { archiveProject, createProject, fetchProject, listProjects, normalizeGithubRepo, restoreProject, startGithubSync, updateProject, type Project } from '../projects'
 
 const project: Project = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000010',
@@ -13,6 +13,12 @@ const project: Project = {
   status: 'active',
   priority: 'high',
   progress: 40,
+  progress_from_tasks: false,
+  tasks_done: 0,
+  tasks_total: 0,
+  github_repo: null,
+  github_synced_at: null,
+  github_sync_error: null,
   archived_at: null,
   created_at: '2026-12-06T10:00:00Z',
   updated_at: '2026-12-06T11:00:00Z',
@@ -54,5 +60,21 @@ describe('projects api', () => {
   ])('rejects an answer with %s', async (_label, change) => {
     const client = fakeApi({ [`GET /api/projects/${id}`]: [200, { data: { ...project, ...change } }] })
     await expect(fetchProject(id, client)).rejects.toBeInstanceOf(ApiContractError)
+  })
+
+  it('starts a GitHub sync', async () => {
+    const linked = { ...project, github_repo: 'daniel/dashboard' }
+    const client = fakeApi({ [`POST /api/projects/${id}/github-sync`]: [202, { data: linked }] })
+    await expect(startGithubSync(id, client)).resolves.toEqual(linked)
+  })
+
+  it.each([
+    ['daniel/dashboard', 'daniel/dashboard'],
+    ['  https://github.com/daniel/dashboard  ', 'daniel/dashboard'],
+    ['https://www.github.com/daniel/dashboard.git', 'daniel/dashboard'],
+    ['github.com/x/y/', 'github.com/x/y'],
+    ['   ', null],
+  ])('normalizes the repository %j', (input, expected) => {
+    expect(normalizeGithubRepo(input)).toBe(expected)
   })
 })

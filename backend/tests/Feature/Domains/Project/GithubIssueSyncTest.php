@@ -1,0 +1,284 @@
+<?php
+
+namespace Tests\Feature\Domains\Project;
+
+use App\Domains\Github\GithubSyncError;
+use App\Domains\Project\GithubIssueSync;
+use App\Domains\Project\Project;
+use App\Domains\Project\SyncGithubIssuesJob;
+use App\Domains\Project\Task;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\PendingCommand;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+final class GithubIssueSyncTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const string ISSUES_URL = 'https://api.github.com/repos/daniel/dashboard/issues*';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.github.token' => 'test-token', 'services.github.api_url' => 'https://api.github.com']);
+        Http::preventStrayRequests();
+    }
+
+    private function project(?string $repo = 'daniel/dashboard'): Project
+    {
+        $project = Project::query()->create(['name' => 'Dashboard', 'github_repo' => $repo]);
+
+        return Project::findForApi($project->id);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function issue(int $number, string $title, string $state = 'open', ?string $closedAt = null, bool $pr = false): array
+    {
+        $issue = ['number' => $number, 'title' => $title, 'state' => $state, 'closed_at' => $closedAt, 'user' => ['login' => 'x']];
+
+        return $pr ? $issue + ['pull_request' => ['url' => 'https://api.github.com/x']] : $issue;
+    }
+
+    private function sync(Project $project): ?GithubSyncError
+    {
+        return app(GithubIssueSync::class)->sync(Project::findForApi($project->id));
+    }
+
+    public function test_issues_become_tasks_and_pull_requests_are_skipped(): void
+    {
+        Http::fake([self::ISSUES_URL => Http::response([
+            self::issue(1, 'Login bouwen'),
+            self::issue(2, 'Oud', 'closed', '2026-12-05T10:00:00Z'),
+            self::issue(3, 'PR: login', 'open', null, true),
+        ])]);
+        $project = $this->project();
+        Task::query()->insert(['id' => '00000000-0000-4000-8000-0000000000aa', 'project_id' => $project->id, 'title' => 'Lokaal', 'position' => 0, 'created_at' => now(), 'updated_at' => now()]);
+
+        $this->assertNull($this->sync($project));
+
+        $tasks = Task::forProject($project->id)->get();
+        $this->assertSame(['Lokaal', 'Login bouwen', 'Oud'], $tasks->pluck('title')->all());
+        $this->assertSame([null, 1, 2], $tasks->pluck('github_issue_number')->all());
+        $this->assertNull($tasks[1]->done_at);
+        $this->assertSame('2026-12-05T10:00:00Z', $tasks[2]->done_at?->utc()->toIso8601ZuluString());
+
+        Http::assertSent(fn (Request $r): bool => $r->hasHeader('Authorization', 'Bearer test-token')
+            && str_contains($r->url(), 'state=all') && ! str_contains($r->url(), 'since='));
+        $fresh = Project::findForApi($project->id);
+        $this->assertNotNull($fresh->github_synced_at);
+        $this->assertNull($fresh->github_sync_error);
+    }
+
+    public function test_closing_by_a_pull_request_and_reopening_update_the_task(): void
+    {
+        $project = $this->project();
+        Http::fakeSequence(self::ISSUES_URL)
+            ->push([self::issue(7, 'Sync bouwen')])
+            ->push([self::issue(7, 'Sync bouwen (v2)', 'closed', '2026-12-06T12:00:00Z')])
+            ->push([self::issue(7, 'Sync bouwen (v2)')]);
+
+        $this->sync($project);
+        $this->assertNull(Task::query()->sole()->done_at);
+
+        $this->travel(5)->minutes();
+        $this->sync($project);
+        $task = Task::query()->sole();
+        $this->assertSame('Sync bouwen (v2)', $task->title);
+        $this->assertNotNull($task->done_at);
+
+        $this->sync($project);
+        $this->assertNull(Task::query()->sole()->done_at);
+        $this->assertSame(1, Task::query()->count());
+
+        // Later runs only ask for what changed, with some overlap.
+        Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'since='));
+    }
+
+    public function test_pages_are_followed_until_a_short_page(): void
+    {
+        $full = array_map(fn (int $n): array => self::issue($n, "Issue {$n}"), range(1, 100));
+        Http::fakeSequence(self::ISSUES_URL)->push($full)->push([self::issue(101, 'Laatste')]);
+
+        $this->sync($this->project());
+        $this->assertSame(101, Task::query()->count());
+        Http::assertSentCount(2);
+    }
+
+    /**
+     * @return iterable<string, array{int, array<string, string>, GithubSyncError}>
+     */
+    public static function failures(): iterable
+    {
+        yield 'bad token' => [401, [], GithubSyncError::Unauthorized];
+        yield 'no access' => [403, [], GithubSyncError::Unauthorized];
+        yield 'rate limit' => [403, ['x-ratelimit-remaining' => '0'], GithubSyncError::RateLimited];
+        yield 'unknown repo' => [404, [], GithubSyncError::NotFound];
+        yield 'github down' => [502, [], GithubSyncError::Unreachable];
+    }
+
+    /**
+     * @param  array<string, string>  $headers
+     */
+    #[DataProvider('failures')]
+    public function test_failures_are_recorded_and_logged_once(int $status, array $headers, GithubSyncError $expected): void
+    {
+        Log::shouldReceive('warning')->once();
+        Http::fake([self::ISSUES_URL => Http::response(['message' => 'x'], $status, $headers)]);
+        $project = $this->project();
+
+        $this->assertSame($expected, $this->sync($project));
+        $this->assertSame($expected, Project::findForApi($project->id)->github_sync_error);
+        $this->assertNull(Project::findForApi($project->id)->github_synced_at);
+    }
+
+    public function test_an_invalid_answer_changes_nothing(): void
+    {
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Goed'), ['number' => 'x', 'title' => 'Fout', 'state' => 'open']])]);
+        $project = $this->project();
+
+        $this->assertSame(GithubSyncError::InvalidResponse, $this->sync($project));
+        $this->assertSame(0, Task::query()->count());
+    }
+
+    public function test_without_token_nothing_is_requested(): void
+    {
+        config(['services.github.token' => '']);
+        $this->assertSame(GithubSyncError::NoToken, $this->sync($this->project()));
+        Http::assertNothingSent();
+    }
+
+    public function test_the_task_limit_stops_the_sync(): void
+    {
+        $project = $this->project();
+        $now = now();
+        Task::query()->insert(array_map(fn (int $i): array => [
+            'id' => sprintf('00000000-0000-4000-8000-%012d', $i), 'project_id' => $project->id, 'title' => "T{$i}",
+            'position' => $i, 'created_at' => $now, 'updated_at' => $now,
+        ], range(1, Task::MAX_PER_PROJECT)));
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Te veel')])]);
+
+        $this->assertSame(GithubSyncError::TaskLimit, $this->sync($project));
+        $this->assertSame(Task::MAX_PER_PROJECT, Task::query()->count());
+    }
+
+    public function test_the_command_queues_a_sync_per_active_project_with_a_repository(): void
+    {
+        Queue::fake();
+        $active = $this->project();
+        $this->project(null);
+        $archived = $this->project();
+        $archived->archived_at = now()->toImmutable();
+        $archived->save();
+
+        $command = $this->artisan('github:sync');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->expectsOutputToContain('1 sync(s) klaargezet.')->assertSuccessful()->run();
+        Queue::assertPushed(SyncGithubIssuesJob::class, 1);
+        Queue::assertPushed(SyncGithubIssuesJob::class, fn (SyncGithubIssuesJob $job): bool => $job->projectId === $active->id);
+    }
+
+    public function test_without_token_nothing_is_logged(): void
+    {
+        config(['services.github.token' => '']);
+        Log::shouldReceive('warning')->never();
+        $project = $this->project();
+
+        $this->assertSame(GithubSyncError::NoToken, $this->sync($project));
+        $this->assertSame(GithubSyncError::NoToken, Project::findForApi($project->id)->github_sync_error);
+    }
+
+    public function test_the_job_syncs_one_project(): void
+    {
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Een')])]);
+        $project = $this->project();
+
+        (new SyncGithubIssuesJob($project->id))->handle(app(GithubIssueSync::class));
+        $this->assertSame(1, Task::query()->count());
+    }
+
+    public function test_sync_now_queues_a_job_and_needs_a_repository(): void
+    {
+        Queue::fake();
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+        $with = $this->project();
+        $without = $this->project(null);
+
+        $this->postJson("/api/projects/{$with->id}/github-sync")->assertAccepted()->assertJsonPath('data.github_repo', 'daniel/dashboard');
+        Queue::assertPushed(SyncGithubIssuesJob::class, fn (SyncGithubIssuesJob $job): bool => $job->projectId === $with->id);
+
+        $this->postJson("/api/projects/{$without->id}/github-sync")->assertUnprocessable()->assertJsonValidationErrors('github_repo');
+        $this->postJson('/api/projects/00000000-0000-4000-8000-000000000000/github-sync')->assertNotFound();
+    }
+
+    public function test_sync_now_requires_login_and_2fa(): void
+    {
+        $project = $this->project();
+        $this->postJson("/api/projects/{$project->id}/github-sync")->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->postJson("/api/projects/{$project->id}/github-sync")->assertForbidden();
+    }
+
+    public function test_changing_the_repository_drops_issue_tasks_and_queues_a_sync(): void
+    {
+        Queue::fake();
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Issue')])]);
+        $project = $this->project();
+        $this->sync($project);
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+        $this->postJson("/api/projects/{$project->id}/tasks", ['title' => 'Lokaal'])->assertCreated();
+
+        $this->patchJson("/api/projects/{$project->id}", ['github_repo' => 'daniel/ander'])->assertOk()
+            ->assertJsonPath('data.github_repo', 'daniel/ander')
+            ->assertJsonPath('data.github_synced_at', null)
+            ->assertJsonPath('data.tasks_total', 1);
+        Queue::assertPushed(SyncGithubIssuesJob::class);
+
+        $this->patchJson("/api/projects/{$project->id}", ['github_repo' => null])->assertOk()->assertJsonPath('data.github_repo', null);
+        Queue::assertPushedTimes(SyncGithubIssuesJob::class, 1);
+    }
+
+    public function test_issue_tasks_follow_github_and_cannot_be_edited_in_the_app(): void
+    {
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(4, 'Issue')])]);
+        $project = $this->project();
+        $this->sync($project);
+        $task = Task::query()->sole();
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+
+        $this->patchJson("/api/projects/{$project->id}/tasks/{$task->id}", ['done' => true])->assertUnprocessable()->assertJsonValidationErrors('done');
+        $this->patchJson("/api/projects/{$project->id}/tasks/{$task->id}", ['title' => 'Anders'])->assertUnprocessable();
+        $this->deleteJson("/api/projects/{$project->id}/tasks/{$task->id}")->assertUnprocessable();
+        $this->patchJson("/api/projects/{$project->id}/tasks/{$task->id}", ['position' => 3])->assertOk()->assertJsonPath('data.position', 3);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidRepos(): iterable
+    {
+        yield 'no slash' => ['dashboard'];
+        yield 'url' => ['https://github.com/daniel/dashboard'];
+        yield 'three parts' => ['a/b/c'];
+        yield 'dot name' => ['daniel/..'];
+        yield 'owner starts with dash' => ['-daniel/x'];
+        yield 'space' => ['daniel/my repo'];
+        yield 'not a string' => [['daniel/x']];
+    }
+
+    #[DataProvider('invalidRepos')]
+    public function test_invalid_repository_is_422(mixed $repo): void
+    {
+        Queue::fake();
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+        $this->postJson('/api/projects', ['name' => 'x', 'github_repo' => $repo])->assertUnprocessable()->assertJsonValidationErrors('github_repo');
+        $this->postJson('/api/projects', ['name' => 'x', 'github_repo' => 'danieldh00/Basis.project_1'])->assertCreated();
+        Queue::assertPushed(SyncGithubIssuesJob::class);
+    }
+}

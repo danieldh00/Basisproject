@@ -16,6 +16,8 @@ export interface MockState {
   projects: MockProject[]
   /** In-memory ideas behind the mocked ideas API. */
   ideas: MockIdea[]
+  /** In-memory tasks per project id. */
+  tasks: Record<string, MockTask[]>
 }
 
 export interface MockIdea {
@@ -31,6 +33,17 @@ export interface MockIdea {
   updated_at: string
 }
 
+export interface MockTask {
+  id: string
+  title: string
+  done: boolean
+  done_at: string | null
+  position: number
+  github_issue_number: number | null
+  created_at: string
+  updated_at: string
+}
+
 export interface MockProject {
   id: string
   code: string
@@ -39,6 +52,12 @@ export interface MockProject {
   status: 'planned' | 'active' | 'on_hold' | 'done'
   priority: 'low' | 'normal' | 'high'
   progress: number
+  progress_from_tasks: boolean
+  tasks_done: number
+  tasks_total: number
+  github_repo: string | null
+  github_synced_at: string | null
+  github_sync_error: string | null
   archived_at: string | null
   created_at: string
   updated_at: string
@@ -56,13 +75,24 @@ export function sampleProjects(): MockProject[] {
     status,
     priority: 'normal',
     progress,
+    progress_from_tasks: false,
+    tasks_done: 0,
+    tasks_total: 0,
+    github_repo: null,
+    github_synced_at: null,
+    github_sync_error: null,
     archived_at: null,
     created_at: stamp,
     updated_at: stamp,
     ...extra,
   })
   return [
-    make(1, 'Dashboard-fundament', 'active', 45, { priority: 'high', description: 'Laravel-API en Vue-SPA.' }),
+    make(1, 'Dashboard-fundament', 'active', 45, {
+      priority: 'high',
+      description: 'Laravel-API en Vue-SPA.',
+      github_repo: 'danieldh00/Basisproject',
+      github_synced_at: stamp,
+    }),
     make(2, 'Thuisnetwerk vernieuwen met VLAN\'s voor IoT en gasten', 'active', 70),
     make(3, 'Zonnepanelen monitoren', 'planned', 0, { priority: 'low' }),
     make(4, 'Documentatie Proxmox', 'on_hold', 30),
@@ -98,14 +128,45 @@ export function sampleIdeas(): MockIdea[] {
   ]
 }
 
+/** Tasks for the first project, one of them from GitHub, so its card shows "1/3 taken". */
+export function sampleTasks(): Record<string, MockTask[]> {
+  const task = (n: number, title: string, done: boolean, issue: number | null = null): MockTask => ({
+    id: `0193a1c2-7d4e-7f00-8f00-${String(n).padStart(12, '0')}`,
+    title,
+    done,
+    done_at: done ? stamp : null,
+    position: n,
+    github_issue_number: issue,
+    created_at: stamp,
+    updated_at: stamp,
+  })
+  return {
+    '0193a1c2-7d4e-7f00-8b00-000000000001': [
+      task(1, 'Laravel-API opzetten', true),
+      task(2, 'Takenlijst per project', false, 14),
+      task(3, 'GitHub-issues synchroniseren', false),
+    ],
+  }
+}
+
+/** Project fields that follow from its tasks, as the backend computes them (ADR 0016). */
+function withTaskCounts(project: MockProject, tasks: MockTask[] | undefined): MockProject {
+  const total = tasks?.length ?? 0
+  const done = tasks?.filter((t) => t.done).length ?? 0
+  return total === 0
+    ? { ...project, progress_from_tasks: false, tasks_done: 0, tasks_total: 0 }
+    : { ...project, progress: Math.round((100 * done) / total), progress_from_tasks: true, tasks_done: done, tasks_total: total }
+}
+
 /**
  * Default API answers for screens; tests override single routes where they need another state.
  * The returned state is mutable: a test (or a mocked login) can switch the visitor mid-flow.
  */
 export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<MockState> {
-  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas() }
+  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks() }
   await mockProjects(page, state)
   await mockIdeas(page, state)
+  await mockTasks(page, state)
   await page.route('**/sanctum/csrf-cookie', (route) =>
     route.fulfill({ status: 204, headers: { 'set-cookie': 'XSRF-TOKEN=e2e; Path=/; SameSite=Lax' } }),
   )
@@ -125,16 +186,18 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
 
 /** Mocked projects API (ADR 0014): list, show, create, update, archive and restore on `state.projects`. */
 async function mockProjects(page: Page, state: MockState): Promise<void> {
-  const one = (project: MockProject | undefined) => (project ? { json: { data: project } } : { status: 404, json: { message: 'Not found.' } })
-  await page.route(/\/api\/projects(\/[^/?]+)?(\/archive)?(\?.*)?$/, async (route) => {
+  const counted = (project: MockProject) => withTaskCounts(project, state.tasks[project.id])
+  const one = (project: MockProject | undefined) => (project ? { json: { data: counted(project) } } : { status: 404, json: { message: 'Not found.' } })
+  await page.route(/\/api\/projects(\/[^/?]+)?(\/archive|\/github-sync)?(\?.*)?$/, async (route) => {
     const request = route.request()
     const url = new URL(request.url())
-    const [, , , id, archive] = url.pathname.split('/')
+    const [, , , id, action] = url.pathname.split('/')
+    const archive = action === 'archive' ? action : undefined
     const project = state.projects.find((p) => p.id === id)
     const method = request.method()
     if (id === undefined && method === 'GET') {
       const archived = url.searchParams.get('archived') === '1'
-      return route.fulfill({ json: { data: state.projects.filter((p) => (p.archived_at !== null) === archived) } })
+      return route.fulfill({ json: { data: state.projects.filter((p) => (p.archived_at !== null) === archived).map(counted) } })
     }
     if (id === undefined && method === 'POST') {
       const n = state.projects.length + 1
@@ -150,12 +213,24 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         priority: 'normal',
         status: 'planned',
         progress: 0,
+        progress_from_tasks: false,
+        tasks_done: 0,
+        tasks_total: 0,
+        github_repo: null,
+        github_synced_at: null,
+        github_sync_error: null,
         ...body,
       }
       state.projects.push(created)
       return route.fulfill({ status: 201, json: { data: created } })
     }
     if (project === undefined) return route.fulfill(one(undefined))
+    if (action === 'github-sync') {
+      // The queue would run the sync; the mock finishes it at once.
+      const answer = counted(project)
+      project.github_synced_at = '2026-12-06T12:00:00.000000Z'
+      return route.fulfill({ status: 202, json: { data: answer } })
+    }
     if (archive !== undefined) {
       project.archived_at = method === 'POST' ? stamp : null
       return route.fulfill(one(project))
@@ -213,6 +288,12 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         status: 'planned',
         priority: 'normal',
         progress: 0,
+        progress_from_tasks: false,
+        tasks_done: 0,
+        tasks_total: 0,
+        github_repo: null,
+        github_synced_at: null,
+        github_sync_error: null,
         archived_at: null,
         created_at: stamp,
         updated_at: stamp,
@@ -223,5 +304,46 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
     }
     if (method === 'PATCH') Object.assign(idea, request.postDataJSON() as Partial<MockIdea>)
     return route.fulfill(one(idea))
+  })
+}
+
+/** Mocked tasks API (ADR 0016): list, create, update and delete on `state.tasks`. */
+async function mockTasks(page: Page, state: MockState): Promise<void> {
+  await page.route(/\/api\/projects\/[^/]+\/tasks(\/[^/?]+)?$/, async (route) => {
+    const request = route.request()
+    const [, , , projectId = '', , taskId] = new URL(request.url()).pathname.split('/')
+    if (!state.projects.some((p) => p.id === projectId)) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
+    const tasks = (state.tasks[projectId] ??= [])
+    const method = request.method()
+    if (taskId === undefined && method === 'GET') return route.fulfill({ json: { data: tasks } })
+    if (taskId === undefined && method === 'POST') {
+      const n = Object.values(state.tasks).flat().length + 100
+      const { title } = request.postDataJSON() as { title: string }
+      const created: MockTask = {
+        id: `0193a1c2-7d4e-7f00-8f10-${String(n).padStart(12, '0')}`,
+        title,
+        done: false,
+        done_at: null,
+        position: tasks.length,
+        github_issue_number: null,
+        created_at: stamp,
+        updated_at: stamp,
+      }
+      tasks.push(created)
+      return route.fulfill({ status: 201, json: { data: created } })
+    }
+    const task = tasks.find((t) => t.id === taskId)
+    if (task === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
+    if (method === 'DELETE') {
+      state.tasks[projectId] = tasks.filter((t) => t.id !== taskId)
+      return route.fulfill({ status: 204 })
+    }
+    const body = request.postDataJSON() as { done?: boolean; title?: string }
+    if (body.title !== undefined) task.title = body.title
+    if (body.done !== undefined) {
+      task.done = body.done
+      task.done_at = body.done ? stamp : null
+    }
+    return route.fulfill({ json: { data: task } })
   })
 }

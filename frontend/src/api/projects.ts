@@ -9,6 +9,12 @@ import { api, type ApiClient } from './http'
 export const projectStatuses = ['planned', 'active', 'on_hold', 'done'] as const
 export const projectPriorities = ['low', 'normal', 'high'] as const
 
+/** Why the last GitHub sync failed (ADR 0017); codes from the backend enum GithubSyncError. */
+export const githubSyncErrors = ['no_token', 'unauthorized', 'not_found', 'rate_limited', 'unreachable', 'invalid_response', 'task_limit'] as const
+
+/** owner/name, the same rule as the backend (Project::GITHUB_REPO_PATTERN). */
+export const githubRepoPattern = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/
+
 export const projectStatusSchema = z.enum(projectStatuses)
 export const projectPrioritySchema = z.enum(projectPriorities)
 
@@ -21,7 +27,14 @@ export const projectSchema = z.object({
   description: z.string().max(10000).nullable(),
   status: projectStatusSchema,
   priority: projectPrioritySchema,
+  /** Done/total of the tasks once the project has tasks (ADR 0016), else the value set by hand. */
   progress: z.number().int().min(0).max(100),
+  progress_from_tasks: z.boolean(),
+  tasks_done: z.number().int().min(0),
+  tasks_total: z.number().int().min(0),
+  github_repo: z.string().regex(githubRepoPattern).nullable(),
+  github_synced_at: utcTimestamp.nullable(),
+  github_sync_error: z.enum(githubSyncErrors).nullable(),
   archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,
   updated_at: utcTimestamp,
@@ -30,6 +43,23 @@ export const projectSchema = z.object({
 export type Project = z.infer<typeof projectSchema>
 export type ProjectStatus = z.infer<typeof projectStatusSchema>
 export type ProjectPriority = z.infer<typeof projectPrioritySchema>
+export type GithubSyncError = (typeof githubSyncErrors)[number]
+
+export const githubSyncErrorLabels: Record<GithubSyncError, string> = {
+  no_token: 'Er is nog geen GitHub-token ingesteld op de server.',
+  unauthorized: 'Het GitHub-token is ongeldig of heeft geen toegang tot deze repository.',
+  not_found: 'Repository niet gevonden, of het token mag hem niet lezen.',
+  rate_limited: 'GitHub-limiet bereikt; het volgende rondje probeert het opnieuw.',
+  unreachable: 'GitHub was niet bereikbaar; het volgende rondje probeert het opnieuw.',
+  invalid_response: 'GitHub gaf een onverwacht antwoord.',
+  task_limit: 'Dit project heeft het maximum aantal taken bereikt.',
+}
+
+/** Accepts `owner/name` or a pasted GitHub URL and returns `owner/name`, or null when empty. */
+export function normalizeGithubRepo(input: string): string | null {
+  const trimmed = input.trim().replace(/^https?:\/\/(www\.)?github\.com\//i, '').replace(/(\.git)?\/?$/, '')
+  return trimmed === '' ? null : trimmed
+}
 
 /** Fields the owner can set; on update every field is optional. */
 export interface ProjectInput {
@@ -38,6 +68,7 @@ export interface ProjectInput {
   status?: ProjectStatus
   priority?: ProjectPriority
   progress?: number
+  github_repo?: string | null
 }
 
 const oneSchema = z.object({ data: projectSchema }).transform((answer) => answer.data)
@@ -79,6 +110,11 @@ export function updateProject(id: string, input: Partial<ProjectInput>, client: 
 
 export function archiveProject(id: string, client: ApiClient = api): Promise<Project> {
   return client.request(`/api/projects/${encodeURIComponent(id)}/archive`, { method: 'POST', schema: oneSchema })
+}
+
+/** Queues a GitHub sync (202); the answer is the project as it is now, before the sync ran. */
+export function startGithubSync(id: string, client: ApiClient = api): Promise<Project> {
+  return client.request(`/api/projects/${encodeURIComponent(id)}/github-sync`, { method: 'POST', schema: oneSchema })
 }
 
 export function restoreProject(id: string, client: ApiClient = api): Promise<Project> {

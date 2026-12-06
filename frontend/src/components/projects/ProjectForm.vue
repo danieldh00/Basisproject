@@ -3,6 +3,7 @@ import { reactive } from 'vue'
 
 import {
   createProject,
+  normalizeGithubRepo,
   projectPriorities,
   projectPriorityLabels,
   projectStatuses,
@@ -17,20 +18,25 @@ import { useSubmit } from '@/composables/useSubmit'
 const props = defineProps<{ project: Project | null }>()
 const emit = defineEmits<{ saved: [project: Project] }>()
 
-const form = reactive<Required<ProjectInput>>({
+const form = reactive<Required<Omit<ProjectInput, 'github_repo'>> & { github_repo: string }>({
   name: props.project?.name ?? '',
   description: props.project?.description ?? '',
   status: props.project?.status ?? 'planned',
   priority: props.project?.priority ?? 'normal',
   progress: props.project?.progress ?? 0,
+  github_repo: props.project?.github_repo ?? '',
 })
 const { attempt, busy, error, fieldError } = useSubmit()
 
 async function onSubmit(): Promise<void> {
+  const { progress, ...rest } = form
   const input: ProjectInput = {
-    ...form,
+    ...rest,
+    // With tasks the server computes progress; keep the hand-set value as fallback for when they are gone.
+    ...(props.project?.progress_from_tasks === true ? {} : { progress }),
     name: form.name.trim(),
     description: form.description?.trim() === '' ? null : (form.description?.trim() ?? null),
+    github_repo: normalizeGithubRepo(form.github_repo),
   }
   const existing = props.project
   const saved = await attempt(() => (existing === null ? createProject(input) : updateProject(existing.id, input)))
@@ -122,6 +128,44 @@ async function onSubmit(): Promise<void> {
     </div>
 
     <div class="form">
+      <label for="project-github">GitHub-repository <span class="optional">(optioneel)</span></label>
+      <input
+        id="project-github"
+        v-model="form.github_repo"
+        class="input"
+        type="text"
+        maxlength="200"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="eigenaar/repository"
+        aria-describedby="project-github-hint"
+        :aria-invalid="fieldError('github_repo') ? 'true' : undefined"
+      >
+      <p
+        v-if="fieldError('github_repo')"
+        class="field-error"
+      >
+        {{ fieldError('github_repo') }}
+      </p>
+      <p
+        id="project-github-hint"
+        class="hint"
+      >
+        Open issues worden taken; een gesloten issue (ook via een PR met "closes #12") vinkt de taak af.
+      </p>
+    </div>
+
+    <p
+      v-if="project?.progress_from_tasks"
+      class="progress-from-tasks"
+    >
+      <span class="label">Voortgang: {{ project.progress }}%</span>
+      <span class="hint">{{ project.tasks_done }} van {{ project.tasks_total }} taken afgerond</span>
+    </p>
+    <div
+      v-else
+      class="form"
+    >
       <label for="project-progress">Voortgang: {{ form.progress }}%</label>
       <input
         id="project-progress"
@@ -184,6 +228,23 @@ async function onSubmit(): Promise<void> {
 .range {
   min-height: var(--target-min);
   accent-color: var(--color-accent);
+}
+
+.progress-from-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+}
+
+.progress-from-tasks .label {
+  font-weight: 500;
+  font-size: 0.875rem;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--color-text-muted);
 }
 
 .actions {
