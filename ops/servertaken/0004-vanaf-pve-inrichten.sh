@@ -124,9 +124,13 @@ build_payload() {
     [ "$TUNNEL_MODE" = shared ] || printf 'export %s_TUNNEL_TOKEN=%q\n' "$p" "${TOKEN[$stack]}"
   done
   printf 'exec > >(tee -a "${BP_LOG_FILE:-/var/log/dashboard-inrichten.log}") 2>&1\n'
-  printf 'bash -s <<'"'"'BP_TASK_EOF'"'"'\n'
+  # The task goes to a temp file (no secrets in it; those are in the environment) and runs with stdin
+  # closed, so nothing in it can swallow the rest of the payload by reading stdin.
+  printf 'task="$(mktemp)"; trap '"'"'rm -f "$task"'"'"' EXIT\n'
+  printf 'cat >"$task" <<'"'"'BP_TASK_EOF'"'"'\n'
   cat "$payload_src"
   printf '\nBP_TASK_EOF\n'
+  printf 'bash "$task" </dev/null\n'
 }
 
 # --- 5. Run in the VM ----------------------------------------------------------------------------------

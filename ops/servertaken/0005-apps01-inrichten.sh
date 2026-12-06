@@ -153,7 +153,7 @@ for stack in $BP_STACKS; do
 
   # --- 6. Check: /up through Caddy and PHP-FPM inside the stack ---
   docker compose -f "$stack_dir/repo/ops/compose.yaml" --env-file "$stack_dir/.env" --env-file "$stack_dir/images.env" \
-    exec -T web wget -q -O /dev/null http://127.0.0.1:8080/up || die "$stack: /up geeft geen 200"
+    exec -T web wget -q -O /dev/null http://127.0.0.1:8080/up </dev/null || die "$stack: /up geeft geen 200"
   log "$stack: /up geeft 200"
   if [ "$BP_TUNNEL_MODE" = shared ]; then
     log "$stack: zet in je bestaande tunnel de public hostname $domain -> http://$stack-web:8080"

@@ -11,6 +11,7 @@ mkdir -p "$WORK/bin" "$WORK/raw/$SHA/ops/servertaken"
 # Stand-in for 0005: prints the variables it received.
 cat >"$WORK/raw/$SHA/ops/servertaken/0005-apps01-inrichten.sh" <<'SH'
 # Servertaak 0005 (stand-in)
+cat >/dev/null   # reads stdin, like `compose exec -T`: must not swallow the rest of the task
 env | grep '^BP_' | sort
 SH
 
