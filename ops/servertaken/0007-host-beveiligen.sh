@@ -36,10 +36,8 @@ os_id="$(. "$R/etc/os-release" && echo "${ID:-}")"
 SSHD_DROPIN="$R/etc/ssh/sshd_config.d/10-dashboard.conf"
 # PermitRootLogin values that never allow a password; used by both apply and check.
 STRICT_ROOT_LOGIN='no|prohibit-password|without-password|forced-commands-only'
-# A run interrupted while the drop-in is moved aside must not leave passwords enabled.
-restore_dropin() { if [ -f "$SSHD_DROPIN.off" ]; then mv "$SSHD_DROPIN.off" "$SSHD_DROPIN"; fi; }
-restore_dropin
-trap restore_dropin EXIT
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
 UU_CONF="$R/etc/apt/apt.conf.d/52dashboard-unattended"
 AUTO_CONF="$R/etc/apt/apt.conf.d/20auto-upgrades"
 
@@ -55,13 +53,24 @@ docker_from_apt_repo() {
   grep -rqs 'download.docker.com' "$R/etc/apt/sources.list" "$R/etc/apt/sources.list.d/"
 }
 
-# A usable key exists for root or a user in /home (otherwise key-only SSH would lock everyone out).
+# A usable key exists for the admin running this (SUDO_USER), or else for root or any user in /home.
+# Keys with command= (cloud images put "Please login as …" on root) cannot log in and do not count.
 has_ssh_key() {
-  local f
-  for f in "$R/root/.ssh/authorized_keys" "$R"/home/*/.ssh/authorized_keys; do
-    [ -f "$f" ] && grep -qE '^[^#]*(ssh-(ed25519|rsa)|ecdsa-sha2-|sk-ssh-ed25519@|sk-ecdsa-sha2-)' "$f" && return 0
+  local f files=("$R/root/.ssh/authorized_keys" "$R"/home/*/.ssh/authorized_keys)
+  if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then files=("$R/home/$SUDO_USER/.ssh/authorized_keys"); fi
+  for f in "${files[@]}"; do
+    [ -f "$f" ] || continue
+    grep -E '^[^#]*(ssh-(ed25519|rsa)|ecdsa-sha2-|sk-ssh-ed25519@|sk-ecdsa-sha2-)' "$f" | grep -qv 'command=' && return 0
   done
   return 1
+}
+
+# Effective sshd settings without our drop-in, from a copy of the config (the live config is never touched).
+sshd_effective_without_dropin() {
+  mkdir -p "$TMP/sshd.d"
+  find "$R/etc/ssh/sshd_config.d" -maxdepth 1 -name '*.conf' ! -name "$(basename "$SSHD_DROPIN")" -exec cp {} "$TMP/sshd.d/" \; 2>/dev/null || true
+  sed "s#^[[:space:]]*Include[[:space:]]\+/etc/ssh/sshd_config\.d/#Include $TMP/sshd.d/#" "$R/etc/ssh/sshd_config" >"$TMP/sshd_config"
+  sshd -T -f "$TMP/sshd_config" 2>/dev/null || true
 }
 
 apply_updates() {
@@ -99,9 +108,7 @@ apply_ssh() {
   [ -f "$SSHD_DROPIN" ] && had=1 && cp "$SSHD_DROPIN" "$SSHD_DROPIN.bak"
   # Never loosen a stricter existing setting: read the effective values without our own drop-in.
   local effective root_login max_tries
-  effective="$(if [ "$had" = 1 ]; then mv "$SSHD_DROPIN" "$SSHD_DROPIN.off"; fi
-    sshd -T 2>/dev/null || true
-    if [ "$had" = 1 ]; then mv "$SSHD_DROPIN.off" "$SSHD_DROPIN"; fi)"
+  effective="$(sshd_effective_without_dropin)"
   root_login="$(awk '/^permitrootlogin /{print $2}' <<<"$effective")"
   max_tries="$(awk '/^maxauthtries /{print $2}' <<<"$effective")"
   local content='# Managed by ops/servertaken/0007.
@@ -156,13 +163,15 @@ grep -qxE "permitrootlogin ($STRICT_ROOT_LOGIN)" <<<"$sshd_effective" ||
 [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] || problems+=("NTP staat uit")
 [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || problems+=("klok niet gesynchroniseerd")
 
+ssh_ports="$(awk '/^port /{print $2}' <<<"$sshd_effective" | paste -sd '|' -)"
+ssh_ports="${ssh_ports:-22}"
 # Listening sockets that are not loopback-only and not SSH (Docker publishes nothing: traffic comes via the tunnel).
 # Left out: DHCP clients (UDP 68/546) and link-local addresses, which are not reachable from outside the segment.
 open_ports="$(ss -H -tuln | awk '{print $1, $5}' |
   grep -vE ' (127\.[0-9.]+|\[::1\]|::1|\[::ffff:127\.[0-9.]+\])(%[^:]+)?:' |
   grep -vE ' \[?fe80:' |
   grep -vE '^udp .*:(68|546)$' |
-  grep -vE ':22$' | awk '{print $2}' | sort -u | tr '\n' ' ')" || true
+  grep -vE ":($ssh_ports)\$" | awk '{print $2}' | sort -u | tr '\n' ' ')" || true
 [ -z "${open_ports// /}" ] || problems+=("luisterende poorten naar buiten: $open_ports(sluit ze of blokkeer ze in de Proxmox-firewall)")
 
 if [ "${#problems[@]}" -eq 0 ]; then

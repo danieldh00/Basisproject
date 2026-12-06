@@ -17,10 +17,13 @@ fake id 'echo 0'
 fake apt-get 'echo "$*" >>"$FAKE_STATE/apt"'
 # sshd -T reports the drop-in's values (lowercased; first value wins) followed by the base config.
 fake sshd '
-dropin="$HARDEN_ROOT/etc/ssh/sshd_config.d/10-dashboard.conf"
+# -T prints the drop-ins (lowercased; first value wins), then the base config. With -f the drop-ins come from the
+# Include directory in that file (a config copy), otherwise from the live sshd_config.d.
+dir="$HARDEN_ROOT/etc/ssh/sshd_config.d"
+if [ "${2:-}" = -f ]; then dir="$(sed -n "s#^Include \(.*\)/\*\.conf#\1#p" "$3")"; fi
 case "$1" in
   -t) [ ! -e "$FAKE_STATE/sshd_bad" ] ;;
-  -T) [ -f "$dropin" ] && grep -v "^#" "$dropin" | tr "[:upper:]" "[:lower:]"
+  -T) cat "$dir"/*.conf 2>/dev/null | grep -v "^#" | tr "[:upper:]" "[:lower:]"
       cat "$FAKE_STATE/sshd_base" 2>/dev/null ||
         printf "passwordauthentication yes\nkbdinteractiveauthentication yes\npermitrootlogin yes\nmaxauthtries 6\n" ;;
 esac'
@@ -116,9 +119,15 @@ grep -q 'socket-activatie' "$WORK/out" || fail "socket activation is reported"
 [ "$(wc -l <"$FAKE_STATE/reloads")" = "$reloads" ] || fail "no reload of an inactive service"
 rm "$FAKE_STATE/socket_activated"; pass "socket-activated sshd (Ubuntu 24.04+) is not reloaded and the run completes"
 
-mv "$R/etc/ssh/sshd_config.d/10-dashboard.conf" "$R/etc/ssh/sshd_config.d/10-dashboard.conf.off"
-run || fail "an interrupted earlier run is repaired"
-[ -f "$R/etc/ssh/sshd_config.d/10-dashboard.conf" ] && [ ! -e "$R/etc/ssh/sshd_config.d/10-dashboard.conf.off" ] || fail "drop-in restored"
-pass "a drop-in left aside by an interrupted run is put back"
+cp "$R/root/.ssh/authorized_keys" "$WORK/keys.root"
+rm "$R/etc/ssh/sshd_config.d/10-dashboard.conf"
+echo 'no-port-forwarding,command="echo Please login as the user debian;exit 142" ssh-ed25519 AAAAC3Nza cloud' >"$R/root/.ssh/authorized_keys"
+run --apply && fail "a command= key only must not count as usable"
+grep -q 'SSH overgeslagen' "$WORK/out" || fail "command= key skip reason"
+mkdir -p "$R/home/beheer/.ssh"; echo 'ssh-ed25519 AAAAC3Nza beheer' >"$R/home/beheer/.ssh/authorized_keys"
+SUDO_USER=ander run --apply && fail "with SUDO_USER only that user's keys count"
+SUDO_USER=beheer run --apply || fail "SUDO_USER with a key"
+cp "$WORK/keys.root" "$R/root/.ssh/authorized_keys"
+pass "keys with command= do not count, and SUDO_USER's own key is required when set"
 
 echo "all 0007 tests passed"
