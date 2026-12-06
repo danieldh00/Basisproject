@@ -80,7 +80,7 @@ function toggleRecovery(): void {
         autocomplete="username"
         required
         :aria-invalid="fieldError('email') ? 'true' : undefined"
-        aria-describedby="email-error"
+        :aria-describedby="fieldError('email') ? 'email-error' : undefined"
       >
       <p
         v-if="fieldError('email')"
@@ -97,9 +97,18 @@ function toggleRecovery(): void {
         type="password"
         autocomplete="current-password"
         required
+        :aria-invalid="fieldError('password') ? 'true' : undefined"
+        :aria-describedby="fieldError('password') ? 'password-error' : undefined"
       >
       <p
-        v-if="error && !fieldError('email')"
+        v-if="fieldError('password')"
+        id="password-error"
+        class="field-error"
+      >
+        {{ fieldError('password') }}
+      </p>
+      <p
+        v-if="error && !fieldError('email') && !fieldError('password')"
         class="form-error"
         role="alert"
       >

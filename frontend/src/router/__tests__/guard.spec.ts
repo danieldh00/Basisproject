@@ -4,7 +4,7 @@ import type { RouteLocationNormalized } from 'vue-router'
 import { fakeApi, owner, stubFetch } from '@/__tests__/fake-api'
 import { refreshSession, resetSessionForTests } from '@/session'
 
-import { authGuard } from '../guard'
+import { authGuard, onAuthFailure } from '../guard'
 
 function route(name: string, fullPath: string, isPublic = false): RouteLocationNormalized {
   return { name, fullPath, meta: isPublic ? { public: true } : {} } as unknown as RouteLocationNormalized
@@ -52,5 +52,25 @@ describe('authGuard', () => {
   it('lets a fully signed-in user through', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     expect(await authGuard(route('home', '/'))).toBe(true)
+  })
+})
+
+describe('onAuthFailure', () => {
+  const current = (name: string, fullPath: string) => ({ name, fullPath }) as unknown as Parameters<typeof onAuthFailure>[1]
+
+  it('forgets the user and returns to the current page after signing in again', () => {
+    const forget = vi.fn()
+    expect(onAuthFailure('unauthenticated', current('home', '/?x=1'), forget)).toEqual({ name: 'login', query: { terug: '/?x=1' } })
+    expect(forget).toHaveBeenCalledOnce()
+  })
+
+  it('does not stack return paths on the login page itself', () => {
+    expect(onAuthFailure('unauthenticated', current('login', '/inloggen?terug=/'), vi.fn())).toEqual({ name: 'login' })
+  })
+
+  it('sends a missing 2FA to the security page without signing out', () => {
+    const forget = vi.fn()
+    expect(onAuthFailure('two-factor-required', current('home', '/'), forget)).toEqual({ name: 'security' })
+    expect(forget).not.toHaveBeenCalled()
   })
 })

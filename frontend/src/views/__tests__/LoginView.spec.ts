@@ -83,4 +83,14 @@ describe('LoginView', () => {
     await wrapper.findAll('button').find((b) => b.text() === 'Een herstelcode gebruiken')?.trigger('click')
     expect(wrapper.get('label[for="code"]').text()).toBe('Herstelcode')
   })
+
+  it('shows a password field error under the password field', async () => {
+    const { wrapper } = await mountAt('/inloggen', {
+      'POST /api/auth/login': [422, { message: 'Invalid.', errors: { password: ['Vul je wachtwoord in.'] } }],
+    })
+    await signIn(wrapper)
+    expect(wrapper.get('#password-error').text()).toBe('Vul je wachtwoord in.')
+    expect(wrapper.get('#password').attributes('aria-describedby')).toBe('password-error')
+    expect(wrapper.get('#email').attributes('aria-describedby')).toBeUndefined()
+  })
 })

@@ -25,6 +25,11 @@ niet bereikbaar en vroeg om zelf de beste optie te kiezen.
   noodrem op de server (ADR 0009).
 - **QR-code** als `data:`-URI in een `<img>`, nooit via `v-html`: past binnen de CSP (`img-src 'self' data:`)
   en voorkomt HTML-injectie uit het antwoord. Het Zod-schema eist dat `svg` met `<svg` begint.
+- **Sessie tijdens gebruik:** de API-client meldt een 401 (buiten `/api/me` en `/api/auth/*`) en een 403 met
+  `code: two_factor_required` aan één handler in de router: sessie lokaal wissen en naar `/inloggen?terug=<pad>`,
+  of naar `/beveiliging`. Zo blijft de UI gelijk met de server als de sessie elders verloopt.
+- **2FA instellen:** na een geslaagde bevestiging staat 2FA aan; de herstelcodes worden apart opgehaald met
+  "Opnieuw proberen" bij een fout, zodat de eigenaar niet opnieuw een code hoeft in te voeren.
 - **Formulieren** gebruiken `useSubmit` (bezig-status, Nederlandse fout per veld uit 422, dubbelklik genegeerd).
 
 ## Gevolgen
