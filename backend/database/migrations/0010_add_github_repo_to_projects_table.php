@@ -21,7 +21,7 @@ return new class extends Migration
         });
 
         // owner/name as GitHub allows it; the FormRequest checks the same, this keeps raw SQL honest too.
-        DB::statement("ALTER TABLE projects ADD CONSTRAINT projects_github_repo_check CHECK (github_repo ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$')");
+        DB::statement("ALTER TABLE projects ADD CONSTRAINT projects_github_repo_check CHECK (github_repo ~ '^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$' AND github_repo !~ '/\\.\\.?$')");
     }
 
     public function down(): void

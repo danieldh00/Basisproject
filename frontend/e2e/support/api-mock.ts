@@ -225,7 +225,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         tasks_total: 0,
         github_repo: null,
         github_synced_at: null,
-    github_sync_attempted_at: null,
+        github_sync_attempted_at: null,
         github_sync_error: null,
         ...body,
       }
@@ -307,7 +307,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         tasks_total: 0,
         github_repo: null,
         github_synced_at: null,
-    github_sync_attempted_at: null,
+        github_sync_attempted_at: null,
         github_sync_error: null,
         archived_at: null,
         created_at: stamp,

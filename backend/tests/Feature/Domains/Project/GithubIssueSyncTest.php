@@ -8,6 +8,7 @@ use App\Domains\Project\Project;
 use App\Domains\Project\SyncGithubIssuesJob;
 use App\Domains\Project\Task;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
@@ -140,6 +141,7 @@ final class GithubIssueSyncTest extends TestCase
         yield 'bad token' => [401, [], GithubSyncError::Unauthorized];
         yield 'no access' => [403, [], GithubSyncError::Unauthorized];
         yield 'rate limit' => [403, ['x-ratelimit-remaining' => '0'], GithubSyncError::RateLimited];
+        yield 'secondary rate limit' => [403, ['retry-after' => '60'], GithubSyncError::RateLimited];
         yield 'unknown repo' => [404, [], GithubSyncError::NotFound];
         yield 'github down' => [502, [], GithubSyncError::Unreachable];
     }
@@ -294,6 +296,27 @@ final class GithubIssueSyncTest extends TestCase
 
         $this->patchJson("/api/projects/{$project->id}", ['github_repo' => null])->assertOk()->assertJsonPath('data.github_repo', null);
         Queue::assertPushedTimes(SyncGithubIssuesJob::class, 1);
+    }
+
+    public function test_a_casing_fix_of_the_repository_keeps_issue_tasks(): void
+    {
+        Queue::fake();
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Issue')])]);
+        $project = $this->project();
+        $this->sync($project);
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+
+        $this->patchJson("/api/projects/{$project->id}", ['github_repo' => 'Daniel/Dashboard'])->assertOk()
+            ->assertJsonPath('data.github_repo', 'Daniel/Dashboard')
+            ->assertJsonPath('data.tasks_total', 1);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_the_database_rejects_dot_repository_names(): void
+    {
+        $project = $this->project();
+        $this->expectException(QueryException::class);
+        DB::table('projects')->where('id', $project->id)->update(['github_repo' => 'daniel/..']);
     }
 
     public function test_issue_tasks_follow_github_and_cannot_be_edited_in_the_app(): void

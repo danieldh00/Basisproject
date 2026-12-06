@@ -46,5 +46,7 @@ app-container heeft geen internet.
 - Handwerk Daniël: token aanmaken en als `secrets/github_token` op de server zetten (afvinklijst in `ops/README.md`).
 - Een PR telt niet als taak; alleen het gesloten issue telt. Een issue dat naar een andere repository verhuist,
   blijft als laatste bekende taak staan.
+- Gesloten telt als afgerond, ook bij `not_planned`: het werk is van tafel. Een eigen status ervoor komt pas als dat in de voortgang stoort.
+- Alleen hoofdletters wijzigen in `github_repo` (GitHub is daar ongevoelig voor) telt niet als repowissel; issuetaken en volgorde blijven.
 - Een verwijderd issue (zeldzaam, alleen door beheerders) blijft als taak staan; ontkoppelen en opnieuw koppelen ruimt op.
 - Terugschrijven naar GitHub (taak afvinken sluit issue) vraagt schrijfrechten en komt pas als daar behoefte aan is.

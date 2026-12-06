@@ -99,7 +99,7 @@ final class GithubIssueClient
             return;
         }
         $status = $response->status();
-        $rateLimited = $status === 429 || ($status === 403 && $response->header('x-ratelimit-remaining') === '0');
+        $rateLimited = $status === 429 || ($status === 403 && ($response->header('x-ratelimit-remaining') === '0' || $response->header('retry-after') !== ''));
         throw new GithubSyncFailed(match (true) {
             $rateLimited => GithubSyncError::RateLimited,
             $status === 401 || $status === 403 => GithubSyncError::Unauthorized,

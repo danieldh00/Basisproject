@@ -11,7 +11,10 @@ final class UpdateProjectController
     {
         $model = Project::findForApi($project);
         $model->fill($request->validated());
-        $repoChanged = $model->isDirty('github_repo');
+        // GitHub treats owner/name case-insensitively: a casing fix keeps the issue tasks (and their order).
+        $original = $model->getOriginal('github_repo');
+        $repoChanged = $model->isDirty('github_repo')
+            && mb_strtolower($model->github_repo ?? '') !== mb_strtolower(is_string($original) ? $original : '');
 
         DB::transaction(function () use ($model, $repoChanged): void {
             if ($repoChanged) {
