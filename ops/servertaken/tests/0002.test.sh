@@ -17,6 +17,7 @@ APP_IMAGE_REPO=ghcr.io/x/app
 WEB_IMAGE_REPO=ghcr.io/x/web
 ROBOTS_TAG="noindex, nofollow"
 APP_URL=https://dashboard.example.test
+APP_DOMAIN=dashboard.example.test
 ENV
 
 # Fake docker: digest comes from $FAKE_STATE/digest, `compose up` fails when $FAKE_STATE/fail exists.
@@ -75,7 +76,10 @@ rm "$FAKE_STATE/uid"; pass "non-root is refused"
 
 sed -i 's#^APP_URL=.*#APP_URL=https://<hostnaam>#' "$STACK_DIR/.env"
 if run; then fail "placeholder"; fi; grep -q 'vul APP_URL' "$WORK/out" || fail "placeholder error"
-sed -i 's#^APP_URL=.*#APP_URL=https://dashboard.example.test#' "$STACK_DIR/.env"; pass "placeholder hostname is refused"
+sed -i 's#^APP_URL=.*#APP_URL=https://dashboard.example.test#' "$STACK_DIR/.env"
+sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=<hostnaam>#' "$STACK_DIR/.env"; if run; then fail "domain placeholder"; fi
+sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=#' "$STACK_DIR/.env"; if run; then fail "empty domain"; fi
+sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=dashboard.example.test#' "$STACK_DIR/.env"; pass "placeholder or empty hostname is refused"
 
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"
 if run; then fail "invalid channel"; fi; pass "invalid IMAGE_CHANNEL is refused"
