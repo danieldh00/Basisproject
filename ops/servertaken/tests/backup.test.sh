@@ -18,9 +18,11 @@ echo geheim >"$WORK/restic-password"
 cat >"$BACKUP_ENV" <<ENV
 RESTIC_REPOSITORY=sftp:example:/repo
 RESTIC_PASSWORD_FILE=$WORK/restic-password
-BACKUP_PING_URL=https://ping.example/backup
-RESTORE_PING_URL=https://ping.example/restore
-CHECK_PING_URL=https://ping.example/check
+BACKUP_PING_URL_TEST=https://ping.example/backup
+RESTORE_PING_URL_TEST=https://ping.example/restore
+CHECK_PING_URL_TEST=https://ping.example/check
+BACKUP_PING_URL_PROD=https://ping.example/prod-backup
+CHECK_PING_URL_PROD=https://ping.example/prod-check
 ENV
 
 # id -u must say root
@@ -169,3 +171,6 @@ touch "$FAKE_STATE/restic_down"
 if run 0006-gezondheid.sh; then fail "unreachable repo must fail"; fi
 grep -q 'niet bereikbaar' "$WORK/out" || fail "clear reason"; ! grep -q 'geen back-up gevonden' "$WORK/out" || fail "no false reason"
 rm "$FAKE_STATE/restic_down"; pass "unreachable repository is reported as such"
+
+! grep -q 'prod-' "$FAKE_STATE/pings" || fail "test stack pinged a prod URL"
+pass "ping URLs are per stack: dashboard-test never pings the prod checks"

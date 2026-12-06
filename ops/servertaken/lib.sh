@@ -20,7 +20,7 @@ require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' o
 # Both stacks share one restic repository; `forget --prune` needs an exclusive repository lock, so
 # backup/forget/restore of the two stacks are serialized host-wide (works with every restic version).
 restic_repo_lock() {
-  exec 8>"${RESTIC_LOCK_FILE:-/run/lock/dashboard-restic.lock}"
+  exec 8>"${RESTIC_LOCK_FILE:-/run/dashboard-restic.lock}"
   flock -w 3600 8 || die "restic-repository al een uur bezet door een andere taak"
 }
 
@@ -52,8 +52,15 @@ load_backup_env() {
   [ -f "$BACKUP_ENV" ] || die "$BACKUP_ENV ontbreekt (sjabloon: ops/backup.env.example)"
   local key value
   for key in RESTIC_REPOSITORY RESTIC_PASSWORD_FILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
-    B2_ACCOUNT_ID B2_ACCOUNT_KEY BACKUP_PING_URL RESTORE_PING_URL CHECK_PING_URL; do
+    B2_ACCOUNT_ID B2_ACCOUNT_KEY; do
     value="$(env_get "$key" "$BACKUP_ENV")"
+    [ -z "$value" ] || export "$key=$value"
+  done
+  # Ping URLs are per stack (…_TEST / …_PROD): with one shared check, a success of one stack would hide
+  # a failure of the other.
+  local suffix="${STACK#dashboard-}"; suffix="${suffix^^}"
+  for key in BACKUP_PING_URL RESTORE_PING_URL CHECK_PING_URL; do
+    value="$(env_get "${key}_${suffix}" "$BACKUP_ENV")"
     [ -z "$value" ] || export "$key=$value"
   done
   [ -n "${RESTIC_REPOSITORY:-}" ] || die "RESTIC_REPOSITORY ontbreekt in $BACKUP_ENV"

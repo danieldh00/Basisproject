@@ -21,7 +21,7 @@ staat in een servertaak.
 | Update maakt de site kapot | servertaak 0002 rolt zelf terug; anders `images.prev.env` → `images.env` en 0002 `--force` |
 | Schijf vol | `docker system df`, `docker image prune -a --filter until=168h`, logs (`journalctl --vacuum-time=14d`) |
 | Database kapot of verloren | herstel uit back-up (sectie 3) |
-| Hersteltest of back-up faalt | `journalctl -u dashboard-backup@<stack>` / `dashboard-hersteltest@<stack>`; repository bereikbaar? `restic snapshots` |
+| Hersteltest of back-up faalt | `journalctl -u dashboard-backup@<stack>` / `dashboard-hersteltest@<stack>`; repository bereikbaar? `restic snapshots`. Na het oplossen de taak opnieuw starten (`systemctl start dashboard-hersteltest@<stack>`) of `systemctl reset-failed …`, anders blijft de gezondheidscheck tot de volgende run `/fail` pingen |
 | apps01 helemaal weg | nieuwe host, servertaak 0001 met dezelfde SHA, dan geheimen en database uit de back-up (sectie 3) |
 
 ## 3. Herstellen uit back-up

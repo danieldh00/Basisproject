@@ -72,8 +72,9 @@ Eenmalig per host, daarna per stack de timers. Herstellen: `docs/INCIDENT.md`.
       en **direct een kopie in je wachtwoordmanager** (zonder dit wachtwoord is de back-up onbruikbaar).
 - [ ] `sudo install -m 0600 /opt/dashboard/dashboard-test/repo/ops/backup.env.example /etc/dashboard/backup.env`
       en vul `RESTIC_REPOSITORY` in.
-- [ ] Monitoring: drie checks bij een ping-dienst (bijv. healthchecks.io): back-up (dagelijks, marge 2 uur),
-      hersteltest (wekelijks, marge 1 dag), gezondheid (elke 10 min, marge 15 min). Zet de URL's in `backup.env`.
+- [ ] Monitoring: per stack drie checks bij een ping-dienst (bijv. healthchecks.io): back-up (dagelijks, marge 2 uur),
+      hersteltest (wekelijks, marge 1 dag), gezondheid (elke 10 min, marge 15 min). Zet de URL's in `backup.env`
+      (`…_PING_URL_TEST` en `…_PING_URL_PROD`).
 - [ ] Repository aanmaken: `sudo sh -c 'set -a; . /etc/dashboard/backup.env; restic init'`
 - [ ] Per stack: `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0004-backup.sh <stack>` en daarna
       `0005-hersteltest.sh <stack>`; beide eindigen met "klaar" / "hersteltest geslaagd".
