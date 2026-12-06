@@ -53,6 +53,7 @@
 			# Hand it exactly one address: the real client from Cf-Connecting-Ip, which Caddy only
 			# accepts from cloudflared (private range, see trusted_proxies). Overwrite, never append.
 			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Host {host}
 			transport fastcgi {
 				root /var/www/html/public
 				env SCRIPT_FILENAME /var/www/html/public/index.php

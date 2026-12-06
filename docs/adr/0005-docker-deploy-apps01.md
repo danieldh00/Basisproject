@@ -17,6 +17,8 @@ zelf images trekken; Claude mag geen losse servercommando's uitvoeren.
   (Caddy met de gebouwde SPA, proxyt `/api`, `/sanctum` en `/up` via FastCGI naar app).
   Tags: `:master` + `:sha-…` bij push op master; `:X.Y.Z`, `:X.Y` en `:stable` bij een versietag.
   Met SBOM, provenance en Trivy-imagescan. Een PR bouwt en draait de rooktest, maar pusht niets.
+  Publiceren gebeurt per digest zonder tag; de rooktest en Trivy draaien op precies die digest, en pas
+  daarna krijgt hij zijn tags. Een image dat niet getest en gescand is, komt zo nooit op `:master` of `:stable`.
 - Eén `ops/compose.yaml` voor beide stacks; per stack een map met `.env`, `images.env` en `secrets/`.
 - Updates: systemd-timer draait servertaak 0002, die de kanaal-tag naar een digest oplost en alleen bij
   een nieuwe digest bijwerkt, met healthcheck en automatisch terugrollen van images.
