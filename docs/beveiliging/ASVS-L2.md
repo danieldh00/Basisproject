@@ -10,7 +10,7 @@ Bijwerken wanneer een pakket een eis raakt. ✓ = gedekt, ◐ = deels, ○ = ope
 | V4 Toegangscontrole | ◐ | `auth:sanctum` op elke route; één gebruiker, geen rollen. Policies per domein vanaf P1 |
 | V5 Invoervalidatie | ◐ | FormRequests per endpoint (regel in CLAUDE.md); Zod in de SPA |
 | V6 Cryptografie | ✓ | Laravel-encrypter (APP_KEY) voor 2FA-geheim, herstelcodes en sessies; bcrypt voor wachtwoorden |
-| V7 Logging | ◐ | `audit_log` voor beveiligingsgebeurtenissen; centrale logs via stderr (P0.7), monitoring in P0.8 |
+| V7 Logging | ✓ | `audit_log` (append-only) voor beveiligingsgebeurtenissen; logs via stderr; gezondheidscheck meldt mislukte jobs en foutregels (0006) |
 | V8 Gegevensbescherming | ◐ | Antwoorden met expliciete velden; back-ups versleuteld (P0.8) |
 | V9 Communicatie | ✓ | TLS via Cloudflare, HSTS in Caddy (P0.7) |
 | V10 Kwaadaardige code | ✓ | Gepinde actions, Dependabot, Trivy, CodeQL, gitleaks |

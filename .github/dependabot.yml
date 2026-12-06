@@ -27,3 +27,24 @@ updates:
     open-pull-requests-limit: 1
     groups:
       actions: { patterns: ['*'] }
+  # Base images (digest-pinned) in the Dockerfiles and the compose stack (audit M0-05).
+  - package-ecosystem: docker
+    directories: [/ops/docker/app, /ops/docker/web]
+    schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 1
+    ignore:
+      # Node follows the LTS line (24); odd majors are not LTS.
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
+    groups:
+      docker-images: { patterns: ['*'] }
+  - package-ecosystem: docker-compose
+    directory: /ops
+    schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 1
+    ignore:
+      # A PostgreSQL major needs pg_upgrade or dump/restore: deliberate, in its own PR with a server task.
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
+    groups:
+      compose-images: { patterns: ['*'] }

@@ -92,7 +92,7 @@ services:
     command: ['migrate']
     restart: 'no'
     secrets: [app_key, db_migrate_password]
-    # Own DB role (DDL); the shared variables come from x-laravel-env.
+    # Own DB role (DDL); the shared variables come from x-laravel-env. Replaces x-laravel's environment: keep in sync.
     environment:
       <<: *laravel-env
       DB_MIGRATE_USERNAME: app_migrate
@@ -122,6 +122,7 @@ services:
     command: ['queue']
     # Only the queue worker sends mail, so only it gets the Graph secret.
     secrets: [app_key, db_app_password, graph_client_secret]
+    # Replaces x-laravel's environment: keep in sync with it.
     environment:
       <<: [*laravel-env]
       DB_USERNAME: app
