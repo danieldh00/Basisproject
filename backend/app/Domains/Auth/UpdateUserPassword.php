@@ -3,13 +3,13 @@
 namespace App\Domains\Auth;
 
 use App\Models\User;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Contracts\UpdatesUserPasswords;
 
 /**
  * Changes the owner's password (PUT /api/auth/user/password). Requires the current password.
+ * Sanctum's AuthenticateSession (fortify.middleware) then stores the new hash for this session; other sessions are signed out.
  */
 final class UpdateUserPassword implements UpdatesUserPasswords
 {
@@ -26,11 +26,5 @@ final class UpdateUserPassword implements UpdatesUserPasswords
         ])->validateWithBag('updatePassword');
 
         $user->forceFill(['password' => $valid['password']])->save();
-
-        // Keep the current session: Sanctum's AuthenticateSession compares this hash on the next /api request.
-        // Other sessions keep the old hash and are signed out (ASVS 3.3.3).
-        if (request()->hasSession()) {
-            request()->session()->put('password_hash_web', Auth::guard('web')->hashPasswordForCookie($user->getAuthPassword()));
-        }
     }
 }

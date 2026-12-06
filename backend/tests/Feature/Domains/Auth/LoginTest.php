@@ -50,6 +50,13 @@ final class LoginTest extends TestCase
             ->assertJsonValidationErrors(['email', 'password']);
     }
 
+    public function test_email_as_array_gives_422_not_500(): void
+    {
+        $this->postJson('/api/auth/login', ['email' => ['x'], 'password' => 'x'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('email');
+    }
+
     public function test_sixth_attempt_within_a_minute_is_throttled(): void
     {
         User::factory()->create(['email' => 'eigenaar@example.com']);

@@ -26,7 +26,8 @@ final class FortifyServiceProvider extends ServiceProvider
 
         // ASVS 2.2.1: slow down guessing. Per account+IP, and per IP over all accounts.
         RateLimiter::for('login', function (Request $request): array {
-            $email = Str::lower($request->string(Fortify::username())->toString());
+            $username = $request->input(Fortify::username());
+            $email = Str::lower(is_string($username) ? $username : '');
 
             return [
                 Limit::perMinute(5)->by($email.'|'.$request->ip())->response(self::lockout('login')),
