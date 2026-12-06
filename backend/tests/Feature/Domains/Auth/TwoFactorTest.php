@@ -63,6 +63,18 @@ final class TwoFactorTest extends TestCase
         $this->assertTrue(AuditEntry::query()->where('event', '2fa.recovery_code_used')->exists());
     }
 
+    public function test_password_confirmation_is_throttled(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/auth/user/confirm-password', ['password' => 'fout'])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/auth/user/confirm-password', ['password' => 'fout'])->assertTooManyRequests();
+        $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->exists());
+    }
+
     private function userWithConfirmed2fa(): User
     {
         $user = User::factory()->create();

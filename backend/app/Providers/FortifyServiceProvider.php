@@ -33,6 +33,15 @@ final class FortifyServiceProvider extends ServiceProvider
             ];
         });
 
+        // All Fortify routes (confirm-password, password change, 2FA management, logout): per user, else per IP.
+        RateLimiter::for('fortify', function (Request $request): Limit {
+            $userId = $request->user()?->getAuthIdentifier();
+
+            return Limit::perMinute(10)
+                ->by(is_string($userId) ? 'user:'.$userId : 'ip:'.$request->ip())
+                ->response(self::lockout('fortify'));
+        });
+
         RateLimiter::for('two-factor', function (Request $request): Limit {
             $loginId = $request->session()->get('login.id');
 

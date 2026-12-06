@@ -8,7 +8,8 @@ use Laravel\Fortify\Features;
  */
 return [
     'guard' => 'web',
-    'middleware' => ['web'],
+    // Fortify only throttles login and the 2FA challenge itself; this covers every other auth route.
+    'middleware' => ['web', 'throttle:fortify'],
     'auth_middleware' => 'auth',
     'passwords' => 'users',
     'username' => 'email',

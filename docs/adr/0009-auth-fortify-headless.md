@@ -13,7 +13,7 @@ zelfstandig veilig zijn (eigen 2FA). De SPA praat via Sanctum-sessiecookies met 
 - **Laravel Fortify** zonder views, routes onder `/api/auth` (web-middleware: sessie + CSRF via `/sanctum/csrf-cookie`).
   Aan: inloggen/uitloggen, wachtwoord wijzigen (min. 12 tekens, check tegen datalekken), TOTP-2FA met bevestiging
   en herstelcodes, wachtwoordbevestiging vóór 2FA-wijzigingen. Uit: registratie, wachtwoord-reset per mail, passkeys.
-- **Rate limits**: inloggen 5/min per account+IP en 20/min per IP; 2FA-code 5/min per inlogpoging.
+- **Rate limits**: inloggen 5/min per account+IP en 20/min per IP; 2FA-code 5/min per inlogpoging; alle overige auth-routes 10/min per gebruiker (of IP). Een 429 komt in het audit log.
 - **Sessies**: database, versleuteld, `HttpOnly`, `Secure` en `SameSite=strict` als standaard.
 - **Noodrem** (alleen server-CLI): `php artisan auth:revoke-sessions <email>` en `php artisan auth:reset-2fa <email>`.
 - **Audit log**: domein `Audit`, tabel `audit_log` (append-only) voor inloggen, mislukte pogingen, lockout, 2FA-wijzigingen,
