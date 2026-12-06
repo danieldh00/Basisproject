@@ -72,6 +72,17 @@ describe('resyncSession', () => {
     expect(session.user?.two_factor_enabled).toBe(false)
   })
 
+  it('ignores an answer that arrives after the owner signed out', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    let answer: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const resync = resyncSession(slow)
+    await signOut(fakeApi({ 'POST /api/auth/logout': [204] }))
+    answer(new Response(JSON.stringify(owner), { status: 200 }))
+    await resync
+    expect(session.user).toBeNull()
+  })
+
   it('swallows errors, and frees the shared request so a later 403 resyncs again', async () => {
     const calls: string[] = []
     const client = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: routeFetcher({ 'GET /api/me': [500, {}] }, calls) })
