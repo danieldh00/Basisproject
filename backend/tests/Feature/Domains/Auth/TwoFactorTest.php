@@ -75,6 +75,20 @@ final class TwoFactorTest extends TestCase
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->exists());
     }
 
+    public function test_two_factor_challenge_is_throttled(): void
+    {
+        $user = $this->userWithConfirmed2fa();
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])->assertOk();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/auth/two-factor-challenge', ['code' => '000000'])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/auth/two-factor-challenge', ['code' => $this->otp($user)])->assertTooManyRequests();
+        $this->assertGuest();
+        $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->where('context->scope', 'two-factor')->exists());
+    }
+
     private function userWithConfirmed2fa(): User
     {
         $user = User::factory()->create();

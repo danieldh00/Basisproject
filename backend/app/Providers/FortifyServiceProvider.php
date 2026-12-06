@@ -8,6 +8,7 @@ use App\Domains\Auth\UpdateUserPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -61,7 +62,10 @@ final class FortifyServiceProvider extends ServiceProvider
     private static function lockout(string $scope): \Closure
     {
         return static function (Request $request, array $headers) use ($scope): JsonResponse {
-            app(AuditLog::class)->record('auth.lockout', null, ['scope' => $scope]);
+            // One entry per scope+IP per minute, so a flood of blocked requests cannot flood the audit log.
+            if (Cache::add('audit:lockout:'.$scope.':'.$request->ip(), true, 60)) {
+                app(AuditLog::class)->record('auth.lockout', null, ['scope' => $scope]);
+            }
             $retryAfter = $headers['Retry-After'] ?? null;
 
             return new JsonResponse(

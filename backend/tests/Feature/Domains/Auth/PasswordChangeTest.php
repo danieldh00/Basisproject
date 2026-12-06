@@ -1,0 +1,74 @@
+<?php
+
+namespace Tests\Feature\Domains\Auth;
+
+use App\Domains\Audit\AuditEntry;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
+
+final class PasswordChangeTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const string NEW_PASSWORD = 'een-lang-nieuw-wachtwoord';
+
+    public function test_owner_changes_password_with_current_password(): void
+    {
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->putJson('/api/auth/user/password', [
+            'current_password' => 'password',
+            'password' => self::NEW_PASSWORD,
+            'password_confirmation' => self::NEW_PASSWORD,
+        ])->assertOk();
+
+        $this->assertTrue(Hash::check(self::NEW_PASSWORD, (string) $user->fresh()?->password));
+        $this->assertTrue(AuditEntry::query()->where('event', 'auth.password_changed')->where('user_id', $user->id)->exists());
+    }
+
+    public function test_wrong_current_password_is_rejected(): void
+    {
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->putJson('/api/auth/user/password', [
+            'current_password' => 'fout',
+            'password' => self::NEW_PASSWORD,
+            'password_confirmation' => self::NEW_PASSWORD,
+        ])->assertUnprocessable()->assertJsonValidationErrors('current_password');
+
+        $this->assertTrue(Hash::check('password', (string) $user->fresh()?->password));
+    }
+
+    public function test_short_or_unconfirmed_password_is_rejected(): void
+    {
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+
+        $this->actingAs(User::factory()->create())->putJson('/api/auth/user/password', [
+            'current_password' => 'password',
+            'password' => 'kort',
+            'password_confirmation' => 'anders',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
+    public function test_leaked_password_is_rejected(): void
+    {
+        $suffix = strtoupper(substr(sha1(self::NEW_PASSWORD), 5));
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response($suffix.':42')]);
+
+        $this->actingAs(User::factory()->create())->putJson('/api/auth/user/password', [
+            'current_password' => 'password',
+            'password' => self::NEW_PASSWORD,
+            'password_confirmation' => self::NEW_PASSWORD,
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
+    public function test_guest_cannot_change_password(): void
+    {
+        $this->putJson('/api/auth/user/password', [])->assertUnauthorized();
+    }
+}

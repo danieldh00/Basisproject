@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditLog;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Emergency brake for a lost authenticator: removes 2FA and ends all sessions. Only from the server CLI.
@@ -18,7 +19,7 @@ final class ResetTwoFactorCommand extends Command
 
     public function handle(AuditLog $audit): int
     {
-        $user = User::query()->select(['id', 'email'])->where('email', $this->argument('email'))->first();
+        $user = User::query()->select(['id', 'email'])->where('email', Str::lower((string) $this->argument('email')))->first();
         if ($user === null) {
             $this->error('Account niet gevonden.');
 

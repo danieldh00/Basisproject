@@ -20,7 +20,7 @@ final class EmergencyBrakeTest extends TestCase
         $this->insertSession('s2', $user->id);
         $this->insertSession('other', null);
 
-        $this->assertSame(0, Artisan::call('auth:revoke-sessions', ['email' => 'eigenaar@example.com']));
+        $this->assertSame(0, Artisan::call('auth:revoke-sessions', ['email' => 'Eigenaar@Example.com']));
 
         $this->assertSame(0, DB::table('sessions')->where('user_id', $user->id)->count());
         $this->assertSame(1, DB::table('sessions')->count());
