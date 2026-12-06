@@ -8,7 +8,7 @@ const APP_PATHS = [
   /^backend\/(app|bootstrap|config|database|routes|resources|public)\//,
   /^backend\/composer\.(json|lock)$/,
   /^frontend\/(src|public)\//,
-  /^frontend\/index\.html$/,
+  /^frontend\/(index\.html|vite\.config\.ts)$/,
   /^frontend\/package(-lock)?\.json$/,
 ]
 
