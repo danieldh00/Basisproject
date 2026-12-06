@@ -169,6 +169,13 @@ final class RecordApiTest extends TestCase
         $this->assertDatabaseHas('audit_log', ['event' => 'external_source.change_retried']);
     }
 
+    public function test_record_version_sort_uses_a_name_no_field_can_have(): void
+    {
+        $this->getJson($this->url('?sort=_version&dir=asc'))->assertOk();
+        // "version" is an ordinary field name; the source's books have no such field, so it is refused.
+        $this->getJson($this->url('?sort=version'))->assertUnprocessable()->assertJsonValidationErrors('sort');
+    }
+
     public function test_dismissing_a_conflict_keeps_the_source_version(): void
     {
         $version = $this->version('b1');

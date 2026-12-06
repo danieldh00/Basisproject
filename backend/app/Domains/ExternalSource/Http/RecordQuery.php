@@ -41,12 +41,12 @@ final class RecordQuery
             $query->whereRaw('data->>(?::text) = ?', [$field, is_scalar($value) ? (string) $value : '']);
         }
 
-        $sort = is_string($input['sort'] ?? null) ? $input['sort'] : 'version';
+        $sort = is_string($input['sort'] ?? null) ? $input['sort'] : '_version';
         $direction = ($input['dir'] ?? 'desc') === 'asc' ? 'asc' : 'desc';
         if ($sort === '_id') {
-            // Stable order for paging through everything (the export): a sync never moves a record between pages.
+            // Stable order for paging through everything (the export): a changed record never moves between pages.
             $query->orderBy('remote_id', $direction);
-        } elseif ($sort === 'version') {
+        } elseif ($sort === '_version') {
             $query->orderBy('remote_version', $direction);
         } elseif (in_array($sort, $fieldNames, true)) {
             // jsonb ordering: numbers as numbers, text as text; nulls last either way.
