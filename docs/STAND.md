@@ -20,6 +20,10 @@ Bijwerken na elke gemergde PR.
 - P0.7 Docker en deploy (PR 13, ADR 0005): images `basisproject-app` (PHP 8.5-FPM) en `basisproject-web` (Caddy + SPA) op GHCR
   via workflow `images` (rooktest + Trivy vóór taggen), compose-stack met twee DB-rollen, servertaken 0001-0003 met
   systemd-timer, tunneltoken als geheim. Go-live-afvinklijst in `docs/GO-LIVE.md`; eerste installatie volgens `ops/README.md`.
+  Actie Daniël: `images` als verplichte check in de ruleset (`docs/GITHUB-INSTELLINGEN.md`).
+- Installatie vanaf de Proxmox-host (servertaken 0008/0009): één script richt apps01 in en hergebruikt de bestaande
+  cloudflared-container (`TUNNEL_MODE=shared`, ADR 0005-aanvulling). Draait die met host-netwerk, dan kan op verzoek
+  `--loopback` (web alleen op 127.0.0.1). Die uitzondering op "geen hostpoorten" kies je pas bij de installatie, als 0009 erom vraagt.
 - P0.6 Auth en beveiliging (PR 19, ADR 0009): Fortify headless onder `/api/auth` (inloggen, TOTP-2FA met herstelcodes,
   wachtwoord wijzigen met HIBP), rate limits met lockout in het audit log, sessies versleuteld/Secure/strict, andere sessies
   vervallen na wachtwoordwijziging, noodrem `auth:revoke-sessions` / `auth:reset-2fa`, domein `Audit`, Nederlandse teksten,

@@ -27,9 +27,40 @@ intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de 
 └─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret (mag leeg)
 ```
 
-## Eerste installatie (per stack)
+## Eerste installatie: in één keer vanaf de Proxmox-host (aanbevolen)
+
+Servertaak 0008 draait op de PVE-host en richt de VM `apps01` volledig in via de QEMU guest agent:
+Docker, stack `dashboard-test`, geheimen, hostnaam, koppeling aan je bestaande cloudflared-container,
+eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `master` (staat in de PR).
+
+- [ ] In de VM: `qemu-guest-agent` geïnstalleerd en "QEMU Guest Agent" aan in de VM-opties
+      (of gebruik `--ssh root@<adres>`).
+- [ ] Cloudflare Access: applicatie op de hostname, alleen Daniël, met verplichte 2FA bij de IdP.
+- [ ] GHCR-packages `basisproject-app` en `basisproject-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`).
+- [ ] Op de PVE-host als root:
+      ```sh
+      curl -fsSLO https://raw.githubusercontent.com/danieldh00/Basisproject/<sha>/ops/servertaken/0008-vanaf-pve-inrichten.sh
+      less 0008-vanaf-pve-inrichten.sh
+      bash 0008-vanaf-pve-inrichten.sh <sha>
+      ```
+      Opties: `--vm <naam|vmid>` (standaard `apps01`), `--cloudflared <container>` (standaard automatisch),
+      `--own-tunnel` (eigen tunnel per stack, vraagt het token), `--loopback` (bestaande cloudflared met
+      `network_mode: host`; het script vraagt hier zelf om), `--prod` (pas na P0.6 en een release).
+- [ ] In je bestaande tunnel: public hostname → de route die het script aan het eind toont:
+      `http://dashboard-test-web:8080`, of `http://localhost:18080` met `--loopback`
+      (web luistert dan alleen op 127.0.0.1, `TUNNEL_MODE=loopback`; vereist Docker Engine 28+).
+- [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access.
+
+Nogmaals draaien met een nieuwere SHA is veilig (idempotent). Via de agent zie je de uitvoer pas aan het
+eind; live meekijken kan in de VM met `tail -f /var/log/dashboard-inrichten.log`.
+
+## Eerste installatie met de hand (per stack)
 
 Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je wilt draaien.
+Gebruik je je bestaande cloudflared-container, zet dan in `.env` `TUNNEL_MODE=shared` en
+`SHARED_CLOUDFLARED_CONTAINER=<naam>` en sla de tunnel- en tokenstappen over.
+Wissel je later van modus (`TUNNEL_MODE` in `.env`), draai dan `0002-stack-bijwerken.sh <stack> --force`.
+0002 ruimt een oude eigen cloudflared zelf op en koppelt een gedeelde los; de volgende timerrun doet dat ook.
 
 - [ ] Cloudflare Zero Trust: maak een tunnel (remote-managed) per stack en kopieer het token.
       Public hostname van de tunnel → service `http://web:8080`.
@@ -85,6 +116,8 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 | `0005-hersteltest.sh <stack>` | laatste back-up terugzetten in een wegwerpdatabase en controleren |
 | `0006-gezondheid.sh <stack>` | schijf, containers, mislukte units, back-upleeftijd, `failed_jobs` en foutregels in de app-logs; pingt de monitoring. `failed_jobs` loopt niet vanzelf leeg: na `queue:failed` met `queue:retry all` opnieuw proberen of met `queue:forget <id>` / `queue:flush` weggooien. Zolang de check daardoor rood staat, komt een nieuw probleem niet als nieuw alarm binnen: ruim mislukte jobs dus snel op |
 | `0007-host-beveiligen.sh [--apply]` | host (geen stack): automatische updates (ook Docker Engine), SSH alleen met sleutels, NTP; meldt poorten die naar buiten luisteren |
+| `0008-vanaf-pve-inrichten.sh <sha> [opties]` | op de PVE-host: alles hieronder in één keer, via de guest agent |
+| `0009-apps01-inrichten.sh` | in de VM (aangeroepen door 0008): Docker, 0001, `.env`, tunnel, 0002, timer, `/up` |
 
 App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
 de nieuwe SHA (staat in de PR).

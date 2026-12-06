@@ -26,8 +26,13 @@ cat >"$WORK/bin/docker" <<'SH'
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pullfail" ] || exit 1; exit 0 ;;
   tag) echo "$2 $3" >>"$FAKE_STATE/tags"; exit 0 ;;
+  ps) if [[ " $* " == *"service=web"* ]]; then cat "$FAKE_STATE/webport" 2>/dev/null; else cat "$FAKE_STATE/orphan" 2>/dev/null; fi; exit 0 ;;
+  rm) echo "$*" >>"$FAKE_STATE/rms"; exit 0 ;;
+  network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) [ ! -e "$FAKE_STATE/connectfail" ] || exit 1; echo "$3 $4" >>"$FAKE_STATE/connects" ;;
+             disconnect) echo "$3 $4" >>"$FAKE_STATE/disconnects" ;; esac ;;
+  container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
   image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
-  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; fi; exit 0 ;;
+  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; if [ -e "$FAKE_STATE/failonce" ]; then rm "$FAKE_STATE/failonce"; exit 1; fi; fi; exit 0 ;;
   *) exit 0 ;;
 esac
 SH
@@ -78,8 +83,60 @@ sed -i 's#^APP_URL=.*#APP_URL=https://<hostnaam>#' "$STACK_DIR/.env"
 if run; then fail "placeholder"; fi; grep -q 'vul APP_URL' "$WORK/out" || fail "placeholder error"
 sed -i 's#^APP_URL=.*#APP_URL=https://dashboard.example.test#' "$STACK_DIR/.env"
 sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=<hostnaam>#' "$STACK_DIR/.env"; if run; then fail "domain placeholder"; fi
+grep -q 'vul APP_URL' "$WORK/out" || fail "domain placeholder error"
 sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=#' "$STACK_DIR/.env"; if run; then fail "empty domain"; fi
+grep -q 'vul APP_URL' "$WORK/out" || fail "empty domain error"
 sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=dashboard.example.test#' "$STACK_DIR/.env"; pass "placeholder or empty hostname is refused"
+
+# Shared tunnel: no token needed, existing cloudflared gets attached to the stack's tunnel network.
+mv "$STACK_DIR/secrets/tunnel_token" "$WORK/token.bak"
+printf 'TUNNEL_MODE=shared\nSHARED_CLOUDFLARED_CONTAINER=cloudflared\n' >>"$STACK_DIR/.env"
+touch "$FAKE_STATE/net"; echo "bridge " >"$FAKE_STATE/cf"
+echo abc123 >"$FAKE_STATE/orphan"; rm -f "$FAKE_STATE/lastup"
+run || fail "shared no-op"; [ -e "$STACK_DIR/secrets/tunnel_token" ] && [ ! -s "$STACK_DIR/secrets/tunnel_token" ] || fail "empty tunnel_token placeholder in shared mode"
+[ -e "$FAKE_STATE/lastup" ] || fail "mode switch recreates the stack without new images"
+grep -qx 'dashboard-test_tunnel cloudflared' "$FAKE_STATE/connects" || fail "connected"
+grep -qx 'rm -f abc123' "$FAKE_STATE/rms" || fail "old own cloudflared removed"; rm "$FAKE_STATE/orphan"
+echo def456 >"$FAKE_STATE/orphan"; rm -f "$FAKE_STATE/lastup"; run || fail "switch without new images"
+[ -e "$FAKE_STATE/lastup" ] || fail "mode switch recreates the stack without new images"; rm "$FAKE_STATE/orphan"
+pass "shared tunnel attaches the existing cloudflared without a token and removes the old own one (and recreates web)"
+echo "bridge dashboard-test_tunnel " >"$FAKE_STATE/cf"; n=$(wc -l <"$FAKE_STATE/connects")
+run || fail "shared already connected"; [ "$(wc -l <"$FAKE_STATE/connects")" = "$n" ] || fail "no double connect"
+pass "shared tunnel is idempotent"
+rm "$FAKE_STATE/cf"; if run; then fail "missing cloudflared"; fi; grep -q 'bestaat niet' "$WORK/out" || fail "missing msg"
+pass "missing shared cloudflared fails visibly"
+echo "bridge " >"$FAKE_STATE/cf"; touch "$FAKE_STATE/connectfail"
+echo ddd >"$FAKE_STATE/digest"; if run; then fail "update ok but attach failed must fail"; fi
+grep -q 'tunnelkoppeling is mislukt' "$WORK/out" || fail "attach failure after update"
+grep -q 'sha256:ddd' "$STACK_DIR/images.env" || fail "healthy update kept"
+grep -q 'prev-dashboard-test' "$FAKE_STATE/tags" || fail "prev still tagged"
+pass "failed attachment after a healthy update fails visibly but keeps the update and the prev tag"
+echo eee >"$FAKE_STATE/digest"; touch "$FAKE_STATE/failonce"; if run; then fail "broken update"; fi
+grep -q 'vorige versie draait weer' "$WORK/out" || fail "rollback message survives a failed attachment"
+rm "$FAKE_STATE/connectfail"
+pass "rollback message stays visible when the attachment also fails"
+echo "bridge " >"$FAKE_STATE/cf"; n=$(wc -l <"$FAKE_STATE/connects")
+if run; then fail "known broken"; fi; [ "$(wc -l <"$FAKE_STATE/connects")" -gt "$n" ] || fail "tunnel healed despite pending failed update"
+n=$(wc -l <"$FAKE_STATE/connects"); touch "$FAKE_STATE/pullfail"
+if run; then fail "pull failure"; fi; [ "$(wc -l <"$FAKE_STATE/connects")" -gt "$n" ] || fail "tunnel healed despite pull failure"
+rm "$FAKE_STATE/pullfail" "$FAKE_STATE/cf" "$STACK_DIR/images.failed.env"
+pass "shared tunnel heals before pulls and before the failed-update skip"
+sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=tunnel/' "$STACK_DIR/.env"
+if run --force; then fail "unknown mode"; fi; grep -q 'TUNNEL_MODE moet own, shared of loopback zijn' "$WORK/out" || fail "mode msg"
+pass "unknown TUNNEL_MODE is refused"
+sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=loopback/' "$STACK_DIR/.env"
+if run --force; then fail "loopback without port"; fi; grep -q 'WEB_LOOPBACK_PORT' "$WORK/out" || fail "port msg"
+echo 'WEB_LOOPBACK_PORT=18080' >>"$STACK_DIR/.env"; echo "bridge dashboard-test_tunnel " >"$FAKE_STATE/cf"; run --force || fail "loopback"
+grep -qx 'dashboard-test_tunnel cloudflared' "$FAKE_STATE/disconnects" || fail "shared cloudflared detached"; rm "$FAKE_STATE/cf"
+grep -q 'compose.loopback.yaml' "$FAKE_STATE/lastup" || fail "loopback override used"
+! grep -q 'profile tunnel' "$FAKE_STATE/lastup" || fail "no own cloudflared in loopback"
+pass "loopback mode publishes web via the loopback override and detaches the shared cloudflared"
+sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=shared/' "$STACK_DIR/.env"; echo web123 >"$FAKE_STATE/webport"; echo "bridge dashboard-test_tunnel " >"$FAKE_STATE/cf"; rm -f "$FAKE_STATE/lastup"
+run || fail "back from loopback"; [ -e "$FAKE_STATE/lastup" ] || fail "web recreated after leaving loopback"
+! grep -q 'compose.loopback.yaml' "$FAKE_STATE/lastup" || fail "no loopback override after leaving loopback"; rm "$FAKE_STATE/webport" "$FAKE_STATE/cf"
+pass "leaving loopback recreates web without the host port, also without new images"
+sed -i '/^WEB_LOOPBACK_PORT=/d' "$STACK_DIR/.env"
+sed -i '/^TUNNEL_MODE=/d;/^SHARED_CLOUDFLARED_CONTAINER=/d' "$STACK_DIR/.env"; mv "$WORK/token.bak" "$STACK_DIR/secrets/tunnel_token"
 
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"
 if run; then fail "invalid channel"; fi; pass "invalid IMAGE_CHANNEL is refused"
@@ -89,4 +146,5 @@ sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=master/' "$STACK_DIR/.env"
 rm -f "$STACK_DIR/secrets/graph_client_secret"; echo keep >"$STACK_DIR/secrets/graph_client_secret"; run || true
 grep -qx keep "$STACK_DIR/secrets/graph_client_secret" || fail "existing graph secret overwritten"
 pass "empty graph_client_secret placeholder is created once and never overwritten"
+[ "$(wc -l <"$FAKE_STATE/rms")" = 2 ] || fail "own mode never removes cloudflared"; pass "own mode keeps its cloudflared"
 echo "all 0002 tests passed"

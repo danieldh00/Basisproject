@@ -12,7 +12,8 @@ Werkinstructie voor Daniël: `ops/README.md`.
 - Base images en actions vastgezet op digest/SHA. Bijwerken in een eigen PR.
 - Containers draaien als non-root, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`. Uitzondering: `db`
   (entrypoint start als root, houdt alleen CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID, niet read_only). Er worden geen
-  poorten op de host gepubliceerd; de enige ingang is de Cloudflare Tunnel.
+  poorten op de host gepubliceerd; de enige ingang is de Cloudflare Tunnel. Enige uitzondering: bij
+  `TUNNEL_MODE=loopback` (cloudflared met host-netwerk) publiceert web op `127.0.0.1` (`compose.loopback.yaml`, ADR 0005).
 - De app gebruikt databaserol `app` (alleen DML). Alleen de service `migrate` gebruikt `app_migrate`
   (DDL). De superuser is alleen voor init en servertaken.
 - Migraties zijn achterwaarts compatibel met de vorige image (expand/contract), zodat terugrollen van

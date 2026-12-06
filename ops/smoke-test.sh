@@ -2,6 +2,8 @@
 # Smoke test of the full stack (CI job `images`, or locally): starts ops/compose.yaml with throwaway
 # secrets and checks the chain web -> app -> db, security headers, noindex, the database roles, the mail queue and
 # the full sign-in flow (owner account, login, mandatory 2FA setup, 2FA challenge) through Caddy.
+# The main run uses compose.yaml alone (own/shared topology); at the end web is recreated with
+# compose.loopback.yaml, so the only host port (TUNNEL_MODE=loopback) is tested for real too.
 # Usage: ops/smoke-test.sh <app-image> <web-image>
 set -euo pipefail
 
@@ -9,7 +11,7 @@ APP_IMAGE="$1" WEB_IMAGE="$2"
 OPS="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 export STACK_NAME="smoke-$$" APP_IMAGE WEB_IMAGE SECRETS_DIR="$WORK/secrets"
-export APP_URL=http://localhost APP_DOMAIN=localhost
+export APP_URL=http://localhost APP_DOMAIN=localhost WEB_LOOPBACK_PORT="${WEB_LOOPBACK_PORT:-18099}"
 
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
@@ -17,10 +19,16 @@ for s in db_superuser_password db_migrate_password db_app_password tunnel_token 
 chmod 444 "$SECRETS_DIR"/*
 
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
+compose_loopback() { docker compose -f "$OPS/compose.yaml" -f "$OPS/compose.loopback.yaml" "$@"; }
+# The base config (TUNNEL_MODE own/shared) must never publish a host port; only the loopback override may.
+base_config="$(docker compose -f "$OPS/compose.yaml" config --format json)"
+if grep -q '"published"' <<<"$base_config"; then
+  echo "SMOKE FAIL: compose.yaml publishes a host port" >&2; exit 1
+fi
 cleanup() {
   status=$?
   if [ $status -ne 0 ]; then compose logs --no-color --tail=80 || true; fi
-  compose down -v --remove-orphans >/dev/null 2>&1 || true
+  compose_loopback down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$WORK"
   exit $status
 }
@@ -36,6 +44,8 @@ get() { compose exec -T web wget -S -qO- "http://127.0.0.1:8080$1" 2>&1; }
 
 out="$(get /up)" || fail "/up"
 ok "/up through Caddy and PHP-FPM"
+compose exec -T web wget -q -O /dev/null "http://$STACK_NAME-web:8080/up" || fail "tunnel alias $STACK_NAME-web"
+ok "tunnel alias $STACK_NAME-web (shared cloudflared)"
 grep -qi 'x-robots-tag: noindex, nofollow' <<<"$out" || fail "X-Robots-Tag noindex missing"
 grep -qi "content-security-policy: default-src 'self'" <<<"$out" || fail "CSP missing"
 grep -qi 'x-frame-options: DENY' <<<"$out" || fail "X-Frame-Options missing"
@@ -138,5 +148,10 @@ expect_api 204 POST /api/auth/two-factor-challenge "{\"recovery_code\":\"$recove
 expect_api 200 GET /api/me
 grep -q '"two_factor_enabled":true' <<<"$body" || fail "/api/me after the 2FA challenge: $body"
 ok "logout, login with 2FA challenge (recovery code), signed in"
+
+compose_loopback up -d --no-deps --wait --wait-timeout 60 web
+curl -fsS -o /dev/null --max-time 10 "http://127.0.0.1:$WEB_LOOPBACK_PORT/up" || fail "loopback port $WEB_LOOPBACK_PORT from the host"
+compose_loopback exec -T web wget -q -O /dev/null "http://$STACK_NAME-web:8080/up" || fail "tunnel alias lost with the loopback override"
+ok "loopback port 127.0.0.1:$WEB_LOOPBACK_PORT from the host, tunnel alias kept (TUNNEL_MODE=loopback)"
 
 echo "SMOKE OK"

@@ -44,3 +44,29 @@ zelf images trekken; Claude mag geen losse servercommando's uitvoeren.
 - `images` wordt een verplichte check. Release-tags moeten met de release-PAT gepusht worden, anders
   start de imagebuild niet (tags van `GITHUB_TOKEN` triggeren geen workflows).
 - Back-ups, schijfbewaking en mail volgen in P0.8.
+
+## Aanvulling 2026-12-06: bestaande tunnel en installatie vanaf PVE
+
+- Op apps01 draait al een cloudflared-container voor andere diensten. Daniël heeft gekozen die te hergebruiken:
+  `TUNNEL_MODE=shared`. Servertaak 0002 koppelt die container aan het interne `tunnel`-netwerk van de stack en
+  doet dat bij elke timerrun opnieuw, zodat het ook werkt nadat de container opnieuw is aangemaakt. De public
+  hostname wijst naar `http://<stack>-web:8080`, een netwerkalias die per stack uniek is. Ook nu worden er
+  geen hostpoorten gepubliceerd. `TUNNEL_MODE=own` (eigen cloudflared per stack) blijft mogelijk.
+- Draait de bestaande cloudflared met `network_mode: host`, dan kan hij niet aan een stacknetwerk. Dan stopt 0009
+  met advies. Alleen met `--loopback` (0008) of `BP_TUNNEL_MODE=loopback` volgt `TUNNEL_MODE=loopback`.
+  Voorgesteld door Claude; de keuze valt bij de installatie. Omkeerbaar door TUNNEL_MODE te wijzigen. Werking:
+  - web publiceert alleen op `127.0.0.1:18080` (test) of `18081` (prod), via `ops/compose.loopback.yaml`; de route
+    wordt `http://localhost:<poort>`. Dit is de enige hostpoort. 0009 controleert `/up` vanaf de host.
+  - Docker publiceert geen poorten voor een container die alleen aan interne netwerken hangt. Daarom krijgt web één
+    extra bridgenetwerk, met masquerading uit (geen NAT).
+  - Vereist Docker Engine 28 of nieuwer (0009 controleert dat): oudere versies laten hosts in hetzelfde L2-segment
+    het containeradres direct bereiken, ondanks de binding op 127.0.0.1.
+  Restrisico's:
+  - Lokale processen op apps01 bereiken web zonder Cloudflare Access. Met `CF_ACCESS_AUD` ingevuld geeft de
+    origin-controle (ADR 0013) zonder geldige `Cf-Access-Jwt-Assertion` een 403 op `/api` en `/sanctum`; alleen de
+    statische SPA en `/up` blijven bereikbaar. Daarachter zit nog de eigen login met 2FA.
+  - Andere LAN-hosts krijgen zonder NAT in de praktijk geen antwoord, maar apps01 zelf wel: web kan diensten
+    bereiken die op apps01 op een niet-loopbackadres luisteren (sshd, gepubliceerde poorten van andere containers).
+    Dichtzetten met een hostfirewallregel is een vervolgpunt.
+- Servertaak 0008 draait op de Proxmox-host en richt de VM apps01 in één keer in via de QEMU guest agent
+  (of via ssh). Invoer zoals hostnamen en tokens gaat alleen via stdin naar servertaak 0009 in de VM.
