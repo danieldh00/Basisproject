@@ -4,7 +4,9 @@
 # Base images pinned by digest (refresh via Dependabot or by hand in a PR).
 
 FROM php:8.3-fpm-alpine@sha256:1180fcd9c96923142c08b3bb6b7fac865dbf3c802fc9f42982e5323aedee97a8 AS base
+# apk upgrade: pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
 RUN set -eux; \
+    apk upgrade --no-cache; \
     apk add --no-cache icu-libs libpq; \
     apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev linux-headers; \
     docker-php-ext-install -j"$(nproc)" intl opcache pcntl pdo_pgsql; \

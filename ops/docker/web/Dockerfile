@@ -10,6 +10,8 @@ COPY frontend/ ./
 RUN npm run build-only
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
+# Pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
+RUN apk upgrade --no-cache
 COPY ops/docker/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /build/dist /srv
 # Caddy needs a writable data/config dir; run unprivileged on a high port (TLS is done by Cloudflare).
