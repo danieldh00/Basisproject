@@ -22,5 +22,8 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 
 ## Overig
 
+- De repo is publiek (ADR 0003). Settings → Actions → General: "Require approval for all external contributors".
+- De ruleset staat als importeerbare JSON in `docs/github/ruleset-master.json`.
+
 - Settings → General: Allow auto-merge aan.
 - Settings → Advanced Security: Secret scanning en Push protection aan.
