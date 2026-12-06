@@ -23,8 +23,8 @@ Inrichting van Claude Code: `.claude/CLAUDE.md`.
 1. Branch vanaf `master`. Nooit direct naar `master` pushen (vangrail en pre-push-hook blokkeren het).
 2. Kleine, leesbare, gedocumenteerde wijziging. Geen opruimslag achteraf.
 3. Bij app-wijzigingen (`backend/`, `frontend/`) een fragment `changes/<naam>.md` met `bump:`.
-   De pre-push-hook weigert een push zonder fragment. `VERSION` en `CHANGELOG.md` maakt alleen de
-   release-workflow.
+   De pre-push-hook weigert een push zonder fragment en draait `version-must-increase`.
+   Versies zijn git-tags (`vX.Y.Z`) met GitHub Releases; die maakt alleen de release-workflow.
 4. PR in het Nederlands volgens de template. Skill `/pr-afronden` loopt alles na.
 5. Mergen mag zelfstandig, maar alleen met groene CI en geslaagde Claude code review en Claude
    security review op de head-commit. Een nieuwe push laat de reviews opnieuw draaien.
@@ -42,7 +42,7 @@ Bij de start van elke sessie zet `.claude/hooks/session-start.sh` alles klaar: g
 |---|---|
 | `pkill-f` | `pkill -f` en varianten |
 | `push-master` | push naar `master`/`main`, `--all`, `--mirror`, kale push vanaf `master` |
-| `version-files` | handmatige wijzigingen aan `VERSION` en `CHANGELOG.md`, `npm version` |
+| `version-files` | handmatige versietags (`git tag v*`, tags pushen), `gh release create`, release-API-calls, `npm version`, een `VERSION`- of `CHANGELOG.md`-bestand |
 | `applied-migrations` | wijzigen, verplaatsen of verwijderen van migraties die al op `master` staan |
 | `other-projects` | namen van andere projecten in bestanden, commando's, commits en PR-teksten |
 | `server-commands` | `ssh`, `scp`, `sftp`, `rsync` naar een host, `docker -H`/`--context`/`DOCKER_HOST`, ansible |
@@ -54,7 +54,8 @@ geen vervanging van de ruleset en CI. Elke regel heeft een eigen test; CI draait
 
 - **PostToolUse**: ESLint op het net bewerkte frontendbestand (fouten gaan terug naar Claude),
   Pint formatteert het net bewerkte PHP-bestand.
-- **pre-push** (`.githooks/pre-push`): geen push naar `master`, geen app-wijziging zonder fragment.
+- **pre-push** (`.githooks/pre-push`): geen push naar `master`, geen versietags, geen app-wijziging
+  zonder fragment, en `scripts/release/check.mjs` (version-must-increase) als die bestaat.
 
 ### Namen van andere projecten
 

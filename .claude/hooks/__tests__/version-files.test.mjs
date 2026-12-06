@@ -27,6 +27,30 @@ test('blocks shell writes to the generated files', () => {
   }
 });
 
+test('blocks manual tags and releases', () => {
+  const dir = makeRepo();
+  for (const cmd of [
+    'git tag v1.2.3',
+    'git tag -a v1.2.3 -m release',
+    'git tag -d v1.2.3',
+    'git push origin v1.2.3',
+    'git push --tags',
+    'git push origin refs/tags/v1.0.0',
+    'gh release create v1.2.3',
+    'gh api repos/o/r/releases -f tag_name=v1.2.3',
+    'gh api -X POST repos/o/r/git/refs/tags -f ref=refs/tags/v1',
+  ]) {
+    assert.notEqual(check(bash(cmd, dir)), null, cmd);
+  }
+});
+
+test('allows listing tags and releases', () => {
+  const dir = makeRepo();
+  for (const cmd of ['git tag', 'git tag -l "v*"', 'git tag --sort=-v:refname', 'gh release list', 'gh api repos/o/r/releases', 'git push -u origin feature']) {
+    assert.equal(check(bash(cmd, dir)), null, cmd);
+  }
+});
+
 test('allows reading them and editing other files', () => {
   const dir = makeRepo({ VERSION: '0.1.0\n' });
   for (const cmd of ['cat VERSION', 'git diff CHANGELOG.md', 'echo x > changes/mijn-wijziging.md']) {

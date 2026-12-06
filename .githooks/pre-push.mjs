@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // git pre-push hook:
 //  - refuses pushes to master (everything goes through a PR)
+//  - refuses pushing version tags (vX.Y.Z): only the release workflow tags
 //  - refuses a push that changes app code (backend/, frontend/) without adding a changes/<name>.md fragment
+//  - runs the version-must-increase check (scripts/release/check.mjs) when it exists
 // git passes "<local ref> <local sha> <remote ref> <remote sha>" lines on stdin.
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const ZERO = /^0+$/;
@@ -46,6 +49,10 @@ export function checkPush(stdin, cwd) {
       problems.push(`Pushen naar ${remoteRef} is niet toegestaan. Push een eigen branch en open een PR.`);
       continue;
     }
+    if (/^refs\/tags\/v\d/.test(remoteRef)) {
+      problems.push(`${remoteRef}: versietags maakt alleen de release-workflow.`);
+      continue;
+    }
     if (ZERO.test(localSha)) continue; // branch deletion
 
     const base = baseFor(localSha, cwd);
@@ -57,6 +64,11 @@ export function checkPush(stdin, cwd) {
       problems.push(
         `${remoteRef}: app-code gewijzigd zonder changelog-fragment. Voeg changes/<naam>.md toe met een bump-veld (major/minor/patch).`,
       );
+    }
+    const releaseCheck = join(cwd, 'scripts', 'release', 'check.mjs');
+    if (touchesApp && existsSync(releaseCheck)) {
+      const result = spawnSync('node', [releaseCheck, base], { cwd, encoding: 'utf8' });
+      if (result.status !== 0) problems.push(`version-must-increase faalt:\n${result.stdout}${result.stderr}`.trim());
     }
   }
   return problems;

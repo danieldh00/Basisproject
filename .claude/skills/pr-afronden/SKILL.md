@@ -18,7 +18,7 @@ description: Rond een branch af tot een mergeklare PR: checks lokaal, changes-fr
 
    Eén zin in het Nederlands over wat er voor de gebruiker verandert.
    ```
-   Nooit `VERSION` of `CHANGELOG.md` zelf wijzigen.
+   Nooit zelf taggen of releases maken: dat doet de release-workflow (tags `vX.Y.Z` + GitHub Releases).
 3. Docs: nieuw besluit in `docs/adr/NNNN-<onderwerp>.md`; nieuwe handmatige GitHub-stap in
    `docs/GITHUB-INSTELLINGEN.md`. `docs/STAND.md` wordt bijgewerkt na de merge.
 4. PR-tekst in het Nederlands volgens `.github/pull_request_template.md`: wat en waarom, pakketcode
