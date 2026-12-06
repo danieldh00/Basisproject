@@ -49,6 +49,8 @@ esac
 # Stacks created before mail existed: compose needs the file, an empty one keeps mail on `log`.
 optional_secret graph_client_secret
 
+# A detected mode switch forces a `compose up` even without new images (web needs the new port/alias).
+MODE_SWITCHED=
 # Switching from own to shared/loopback: --remove-orphans skips services of a disabled profile, so the
 # stack's own cloudflared would keep running with the old token. Remove it explicitly.
 if [ "$TUNNEL_MODE" != own ]; then
@@ -56,6 +58,7 @@ if [ "$TUNNEL_MODE" != own ]; then
   if [ -n "$old_cf" ]; then
     # shellcheck disable=SC2086 # one id per word
     docker rm -f $old_cf >/dev/null && log "eigen cloudflared van $STACK verwijderd (TUNNEL_MODE=$TUNNEL_MODE)"
+    MODE_SWITCHED=1
   fi
 fi
 
@@ -66,6 +69,7 @@ if [ "$TUNNEL_MODE" != shared ] && [[ "$SHARED_CLOUDFLARED" =~ ^[A-Za-z0-9][A-Za
      tr ' ' '\n' | grep -qx "${STACK}_tunnel"; then
   docker network disconnect "${STACK}_tunnel" "$SHARED_CLOUDFLARED" >/dev/null 2>&1 &&
     log "cloudflared-container '$SHARED_CLOUDFLARED' losgekoppeld van ${STACK}_tunnel (TUNNEL_MODE=$TUNNEL_MODE)" || true
+  MODE_SWITCHED=1
 fi
 
 # TUNNEL_MODE=shared: keep the existing cloudflared container attached to this stack's tunnel network.
@@ -100,7 +104,7 @@ if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.failed.en
   die "deze images zijn eerder mislukt; overgeslagen (gebruik --force om opnieuw te proberen)"
 fi
 
-if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
+if [ "$FORCE" != --force ] && [ -z "$MODE_SWITCHED" ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
   log "geen nieuwe images ($IMAGE_CHANNEL)"
   ensure_tunnel || exit 1
   exit 0
