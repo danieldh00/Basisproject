@@ -62,20 +62,23 @@ final class ChangeQueue
     public function retry(ExternalChange $change, ?int $baseVersion, ?string $userId): void
     {
         $previous = $change->request_id;
-        $change->status = ChangeStatus::Pending;
-        $change->error = null;
-        $change->message = null;
-        $change->processed_at = null;
+        $requestId = (string) Str::uuid();
+        $values = ['status' => ChangeStatus::Pending->value, 'error' => null, 'message' => null, 'processed_at' => null, 'request_id' => $requestId];
         if ($baseVersion !== null) {
-            $change->base_version = $baseVersion;
+            $values['base_version'] = $baseVersion;
         }
-        // A new request id: the source sees a new attempt, both audit logs stay matchable.
-        $change->request_id = (string) Str::uuid();
-        $change->save();
+        // Conditional on the request id that was read: of two retries at once (double click, two tabs) only one
+        // wins; the other gets a 409 instead of sending the change a second time. A new request id also lets the
+        // source see a new attempt, and both audit logs stay matchable.
+        $updated = ExternalChange::query()->whereKey($change->id)->where('request_id', $previous)->update($values);
+        if ($updated === 0) {
+            throw new ConflictHttpException(__('external_sources.change_busy'));
+        }
+        $change->forceFill($values)->syncOriginal();
         $this->audit->record('external_source.change_retried', $userId, [
             'action' => $change->action->value, 'remote_id' => $change->remote_id,
-            'previous_request_id' => $previous, 'request_id' => $change->request_id,
+            'previous_request_id' => $previous, 'request_id' => $requestId,
         ]);
-        SendExternalChangeJob::dispatch($change->id, $change->request_id);
+        SendExternalChangeJob::dispatch($change->id, $requestId);
     }
 }

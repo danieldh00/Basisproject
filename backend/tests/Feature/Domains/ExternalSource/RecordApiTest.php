@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\ExternalSource;
 
+use App\Domains\ExternalSource\Changes\ChangeQueue;
 use App\Domains\ExternalSource\Changes\ChangeSender;
 use App\Domains\ExternalSource\Changes\SendExternalChangeJob;
 use App\Domains\ExternalSource\ExternalChange;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Tests\TestCase;
 
 final class RecordApiTest extends TestCase
@@ -185,6 +187,27 @@ final class RecordApiTest extends TestCase
         // Changing that field itself is still checked.
         DB::table('external_changes')->delete();
         $this->putJson($this->url('/b1'), ['data' => ['status' => 'kwijt'], 'version' => $this->version('b1')])->assertUnprocessable()->assertJsonValidationErrors('data.status');
+    }
+
+    public function test_of_two_simultaneous_retries_only_one_sends_the_change(): void
+    {
+        Queue::fake();
+        $this->books->put('books', 'b1', ['title' => 'Elders gewijzigd']);
+        DB::table('external_changes')->delete();
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Mijn versie'], 'version' => $this->version('b1')])->assertAccepted();
+        DB::table('external_changes')->update(['status' => 'failed']);
+        // Both requests read the change before either saved it.
+        $first = ExternalChange::query()->firstOrFail();
+        $second = ExternalChange::query()->firstOrFail();
+        $queue = app(ChangeQueue::class);
+
+        $queue->retry($first, null, null);
+        try {
+            $queue->retry($second, null, null);
+            $this->fail('the second retry must be refused');
+        } catch (ConflictHttpException) {
+            Queue::assertPushed(SendExternalChangeJob::class, 2); // the original send and one retry
+        }
     }
 
     public function test_dismissing_a_conflict_keeps_the_source_version(): void
