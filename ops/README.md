@@ -43,7 +43,7 @@ Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je 
 - [ ] `sudo /opt/dashboard/dashboard-test/repo/ops/servertaken/0002-stack-bijwerken.sh dashboard-test`
 - [ ] Timer: `sudo cp /opt/dashboard/dashboard-test/repo/ops/systemd/dashboard-update@.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now dashboard-update@dashboard-test.timer`
 - [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access; `systemctl list-timers 'dashboard-update@*'`.
-- [ ] Back-ups en schijfbewaking: pakket P0.8.
+- [ ] Back-ups en bewaking: zie hieronder (eenmalig per host, daarna timers per stack).
 
 Productie: dezelfde stappen met `dashboard-prod`, pas na de eerste release (tag `vX.Y.Z` → image `:stable`).
 
@@ -54,11 +54,36 @@ Productie: dezelfde stappen met `dashboard-prod`, pas na de eerste release (tag 
 | `0001-stack-aanmaken.sh <stack> <sha>` | mappen, repo op commit, geheimen, `.env`-sjabloon |
 | `0002-stack-bijwerken.sh <stack> [--force]` | nieuwste images van het kanaal; migreren, herstarten, healthcheck, bij falen terugrollen |
 | `0003-repo-bijwerken.sh <stack> <sha>` | infrawijziging (ops/) doorvoeren: repo naar nieuwe commit, dan 0002 |
+| `0004-backup.sh <stack>` | versleutelde back-up (database, geheimen, .env) naar restic; retentie 7/4/12 |
+| `0005-hersteltest.sh <stack>` | laatste back-up terugzetten in een wegwerpdatabase en controleren |
+| `0006-gezondheid.sh <stack>` | schijf, containers, mislukte units en back-upleeftijd; pingt de monitoring |
 
 App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
 de nieuwe SHA (staat in de PR).
 
+## Back-ups en bewaking (ADR 0010)
+
+Eenmalig per host, daarna per stack de timers. Herstellen: `docs/INCIDENT.md`.
+
+- [ ] `sudo apt install restic curl`
+- [ ] Hetzner Storage Box: SSH-sleutel voor root aanmaken (`ssh-keygen -t ed25519`), publieke sleutel op de
+      Storage Box zetten, host en poort in `/root/.ssh/config`.
+- [ ] Wachtwoord: `sudo sh -c 'umask 077; mkdir -p /etc/dashboard; openssl rand -base64 32 > /etc/dashboard/restic-password; chmod 0400 /etc/dashboard/restic-password'`,
+      en **direct een kopie in je wachtwoordmanager** (zonder dit wachtwoord is de back-up onbruikbaar).
+- [ ] `sudo install -m 0600 /opt/dashboard/dashboard-test/repo/ops/backup.env.example /etc/dashboard/backup.env`
+      en vul `RESTIC_REPOSITORY` in.
+- [ ] Monitoring: per stack drie checks bij een ping-dienst (bijv. healthchecks.io): back-up (dagelijks, marge 2 uur),
+      hersteltest (wekelijks, marge 1 dag), gezondheid (elke 10 min, marge 15 min). Zet de URL's in `backup.env`
+      (`…_PING_URL_TEST` en `…_PING_URL_PROD`).
+- [ ] Repository aanmaken: `sudo sh -c 'set -a; . /etc/dashboard/backup.env; restic init'`
+- [ ] Per stack: `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0004-backup.sh <stack>` en daarna
+      `0005-hersteltest.sh <stack>`; beide eindigen met "klaar" / "hersteltest geslaagd".
+- [ ] Timers: `sudo cp /opt/dashboard/<stack>/repo/ops/systemd/dashboard-{backup,hersteltest,gezondheid}@.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now dashboard-backup@<stack>.timer dashboard-hersteltest@<stack>.timer dashboard-gezondheid@<stack>.timer`
+- [ ] Controle: `systemctl list-timers 'dashboard-*'` en de checks staan op groen bij de ping-dienst.
+
 ## Lokaal of in CI testen
+
+Servertaken: `bash ops/servertaken/tests/0002.test.sh` en `backup.test.sh` (nep-docker/restic, draait in `guards`).
 
 `ops/smoke-test.sh <app-image> <web-image>` start de hele stack met wegwerpgeheimen en controleert de
 keten web → app → db, de beveiligingsheaders, noindex en de databaserollen.
