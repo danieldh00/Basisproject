@@ -20,6 +20,9 @@ Bijwerken na elke gemergde PR.
 - P0.7 Docker en deploy (PR 13, ADR 0005): images `basisproject-app` (PHP 8.5-FPM) en `basisproject-web` (Caddy + SPA) op GHCR
   via workflow `images` (rooktest + Trivy vóór taggen), compose-stack met twee DB-rollen, servertaken 0001-0003 met
   systemd-timer, tunneltoken als geheim. Go-live-afvinklijst in `docs/GO-LIVE.md`; eerste installatie volgens `ops/README.md`.
+  Actie Daniël: `images` als verplichte check in de ruleset (`docs/GITHUB-INSTELLINGEN.md`).
+- Installatie vanaf de Proxmox-host (servertaken 0004/0005): één script richt apps01 in, hergebruikt de bestaande
+  cloudflared-container (`TUNNEL_MODE=shared`, ADR 0005-aanvulling).
 
 ## Volgende
 

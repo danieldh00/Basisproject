@@ -44,3 +44,13 @@ zelf images trekken; Claude mag geen losse servercommando's uitvoeren.
 - `images` wordt een verplichte check. Release-tags moeten met de release-PAT gepusht worden, anders
   start de imagebuild niet (tags van `GITHUB_TOKEN` triggeren geen workflows).
 - Back-ups, schijfbewaking en mail volgen in P0.8.
+
+## Aanvulling 2026-12-06: bestaande tunnel en installatie vanaf PVE
+
+- Op apps01 draait al een cloudflared-container voor andere diensten. Daniël heeft gekozen die te hergebruiken:
+  `TUNNEL_MODE=shared`. Servertaak 0002 koppelt die container aan het interne `tunnel`-netwerk van de stack en
+  doet dat bij elke timerrun opnieuw, zodat het ook werkt nadat de container opnieuw is aangemaakt. De public
+  hostname wijst naar `http://<stack>-web:8080`, een netwerkalias die per stack uniek is. Ook nu worden er
+  geen hostpoorten gepubliceerd. `TUNNEL_MODE=own` (eigen cloudflared per stack) blijft mogelijk.
+- Servertaak 0004 draait op de Proxmox-host en richt de VM apps01 in één keer in via de QEMU guest agent
+  (of via ssh). Invoer zoals hostnamen en tokens gaat alleen via stdin naar servertaak 0005 in de VM.

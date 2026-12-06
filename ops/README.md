@@ -27,9 +27,35 @@ intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de 
 └─ secrets/       0700; bestanden 0444: app_key, db_*_password
 ```
 
-## Eerste installatie (per stack)
+## Eerste installatie: in één keer vanaf de Proxmox-host (aanbevolen)
+
+Servertaak 0004 draait op de PVE-host en richt de VM `apps01` volledig in via de QEMU guest agent:
+Docker, stack `dashboard-test`, geheimen, hostnaam, koppeling aan je bestaande cloudflared-container,
+eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `master` (staat in de PR).
+
+- [ ] In de VM: `qemu-guest-agent` geïnstalleerd en "QEMU Guest Agent" aan in de VM-opties
+      (of gebruik `--ssh root@<adres>`).
+- [ ] Cloudflare Access: applicatie op de hostname, alleen Daniël, met verplichte 2FA bij de IdP.
+- [ ] GHCR-packages `basisproject-app` en `basisproject-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`).
+- [ ] Op de PVE-host als root:
+      ```sh
+      curl -fsSLO https://raw.githubusercontent.com/danieldh00/Basisproject/<sha>/ops/servertaken/0004-vanaf-pve-inrichten.sh
+      less 0004-vanaf-pve-inrichten.sh
+      bash 0004-vanaf-pve-inrichten.sh <sha>
+      ```
+      Opties: `--vm <naam|vmid>` (standaard `apps01`), `--cloudflared <container>` (standaard automatisch),
+      `--own-tunnel` (eigen tunnel per stack, vraagt het token), `--prod` (pas na P0.6 en een release).
+- [ ] In je bestaande tunnel: public hostname → `http://dashboard-test-web:8080` (het script toont hem ook).
+- [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access.
+
+Nogmaals draaien met een nieuwere SHA is veilig (idempotent). Via de agent zie je de uitvoer pas aan het
+eind; live meekijken kan in de VM met `tail -f /var/log/dashboard-inrichten.log`.
+
+## Eerste installatie met de hand (per stack)
 
 Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je wilt draaien.
+Gebruik je je bestaande cloudflared-container, zet dan in `.env` `TUNNEL_MODE=shared` en
+`SHARED_CLOUDFLARED_CONTAINER=<naam>` en sla de tunnel- en tokenstappen over.
 
 - [ ] Cloudflare Zero Trust: maak een tunnel (remote-managed) per stack en kopieer het token.
       Public hostname van de tunnel → service `http://web:8080`.
@@ -54,6 +80,8 @@ Productie: dezelfde stappen met `dashboard-prod`, pas na de eerste release (tag 
 | `0001-stack-aanmaken.sh <stack> <sha>` | mappen, repo op commit, geheimen, `.env`-sjabloon |
 | `0002-stack-bijwerken.sh <stack> [--force]` | nieuwste images van het kanaal; migreren, herstarten, healthcheck, bij falen terugrollen |
 | `0003-repo-bijwerken.sh <stack> <sha>` | infrawijziging (ops/) doorvoeren: repo naar nieuwe commit, dan 0002 |
+| `0004-vanaf-pve-inrichten.sh <sha> [opties]` | op de PVE-host: alles hieronder in één keer, via de guest agent |
+| `0005-apps01-inrichten.sh` | in de VM (aangeroepen door 0004): Docker, 0001, `.env`, tunnel, 0002, timer, `/up` |
 
 App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
 de nieuwe SHA (staat in de PR).

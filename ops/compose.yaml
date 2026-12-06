@@ -150,7 +150,11 @@ services:
     environment:
       ROBOTS_TAG: '${ROBOTS_TAG:-noindex, nofollow}'
       ROBOTS_TXT_RULE: '${ROBOTS_TXT_RULE:-Disallow: /}'
-    networks: [web, tunnel]
+    networks:
+      web: {}
+      # Unique alias, so a shared cloudflared on several stacks' tunnel networks can tell them apart:
+      # public hostname -> http://<STACK_NAME>-web:8080 (TUNNEL_MODE=shared, ops/README.md).
+      tunnel: { aliases: ['${STACK_NAME}-web'] }
     mem_limit: 128m
     healthcheck:
       # /up goes through Caddy and PHP-FPM into Laravel: healthy means the whole chain works.
@@ -162,6 +166,8 @@ services:
     depends_on:
       app: { condition: service_started }
 
+  # Own tunnel per stack (TUNNEL_MODE=own). With TUNNEL_MODE=shared an existing cloudflared container
+  # is attached to this stack's tunnel network by servertaak 0002 instead, and this service stays off.
   cloudflared:
     <<: *defaults
     image: cloudflare/cloudflared:latest@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254

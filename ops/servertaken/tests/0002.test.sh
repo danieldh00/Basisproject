@@ -26,6 +26,8 @@ cat >"$WORK/bin/docker" <<'SH'
 case "$1" in
   pull) [ ! -e "$FAKE_STATE/pullfail" ] || exit 1; exit 0 ;;
   tag) echo "$2 $3" >>"$FAKE_STATE/tags"; exit 0 ;;
+  network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) echo "$3 $4" >>"$FAKE_STATE/connects" ;; esac ;;
+  container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
   image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
   compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; fi; exit 0 ;;
   *) exit 0 ;;
@@ -78,8 +80,23 @@ sed -i 's#^APP_URL=.*#APP_URL=https://<hostnaam>#' "$STACK_DIR/.env"
 if run; then fail "placeholder"; fi; grep -q 'vul APP_URL' "$WORK/out" || fail "placeholder error"
 sed -i 's#^APP_URL=.*#APP_URL=https://dashboard.example.test#' "$STACK_DIR/.env"
 sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=<hostnaam>#' "$STACK_DIR/.env"; if run; then fail "domain placeholder"; fi
+grep -q 'vul APP_URL' "$WORK/out" || fail "domain placeholder error"
 sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=#' "$STACK_DIR/.env"; if run; then fail "empty domain"; fi
+grep -q 'vul APP_URL' "$WORK/out" || fail "empty domain error"
 sed -i 's#^APP_DOMAIN=.*#APP_DOMAIN=dashboard.example.test#' "$STACK_DIR/.env"; pass "placeholder or empty hostname is refused"
+
+# Shared tunnel: no token needed, existing cloudflared gets attached to the stack's tunnel network.
+mv "$STACK_DIR/secrets/tunnel_token" "$WORK/token.bak"
+printf 'TUNNEL_MODE=shared\nSHARED_CLOUDFLARED_CONTAINER=cloudflared\n' >>"$STACK_DIR/.env"
+touch "$FAKE_STATE/net"; echo "bridge " >"$FAKE_STATE/cf"
+run || fail "shared no-op"; grep -qx 'dashboard-test_tunnel cloudflared' "$FAKE_STATE/connects" || fail "connected"
+pass "shared tunnel attaches the existing cloudflared without a token"
+echo "bridge dashboard-test_tunnel " >"$FAKE_STATE/cf"; n=$(wc -l <"$FAKE_STATE/connects")
+run || fail "shared already connected"; [ "$(wc -l <"$FAKE_STATE/connects")" = "$n" ] || fail "no double connect"
+pass "shared tunnel is idempotent"
+rm "$FAKE_STATE/cf"; if run; then fail "missing cloudflared"; fi; grep -q 'bestaat niet' "$WORK/out" || fail "missing msg"
+pass "missing shared cloudflared fails visibly"
+sed -i '/^TUNNEL_MODE=/d;/^SHARED_CLOUDFLARED_CONTAINER=/d' "$STACK_DIR/.env"; mv "$WORK/token.bak" "$STACK_DIR/secrets/tunnel_token"
 
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"
 if run; then fail "invalid channel"; fi; pass "invalid IMAGE_CHANNEL is refused"

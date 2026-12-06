@@ -12,7 +12,7 @@ export APP_URL=http://localhost APP_DOMAIN=localhost
 
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
-for s in db_superuser_password db_migrate_password db_app_password tunnel_token; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
+for s in db_superuser_password db_migrate_password db_app_password; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
 chmod 444 "$SECRETS_DIR"/*
 
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
@@ -35,6 +35,8 @@ get() { compose exec -T web wget -S -qO- "http://127.0.0.1:8080$1" 2>&1; }
 
 out="$(get /up)" || fail "/up"
 ok "/up through Caddy and PHP-FPM"
+compose exec -T web wget -q -O /dev/null "http://$STACK_NAME-web:8080/up" || fail "tunnel alias $STACK_NAME-web"
+ok "tunnel alias $STACK_NAME-web (shared cloudflared)"
 grep -qi 'x-robots-tag: noindex, nofollow' <<<"$out" || fail "X-Robots-Tag noindex missing"
 grep -qi "content-security-policy: default-src 'self'" <<<"$out" || fail "CSP missing"
 grep -qi 'x-frame-options: DENY' <<<"$out" || fail "X-Frame-Options missing"

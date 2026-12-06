@@ -30,7 +30,32 @@ WEB_IMAGE_REPO="$(env_get WEB_IMAGE_REPO "$STACK_DIR/.env")"
 [ -n "$APP_IMAGE_REPO" ] && [ -n "$WEB_IMAGE_REPO" ] || die "APP_IMAGE_REPO/WEB_IMAGE_REPO ontbreken in .env"
 APP_URL="$(env_get APP_URL "$STACK_DIR/.env")"; APP_DOMAIN="$(env_get APP_DOMAIN "$STACK_DIR/.env")"
 [[ -n "$APP_URL" && -n "$APP_DOMAIN" && "$APP_URL$APP_DOMAIN" != *'<hostnaam>'* ]] || die "vul APP_URL en APP_DOMAIN in $STACK_DIR/.env in"
-[ -s "$STACK_DIR/secrets/tunnel_token" ] || die "secrets/tunnel_token ontbreekt of is leeg (ops/README.md)"
+TUNNEL_MODE="$(env_get TUNNEL_MODE "$STACK_DIR/.env")"; TUNNEL_MODE="${TUNNEL_MODE:-own}"
+SHARED_CLOUDFLARED="$(env_get SHARED_CLOUDFLARED_CONTAINER "$STACK_DIR/.env")"
+case "$TUNNEL_MODE" in
+  own)
+    [ -s "$STACK_DIR/secrets/tunnel_token" ] || die "secrets/tunnel_token ontbreekt of is leeg (ops/README.md)"
+    PROFILE=(--profile tunnel) ;;
+  shared)
+    [[ "$SHARED_CLOUDFLARED" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "SHARED_CLOUDFLARED_CONTAINER ontbreekt of is ongeldig in .env"
+    PROFILE=() ;;
+  *) die "TUNNEL_MODE moet own of shared zijn" ;;
+esac
+
+# TUNNEL_MODE=shared: keep the existing cloudflared container attached to this stack's tunnel network.
+# Runs on every timer tick, so it heals itself when that container is recreated.
+ensure_tunnel() {
+  [ "$TUNNEL_MODE" = shared ] || return 0
+  local net="${STACK}_tunnel"
+  docker network inspect "$net" >/dev/null 2>&1 || return 0
+  docker container inspect "$SHARED_CLOUDFLARED" >/dev/null 2>&1 ||
+    die "cloudflared-container '$SHARED_CLOUDFLARED' bestaat niet (SHARED_CLOUDFLARED_CONTAINER in .env)"
+  if ! docker container inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$SHARED_CLOUDFLARED" |
+       tr ' ' '\n' | grep -qx "$net"; then
+    docker network connect "$net" "$SHARED_CLOUDFLARED" || die "kon '$SHARED_CLOUDFLARED' niet aan $net koppelen"
+    log "cloudflared-container '$SHARED_CLOUDFLARED' gekoppeld aan $net"
+  fi
+}
 
 # errexit does not apply inside $(...): a failed pull must not fall back to the stale local tag.
 resolve() {
@@ -49,6 +74,7 @@ fi
 
 if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
   log "geen nieuwe images ($IMAGE_CHANNEL)"
+  ensure_tunnel
   exit 0
 fi
 
@@ -60,9 +86,10 @@ fi
 printf '%s\n' "$new_env" >"$STACK_DIR/images.env"
 log "nieuw: ${new_app##*@} / ${new_web##*@}"
 
-if compose --profile tunnel up -d --remove-orphans --wait --wait-timeout 240; then
+if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240; then
   log "bijgewerkt en gezond"
   rm -f "$STACK_DIR/images.failed.env"
+  ensure_tunnel
   # Keep the previous images local for a rollback without the registry: a local tag stops
   # `image prune` (which looks at creation date, not pull date) from removing them.
   for key in APP_IMAGE WEB_IMAGE; do
@@ -78,7 +105,8 @@ printf '%s\n' "$new_env" >"$STACK_DIR/images.failed.env"
 compose logs --no-color --tail=100 || true
 if [ -s "$STACK_DIR/images.prev.env" ]; then
   cp "$STACK_DIR/images.prev.env" "$STACK_DIR/images.env"
-  compose --profile tunnel up -d --remove-orphans --wait --wait-timeout 240 || die "ook terugrollen mislukt"
+  compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 || die "ook terugrollen mislukt"
+  ensure_tunnel
   die "update mislukt, vorige versie draait weer"
 fi
 die "update mislukt en er is geen vorige versie"

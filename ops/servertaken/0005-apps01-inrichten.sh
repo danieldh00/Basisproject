@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# Servertaak 0005 — apps01 volledig inrichten (draait IN de VM, als root).
+# Doel:      Docker installeren en per stack: 0001 (mappen, geheimen, .env), hostnaam en tunneltoken
+#            invullen, 0002 (images, migraties, start), systemd-timer aanzetten en /up controleren.
+# Gebruik:   normaal via 0004 op de PVE-host, die de invoer hieronder via stdin meestuurt.
+#            Los op apps01: sudo BP_SHA=<sha> BP_STACKS=dashboard-test BP_TEST_DOMAIN=<hostnaam> \
+#                           BP_TEST_TUNNEL_TOKEN_FILE=<pad> bash ops/servertaken/0005-apps01-inrichten.sh
+# Invoer (omgeving, nooit argumenten, zodat tokens niet in `ps` staan):
+#   BP_SHA                       commit op master (40 tekens) waarop de stacks komen te staan
+#   BP_STACKS                    "dashboard-test" of "dashboard-test dashboard-prod"
+#   BP_TEST_DOMAIN / BP_PROD_DOMAIN                hostnaam per stack (zonder https://)
+#   BP_TUNNEL_MODE               shared (bestaande cloudflared-container, standaard) of own (eigen tunnel per stack)
+#   BP_SHARED_CLOUDFLARED        naam van die container; leeg = automatisch zoeken (precies één draaiende
+#                                container met image cloudflare/cloudflared)
+#   BP_TEST_TUNNEL_TOKEN / BP_PROD_TUNNEL_TOKEN    alleen bij own: tunneltoken per stack (of *_FILE met een pad)
+# Vereist:   Debian of Ubuntu, root, internet (apt, download.docker.com, github.com, ghcr.io).
+# Duur:      5-15 minuten bij de eerste keer (Docker en images), daarna ongeveer een minuut.
+# Idempotent: Docker en bestaande geheimen blijven staan; hostnaam en token worden alleen herschreven
+#            als ze anders zijn. Nogmaals draaien is veilig.
+# Terugdraaien: per stack `systemctl disable --now dashboard-update@<stack>.timer`, dan in
+#            /opt/dashboard/<stack>: docker compose down -v (wist de database!) en de map verwijderen.
+set -euo pipefail
+
+log() { printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }
+die() { log "FOUT: $*" >&2; exit 1; }
+
+REPO_URL="${BP_REPO_URL:-https://github.com/danieldh00/Basisproject.git}"
+DASHBOARD_ROOT="${DASHBOARD_ROOT:-/opt/dashboard}"
+SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
+
+[ "$(id -u)" = 0 ] || die "draai als root"
+[[ "${BP_SHA:-}" =~ ^[0-9a-f]{40}$ ]] || die "BP_SHA moet een volledige commit-SHA zijn (40 tekens)"
+BP_STACKS="${BP_STACKS:-dashboard-test}"
+for stack in $BP_STACKS; do
+  [[ "$stack" =~ ^dashboard-(test|prod)$ ]] || die "onbekende stack in BP_STACKS: $stack"
+done
+
+# Per-stack input: BP_TEST_* for dashboard-test, BP_PROD_* for dashboard-prod.
+input() {
+  local stack="$1" key="$2" prefix var file_var
+  prefix="BP_$(printf '%s' "${stack#dashboard-}" | tr '[:lower:]' '[:upper:]')"
+  var="${prefix}_${key}"; file_var="${var}_FILE"
+  if [ -n "${!var:-}" ]; then printf '%s' "${!var}"
+  elif [ -n "${!file_var:-}" ]; then tr -d '\r\n' <"${!file_var}"
+  fi
+}
+
+BP_TUNNEL_MODE="${BP_TUNNEL_MODE:-shared}"
+[[ "$BP_TUNNEL_MODE" =~ ^(shared|own)$ ]] || die "BP_TUNNEL_MODE moet shared of own zijn"
+for stack in $BP_STACKS; do
+  domain="$(input "$stack" DOMAIN)"
+  [[ "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && "$domain" == *.* ]] ||
+    die "hostnaam voor $stack ontbreekt of is ongeldig (alleen de naam, zonder https://)"
+  [ "$BP_TUNNEL_MODE" = shared ] || [ -n "$(input "$stack" TUNNEL_TOKEN)" ] || die "tunneltoken voor $stack ontbreekt"
+done
+
+# --- 1. Packages and Docker -------------------------------------------------------------------
+. /etc/os-release
+[[ "${ID:-}" =~ ^(debian|ubuntu)$ ]] || die "alleen Debian of Ubuntu wordt ondersteund (gevonden: ${ID:-onbekend})"
+export DEBIAN_FRONTEND=noninteractive
+
+missing=()
+for c in curl git openssl gpg; do command -v "$c" >/dev/null 2>&1 || missing+=("$c"); done
+if [ "${#missing[@]}" -gt 0 ]; then
+  log "pakketten installeren: ca-certificates curl git openssl gnupg"
+  apt-get update -qq
+  apt-get install -y -qq ca-certificates curl git openssl gnupg >/dev/null
+fi
+
+if docker compose version >/dev/null 2>&1; then
+  log "Docker en compose-plugin zijn al aanwezig ($(docker --version))"
+else
+  log "Docker installeren uit de officiële apt-repository van Docker"
+  install -d -m 0755 /etc/apt/keyrings
+  curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
+  chmod 0644 /etc/apt/keyrings/docker.asc
+  printf 'deb [arch=%s signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/%s %s stable\n' \
+    "$(dpkg --print-architecture)" "$ID" "$VERSION_CODENAME" >/etc/apt/sources.list.d/docker.list
+  apt-get update -qq
+  apt-get install -y -qq docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin >/dev/null
+  systemctl enable --now docker >/dev/null
+  docker compose version >/dev/null || die "Docker-installatie mislukt"
+fi
+
+# --- 1b. Existing cloudflared container (TUNNEL_MODE=shared) ---
+if [ "$BP_TUNNEL_MODE" = shared ]; then
+  cf="${BP_SHARED_CLOUDFLARED:-}"
+  if [ -z "$cf" ]; then
+    cf="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^(docker\.io\/)?cloudflare\/cloudflared([:@]|$)/ { print $1 }')"
+    [ -n "$cf" ] || die "geen draaiende cloudflared-container gevonden; geef de naam mee of kies een eigen tunnel"
+    [ "$(printf '%s\n' "$cf" | wc -l)" = 1 ] || die "meerdere cloudflared-containers gevonden ($(echo $cf)); geef de naam mee"
+  fi
+  [[ "$cf" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "ongeldige containernaam: $cf"
+  docker container inspect "$cf" >/dev/null 2>&1 || die "container '$cf' bestaat niet"
+  log "bestaande cloudflared-container: $cf"
+fi
+
+# --- 2. Repository at the requested commit ------------------------------------------------------
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+log "repo ophalen op ${BP_SHA:0:12}"
+git clone --quiet "$REPO_URL" "$work/repo"
+git -C "$work/repo" -c advice.detachedHead=false checkout --quiet "$BP_SHA"
+TASKS="$work/repo/ops/servertaken"
+
+# Sets KEY=value in an env file only when it differs; appends the key when an older .env lacks it.
+set_env() {
+  local file="$1" key="$2" value="$3"
+  if ! grep -qE "^${key}=" "$file"; then
+    printf '%s=%s\n' "$key" "$value" >>"$file"
+    log "$key toegevoegd"
+  elif [ "$(grep -E "^${key}=" "$file" | tail -n1)" != "${key}=${value}" ]; then
+    sed -i "s#^${key}=.*#${key}=${value}#" "$file"
+    log "$key bijgewerkt"
+  fi
+}
+
+for stack in $BP_STACKS; do
+  stack_dir="$DASHBOARD_ROOT/$stack"
+  log "=== $stack ==="
+
+  # --- 3. Directories, secrets and .env (0001 is idempotent) ---
+  bash "$TASKS/0001-stack-aanmaken.sh" "$stack" "$BP_SHA"
+  # The stack's own checkout must be on the same commit (0001 leaves an existing checkout alone).
+  git -C "$stack_dir/repo" fetch --quiet origin
+  git -C "$stack_dir/repo" -c advice.detachedHead=false checkout --quiet "$BP_SHA"
+
+  domain="$(input "$stack" DOMAIN)"
+  set_env "$stack_dir/.env" APP_URL "https://$domain"
+  set_env "$stack_dir/.env" APP_DOMAIN "$domain"
+
+  set_env "$stack_dir/.env" TUNNEL_MODE "$BP_TUNNEL_MODE"
+  if [ "$BP_TUNNEL_MODE" = shared ]; then
+    set_env "$stack_dir/.env" SHARED_CLOUDFLARED_CONTAINER "$cf"
+  else
+    token_file="$stack_dir/secrets/tunnel_token"
+    token="$(input "$stack" TUNNEL_TOKEN)"
+    if [ ! -s "$token_file" ] || [ "$(cat "$token_file")" != "$token" ]; then
+      ( umask 077; printf '%s' "$token" >"$token_file" )
+      chmod 0444 "$token_file"
+      log "tunneltoken opgeslagen"
+    fi
+    unset token
+  fi
+
+  # --- 4. Images, migrations, start ---
+  bash "$stack_dir/repo/ops/servertaken/0002-stack-bijwerken.sh" "$stack" --force
+
+  # --- 5. Timer for automatic updates ---
+  install -m 0644 "$stack_dir/repo/ops/systemd/dashboard-update@.service" \
+                  "$stack_dir/repo/ops/systemd/dashboard-update@.timer" "$SYSTEMD_DIR/"
+  systemctl daemon-reload
+  systemctl enable --now "dashboard-update@$stack.timer" >/dev/null
+  log "timer dashboard-update@$stack.timer actief"
+
+  # --- 6. Check: /up through Caddy and PHP-FPM inside the stack ---
+  docker compose -f "$stack_dir/repo/ops/compose.yaml" --env-file "$stack_dir/.env" --env-file "$stack_dir/images.env" \
+    exec -T web wget -q -O /dev/null http://127.0.0.1:8080/up || die "$stack: /up geeft geen 200"
+  log "$stack: /up geeft 200"
+  if [ "$BP_TUNNEL_MODE" = shared ]; then
+    log "$stack: zet in je bestaande tunnel de public hostname $domain -> http://$stack-web:8080"
+  fi
+done
+
+log "klaar: ${BP_STACKS}. Controleer nu https://<hostnaam>/up achter Cloudflare Access (ops/README.md)."
