@@ -20,14 +20,14 @@ export function lastReleaseTag(cwd) {
 
 /** Files changed between the merge base of `base` and HEAD, optionally limited by --diff-filter. */
 export function changedFiles(base, cwd, filter) {
-  const out = git(['diff', '--name-only', ...(filter ? [`--diff-filter=${filter}`] : []), `${base}...HEAD`], cwd)
+  const out = git(['diff', '--name-only', '--no-renames', ...(filter ? [`--diff-filter=${filter}`] : []), `${base}...HEAD`], cwd)
   return out === '' ? [] : out.split('\n')
 }
 
 /** Fragment paths added after `ref` (all current fragments when ref is null). */
 export function fragmentPathsSince(ref, cwd) {
   const out = ref
-    ? git(['diff', '--name-only', '--diff-filter=A', ref, 'HEAD', '--', ':(glob)changes/*.md'], cwd)
+    ? git(['diff', '--name-only', '--no-renames', '--diff-filter=A', ref, 'HEAD', '--', ':(glob)changes/*.md'], cwd)
     : git(['ls-files', '--', ':(glob)changes/*.md'], cwd)
   return out === '' ? [] : out.split('\n').filter(isFragmentPath)
 }
