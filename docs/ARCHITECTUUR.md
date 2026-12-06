@@ -1,0 +1,38 @@
+# Architectuur
+
+Zie ook `CLAUDE.md` (harde regels) en `docs/adr/` (besluiten).
+
+## Overzicht
+
+```
+Browser ─ Cloudflare (Access + Tunnel) ─ apps01 (Docker)
+                                           ├─ web: SPA (frontend/dist) + proxy /api, /sanctum
+                                           ├─ app: Laravel (PHP-FPM)
+                                           ├─ queue + scheduler
+                                           └─ db: PostgreSQL (eigen rol, geen superuser)
+```
+
+Hosting en Docker-inrichting worden uitgewerkt in pakket P0 (zie `docs/STAND.md`).
+
+## Modulegrenzen
+
+- Backend: één map per domein in `backend/app/Domains/<Onderwerp>/`. Routes per domein in
+  `<onderwerp>-routes.php`. `routes/api.php` laadt ze alleen.
+- Frontend: één API-client per domein in `frontend/src/api/`.
+- Kleine bestanden. Groeit een bestand richting 200 regels, dan splitsen vóór het groter wordt.
+
+## Kernbestanden
+
+Alleen wijzigen na afstemming, één thread tegelijk:
+
+- `backend/bootstrap/app.php`, `backend/routes/api.php`, `backend/config/*`
+- `backend/database/migrations/*`, `backend/database/laatste-migratie.txt`
+- `frontend/vite.config.ts`, `frontend/src/main.ts`, `frontend/src/router/index.ts`
+- `.github/workflows/*`, `CLAUDE.md`
+
+## Beslisladder vóór nieuwe code
+
+1. Moet het bestaan?
+2. Bestaat het al?
+3. Kan de standaardbibliotheek, Laravel/Vue of een bestaande dependency het?
+4. Pas dan een minimale wijziging. Nieuwe dependency alleen met onderbouwing in de PR.

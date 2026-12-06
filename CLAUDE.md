@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+Persoonlijk dashboard van Daniël voor lopende projecten en ideeën. Eén gebruiker, geen multitenancy.
+Het fundament is bewust zwaar, omdat er nog veel op gebouwd gaat worden.
+
+Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecommentaar in het Engels.
+
+## Opbouw
+
+| Map | Inhoud |
+|---|---|
+| `backend/` | Laravel 13 (PHP 8.3) als pure JSON-API. Zie `backend/CLAUDE.md`. |
+| `frontend/` | Vue 3 + TypeScript strict + Vite als losse SPA. Zie `frontend/CLAUDE.md`. |
+| `docs/` | Architectuur, besluiten (`docs/adr/`), stand van zaken (`docs/STAND.md`). |
+| `changes/` | Changelog-fragmenten per PR. |
+
+## Harde regels
+
+- PostgreSQL overal, ook in tests. Nooit SQLite.
+- Typecontrole: PHPStan/Larastan op level max (backend), `vue-tsc` strict (frontend). Beide in CI.
+- Alle invoer gevalideerd: FormRequests in Laravel (body, query, params), webhooks en env idem.
+  In de frontend Zod voor API-antwoorden zodra er echte data is.
+- Datamodel vanaf de eerste migratie:
+  - id's als `uuid` (`HasUuids`, `$table->uuid('id')->primary()`)
+  - tijden als `timestamptz` (`timestampTz`, `timestampsTz`), opgeslagen in UTC, getoond in Europe/Amsterdam
+  - geld in centen als integer, nooit float of decimal
+- Queries: geen `SELECT *`, geen N+1 (`Model::shouldBeStrict` staat aan buiten productie), alleen benodigde kolommen.
+- Migraties positioneel genummerd (`0001_...`), `backend/database/laatste-migratie.txt` bijwerken.
+  Een migratie die al op `master` staat wordt nooit meer gewijzigd.
+- Eén map per domein (`backend/app/Domains/<Onderwerp>/`), kleine bestanden, harde modulegrenzen.
+- Beslisladder vóór nieuwe code: moet het bestaan, bestaat het al, kan het platform het, pas dan een minimale wijziging.
+  Geen nieuwe dependency zonder onderbouwing in de PR.
+- Nooit direct naar `master` pushen. Elke PR met app-wijzigingen heeft een fragment in `changes/`.
+- Versie en CHANGELOG worden door de release-workflow gegenereerd, nooit met de hand.
+- Besluiten vastleggen in `docs/adr/`. Na elke gemergde PR `docs/STAND.md` bijwerken.
+
+## Domeinbegrippen
+
+Voorlopig; wordt aangescherpt in Fase 1.
+
+| Begrip | Betekenis |
+|---|---|
+| Project | Iets waar Daniël actief aan werkt, met een status en voortgang. |
+| Idee | Een losse gedachte of kans die nog geen project is; kan later een project worden. |
+| Eigenaar | De enige gebruiker van het dashboard (Daniël). |
+
+## Commando's
+
+```sh
+# backend
+cd backend && composer install && php artisan test
+vendor/bin/phpstan analyse && vendor/bin/pint --test
+
+# frontend
+cd frontend && npm ci && npm test && npm run type-check && npm run lint
+```
