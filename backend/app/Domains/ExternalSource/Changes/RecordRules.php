@@ -167,6 +167,27 @@ final class RecordRules
      */
     public static function changed(array $values, array $current): array
     {
-        return array_filter($values, fn (mixed $value, string $name): bool => ! array_key_exists($name, $current) || $current[$name] !== $value, ARRAY_FILTER_USE_BOTH);
+        return array_filter($values, fn (mixed $value, string $name): bool => ! array_key_exists($name, $current)
+            || self::normalized($current[$name]) !== self::normalized($value), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * A value in a comparable form: whole floats as integers (jsonb gives 5.0 where the form sends 5) and object keys
+     * sorted, so a different key order of a json field does not count as a change.
+     */
+    private static function normalized(mixed $value): mixed
+    {
+        if (is_float($value) && floor($value) === $value && abs($value) < PHP_INT_MAX) {
+            return (int) $value;
+        }
+        if (! is_array($value)) {
+            return $value;
+        }
+        $normal = array_map(self::normalized(...), $value);
+        if (! array_is_list($normal)) {
+            ksort($normal);
+        }
+
+        return $normal;
     }
 }

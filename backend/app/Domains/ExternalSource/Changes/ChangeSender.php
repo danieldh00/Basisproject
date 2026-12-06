@@ -16,6 +16,7 @@ use App\Domains\ExternalSource\ExternalCollection;
 use App\Domains\ExternalSource\ExternalRecord;
 use App\Domains\ExternalSource\ExternalSource;
 use App\Domains\ExternalSource\Sync\RecordMirror;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -57,7 +58,7 @@ final class ChangeSender
         try {
             $item = $this->call($source, $collection, $change);
             if ($item !== null) {
-                $this->mirror->upsert($source->id, $collection->id, [$item]);
+                $this->mirrorAnswer($source, $collection, $change, $item);
                 $change->remote_id ??= $item->id;
             } elseif ($change->action === ChangeAction::Delete) {
                 // 204 carries no version; the next sync brings the tombstone. Hide it right away.
@@ -66,7 +67,7 @@ final class ChangeSender
             $this->finish($change, $source, $collection, ChangeStatus::Done, null, null);
         } catch (VersionConflict $e) {
             if ($e->current !== null) {
-                $this->mirror->upsert($source->id, $collection->id, [$e->current]);
+                $this->mirrorAnswer($source, $collection, $change, $e->current);
             }
             $this->finish($change, $source, $collection, ChangeStatus::Conflict, SourceError::VersionConflict, null);
         } catch (WriteRejected $e) {
@@ -130,5 +131,21 @@ final class ChangeSender
             ->where('remote_id', $change->remote_id)->first();
 
         return $record === null ? [] : $record->data;
+    }
+
+    /**
+     * Puts the source's answer into the mirror. The source has already acted, so a value PostgreSQL refuses (22xxx)
+     * must not leave the change pending (a retry could create twice): it is logged and the next sync reports it.
+     */
+    private function mirrorAnswer(ExternalSource $source, ExternalCollection $collection, ExternalChange $change, RemoteItem $item): void
+    {
+        try {
+            $this->mirror->upsert($source->id, $collection->id, [$item]);
+        } catch (QueryException $e) {
+            if (! str_starts_with((string) $e->getCode(), '22')) {
+                throw $e;
+            }
+            Log::warning('External source answer not mirrored', ['source' => $source->name, 'reason' => $e->getMessage(), 'request_id' => $change->request_id]);
+        }
     }
 }
