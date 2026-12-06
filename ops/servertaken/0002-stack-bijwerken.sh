@@ -101,6 +101,9 @@ ensure_tunnel() {
   fi
 }
 
+# Heal the shared tunnel first: a failed pull or a pending failed update must not keep it detached.
+ensure_tunnel || log "waarschuwing: tunnelkoppeling mislukt, wordt na de update opnieuw geprobeerd" >&2
+
 # errexit does not apply inside $(...): a failed pull must not fall back to the stale local tag.
 resolve() {
   docker pull --quiet "$1:$IMAGE_CHANNEL" >/dev/null || return 1
@@ -112,7 +115,8 @@ new_env="APP_IMAGE=$new_app"$'\n'"WEB_IMAGE=$new_web"
 
 # Images that failed before are not retried every run; the unit stays failed so it is visible
 # (systemctl --failed, monitoring). Retry with --force, or wait for a newer image.
-if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.failed.env" 2>/dev/null)" ]; then
+# A mode switch still runs `compose up`: otherwise the stack could be left without any tunnel.
+if [ "$FORCE" != --force ] && [ -z "$MODE_SWITCHED" ] && [ "$new_env" = "$(cat "$STACK_DIR/images.failed.env" 2>/dev/null)" ]; then
   die "deze images zijn eerder mislukt; overgeslagen (gebruik --force om opnieuw te proberen)"
 fi
 
