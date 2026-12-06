@@ -17,7 +17,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <h1>Dashboard</h1>
+  <h1>Overzicht</h1>
   <p v-if="apiStatus">
     API bereikbaar, versie {{ apiStatus.version }}.
   </p>
