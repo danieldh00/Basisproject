@@ -23,7 +23,7 @@ Bijwerken na elke gemergde PR.
   Actie Daniël: `images` als verplichte check in de ruleset (`docs/GITHUB-INSTELLINGEN.md`).
 - Installatie vanaf de Proxmox-host (servertaken 0008/0009): één script richt apps01 in, hergebruikt de bestaande
   cloudflared-container (`TUNNEL_MODE=shared`, ADR 0005-aanvulling). Draait die met host-netwerk, dan op verzoek (`--loopback`)
-  (web alleen op 127.0.0.1). Actie Daniël: deze uitzondering op "geen hostpoorten" bevestigen of afwijzen.
+  (web alleen op 127.0.0.1). Deze uitzondering op "geen hostpoorten" kies je pas bij de installatie, als 0009 erom vraagt.
 - P0.6 Auth en beveiliging (PR 19, ADR 0009): Fortify headless onder `/api/auth` (inloggen, TOTP-2FA met herstelcodes,
   wachtwoord wijzigen met HIBP), rate limits met lockout in het audit log, sessies versleuteld/Secure/strict, andere sessies
   vervallen na wachtwoordwijziging, noodrem `auth:revoke-sessions` / `auth:reset-2fa`, domein `Audit`, Nederlandse teksten,

@@ -57,6 +57,6 @@ zelf images trekken; Claude mag geen losse servercommando's uitvoeren.
   `ops/compose.loopback.yaml`, en de route wordt `http://localhost:<poort>`. Dit is de enige hostpoort, en hij is
   alleen bereikbaar vanaf apps01 zelf. Docker publiceert geen poorten voor een container die alleen aan interne netwerken
   hangt. Daarom krijgt web in deze modus één extra bridgenetwerk, met masquerading uit (geen uitgaand internet), en
-  0009 controleert `/up` vanaf de host. Keuze van Claude (Daniël was onbereikbaar), omkeerbaar door TUNNEL_MODE te wijzigen.
+  0009 controleert `/up` vanaf de host. Voorgesteld door Claude. De keuze valt bij de installatie: 0009 detecteert het host-netwerk en stopt, en pas een herhaalde run met `--loopback` zet de modus aan. Omkeerbaar door TUNNEL_MODE te wijzigen.
 - Servertaak 0008 draait op de Proxmox-host en richt de VM apps01 in één keer in via de QEMU guest agent
   (of via ssh). Invoer zoals hostnamen en tokens gaat alleen via stdin naar servertaak 0009 in de VM.
