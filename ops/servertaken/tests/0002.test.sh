@@ -29,7 +29,7 @@ case "$1" in
   network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) echo "$3 $4" >>"$FAKE_STATE/connects" ;; esac ;;
   container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
   image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
-  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; fi; exit 0 ;;
+  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; fi; exit 0 ;;
   *) exit 0 ;;
 esac
 SH
@@ -96,6 +96,13 @@ run || fail "shared already connected"; [ "$(wc -l <"$FAKE_STATE/connects")" = "
 pass "shared tunnel is idempotent"
 rm "$FAKE_STATE/cf"; if run; then fail "missing cloudflared"; fi; grep -q 'bestaat niet' "$WORK/out" || fail "missing msg"
 pass "missing shared cloudflared fails visibly"
+sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=loopback/' "$STACK_DIR/.env"
+if run --force; then fail "loopback without port"; fi; grep -q 'WEB_LOOPBACK_PORT' "$WORK/out" || fail "port msg"
+echo 'WEB_LOOPBACK_PORT=18080' >>"$STACK_DIR/.env"; run --force || fail "loopback"
+grep -q 'compose.loopback.yaml' "$FAKE_STATE/lastup" || fail "loopback override used"
+! grep -q 'profile tunnel' "$FAKE_STATE/lastup" || fail "no own cloudflared in loopback"
+pass "loopback mode publishes web via the loopback override"
+sed -i '/^WEB_LOOPBACK_PORT=/d' "$STACK_DIR/.env"
 sed -i '/^TUNNEL_MODE=/d;/^SHARED_CLOUDFLARED_CONTAINER=/d' "$STACK_DIR/.env"; mv "$WORK/token.bak" "$STACK_DIR/secrets/tunnel_token"
 
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"

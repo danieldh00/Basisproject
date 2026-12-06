@@ -31,7 +31,8 @@ case "$1" in
   compose) [ "$2" != version ] || exit 0; echo "compose $*" >>"$WORK/calls" ;;
   --version) echo "Docker version test" ;;
   ps) cat "$WORK/ps" 2>/dev/null ;;
-  container) grep -q "^$3 " "$WORK/ps" ;;
+  container) name="${@: -1}"; grep -q "^$name " "$WORK/ps" || exit 1
+             [[ " $* " != *" --format "* ]] || cat "$WORK/netmode" 2>/dev/null || echo bridge ;;
 esac
 SH
 printf '#!/usr/bin/env bash\necho "systemctl $*" >>"$WORK/calls"\n' >"$WORK/bin/systemctl"
@@ -64,6 +65,14 @@ if run BP_TEST_DOMAIN=dashboard.example.test; then fail "ambiguous"; fi; grep -q
 run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b || fail "named"
 grep -qx 'SHARED_CLOUDFLARED_CONTAINER=cf-b' "$ENV" || fail "named container"
 pass "several cloudflared containers need a name"
+
+echo host >"$WORK/netmode"
+run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b || fail "host network"
+grep -qx 'TUNNEL_MODE=loopback' "$ENV" || fail "loopback mode"; grep -qx 'WEB_LOOPBACK_PORT=18080' "$ENV" || fail "port"
+grep -q 'http://localhost:18080' "$WORK/out" || fail "loopback route shown"
+echo container:abc >"$WORK/netmode"
+if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b; then fail "container netmode"; fi
+rm "$WORK/netmode"; pass "cloudflared with host networking switches to loopback; container networking is refused"
 
 run BP_TEST_DOMAIN=dashboard.example.test BP_TUNNEL_MODE=own BP_TEST_TUNNEL_TOKEN=tok-123456 || fail "own"
 grep -qx 'TUNNEL_MODE=own' "$ENV" || fail "own mode"

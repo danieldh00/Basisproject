@@ -1,0 +1,7 @@
+# TUNNEL_MODE=loopback: for an existing cloudflared that runs with network_mode: host and therefore
+# cannot join the stack's tunnel network. Publishes web on the host's loopback interface only (never on
+# the LAN); the public hostname then points to http://localhost:<WEB_LOOPBACK_PORT>. Added by servertaak 0002.
+services:
+  web:
+    ports:
+      - '127.0.0.1:${WEB_LOOPBACK_PORT:?WEB_LOOPBACK_PORT ontbreekt}:8080'

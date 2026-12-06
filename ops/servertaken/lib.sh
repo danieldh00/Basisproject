@@ -13,6 +13,7 @@ use_stack() {
   STACK_DIR="$DASHBOARD_ROOT/$STACK"
   REPO_DIR="$STACK_DIR/repo"
   COMPOSE_FILE="$REPO_DIR/ops/compose.yaml"
+  COMPOSE_OVERRIDES=()
 }
 
 require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' ontbreekt"; done; }
@@ -35,5 +36,5 @@ env_get() {
 }
 
 compose() {
-  docker compose -f "$COMPOSE_FILE" --env-file "$STACK_DIR/.env" --env-file "$STACK_DIR/images.env" "$@"
+  docker compose -f "$COMPOSE_FILE" "${COMPOSE_OVERRIDES[@]}" --env-file "$STACK_DIR/.env" --env-file "$STACK_DIR/images.env" "$@"
 }

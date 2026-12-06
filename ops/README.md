@@ -45,7 +45,9 @@ eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `maste
       ```
       Opties: `--vm <naam|vmid>` (standaard `apps01`), `--cloudflared <container>` (standaard automatisch),
       `--own-tunnel` (eigen tunnel per stack, vraagt het token), `--prod` (pas na P0.6 en een release).
-- [ ] In je bestaande tunnel: public hostname → `http://dashboard-test-web:8080` (het script toont hem ook).
+- [ ] In je bestaande tunnel: public hostname → de route die het script aan het eind toont:
+      `http://dashboard-test-web:8080`, of `http://localhost:18080` als je cloudflared met
+      `network_mode: host` draait (dan luistert web alleen op 127.0.0.1, `TUNNEL_MODE=loopback`).
 - [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access.
 
 Nogmaals draaien met een nieuwere SHA is veilig (idempotent). Via de agent zie je de uitvoer pas aan het

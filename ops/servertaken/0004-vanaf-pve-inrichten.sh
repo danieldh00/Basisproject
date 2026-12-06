@@ -152,7 +152,6 @@ unset TOKEN
 
 log "klaar."
 for stack in $STACKS; do
-  [ "$TUNNEL_MODE" = own ] ||
-    log "Bestaande tunnel, public hostname: ${DOMAIN[$stack]} -> http://$stack-web:8080"
   log "Controle: https://${DOMAIN[$stack]}/up geeft 200 achter Cloudflare Access."
 done
+[ "$TUNNEL_MODE" = own ] || log "De route voor je bestaande tunnel staat hierboven in de uitvoer van de VM (public hostname -> ...)."

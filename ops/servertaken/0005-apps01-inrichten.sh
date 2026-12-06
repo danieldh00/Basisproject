@@ -9,7 +9,9 @@
 #   BP_SHA                       commit op master (40 tekens) waarop de stacks komen te staan
 #   BP_STACKS                    "dashboard-test" of "dashboard-test dashboard-prod"
 #   BP_TEST_DOMAIN / BP_PROD_DOMAIN                hostnaam per stack (zonder https://)
-#   BP_TUNNEL_MODE               shared (bestaande cloudflared-container, standaard) of own (eigen tunnel per stack)
+#   BP_TUNNEL_MODE               shared (bestaande cloudflared-container, standaard) of own (eigen tunnel per stack).
+#                                Draait die container met network_mode host, dan wordt het automatisch loopback:
+#                                web op 127.0.0.1:18080 (test) / 18081 (prod), route http://localhost:<poort>.
 #   BP_SHARED_CLOUDFLARED        naam van die container; leeg = automatisch zoeken (precies één draaiende
 #                                container met image cloudflare/cloudflared)
 #   BP_TEST_TUNNEL_TOKEN / BP_PROD_TUNNEL_TOKEN    alleen bij own: tunneltoken per stack (of *_FILE met een pad)
@@ -72,6 +74,9 @@ fi
 if docker compose version >/dev/null 2>&1; then
   log "Docker en compose-plugin zijn al aanwezig ($(docker --version))"
 else
+  if dpkg -s docker.io >/dev/null 2>&1; then
+    die "docker.io (Debian-pakket) is geïnstalleerd zonder compose-plugin: installeer docker-compose-plugin of verwijder docker.io, en draai opnieuw"
+  fi
   log "Docker installeren uit de officiële apt-repository van Docker"
   install -d -m 0755 /etc/apt/keyrings
   curl -fsSL "https://download.docker.com/linux/$ID/gpg" -o /etc/apt/keyrings/docker.asc
@@ -94,8 +99,16 @@ if [ "$BP_TUNNEL_MODE" = shared ]; then
   fi
   [[ "$cf" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "ongeldige containernaam: $cf"
   docker container inspect "$cf" >/dev/null 2>&1 || die "container '$cf' bestaat niet"
-  log "bestaande cloudflared-container: $cf"
+  cf_net="$(docker container inspect --format '{{.HostConfig.NetworkMode}}' "$cf")"
+  case "$cf_net" in
+    host)
+      BP_TUNNEL_MODE=loopback
+      log "bestaande cloudflared-container: $cf (network_mode host: web komt alleen op 127.0.0.1)" ;;
+    container:*) die "container '$cf' deelt het netwerk van een andere container ($cf_net); kies een eigen tunnel (--own-tunnel)" ;;
+    *) log "bestaande cloudflared-container: $cf" ;;
+  esac
 fi
+loopback_port() { case "$1" in dashboard-test) echo 18080 ;; dashboard-prod) echo 18081 ;; esac; }
 
 # --- 2. Repository at the requested commit ------------------------------------------------------
 work="$(mktemp -d)"
@@ -132,6 +145,8 @@ for stack in $BP_STACKS; do
   set_env "$stack_dir/.env" TUNNEL_MODE "$BP_TUNNEL_MODE"
   if [ "$BP_TUNNEL_MODE" = shared ]; then
     set_env "$stack_dir/.env" SHARED_CLOUDFLARED_CONTAINER "$cf"
+  elif [ "$BP_TUNNEL_MODE" = loopback ]; then
+    set_env "$stack_dir/.env" WEB_LOOPBACK_PORT "$(loopback_port "$stack")"
   else
     token_file="$stack_dir/secrets/tunnel_token"
     token="$(input "$stack" TUNNEL_TOKEN)"
@@ -157,9 +172,10 @@ for stack in $BP_STACKS; do
   docker compose -f "$stack_dir/repo/ops/compose.yaml" --env-file "$stack_dir/.env" --env-file "$stack_dir/images.env" \
     exec -T web wget -q -O /dev/null http://127.0.0.1:8080/up </dev/null || die "$stack: /up geeft geen 200"
   log "$stack: /up geeft 200"
-  if [ "$BP_TUNNEL_MODE" = shared ]; then
-    log "$stack: zet in je bestaande tunnel de public hostname $domain -> http://$stack-web:8080"
-  fi
+  case "$BP_TUNNEL_MODE" in
+    shared) log "$stack: zet in je bestaande tunnel de public hostname $domain -> http://$stack-web:8080" ;;
+    loopback) log "$stack: zet in je bestaande tunnel de public hostname $domain -> http://localhost:$(loopback_port "$stack")" ;;
+  esac
 done
 
 log "klaar: ${BP_STACKS}. Controleer nu https://<hostnaam>/up achter Cloudflare Access (ops/README.md)."

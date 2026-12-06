@@ -154,6 +154,8 @@ services:
       web: {}
       # Unique alias, so a shared cloudflared on several stacks' tunnel networks can tell them apart:
       # public hostname -> http://<STACK_NAME>-web:8080 (TUNNEL_MODE=shared, ops/README.md).
+      # Note: with a shared cloudflared attached, Docker refuses to recreate this network; run
+      # `docker network disconnect <stack>_tunnel <cloudflared>` before changing its config.
       tunnel: { aliases: ['${STACK_NAME}-web'] }
     mem_limit: 128m
     healthcheck:

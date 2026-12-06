@@ -42,7 +42,7 @@ grep -q 'BP_TEST_DOMAIN=dashboard.example.test' "$WORK/out" || fail "domain pass
 grep -q 'BP_TUNNEL_MODE=shared' "$WORK/out" || fail "shared mode passed"
 ! grep -q 'TUNNEL_TOKEN' "$WORK/payload" || fail "no token in shared mode"
 grep -q 'guest exec 105 --pass-stdin 1' "$WORK/qm-argv" || fail "uses VM 105 via agent"
-grep -q 'dashboard.example.test -> http://dashboard-test-web:8080' "$WORK/out" || fail "route shown"
+grep -q 'route voor je bestaande tunnel' "$WORK/out" || fail "route hint shown"
 pass "shared tunnel: finds apps01, passes the hostname via stdin and shows the route"
 
 : >"$WORK/qm-argv"

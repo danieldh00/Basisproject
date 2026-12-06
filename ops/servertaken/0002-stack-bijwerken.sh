@@ -39,7 +39,11 @@ case "$TUNNEL_MODE" in
   shared)
     [[ "$SHARED_CLOUDFLARED" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || die "SHARED_CLOUDFLARED_CONTAINER ontbreekt of is ongeldig in .env"
     PROFILE=() ;;
-  *) die "TUNNEL_MODE moet own of shared zijn" ;;
+  loopback)
+    [[ "$(env_get WEB_LOOPBACK_PORT "$STACK_DIR/.env")" =~ ^[0-9]{4,5}$ ]] || die "WEB_LOOPBACK_PORT ontbreekt of is ongeldig in .env"
+    COMPOSE_OVERRIDES=(-f "$REPO_DIR/ops/compose.loopback.yaml")
+    PROFILE=() ;;
+  *) die "TUNNEL_MODE moet own, shared of loopback zijn" ;;
 esac
 
 # TUNNEL_MODE=shared: keep the existing cloudflared container attached to this stack's tunnel network.

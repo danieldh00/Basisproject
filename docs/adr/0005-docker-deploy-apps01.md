@@ -52,5 +52,9 @@ zelf images trekken; Claude mag geen losse servercommando's uitvoeren.
   doet dat bij elke timerrun opnieuw, zodat het ook werkt nadat de container opnieuw is aangemaakt. De public
   hostname wijst naar `http://<stack>-web:8080`, een netwerkalias die per stack uniek is. Ook nu worden er
   geen hostpoorten gepubliceerd. `TUNNEL_MODE=own` (eigen cloudflared per stack) blijft mogelijk.
+- Draait de bestaande cloudflared met `network_mode: host`, dan kan hij niet aan een stacknetwerk. In dat geval kiest 0005
+  zelf `TUNNEL_MODE=loopback`: web publiceert alleen op `127.0.0.1:18080` (test) of `18081` (prod), via
+  `ops/compose.loopback.yaml`, en de route wordt `http://localhost:<poort>`. Dit is de enige hostpoort, en hij is
+  alleen bereikbaar vanaf apps01 zelf. Keuze van Claude (Daniël was onbereikbaar), omkeerbaar door TUNNEL_MODE te wijzigen.
 - Servertaak 0004 draait op de Proxmox-host en richt de VM apps01 in één keer in via de QEMU guest agent
   (of via ssh). Invoer zoals hostnamen en tokens gaat alleen via stdin naar servertaak 0005 in de VM.
