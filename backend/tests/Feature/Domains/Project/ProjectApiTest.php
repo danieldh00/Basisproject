@@ -31,19 +31,29 @@ final class ProjectApiTest extends TestCase
 
     public function test_create_returns_201_with_code_and_defaults(): void
     {
-        $this->owner()->postJson('/api/projects', ['name' => 'Dashboard bouwen'])
+        $first = $this->owner()->postJson('/api/projects', ['name' => 'Dashboard bouwen'])
             ->assertCreated()
-            ->assertJsonPath('data.code', 'PRJ-0001')
             ->assertJsonPath('data.name', 'Dashboard bouwen')
             ->assertJsonPath('data.status', 'planned')
             ->assertJsonPath('data.priority', 'normal')
             ->assertJsonPath('data.progress', 0)
             ->assertJsonPath('data.archived_at', null);
 
-        $this->postJson('/api/projects', ['name' => 'Tweede', 'status' => 'active', 'priority' => 'high', 'progress' => 40])
+        $second = $this->postJson('/api/projects', ['name' => 'Tweede', 'status' => 'active', 'priority' => 'high', 'progress' => 40])
             ->assertCreated()
-            ->assertJsonPath('data.code', 'PRJ-0002')
             ->assertJsonPath('data.status', 'active');
+
+        // Identity sequences are not rolled back between tests, so only the format and the order are fixed.
+        $this->assertConsecutiveCodes('PRJ', $first->json('data.code'), $second->json('data.code'));
+    }
+
+    private function assertConsecutiveCodes(string $prefix, mixed $first, mixed $second): void
+    {
+        $this->assertIsString($first);
+        $this->assertIsString($second);
+        $this->assertMatchesRegularExpression("/^{$prefix}-\\d{4,}$/", $first);
+        $this->assertMatchesRegularExpression("/^{$prefix}-\\d{4,}$/", $second);
+        $this->assertSame((int) substr($first, 4) + 1, (int) substr($second, 4));
     }
 
     public function test_response_contains_only_the_chosen_fields(): void

@@ -33,9 +33,8 @@ final class IdeaApiTest extends TestCase
 
     public function test_create_returns_201_with_code_and_defaults(): void
     {
-        $this->owner()->postJson('/api/ideas', ['title' => 'Podcast beginnen'])
+        $first = $this->owner()->postJson('/api/ideas', ['title' => 'Podcast beginnen'])
             ->assertCreated()
-            ->assertJsonPath('data.code', 'IDE-0001')
             ->assertJsonPath('data.title', 'Podcast beginnen')
             ->assertJsonPath('data.description', null)
             ->assertJsonPath('data.status', 'new')
@@ -43,10 +42,17 @@ final class IdeaApiTest extends TestCase
             ->assertJsonPath('data.converted_at', null)
             ->assertJsonPath('data.archived_at', null);
 
-        $this->postJson('/api/ideas', ['title' => 'Tweede', 'status' => 'exploring', 'description' => 'Uitleg'])
+        $second = $this->postJson('/api/ideas', ['title' => 'Tweede', 'status' => 'exploring', 'description' => 'Uitleg'])
             ->assertCreated()
-            ->assertJsonPath('data.code', 'IDE-0002')
             ->assertJsonPath('data.status', 'exploring');
+
+        // Identity sequences are not rolled back between tests, so only the format and the order are fixed.
+        $firstCode = $first->json('data.code');
+        $secondCode = $second->json('data.code');
+        $this->assertIsString($firstCode);
+        $this->assertIsString($secondCode);
+        $this->assertMatchesRegularExpression('/^IDE-\d{4,}$/', $firstCode);
+        $this->assertSame((int) substr($firstCode, 4) + 1, (int) substr($secondCode, 4));
     }
 
     public function test_response_contains_only_the_chosen_fields(): void
@@ -109,7 +115,6 @@ final class IdeaApiTest extends TestCase
         $response = $this->owner()->postJson("/api/ideas/{$idea->id}/convert")
             ->assertCreated()
             ->assertJsonPath('data.status', 'converted')
-            ->assertJsonPath('data.project.code', 'PRJ-0001')
             ->assertJsonPath('data.project.name', 'Webshop');
         $this->assertIsString($response->json('data.converted_at'));
 
@@ -117,6 +122,7 @@ final class IdeaApiTest extends TestCase
         $this->assertIsString($projectId);
         $project = Project::findForApi($projectId);
         $this->assertSame('Verkoop van prints', $project->description);
+        $response->assertJsonPath('data.project.code', $project->code);
         $this->assertSame('planned', $project->status->value);
         $this->getJson('/api/projects')->assertOk()->assertJsonCount(1, 'data');
     }
@@ -185,7 +191,7 @@ final class IdeaApiTest extends TestCase
             ->assertJsonPath('data.0.id', $new->id)
             ->assertJsonPath('data.1.id', $parked->id)
             ->assertJsonPath('data.2.id', $old->id)
-            ->assertJsonPath('data.2.project.code', 'PRJ-0001');
+            ->assertJsonPath('data.2.project.code', Project::query()->sole(['id', 'number'])->code);
         $ideaQueries = array_filter(DB::getQueryLog(), fn (array $q): bool => str_contains((string) $q['query'], '"ideas"') || str_contains((string) $q['query'], '"projects"'));
         $this->assertCount(2, $ideaQueries, 'ideas + one eager load of projects');
 
