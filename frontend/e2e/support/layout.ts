@@ -5,12 +5,14 @@ import type { Page } from '@playwright/test'
  * - horizontal overflow of the page,
  * - visible elements that stick out of the viewport horizontally. Exempt: elements inside an intended
  *   horizontal scroller (`data-layout-scroll-x`, e.g. the board on 375 px) or inside a clipping box
- *   (overflow-x hidden/clip, whose clipping is reported by the rule below); the container itself is checked,
+ *   (overflow-x hidden/clip, whose clipping is reported by the rule below); the container itself is checked.
+ *   Absolute/fixed boxes that escape the container (see `inHorizontalContainer`) are not exempt,
  * - unintended horizontal scrolling: a box that scrolls sideways (scrollWidth > clientWidth with overflow-x
  *   auto/scroll) without `data-layout-scroll-x`. Note that `overflow-y: auto` alone computes overflow-x to
  *   auto as well, so a vertical scroll area with a too-wide child is caught here,
  * - text clipped inside its own box (overflow hidden with scrollWidth > clientWidth); a form field with a long
- *   value is exempt, because the owner can scroll inside it with the cursor,
+ *   value is exempt, because the owner can scroll inside it with the cursor, and so is inline text that ends in
+ *   a visible ellipsis (not a flex/grid box or a block-level child: there the ellipsis does not render),
  * - overlapping siblings (two visible, non-positioned children of one parent that intersect; inline
  *   elements are compared per line box via getClientRects, so wrapped text does not count),
  * - interactive elements smaller than 24×24 px (WCAG 2.2 target size, minimum; links in running text exempt).
@@ -37,17 +39,47 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
       return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0
     }
     const ignored = (el: Element): boolean => el.closest('[data-layout-ignore]') !== null
+    const clipsX = (node: Element): boolean => ['hidden', 'clip'].includes(getComputedStyle(node).overflowX)
     /**
      * Whether an ancestor (below body) legitimately takes over the horizontal check: an opted-in scroller, or a
      * clipping box. Computed style cannot tell an intended sideways scroller from a vertical scroll area
      * (overflow-y: auto turns overflow-x into auto too), hence the explicit `data-layout-scroll-x`.
+     * Positioned boxes escape such containers: a fixed box is never clipped by an ancestor, an absolute box only
+     * by its containing block (nearest positioned ancestor) and the boxes above it. So a container between an
+     * absolute box and its containing block does not count, and above a fixed box nothing does.
+     * Known gap: an ancestor with `transform`, `filter`, `perspective`, `contain: paint` or `will-change: transform`
+     * also becomes the containing block (and clips), which `position`/`offsetParent` do not show. Such a box
+     * (e.g. a fixed dropdown in a transformed drawer) may be reported as outside the viewport: give the overlay
+     * `data-layout-ignore` rather than widening this rule.
      */
     const inHorizontalContainer = (el: Element): boolean => {
-      for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
-        if (node.hasAttribute('data-layout-scroll-x') || ['hidden', 'clip'].includes(getComputedStyle(node).overflowX)) return true
+      let skipUntil: Element | null = null
+      for (let node: Element | null = el; node && node !== document.body; node = node.parentElement) {
+        if (node !== el) {
+          if (node === skipUntil) skipUntil = null
+          if (skipUntil === null && (node.hasAttribute('data-layout-scroll-x') || clipsX(node))) return true
+        }
+        const position = getComputedStyle(node).position
+        if (position === 'fixed') return false
+        if (position === 'absolute' && skipUntil === null) {
+          const containingBlock: Element | null = node instanceof HTMLElement ? node.offsetParent : null
+          if (containingBlock === null || containingBlock === document.body) return false
+          skipUntil = containingBlock
+        }
       }
       return false
     }
+    /**
+     * Whether `text-overflow: ellipsis` really marks the cut. It only works in a block container and only
+     * shortens inline content: in a flex/grid box, or for a too-wide block-level child, content is cut silently.
+     */
+    const showsEllipsis = (el: Element, style: CSSStyleDeclaration): boolean =>
+      style.textOverflow === 'ellipsis' &&
+      ['block', 'inline-block', 'list-item', 'flow-root', 'table-cell'].includes(style.display) &&
+      Array.from(el.children).every((child) => {
+        const childStyle = getComputedStyle(child)
+        return childStyle.display === 'none' || childStyle.display.startsWith('inline') || ['absolute', 'fixed'].includes(childStyle.position)
+      })
     const intersects = (a: DOMRect, b: DOMRect): boolean =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > tolerance && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tolerance
     /** Line boxes for inline elements (a wrapped span has one rect per line), else the border box. */
@@ -72,8 +104,7 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
       if (scrollsX && !el.hasAttribute('data-layout-scroll-x')) {
         problems.push(`unintended horizontal scroll: ${describe(el)} (${String(el.scrollWidth)}px in ${String(el.clientWidth)}px)`)
       }
-      const clips = ['hidden', 'clip'].includes(style.overflowX)
-      if (clips && !el.matches('input, textarea, select') && el.scrollWidth > el.clientWidth + tolerance && style.textOverflow !== 'ellipsis') {
+      if (clipsX(el) && !el.matches('input, textarea, select') && el.scrollWidth > el.clientWidth + tolerance && !showsEllipsis(el, style)) {
         problems.push(`clipped content: ${describe(el)}`)
       }
       // WCAG 2.5.8 exempts links inside running text (inline exception).

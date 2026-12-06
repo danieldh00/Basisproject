@@ -61,6 +61,15 @@ export function readCookie(cookies: string, name: string): string | null {
   return null
 }
 
+/**
+ * The route part of a same-origin path, for matching against fixed route lists: without query string or
+ * fragment, with dot segments resolved and without a trailing slash (`/api/me/?x=1` → `/api/me`).
+ */
+export function normalizePath(path: string): string {
+  const pathname = new URL(path, 'http://localhost').pathname
+  return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
+}
+
 /** Network failures (backend down, DNS, offline) become an ApiError; aborts pass through untouched. */
 function guardNetwork(rawFetch: typeof fetch): typeof fetch {
   return async (input, init) => {
@@ -91,7 +100,7 @@ export function createApiClient(deps: ApiClientDeps = {}) {
   const expected401 = new Set(['/api/me', '/api/auth/login', '/api/auth/two-factor-challenge', '/api/auth/logout'])
 
   function authFailureOf(path: string, status: number, payload: unknown): AuthFailure | null {
-    if (status === 401 && !expected401.has(path)) {
+    if (status === 401 && !expected401.has(normalizePath(path))) {
       return 'unauthenticated'
     }
     if (status === 403 && typeof payload === 'object' && payload !== null && 'code' in payload && payload.code === 'two_factor_required') {

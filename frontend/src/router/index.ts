@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
-import { api } from '@/api/http'
-import { forgetUser, markTwoFactorMissing } from '@/session'
+import { api, type AuthFailure } from '@/api/http'
+import { forgetUser, markTwoFactorMissing, resyncSession } from '@/session'
 
 import ProjectsView from '../views/ProjectsView.vue'
 import { authGuard, onAuthFailure } from './guard'
@@ -48,9 +48,18 @@ const router = createRouter({
 })
 
 router.beforeEach(authGuard)
-api.setAuthFailureHandler((reason) => {
-  const target = onAuthFailure(reason, router.currentRoute.value, { forget: forgetUser, markTwoFactorMissing })
+
+function handleAuthFailure(reason: AuthFailure): void {
+  const target = onAuthFailure(reason, router.currentRoute.value, {
+    forget: forgetUser,
+    markTwoFactorMissing,
+    // A session that expired between the 403 and the reload is handled like any expired session.
+    resync: () => void resyncSession(undefined, () => {
+      handleAuthFailure('unauthenticated')
+    }),
+  })
   if (target !== null) void router.replace(target)
-})
+}
+api.setAuthFailureHandler(handleAuthFailure)
 
 export default router

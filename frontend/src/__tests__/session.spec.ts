@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { markTwoFactorMissing, refreshSession, resetSessionForTests, safeRedirect, session, signOut } from '../session'
-import { fakeApi, owner } from './fake-api'
+import { forgetUser, markTwoFactorMissing, refreshSession, resetSessionForTests, resyncSession, safeRedirect, session, signOut } from '../session'
+import { createApiClient } from '../api/http'
+import { fakeApi, owner, routeFetcher } from './fake-api'
 
 describe('session', () => {
   beforeEach(() => {
@@ -55,6 +56,77 @@ describe('markTwoFactorMissing', () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     markTwoFactorMissing()
     expect(session.user?.two_factor_enabled).toBe(false)
+  })
+})
+
+describe('resyncSession', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
+  it('reloads the user from the server and shares one request between parallel calls', async () => {
+    const calls: string[] = []
+    const client = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: routeFetcher({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }, calls) })
+    await Promise.all([resyncSession(client), resyncSession(client)])
+    expect(calls).toEqual(['GET /api/me'])
+    expect(session.user?.two_factor_enabled).toBe(false)
+  })
+
+  it('ignores an answer that arrives after the owner signed out', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    let answer: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const resync = resyncSession(slow)
+    await signOut(fakeApi({ 'POST /api/auth/logout': [204] }))
+    answer(new Response(JSON.stringify(owner), { status: 200 }))
+    await resync
+    expect(session.user).toBeNull()
+  })
+
+  it('lets a newer reload win over a resync that is still on its way', async () => {
+    let answer: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const resync = resyncSession(slow)
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    answer(new Response(JSON.stringify({ ...owner, two_factor_enabled: false }), { status: 200 }))
+    await resync
+    expect(session.user?.two_factor_enabled).toBe(true)
+  })
+
+  it('keeps a resync valid when a newer reload fails without an answer', async () => {
+    let answer: (response: Response) => void = () => undefined
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>((resolve) => (answer = resolve)) })
+    const resync = resyncSession(slow)
+    await expect(refreshSession(fakeApi({ 'GET /api/me': [500, {}] }))).rejects.toThrow()
+    answer(new Response(JSON.stringify(owner), { status: 200 }))
+    await resync
+    expect(session.user).toEqual(owner)
+  })
+
+  it('does not join a resync from before a sign-out', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const slow = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: () => new Promise<Response>(() => undefined) })
+    void resyncSession(slow)
+    forgetUser()
+    await resyncSession(fakeApi({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }))
+    expect(session.user?.two_factor_enabled).toBe(false)
+  })
+
+  it('reports a session that expired meanwhile to the caller', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const onExpired = vi.fn()
+    await resyncSession(fakeApi({ 'GET /api/me': [401, {}] }), onExpired)
+    expect(onExpired).toHaveBeenCalledOnce()
+    await resyncSession(fakeApi({ 'GET /api/me': [401, {}] }))
+    expect(session.user).toBeNull()
+  })
+
+  it('swallows errors, and frees the shared request so a later 403 resyncs again', async () => {
+    const calls: string[] = []
+    const client = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: routeFetcher({ 'GET /api/me': [500, {}] }, calls) })
+    await expect(resyncSession(client)).resolves.toBeUndefined()
+    await resyncSession(client)
+    expect(calls).toEqual(['GET /api/me', 'GET /api/me'])
   })
 })
 

@@ -33,6 +33,18 @@ describe('auth failure handler', () => {
     expect(handler).not.toHaveBeenCalled()
   })
 
+  it('recognises an expected 401 regardless of query string, trailing slash or dot segments', async () => {
+    const { client, handler } = clientWith({
+      'GET /api/me?fresh=1': [401, {}],
+      'GET /api/me/': [401, {}],
+      'POST /api/auth/./login': [401, {}],
+    })
+    await expect(client.request('/api/me?fresh=1')).rejects.toThrow()
+    await expect(client.request('/api/me/')).rejects.toThrow()
+    await expect(client.request('/api/auth/./login', { method: 'POST' })).rejects.toThrow()
+    expect(handler).not.toHaveBeenCalled()
+  })
+
   it('reports an expired session on the account routes under /api/auth/user', async () => {
     const { client, handler } = clientWith({ 'GET /api/auth/user/confirmed-password-status': [401, {}] })
     await expect(client.request('/api/auth/user/confirmed-password-status')).rejects.toThrow()
