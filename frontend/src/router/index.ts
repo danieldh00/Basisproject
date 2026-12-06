@@ -10,10 +10,10 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
-      // The board is the home screen: after signing in the owner lands on their projects.
+      // Start screen "Vandaag" (P3): after signing in the owner lands here.
       path: '/',
       name: 'home',
-      redirect: { name: 'projects' },
+      component: () => import('../views/HomeView.vue'),
     },
     {
       path: '/projecten',

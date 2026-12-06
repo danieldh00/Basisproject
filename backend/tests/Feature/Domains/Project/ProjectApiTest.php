@@ -31,19 +31,25 @@ final class ProjectApiTest extends TestCase
 
     public function test_create_returns_201_with_code_and_defaults(): void
     {
-        $this->owner()->postJson('/api/projects', ['name' => 'Dashboard bouwen'])
+        // The identity sequence is not rolled back between tests, so check the format and the step, not 0001.
+        $first = $this->owner()->postJson('/api/projects', ['name' => 'Dashboard bouwen'])
             ->assertCreated()
-            ->assertJsonPath('data.code', 'PRJ-0001')
             ->assertJsonPath('data.name', 'Dashboard bouwen')
             ->assertJsonPath('data.status', 'planned')
             ->assertJsonPath('data.priority', 'normal')
             ->assertJsonPath('data.progress', 0)
             ->assertJsonPath('data.archived_at', null);
 
-        $this->postJson('/api/projects', ['name' => 'Tweede', 'status' => 'active', 'priority' => 'high', 'progress' => 40])
+        $second = $this->postJson('/api/projects', ['name' => 'Tweede', 'status' => 'active', 'priority' => 'high', 'progress' => 40])
             ->assertCreated()
-            ->assertJsonPath('data.code', 'PRJ-0002')
             ->assertJsonPath('data.status', 'active');
+
+        $firstCode = $first->json('data.code');
+        $secondCode = $second->json('data.code');
+        $this->assertIsString($firstCode);
+        $this->assertIsString($secondCode);
+        $this->assertMatchesRegularExpression('/^PRJ-\d{4,}$/', $firstCode);
+        $this->assertSame(sprintf('PRJ-%04d', (int) substr($firstCode, 4) + 1), $secondCode);
     }
 
     public function test_response_contains_only_the_chosen_fields(): void
