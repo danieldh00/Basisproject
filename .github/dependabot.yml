@@ -33,7 +33,7 @@ updates:
     schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
     open-pull-requests-limit: 1
     ignore:
-      # Node follows the LTS line (24); odd majors are not LTS.
+      # Node majors are a deliberate switch (runtime, CI and @types/node together), never a Dependabot bump.
       - dependency-name: node
         update-types: ['version-update:semver-major']
     groups:

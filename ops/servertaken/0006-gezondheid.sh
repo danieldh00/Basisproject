@@ -48,6 +48,8 @@ fi
 # Laravel's stderr channel writes "[time] production.ERROR: …" (Monolog LineFormatter; a JSON formatter via
 # LOG_STDERR_FORMATTER would make this count 0). The timer runs every 10 minutes with up to 30 s random delay,
 # so the window is 11 minutes: overlap may count a line twice, but no line falls between two runs.
+# PHP-FPM's own lines ("[date] ERROR: …", "child … exited on signal") are deliberately not counted: no dot before
+# the level. A crashing FPM shows up as an unhealthy app container instead.
 if [[ ! "${CHECK_MAX_ERRORS:-0}" =~ ^[0-9]+$ ]]; then problems+=("CHECK_MAX_ERRORS ongeldig: ${CHECK_MAX_ERRORS}")
 elif ! app_logs="$(compose logs --no-color --since 11m app queue scheduler 2>/dev/null)"; then problems+=("app-logs niet leesbaar")
 else
