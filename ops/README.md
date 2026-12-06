@@ -37,7 +37,8 @@ Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je 
 - [ ] GHCR-packages `basisproject-app` en `basisproject-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`),
       of `docker login ghcr.io` op de server met een token met alleen `read:packages`.
 - [ ] `sudo git clone https://github.com/danieldh00/Basisproject.git /tmp/bp && sudo git -C /tmp/bp checkout <sha> && sudo /tmp/bp/ops/servertaken/0001-stack-aanmaken.sh dashboard-test <sha>`
-- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL`, `APP_DOMAIN`.
+- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL`, `APP_DOMAIN`, en uit de Access-applicatie
+      `CF_ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) en `CF_ACCESS_AUD` (Application Audience Tag), ADR 0013.
 - [ ] Tunneltoken als geheim (plak het token, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/dashboard/dashboard-test/secrets/tunnel_token && chmod 0444 /opt/dashboard/dashboard-test/secrets/tunnel_token'`
 - [ ] `sudo /opt/dashboard/dashboard-test/repo/ops/servertaken/0002-stack-bijwerken.sh dashboard-test`

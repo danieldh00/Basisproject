@@ -37,6 +37,9 @@ x-laravel-env: &laravel-env
   CACHE_STORE: database
   QUEUE_CONNECTION: database
   MAIL_MAILER: ${MAIL_MAILER:-log}
+  # Cloudflare Access check at the origin (ADR 0013); empty = off.
+  CF_ACCESS_TEAM_DOMAIN: ${CF_ACCESS_TEAM_DOMAIN:-}
+  CF_ACCESS_AUD: ${CF_ACCESS_AUD:-}
 
 x-laravel: &laravel
   <<: *defaults
