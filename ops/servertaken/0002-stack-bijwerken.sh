@@ -28,7 +28,7 @@ APP_IMAGE_REPO="$(env_get APP_IMAGE_REPO "$STACK_DIR/.env")"
 WEB_IMAGE_REPO="$(env_get WEB_IMAGE_REPO "$STACK_DIR/.env")"
 [[ "$IMAGE_CHANNEL" =~ ^(master|stable)$ ]] || die "IMAGE_CHANNEL moet master of stable zijn"
 [ -n "$APP_IMAGE_REPO" ] && [ -n "$WEB_IMAGE_REPO" ] || die "APP_IMAGE_REPO/WEB_IMAGE_REPO ontbreken in .env"
-! grep -q '<hostnaam>' "$STACK_DIR/.env" || die "vul APP_URL en APP_DOMAIN in $STACK_DIR/.env in"
+! grep -Eq '^(APP_URL|APP_DOMAIN)=.*<hostnaam>' "$STACK_DIR/.env" || die "vul APP_URL en APP_DOMAIN in $STACK_DIR/.env in"
 [ -s "$STACK_DIR/secrets/tunnel_token" ] || die "secrets/tunnel_token ontbreekt of is leeg (ops/README.md)"
 
 # errexit does not apply inside $(...): a failed pull must not fall back to the stale local tag.

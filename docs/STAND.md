@@ -26,6 +26,6 @@ Bijwerken na elke gemergde PR.
 | Pakket | Thread | Stand |
 |---|---|---|
 | P0.6 Auth en beveiliging | A | volgende |
-| P0.8 Beheer | A | na P0.7 |
+| P0.8 Beheer | A | na P0.6 |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).
