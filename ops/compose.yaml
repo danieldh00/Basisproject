@@ -78,7 +78,7 @@ services:
     <<: *laravel
     command: ['migrate']
     restart: 'no'
-    secrets: [app_key, db_app_password, db_migrate_password]
+    secrets: [app_key, db_migrate_password]
     environment:
       APP_ENV: production
       APP_KEY_FILE: /run/secrets/app_key
@@ -126,6 +126,7 @@ services:
     tmpfs: ['/data:uid=1000,gid=1000', '/config:uid=1000,gid=1000', /tmp]
     environment:
       ROBOTS_TAG: ${ROBOTS_TAG:-noindex, nofollow}
+      ROBOTS_TXT_RULE: ${ROBOTS_TXT_RULE:-Disallow: /}
     networks: [web, tunnel]
     mem_limit: 128m
     healthcheck:

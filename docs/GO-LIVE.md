@@ -21,6 +21,6 @@ Tot de livegang: overal `noindex` (header `X-Robots-Tag` en `robots.txt` uit Cad
 
 ## Livegang
 - [ ] Eerste release `v1.0.0` gemaakt door de release-workflow; image `:stable` bestaat
-- [ ] Productie: in `.env` `ROBOTS_TAG=all` zetten en servertaak 0002 met `--force`
+- [ ] Productie: in `.env` `ROBOTS_TAG=all` en `ROBOTS_TXT_RULE="Allow: /"` zetten, dan servertaak 0002 met `--force`
 - [ ] Balk "In ontwikkeling" uit in de productiebuild
 - [ ] `docs/STAND.md` bijgewerkt

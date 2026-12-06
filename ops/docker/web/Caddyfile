@@ -34,12 +34,15 @@
 	}
 
 	# Liveness of Caddy itself (container healthcheck). /up checks the whole chain including Laravel.
-	respond /healthz 200
+	handle /healthz {
+		respond 200
+	}
 
 	@robots path /robots.txt
 	handle @robots {
+		# ROBOTS_TXT_RULE: "Disallow: /" until go-live, then "Allow: /" (docs/GO-LIVE.md).
 		respond "User-agent: *
-Disallow: /
+{$ROBOTS_TXT_RULE:Disallow: /}
 "
 	}
 
