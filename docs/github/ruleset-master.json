@@ -74,6 +74,18 @@
             "integration_id": 15368
           },
           {
+            "context": "version-must-increase",
+            "integration_id": 15368
+          },
+          {
+            "context": "guards",
+            "integration_id": 15368
+          },
+          {
+            "context": "e2e",
+            "integration_id": 15368
+          },
+          {
             "context": "Claude code review",
             "integration_id": 15368
           },

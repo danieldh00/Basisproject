@@ -2,7 +2,7 @@
 // git pre-push hook:
 //  - refuses pushes to master (everything goes through a PR)
 //  - refuses pushing version tags (vX.Y.Z): only the release workflow tags
-//  - refuses a push that changes app code (backend/, frontend/) without adding a changes/<name>.md fragment
+//  - refuses a push that changes app code (isAppPath in scripts/release/lib.mjs) without adding a changes/<name>.md fragment
 //  - runs the version-must-increase check (scripts/release/check.mjs) when it exists
 // git passes "<local ref> <local sha> <remote ref> <remote sha>" lines on stdin.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -10,10 +10,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { isAppPath, isFragmentPath } from '../scripts/release/lib.mjs';
+
 const ZERO = /^0+$/;
-const APP_CODE = /^(?:backend|frontend)\//;
-const NOT_APP_CODE = /(?:^|\/)(?:CLAUDE|README)\.md$/;
-const FRAGMENT = /^changes\/(?!README\.md$)[^/]+\.md$/;
 
 /** @param {string[]} args @param {string} cwd */
 function git(args, cwd) {
@@ -59,14 +58,16 @@ export function checkPush(stdin, cwd) {
     if (base === null) continue; // unrelated history: nothing sensible to compare
     const changed = git(['diff', '--name-only', `${base}..${localSha}`], cwd).split('\n').filter(Boolean);
     const added = git(['diff', '--name-only', '--diff-filter=A', `${base}..${localSha}`], cwd).split('\n');
-    const touchesApp = changed.some((f) => APP_CODE.test(f) && !NOT_APP_CODE.test(f));
-    if (touchesApp && !added.some((f) => FRAGMENT.test(f))) {
+    const touchesApp = changed.some(isAppPath);
+    const hasFragment = added.some(isFragmentPath);
+    if (touchesApp && !hasFragment) {
       problems.push(
         `${remoteRef}: app-code gewijzigd zonder changelog-fragment. Voeg changes/<naam>.md toe met een bump-veld (major/minor/patch).`,
       );
     }
     const releaseCheck = join(cwd, 'scripts', 'release', 'check.mjs');
-    if (touchesApp && existsSync(releaseCheck)) {
+    // check.mjs looks at the checked-out HEAD; for another ref CI runs it. Skipped when the fragment is missing (reported above).
+    if (touchesApp && hasFragment && localSha === git(['rev-parse', 'HEAD'], cwd) && existsSync(releaseCheck)) {
       const result = spawnSync('node', [releaseCheck, base], { cwd, encoding: 'utf8' });
       if (result.status !== 0) problems.push(`version-must-increase faalt:\n${result.stdout}${result.stderr}`.trim());
     }

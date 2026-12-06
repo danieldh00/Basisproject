@@ -1,18 +1,29 @@
-# Weekly dependency updates. Dependabot keeps SHA-pinned actions and digest-pinned images pinned.
+# Weekly dependency updates, at most one minor/patch PR and one major PR per ecosystem.
+# Major updates are grouped separately because they need more attention. Dependabot keeps
+# SHA-pinned actions and digest-pinned images pinned.
 version: 2
 updates:
   - package-ecosystem: composer
     directory: /backend
     schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 2
     groups:
-      composer-minor: { update-types: [minor, patch] }
+      composer-minor-patch: { patterns: ['*'], update-types: [minor, patch] }
+      composer-major: { patterns: ['*'], update-types: [major] }
   - package-ecosystem: npm
     directory: /frontend
     schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 2
+    ignore:
+      # Types follow the Node runtime (24 LTS); a newer major describes APIs we do not have.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
-      npm-minor: { update-types: [minor, patch] }
+      npm-minor-patch: { patterns: ['*'], update-types: [minor, patch] }
+      npm-major: { patterns: ['*'], update-types: [major] }
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
+    open-pull-requests-limit: 1
     groups:
       actions: { patterns: ['*'] }

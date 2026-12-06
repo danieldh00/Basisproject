@@ -31,7 +31,11 @@ test('accepts app changes with a fragment, and non-app changes without one', () 
   assert.deepEqual(checkPush(`refs/heads/feature ${sha} refs/heads/feature ${ZERO}\n`, dir), []);
 
   const docsOnly = makeRepo();
-  const docSha = commit(docsOnly, { 'docs/WERKWIJZE.md': 'x\n', 'backend/CLAUDE.md': 'x\n' });
+  const docSha = commit(docsOnly, {
+    'docs/WERKWIJZE.md': 'x\n',
+    'backend/CLAUDE.md': 'x\n',
+    'backend/tests/XTest.php': '<?php\n',
+  });
   assert.deepEqual(checkPush(`refs/heads/feature ${docSha} refs/heads/feature ${ZERO}\n`, docsOnly), []);
 });
 
@@ -43,7 +47,7 @@ test('refuses pushing version tags', () => {
 
 test('runs scripts/release/check.mjs when present', () => {
   const dir = makeRepo({ 'scripts/release/check.mjs': 'process.exit(1)\n' });
-  const sha = commit(dir, { 'backend/x.php': '<?php\n', 'changes/x.md': '---\nbump: patch\n---\nx\n' });
+  const sha = commit(dir, { 'backend/app/x.php': '<?php\n', 'changes/x.md': '---\nbump: patch\n---\nx\n' });
   assert.equal(checkPush(`refs/heads/feature ${sha} refs/heads/feature ${ZERO}\n`, dir).length, 1);
 });
 
