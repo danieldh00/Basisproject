@@ -45,12 +45,14 @@ if failed_jobs="$(compose exec -T db psql -U postgres -d app -tAc 'SELECT count(
 else
   problems+=("failed_jobs niet leesbaar")
 fi
-# Laravel's stderr channel writes "[time] production.ERROR: …"; the timer runs every 10 minutes.
+# Laravel's stderr channel writes "[time] production.ERROR: …" (Monolog LineFormatter; a JSON formatter via
+# LOG_STDERR_FORMATTER would make this count 0). The timer runs every 10 minutes with up to 30 s random delay,
+# so the window is 11 minutes: overlap may count a line twice, but no line falls between two runs.
 if [[ ! "${CHECK_MAX_ERRORS:-0}" =~ ^[0-9]+$ ]]; then problems+=("CHECK_MAX_ERRORS ongeldig: ${CHECK_MAX_ERRORS}")
-elif ! app_logs="$(compose logs --no-color --since 10m app queue scheduler 2>/dev/null)"; then problems+=("app-logs niet leesbaar")
+elif ! app_logs="$(compose logs --no-color --since 11m app queue scheduler 2>/dev/null)"; then problems+=("app-logs niet leesbaar")
 else
   errors="$(printf '%s\n' "$app_logs" | grep -cE '\.(ERROR|CRITICAL|ALERT|EMERGENCY):')" || true
-  [ "${errors:-0}" -le "${CHECK_MAX_ERRORS:-0}" ] || problems+=("$errors foutregel(s) in de app-logs van de laatste 10 minuten")
+  [ "${errors:-0}" -le "${CHECK_MAX_ERRORS:-0}" ] || problems+=("$errors foutregel(s) in de app-logs van de laatste 11 minuten")
 fi
 
 # Only this stack's units; the health checks themselves are left out (the ping service already reports
