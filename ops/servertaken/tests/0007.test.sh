@@ -14,8 +14,10 @@ echo 'deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/l
 
 fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$WORK/bin/$1"; chmod +x "$WORK/bin/$1"; }
 fake id 'echo 0'
-fake apt-get 'echo "$*" >>"$FAKE_STATE/apt"'
-# sshd -T reports the drop-in's values (lowercased; first value wins) followed by the base config.
+fake apt-get 'echo "$*" >>"$FAKE_STATE/apt"; [[ "$*" == *install* ]] && touch "$FAKE_STATE/uu_installed"; true'
+fake dpkg-query '[ -e "$FAKE_STATE/uu_installed" ] && printf "install ok installed"; true'
+fake sleep 'true'
+export HARDEN_NTP_WAIT=2
 fake sshd '
 # -T prints the drop-ins (lowercased; first value wins), then the base config. With -f the drop-ins come from the
 # Include directory in that file (a config copy), otherwise from the live sshd_config.d.
@@ -36,7 +38,8 @@ case "$1" in
 esac'
 fake timedatectl '
 case "$1" in
-  show) [ -e "$FAKE_STATE/ntp" ] && echo yes || echo no ;;
+  show) if [ "$3" = NTPSynchronized ] && [ -e "$FAKE_STATE/ntp_slow" ]; then echo no
+        elif [ -e "$FAKE_STATE/ntp" ]; then echo yes; else echo no; fi ;;
   set-ntp) [ -e "$FAKE_STATE/no_ntp_client" ] && { echo "NTP not supported" >&2; exit 1; }; touch "$FAKE_STATE/ntp" ;;
 esac'
 fake ss 'cat "$FAKE_STATE/ss" 2>/dev/null || printf "tcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:*\ntcp LISTEN 0 128 127.0.0.1:5432 0.0.0.0:*\ntcp LISTEN 0 128 [::1]:631 [::]:*\n"'
@@ -49,6 +52,7 @@ run() { bash "$TASK" "$@" >"$WORK/out" 2>&1; }
 if run; then fail "check on an unhardened host must fail"; fi
 grep -q 'SSH accepteert wachtwoorden' "$WORK/out" || fail "password finding"
 grep -q 'NTP staat uit' "$WORK/out" || fail "ntp finding"
+grep -q 'unattended-upgrades is niet geïnstalleerd' "$WORK/out" || fail "missing package finding"
 [ ! -e "$FAKE_STATE/apt" ] && [ ! -e "$R/etc/ssh/sshd_config.d/10-dashboard.conf" ] || fail "check mode must not change anything"
 pass "check mode reports findings and changes nothing"
 
@@ -146,5 +150,11 @@ run --apply && fail "NTP off must still be a finding"
 grep -q 'NTP aanzetten mislukt' "$WORK/out" || fail "set-ntp failure is reported"
 grep -q 'NTP staat uit' "$WORK/out" || fail "check still runs after set-ntp failed"
 rm "$FAKE_STATE/no_ntp_client"; pass "a host without NTP client gets a message instead of an aborted run"
+
+touch "$FAKE_STATE/ntp_slow"
+rm -f "$FAKE_STATE/ntp"
+run --apply && fail "a sync that is still running is still a finding"
+grep -q 'synchronisatie loopt nog' "$WORK/out" || fail "slow sync message"
+rm "$FAKE_STATE/ntp_slow"; pass "apply waits briefly for NTP sync and says so when it is still running"
 
 echo "all 0007 tests passed"

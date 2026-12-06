@@ -96,7 +96,8 @@ Eenmalig per host, en opnieuw na een OS-upgrade. Zonder `--apply` controleert de
 - [ ] Zorg dat je met een SSH-sleutel inlogt (staat in `~/.ssh/authorized_keys`). Zonder sleutel slaat de taak SSH over.
 - [ ] `sudo /opt/dashboard/dashboard-test/repo/ops/servertaken/0007-host-beveiligen.sh --apply`
 - [ ] Open een **nieuwe** SSH-sessie vóór je de huidige sluit; lukt dat niet, dan in de oude sessie
-      `sudo rm /etc/ssh/sshd_config.d/10-dashboard.conf && sudo systemctl reload ssh`.
+      `sudo rm /etc/ssh/sshd_config.d/10-dashboard.conf && { sudo systemctl reload ssh 2>/dev/null || true; }`
+      (bij socket-activatie is `ssh.service` inactief; nieuwe verbindingen lezen de config dan vanzelf).
 - [ ] Proxmox-firewall voor deze VM aan: inkomend alles dicht behalve SSH vanaf je beheernetwerk; uitgaand open
       (tunnel, GHCR, apt, back-ups). De VM zelf publiceert geen poorten.
 - [ ] Draai de taak daarna zonder `--apply`: verwacht "host in orde". Docker Engine-updates herstarten de containers

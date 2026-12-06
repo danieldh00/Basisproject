@@ -69,8 +69,8 @@ case "$1" in
     if [[ "$args" == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
     if [[ "$args" == *" ps --all "* ]]; then cat "$FAKE_STATE/ps" 2>/dev/null || printf 'dashboard-test-app-1 running 0 healthy\ndashboard-test-migrate-1 exited 0 \ndashboard-test-web-1 running 0 healthy\n'; exit 0; fi
     if [[ "$args" == *" ps --services "* ]]; then echo app; exit 0; fi
-    if [[ "$args" == *"FROM failed_jobs"* ]]; then cat "$FAKE_STATE/failed_jobs" 2>/dev/null || echo 0; exit 0; fi
-    if [[ "$args" == *" logs "* ]]; then cat "$FAKE_STATE/logs" 2>/dev/null; exit 0; fi
+    if [[ "$args" == *"FROM failed_jobs"* ]]; then [ -e "$FAKE_STATE/failed_jobs_fail" ] && exit 2; cat "$FAKE_STATE/failed_jobs" 2>/dev/null || echo 0; exit 0; fi
+    if [[ "$args" == *" logs "* ]]; then [ -e "$FAKE_STATE/logs_fail" ] && exit 1; cat "$FAKE_STATE/logs" 2>/dev/null; exit 0; fi
     exit 0 ;;
   run|rm) echo "$*" >>"$FAKE_STATE/docker_log"; exit 0 ;;
   exec)
@@ -85,6 +85,8 @@ exit 0
 SH
 chmod +x "$WORK"/bin/*
 export PATH="$WORK/bin:$PATH"
+# CI runners can have a real pending reboot; the tests decide themselves.
+export REBOOT_REQUIRED_FILE="$WORK/geen-flag"
 run() { bash "$TASKS/$1" dashboard-test >"$WORK/out" 2>&1; }
 pass() { echo "ok - $*"; }
 fail() { echo "not ok - $*"; cat "$WORK/out"; exit 1; }
@@ -167,6 +169,19 @@ echo 'CHECK_MAX_ERRORS=abc' >>"$BACKUP_ENV"
 if run 0006-gezondheid.sh; then fail "invalid CHECK_MAX_ERRORS must fail"; fi
 grep -q 'CHECK_MAX_ERRORS ongeldig' "$WORK/out" || fail "invalid CHECK_MAX_ERRORS reason"
 sed -i '/^CHECK_MAX_ERRORS=/d' "$BACKUP_ENV"; pass "an invalid CHECK_MAX_ERRORS is reported as such"
+
+touch "$FAKE_STATE/failed_jobs_fail" "$FAKE_STATE/logs_fail"
+if run 0006-gezondheid.sh; then fail "unreadable failed_jobs and logs must fail"; fi
+grep -q 'failed_jobs niet leesbaar' "$WORK/out" || fail "failed_jobs unreadable reason"
+grep -q 'app-logs niet leesbaar' "$WORK/out" || fail "logs unreadable reason"
+[[ "$(lastping)" == */fail ]] || fail "fail ping"
+rm "$FAKE_STATE/failed_jobs_fail" "$FAKE_STATE/logs_fail"; pass "an unreachable database or failing compose logs is a problem, not skipped"
+
+touch "$WORK/reboot-required"
+if REBOOT_REQUIRED_FILE="$WORK/reboot-required" run 0006-gezondheid.sh; then fail "pending reboot must fail"; fi
+grep -q 'herstart nodig' "$WORK/out" || fail "reboot reason"
+REBOOT_REQUIRED_FILE="$WORK/geen-flag" run 0006-gezondheid.sh || fail "no flag must pass"
+pass "a pending reboot after updates is reported"
 
 printf 'dashboard-test-app-1 running 0 healthy\ndashboard-test-migrate-1 exited 1 \n' >"$FAKE_STATE/ps"
 if run 0006-gezondheid.sh; then fail "failed migrate must fail"; fi

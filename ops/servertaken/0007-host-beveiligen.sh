@@ -13,7 +13,8 @@
 #            (anders slaat de taak SSH over, zodat je jezelf niet buitensluit).
 # Duur:      < 2 minuten.
 # Idempotent: ja; schrijft alleen eigen bestanden en overschrijft die met dezelfde inhoud.
-# Terugdraaien: verwijder /etc/ssh/sshd_config.d/10-dashboard.conf en `systemctl reload ssh`;
+# Terugdraaien: verwijder /etc/ssh/sshd_config.d/10-dashboard.conf en `systemctl reload ssh || true`
+#            (bij socket-activatie is ssh.service inactief; die melding is onschuldig);
 #            verwijder /etc/apt/apt.conf.d/52dashboard-unattended. Laat 20auto-upgrades staan: dat bestand
 #            hoort bij het pakket unattended-upgrades (deze taak zet er alleen de standaardwaarden in).
 # Uitkomst:  exitcode 0 als alles in orde is, 1 met een lijst open punten.
@@ -141,7 +142,17 @@ apply_ntp() {
   [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] && return 0
   log "tijdsynchronisatie aanzetten"
   # Minimal installs may lack an NTP client; report it instead of stopping before the check.
-  timedatectl set-ntp true || log "  NTP aanzetten mislukt: installeer systemd-timesyncd of chrony"
+  if ! timedatectl set-ntp true; then
+    log "  NTP aanzetten mislukt: installeer systemd-timesyncd of chrony"
+    return 0
+  fi
+  # The first sync usually takes a few seconds; wait briefly so the check below does not report a false problem.
+  local i
+  for i in $(seq 1 "${HARDEN_NTP_WAIT:-30}"); do
+    [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] && return 0
+    sleep 1
+  done
+  log "  synchronisatie loopt nog; draai de taak over een minuut opnieuw zonder --apply"
 }
 
 if [ "$APPLY" = 1 ]; then
@@ -153,6 +164,9 @@ fi
 # ---- Check (always, also after --apply) ----
 problems=()
 
+# Without the package apt.systemd.daily calls nothing, even with the right settings and timers.
+dpkg-query -W -f='${Status}' unattended-upgrades 2>/dev/null | grep -q 'install ok installed' ||
+  problems+=("unattended-upgrades is niet geïnstalleerd")
 [ -f "$AUTO_CONF" ] && grep -q 'Unattended-Upgrade "1"' "$AUTO_CONF" ||
   problems+=("automatische updates staan niet aan")
 # apt-daily refreshes the package lists, apt-daily-upgrade installs; without the first no new fixes arrive.
