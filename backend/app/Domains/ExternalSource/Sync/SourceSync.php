@@ -139,6 +139,12 @@ final class SourceSync
 
             return $e->reason;
         } catch (QueryException $e) {
+            // Only what the source's data can cause: a value PostgreSQL refuses (22xxx), or a collection removed by an
+            // address change halfway through this run (23503). Anything else is ours and fails the job loudly.
+            $state = (string) $e->getCode();
+            if (! str_starts_with($state, '22') && $state !== '23503') {
+                throw $e;
+            }
             $this->warn($source, $collection->name.': '.$e->getMessage(), $requestId);
 
             return SourceError::InvalidResponse;

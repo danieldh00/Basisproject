@@ -4,8 +4,8 @@ import { listRecords, type RecordQuery } from '@/api/externalSources'
 import { exportValue } from './fields'
 import { buildXlsx, downloadXlsx, type Cell } from './xlsx'
 
-/** Upper bound of pages per export: 100 pages of 100 records stays well below the read limit of 120 requests a minute. */
-export const MAX_EXPORT_PAGES = 100
+/** Upper bound of pages per export: 80 pages leaves room within the read limit (120 a minute) for the list's own polling. */
+export const MAX_EXPORT_PAGES = 80
 
 /** Fetches every page of the current view (search and deleted filter) and offers it as an .xlsx file. */
 export async function exportCollection(sourceId: string, sourceName: string, collection: string, query: RecordQuery): Promise<number> {

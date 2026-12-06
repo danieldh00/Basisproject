@@ -153,11 +153,11 @@ describe('SourceCollectionView', () => {
     const { calls, wrapper } = await mountAt(`/bronnen/${sourceId}/books`, {
       [`GET ${base}`]: [200, { data: makeSource() }],
       [`GET ${records}?page=1&per_page=25`]: [200, makePage([makeRecord()])],
-      [`GET ${records}?page=1&per_page=100`]: [200, { ...makePage([makeRecord()]), meta: { page: 1, per_page: 100, total: 10_001, last_page: 101 } }],
+      [`GET ${records}?page=1&per_page=100`]: [200, { ...makePage([makeRecord()]), meta: { page: 1, per_page: 100, total: 8_001, last_page: 81 } }],
     })
     await button(wrapper, 'Excel')?.trigger('click')
     await flushPromises()
     expect(calls).not.toContain(`GET ${records}?page=2&per_page=100`)
-    expect(wrapper.text()).toContain('meer dan 10000 records')
+    expect(wrapper.text()).toContain('meer dan 8000 records')
   })
 })

@@ -3,6 +3,7 @@
 namespace App\Domains\ExternalSource\Http;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\ExternalSource\Changes\ChangeStatus;
 use App\Domains\ExternalSource\ExternalSource;
 use App\Domains\ExternalSource\Sync\SyncExternalSourceJob;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,7 @@ final class UpdateSourceController
         DB::transaction(function () use ($model, $urlChanged, &$droppedChanges): void {
             if ($urlChanged) {
                 // Open changes belong to the old app; they go with its collections (cascade) and are counted in the audit.
-                $droppedChanges = DB::table('external_changes')->where('source_id', $model->id)->whereIn('status', ['pending', 'conflict', 'failed'])->count();
+                $droppedChanges = DB::table('external_changes')->where('source_id', $model->id)->whereIn('status', ChangeStatus::open())->count();
                 DB::table('external_collections')->where('source_id', $model->id)->delete();
                 $model->contract_version = null;
                 $model->app_name = null;
