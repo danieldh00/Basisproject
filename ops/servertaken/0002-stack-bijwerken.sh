@@ -47,7 +47,11 @@ if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/d
   exit 0
 fi
 
-cp "$STACK_DIR/images.env" "$STACK_DIR/images.prev.env" 2>/dev/null || true
+# Keep the last good version: only move images.env aside when the images really change
+# (a --force on the same digests must not overwrite images.prev.env).
+if [ "$new_env" != "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
+  cp "$STACK_DIR/images.env" "$STACK_DIR/images.prev.env" 2>/dev/null || true
+fi
 printf '%s\n' "$new_env" >"$STACK_DIR/images.env"
 log "nieuw: ${new_app##*@} / ${new_web##*@}"
 

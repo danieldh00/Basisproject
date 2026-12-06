@@ -51,6 +51,10 @@ pass "known broken digest is skipped and fails visibly"
 rm "$FAKE_STATE/fail"; run --force || fail "force"; grep -q 'sha256:bbb' "$STACK_DIR/images.env" || fail "forced"
 [ ! -e "$STACK_DIR/images.failed.env" ] || fail "failed file cleared"; pass "--force retries and clears the failure"
 
+touch "$FAKE_STATE/fail"; if run --force; then fail "forced broken must fail"; fi
+grep -q 'sha256:aaa' "$STACK_DIR/images.prev.env" || fail "prev kept";
+rm "$FAKE_STATE/fail"; pass "--force on the same digests keeps the previous good version"
+
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"
 if run; then fail "invalid channel"; fi; pass "invalid IMAGE_CHANNEL is refused"
 echo "all 0002 tests passed"

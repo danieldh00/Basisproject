@@ -1,4 +1,4 @@
-# Container images for apps01 (ADR 0004). Job name `images` is a required check.
+# Container images for apps01 (ADR 0005). Job name `images` is a required check.
 #  - pull request: build both images and run the full-stack smoke test (ops/smoke-test.sh), push nothing
 #  - push to master: also push to GHCR as :master and :sha-<sha>   (test stack follows :master)
 #  - tag vX.Y.Z (release workflow, pushed with the release PAT): push :X.Y.Z, :X.Y and :stable (production)

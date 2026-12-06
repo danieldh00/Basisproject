@@ -79,6 +79,7 @@ services:
     command: ['migrate']
     restart: 'no'
     secrets: [app_key, db_migrate_password]
+    # Replaces x-laravel's environment entirely (YAML merge does not combine maps): add new keys here too.
     environment:
       APP_ENV: production
       APP_KEY_FILE: /run/secrets/app_key
