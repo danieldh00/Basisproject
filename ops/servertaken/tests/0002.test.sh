@@ -28,10 +28,10 @@ case "$1" in
   tag) echo "$2 $3" >>"$FAKE_STATE/tags"; exit 0 ;;
   ps) cat "$FAKE_STATE/orphan" 2>/dev/null; exit 0 ;;
   rm) echo "$*" >>"$FAKE_STATE/rms"; exit 0 ;;
-  network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) echo "$3 $4" >>"$FAKE_STATE/connects" ;; esac ;;
+  network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) [ ! -e "$FAKE_STATE/connectfail" ] || exit 1; echo "$3 $4" >>"$FAKE_STATE/connects" ;; esac ;;
   container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
   image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
-  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; fi; exit 0 ;;
+  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; if [ -e "$FAKE_STATE/failonce" ]; then rm "$FAKE_STATE/failonce"; exit 1; fi; fi; exit 0 ;;
   *) exit 0 ;;
 esac
 SH
@@ -100,6 +100,19 @@ run || fail "shared already connected"; [ "$(wc -l <"$FAKE_STATE/connects")" = "
 pass "shared tunnel is idempotent"
 rm "$FAKE_STATE/cf"; if run; then fail "missing cloudflared"; fi; grep -q 'bestaat niet' "$WORK/out" || fail "missing msg"
 pass "missing shared cloudflared fails visibly"
+echo "bridge " >"$FAKE_STATE/cf"; touch "$FAKE_STATE/connectfail"
+echo ddd >"$FAKE_STATE/digest"; if run; then fail "update ok but attach failed must fail"; fi
+grep -q 'tunnelkoppeling is mislukt' "$WORK/out" || fail "attach failure after update"
+grep -q 'sha256:ddd' "$STACK_DIR/images.env" || fail "healthy update kept"
+grep -q 'prev-dashboard-test' "$FAKE_STATE/tags" || fail "prev still tagged"
+pass "failed attachment after a healthy update fails visibly but keeps the update and the prev tag"
+echo eee >"$FAKE_STATE/digest"; touch "$FAKE_STATE/failonce"; if run; then fail "broken update"; fi
+grep -q 'vorige versie draait weer' "$WORK/out" || fail "rollback message survives a failed attachment"
+rm "$FAKE_STATE/connectfail" "$FAKE_STATE/cf" "$STACK_DIR/images.failed.env"
+pass "rollback message stays visible when the attachment also fails"
+sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=tunnel/' "$STACK_DIR/.env"
+if run --force; then fail "unknown mode"; fi; grep -q 'TUNNEL_MODE moet own, shared of loopback zijn' "$WORK/out" || fail "mode msg"
+pass "unknown TUNNEL_MODE is refused"
 sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=loopback/' "$STACK_DIR/.env"
 if run --force; then fail "loopback without port"; fi; grep -q 'WEB_LOOPBACK_PORT' "$WORK/out" || fail "port msg"
 echo 'WEB_LOOPBACK_PORT=18080' >>"$STACK_DIR/.env"; run --force || fail "loopback"
