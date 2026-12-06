@@ -165,7 +165,7 @@ final class RecordApiTest extends TestCase
         $this->assertSame('conflict', ExternalChange::query()->findOrFail($change->id)->status->value);
 
         DB::table('external_collections')->where('id', $change->collection_id)->update(['meta' => DB::raw("jsonb_set(meta, '{writable}', 'true')")]);
-        $this->postJson($retry)->assertAccepted();
+        $this->postJson($retry)->assertAccepted()->assertJsonPath('data.collection', 'books');
         $this->assertDatabaseHas('audit_log', ['event' => 'external_source.change_retried']);
     }
 

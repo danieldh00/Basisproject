@@ -29,7 +29,7 @@ final class RetryChangeController
         }
         $queue->retry($model, $version, StoreSourceController::userId($request));
 
-        return new JsonResponse(['data' => ChangeResource::make($model)], 202);
+        return new JsonResponse(['data' => ChangeResource::make($model, is_string($collection) ? $collection : null)], 202);
     }
 
     private static function flag(ChangeAction $action): string
