@@ -96,7 +96,7 @@ describe('api client', () => {
     const error: unknown = await client.request('/api/items', { method: 'POST', body: {} }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiValidationError)
     expect((error as ApiValidationError).fieldErrors).toEqual({ name: ['De naam is verplicht.'] })
-    expect((error as ApiValidationError).userMessage).toBe('De naam is verplicht.')
+    expect((error as ApiValidationError).userMessage).toBe('Controleer de invoer.')
   })
 
   it.each([

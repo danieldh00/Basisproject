@@ -66,6 +66,8 @@ test.describe('screen selection', () => {
 
   test('runs all screens when the e2e workflow changed', () => {
     expect(selectScreens('.github/workflows/e2e.yml', all)).toEqual(all)
+    expect(selectScreens('.env.production', all)).toEqual(all)
+    expect(selectScreens('tsconfig.app.json', all)).toEqual(all)
   })
 
   test('runs nothing for a PR without frontend changes', () => {

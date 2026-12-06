@@ -61,7 +61,8 @@ export function errorFromResponse(path: string, status: number, body: unknown): 
   if (status === 422) {
     const parsed = validationBodySchema.safeParse(body)
     if (parsed.success) {
-      return new ApiValidationError(parsed.data.errors, parsed.data.message)
+      // Laravel's summary message may be English until backend translations exist; field messages go via fieldErrors.
+      return new ApiValidationError(parsed.data.errors, 'Controleer de invoer.')
     }
   }
   const userMessage = userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.'
