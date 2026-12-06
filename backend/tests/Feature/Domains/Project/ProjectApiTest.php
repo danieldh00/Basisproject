@@ -168,7 +168,18 @@ final class ProjectApiTest extends TestCase
         $this->getJson("/api/projects/{$unknown}")->assertNotFound();
         $this->patchJson("/api/projects/{$unknown}", ['name' => 'x'])->assertNotFound();
         $this->postJson("/api/projects/{$unknown}/archive")->assertNotFound();
+        $this->deleteJson("/api/projects/{$unknown}/archive")->assertNotFound();
         $this->getJson('/api/projects/PRJ-0001')->assertNotFound();
         $this->getJson('/api/projects/not-a-uuid')->assertNotFound();
+    }
+
+    public function test_reads_and_writes_have_separate_rate_limits(): void
+    {
+        $this->owner();
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/projects')->assertOk();
+        }
+
+        $this->postJson('/api/projects', ['name' => 'Na 60 keer lezen'])->assertCreated();
     }
 }
