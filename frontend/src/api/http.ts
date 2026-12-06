@@ -14,13 +14,21 @@ import { ApiContractError, ApiError, errorFromResponse } from './errors'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-export interface RequestOptions<T> {
+interface BaseRequestOptions {
   method?: HttpMethod
   /** JSON-serialisable request body. */
   body?: unknown
-  /** Schema the response body must satisfy. Omit only for 204 No Content responses. */
-  schema?: z.ZodType<T>
   signal?: AbortSignal
+}
+
+/** With a schema the result is the validated, typed body. */
+export interface RequestOptions<T> extends BaseRequestOptions {
+  schema: z.ZodType<T>
+}
+
+/** Without a schema (204 No Content) the result is `void`, so no unvalidated typed data exists. */
+export interface NoContentRequestOptions extends BaseRequestOptions {
+  schema?: undefined
 }
 
 export interface ApiClientDeps {
@@ -94,7 +102,9 @@ export function createApiClient(deps: ApiClientDeps = {}) {
     })
   }
 
-  async function request<T>(path: string, options: RequestOptions<T> = {}): Promise<T> {
+  function request(path: string, options?: NoContentRequestOptions): Promise<void>
+  function request<T>(path: string, options: RequestOptions<T>): Promise<T>
+  async function request<T>(path: string, options: RequestOptions<T> | NoContentRequestOptions = {}): Promise<T | undefined> {
     const method = options.method ?? 'GET'
     let response = await send(path, method, options.body, options.signal, false)
     if (response.status === 419 && method !== 'GET') {
@@ -106,7 +116,7 @@ export function createApiClient(deps: ApiClientDeps = {}) {
       throw errorFromResponse(path, response.status, payload)
     }
     if (options.schema === undefined) {
-      return undefined as T
+      return undefined
     }
     const parsed = options.schema.safeParse(payload)
     if (!parsed.success) {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 
 import { ApiContractError, ApiError, ApiValidationError } from '../errors'
@@ -135,5 +135,20 @@ describe('api client', () => {
     const fetcher: typeof fetch = () => Promise.reject(abort)
     const client = createApiClient({ fetcher, readCookies: () => '' })
     await expect(client.request('/api/status')).rejects.toBe(abort)
+  })
+})
+
+describe('api client types', () => {
+  // Compile-time checks: vue-tsc fails the build if these types drift. The calls are never executed.
+  it('only yields typed data when a schema is given', () => {
+    const client = createApiClient({ readCookies: () => '' })
+    const deleteItem = () => client.request('/api/items/1', { method: 'DELETE' })
+    const getItem = () => client.request('/api/items/1', { schema: itemSchema })
+    // @ts-expect-error a type argument without a schema would be unvalidated data
+    const unvalidated = () => client.request<{ id: string }>('/api/items/1')
+
+    expectTypeOf(deleteItem).returns.toEqualTypeOf<Promise<void>>()
+    expectTypeOf(getItem).returns.toEqualTypeOf<Promise<{ id: string; name: string }>>()
+    expect(typeof unvalidated).toBe('function')
   })
 })
