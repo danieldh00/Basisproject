@@ -43,16 +43,18 @@ case "$TUNNEL_MODE" in
 esac
 
 # TUNNEL_MODE=shared: keep the existing cloudflared container attached to this stack's tunnel network.
-# Runs on every timer tick, so it heals itself when that container is recreated.
+# Runs on every timer tick, so it heals itself when that container is recreated. Returns 1 on failure
+# and lets the caller decide (a failed attachment must not skip tagging or hide a rollback message).
 ensure_tunnel() {
   [ "$TUNNEL_MODE" = shared ] || return 0
   local net="${STACK}_tunnel"
   docker network inspect "$net" >/dev/null 2>&1 || return 0
   docker container inspect "$SHARED_CLOUDFLARED" >/dev/null 2>&1 ||
-    die "cloudflared-container '$SHARED_CLOUDFLARED' bestaat niet (SHARED_CLOUDFLARED_CONTAINER in .env)"
+    { log "FOUT: cloudflared-container '$SHARED_CLOUDFLARED' bestaat niet (SHARED_CLOUDFLARED_CONTAINER in .env)" >&2; return 1; }
   if ! docker container inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$SHARED_CLOUDFLARED" |
        tr ' ' '\n' | grep -qx "$net"; then
-    docker network connect "$net" "$SHARED_CLOUDFLARED" || die "kon '$SHARED_CLOUDFLARED' niet aan $net koppelen"
+    docker network connect "$net" "$SHARED_CLOUDFLARED" ||
+      { log "FOUT: kon '$SHARED_CLOUDFLARED' niet aan $net koppelen" >&2; return 1; }
     log "cloudflared-container '$SHARED_CLOUDFLARED' gekoppeld aan $net"
   fi
 }
@@ -74,7 +76,7 @@ fi
 
 if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
   log "geen nieuwe images ($IMAGE_CHANNEL)"
-  ensure_tunnel
+  ensure_tunnel || exit 1
   exit 0
 fi
 
@@ -89,7 +91,6 @@ log "nieuw: ${new_app##*@} / ${new_web##*@}"
 if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240; then
   log "bijgewerkt en gezond"
   rm -f "$STACK_DIR/images.failed.env"
-  ensure_tunnel
   # Keep the previous images local for a rollback without the registry: a local tag stops
   # `image prune` (which looks at creation date, not pull date) from removing them.
   for key in APP_IMAGE WEB_IMAGE; do
@@ -97,6 +98,7 @@ if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240; the
     [ -z "$ref" ] || docker tag "$ref" "${ref%@*}:prev-$STACK" || log "kon $ref niet als prev taggen"
   done
   docker image prune -f --filter "until=168h" >/dev/null
+  ensure_tunnel || die "stack bijgewerkt en gezond, maar de tunnelkoppeling is mislukt (zie hierboven)"
   exit 0
 fi
 
@@ -106,7 +108,7 @@ compose logs --no-color --tail=100 || true
 if [ -s "$STACK_DIR/images.prev.env" ]; then
   cp "$STACK_DIR/images.prev.env" "$STACK_DIR/images.env"
   compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 || die "ook terugrollen mislukt"
-  ensure_tunnel
+  ensure_tunnel || true
   die "update mislukt, vorige versie draait weer"
 fi
 die "update mislukt en er is geen vorige versie"
