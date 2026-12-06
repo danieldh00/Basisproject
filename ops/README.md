@@ -79,7 +79,7 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 | `0003-repo-bijwerken.sh <stack> <sha>` | infrawijziging (ops/) doorvoeren: repo naar nieuwe commit, dan 0002 |
 | `0004-backup.sh <stack>` | versleutelde back-up (database, geheimen, .env) naar restic; retentie 7/4/12 |
 | `0005-hersteltest.sh <stack>` | laatste back-up terugzetten in een wegwerpdatabase en controleren |
-| `0006-gezondheid.sh <stack>` | schijf, containers, mislukte units, back-upleeftijd, `failed_jobs` en foutregels in de app-logs; pingt de monitoring |
+| `0006-gezondheid.sh <stack>` | schijf, containers, mislukte units, back-upleeftijd, `failed_jobs` en foutregels in de app-logs; pingt de monitoring. `failed_jobs` loopt niet vanzelf leeg: na `queue:failed` met `queue:retry all` opnieuw proberen of met `queue:forget <id>` / `queue:flush` weggooien |
 
 App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
 de nieuwe SHA (staat in de PR).

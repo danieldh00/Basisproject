@@ -163,6 +163,11 @@ run 0006-gezondheid.sh || fail "errors within CHECK_MAX_ERRORS must pass"
 sed -i '/^CHECK_MAX_ERRORS=/d' "$BACKUP_ENV"; rm "$FAKE_STATE/logs"
 pass "error lines in the app logs fail the check above CHECK_MAX_ERRORS"
 
+echo 'CHECK_MAX_ERRORS=abc' >>"$BACKUP_ENV"
+if run 0006-gezondheid.sh; then fail "invalid CHECK_MAX_ERRORS must fail"; fi
+grep -q 'CHECK_MAX_ERRORS ongeldig' "$WORK/out" || fail "invalid CHECK_MAX_ERRORS reason"
+sed -i '/^CHECK_MAX_ERRORS=/d' "$BACKUP_ENV"; pass "an invalid CHECK_MAX_ERRORS is reported as such"
+
 printf 'dashboard-test-app-1 running 0 healthy\ndashboard-test-migrate-1 exited 1 \n' >"$FAKE_STATE/ps"
 if run 0006-gezondheid.sh; then fail "failed migrate must fail"; fi
 grep -q 'migrate-1: exited (exitcode 1)' "$WORK/out" || fail "migrate reason logged"

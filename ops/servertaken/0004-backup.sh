@@ -26,6 +26,10 @@ finish() { local rc=$?; rm -rf "$WORK"; [ "$rc" = 0 ] || ping_url "${BACKUP_PING
 trap finish EXIT
 # The dump lands on the host disk first; refuse when it is nearly full (the running database needs the room).
 require_disk
+require_disk "$STACK_DIR"
+# images.env always exists (0001 creates it): without it a restore would not know which images ran.
+# Checked before the dump, because compose itself would otherwise fail first with a vaguer message.
+[ -s "$STACK_DIR/images.env" ] || die "images.env ontbreekt of is leeg; draai eerst 0002"
 
 log "database dumpen"
 compose exec -T db pg_dump -U postgres -d app --format=custom --no-owner >"$WORK/app.dump"
@@ -38,8 +42,6 @@ restic snapshots --quiet >/dev/null 2>&1 || die "restic-repository niet bereikba
 
 log "snapshot maken"
 cp "$STACK_DIR/.env" "$WORK/stack.env"
-# images.env always exists (0001 creates it): without it a restore would not know which images ran.
-[ -s "$STACK_DIR/images.env" ] || die "images.env ontbreekt of is leeg; draai eerst 0002"
 cp "$STACK_DIR/images.env" "$WORK/images.env"
 cp -a "$STACK_DIR/secrets" "$WORK/secrets"
 restic backup --quiet --tag "$STACK" --host apps01 "$WORK" >/dev/null

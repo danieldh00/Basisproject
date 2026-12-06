@@ -41,13 +41,17 @@ done < <(compose ps --all --format '{{.Name}} {{.State}} {{.ExitCode}} {{.Health
 
 # Failed queue jobs (e.g. a security mail that never left) and errors in the app logs (audit M0-04).
 if failed_jobs="$(compose exec -T db psql -U postgres -d app -tAc 'SELECT count(*) FROM failed_jobs' 2>/dev/null)"; then
-  [ "${failed_jobs//[[:space:]]/}" = 0 ] || problems+=("$failed_jobs mislukte job(s) in failed_jobs (php artisan queue:failed)")
+  [ "${failed_jobs//[[:space:]]/}" = 0 ] || problems+=("$failed_jobs mislukte job(s) in failed_jobs (queue:failed; daarna queue:retry all of queue:flush)")
 else
   problems+=("failed_jobs niet leesbaar")
 fi
 # Laravel's stderr channel writes "[time] production.ERROR: …"; the timer runs every 10 minutes.
-errors="$(compose logs --no-color --since 10m app queue scheduler 2>/dev/null | grep -cE '\.(ERROR|CRITICAL|ALERT|EMERGENCY):')" || true
-[ "${errors:-0}" -le "${CHECK_MAX_ERRORS:-0}" ] || problems+=("$errors foutregel(s) in de app-logs van de laatste 10 minuten")
+if [[ ! "${CHECK_MAX_ERRORS:-0}" =~ ^[0-9]+$ ]]; then problems+=("CHECK_MAX_ERRORS ongeldig: ${CHECK_MAX_ERRORS}")
+elif ! app_logs="$(compose logs --no-color --since 10m app queue scheduler 2>/dev/null)"; then problems+=("app-logs niet leesbaar")
+else
+  errors="$(printf '%s\n' "$app_logs" | grep -cE '\.(ERROR|CRITICAL|ALERT|EMERGENCY):')" || true
+  [ "${errors:-0}" -le "${CHECK_MAX_ERRORS:-0}" ] || problems+=("$errors foutregel(s) in de app-logs van de laatste 10 minuten")
+fi
 
 # Only this stack's units; the health checks themselves are left out (the ping service already reports
 # them), otherwise two stacks would keep each other in a failed state forever.
