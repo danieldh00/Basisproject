@@ -37,11 +37,12 @@ Bijwerken na elke gemergde PR.
 - PHP-SAST (audit M0-06): workflow `semgrep` met de open PHP- en Laravel-regels op een vaste commit; sessiecookie altijd
   host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
 
+- P1 Projecten, deel 1: API (migratie 0007, ADR 0014) en SPA-client met Zod. Schermen volgen na een mockup met drie opties.
+
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| M0 Audit fundament | A | na P0.8; rapport in Excel |
 | P3 Dashboard (bord per status) | C | wacht op P1 Projecten en P2 |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

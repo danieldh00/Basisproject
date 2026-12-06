@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+
+import { fakeApi } from '@/__tests__/fake-api'
+
+import { ApiContractError } from '../errors'
+import { archiveProject, createProject, fetchProject, listProjects, restoreProject, updateProject, type Project } from '../projects'
+
+const project: Project = {
+  id: '0193a1c2-7d4e-7f00-8a00-000000000010',
+  code: 'PRJ-0001',
+  name: 'Dashboard bouwen',
+  description: null,
+  status: 'active',
+  priority: 'high',
+  progress: 40,
+  archived_at: null,
+  created_at: '2026-12-06T10:00:00Z',
+  updated_at: '2026-12-06T11:00:00Z',
+}
+const id = project.id
+
+describe('projects api', () => {
+  it('lists projects with optional status and archive filters', async () => {
+    const client = fakeApi({
+      'GET /api/projects': [200, { data: [project] }],
+      'GET /api/projects?status=active&archived=1': [200, { data: [] }],
+    })
+    await expect(listProjects({}, client)).resolves.toEqual([project])
+    await expect(listProjects({ status: 'active', archived: true }, client)).resolves.toEqual([])
+  })
+
+  it('reads, creates, updates, archives and restores one project', async () => {
+    const archived = { ...project, archived_at: '2026-12-06T12:00:00Z' }
+    const client = fakeApi({
+      [`GET /api/projects/${id}`]: [200, { data: project }],
+      'POST /api/projects': [201, { data: project }],
+      [`PATCH /api/projects/${id}`]: [200, { data: { ...project, progress: 80 } }],
+      [`POST /api/projects/${id}/archive`]: [200, { data: archived }],
+      [`DELETE /api/projects/${id}/archive`]: [200, { data: project }],
+    })
+    await expect(fetchProject(id, client)).resolves.toEqual(project)
+    await expect(createProject({ name: 'Dashboard bouwen' }, client)).resolves.toEqual(project)
+    await expect(updateProject(id, { progress: 80 }, client)).resolves.toMatchObject({ progress: 80 })
+    await expect(archiveProject(id, client)).resolves.toEqual(archived)
+    await expect(restoreProject(id, client)).resolves.toEqual(project)
+  })
+
+  it.each([
+    ['an unknown status', { status: 'busy' }],
+    ['progress above 100', { progress: 101 }],
+    ['a malformed code', { code: 'P-1' }],
+    ['a non-UTC timestamp', { created_at: '2026-12-06 10:00' }],
+    ['a missing field', { priority: undefined }],
+  ])('rejects an answer with %s', async (_label, change) => {
+    const client = fakeApi({ [`GET /api/projects/${id}`]: [200, { data: { ...project, ...change } }] })
+    await expect(fetchProject(id, client)).rejects.toBeInstanceOf(ApiContractError)
+  })
+})
