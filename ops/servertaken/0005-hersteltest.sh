@@ -13,7 +13,7 @@ source "$(dirname "$0")/lib.sh"
 
 use_stack "${1:-}"
 [ "$(id -u)" = 0 ] || die "draai als root"
-require_cmd docker restic curl
+require_cmd docker restic curl flock
 load_backup_env
 require_disk
 
@@ -33,6 +33,7 @@ PG_IMAGE="$(grep -Eo 'postgres:[^ ]+@sha256:[0-9a-f]{64}' "$COMPOSE_FILE" | head
 [ -n "$PG_IMAGE" ] || die "PostgreSQL-image niet gevonden in $COMPOSE_FILE"
 
 log "laatste snapshot terughalen"
+restic_repo_lock
 restic restore latest --quiet --tag "$STACK" --host apps01 --target "$WORK" >/dev/null
 # Same path as the restore procedure in docs/INCIDENT.md (0004 uses a fixed staging directory).
 SNAP_DIR="$WORK$STACK_DIR/.backup-staging"
@@ -64,6 +65,7 @@ ALTER SCHEMA public OWNER TO app_migrate;
 GRANT USAGE ON SCHEMA public TO app;
 ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
 ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app;
+ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO app;
 SQL
 docker exec -i "$CONTAINER" pg_restore -U postgres -d app --no-owner --role=app_migrate --exit-on-error <"$DUMP"
 

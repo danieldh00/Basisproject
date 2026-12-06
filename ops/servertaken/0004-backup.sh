@@ -31,6 +31,7 @@ compose exec -T db pg_dump -U postgres -d app --format=custom --no-owner >"$WORK
 # A dump that pg_restore cannot list is not a backup.
 compose exec -T db pg_restore --list <"$WORK/app.dump" >/dev/null || die "dump onleesbaar"
 
+restic_repo_lock
 restic snapshots --quiet >/dev/null 2>&1 || die "restic-repository niet bereikbaar of niet geïnitialiseerd (restic init)"
 
 log "snapshot maken"

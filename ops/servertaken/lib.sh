@@ -17,6 +17,13 @@ use_stack() {
 
 require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' ontbreekt"; done; }
 
+# Both stacks share one restic repository; `forget --prune` needs an exclusive repository lock, so
+# backup/forget/restore of the two stacks are serialized host-wide (works with every restic version).
+restic_repo_lock() {
+  exec 8>"${RESTIC_LOCK_FILE:-/run/lock/dashboard-restic.lock}"
+  flock -w 3600 8 || die "restic-repository al een uur bezet door een andere taak"
+}
+
 # Free space check: refuse to work with less than 20% free on the Docker data disk.
 require_disk() {
   local path="${1:-${DOCKER_DATA_ROOT:-/var/lib/docker}}" free

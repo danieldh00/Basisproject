@@ -54,8 +54,11 @@ fi
 if [ "$last" = unreachable ]; then :
 elif [ -z "$last" ]; then problems+=("geen back-up gevonden")
 else
-  age_h=$(( ( $(date +%s) - $(date -d "$last" +%s) ) / 3600 ))
-  [ "$age_h" -lt 36 ] || problems+=("laatste back-up is $age_h uur oud")
+  if ! last_s="$(date -d "$last" +%s 2>/dev/null)"; then problems+=("tijdstip laatste back-up onleesbaar: $last")
+  else
+    age_h=$(( ( $(date +%s) - last_s ) / 3600 ))
+    [ "$age_h" -lt 36 ] || problems+=("laatste back-up is $age_h uur oud")
+  fi
 fi
 
 if [ "${#problems[@]}" -gt 0 ]; then

@@ -47,6 +47,7 @@ ALTER SCHEMA public OWNER TO app_migrate;
 GRANT USAGE ON SCHEMA public TO app;
 ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
 ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app;
+ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT EXECUTE ON FUNCTIONS TO app;
 SQL
 dc exec -T db pg_restore -U postgres -d app_herstel --no-owner --role=app_migrate --exit-on-error < /root/herstel/opt/dashboard/<stack>/.backup-staging/app.dump
 # controleren (bijv. aantallen in users, audit_log), dan omwisselen (verbindingen zijn gestopt):

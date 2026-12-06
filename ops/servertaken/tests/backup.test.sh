@@ -7,7 +7,7 @@ TASKS="$HERE/.."
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 
 export DASHBOARD_ROOT="$WORK/root" FAKE_STATE="$WORK/state" BACKUP_ENV="$WORK/backup.env"
-export DOCKER_DATA_ROOT="$WORK" CHECK_DISK_PATHS="$WORK"
+export DOCKER_DATA_ROOT="$WORK" CHECK_DISK_PATHS="$WORK" RESTIC_LOCK_FILE="$WORK/restic.lock"
 STACK_DIR="$DASHBOARD_ROOT/dashboard-test"
 mkdir -p "$STACK_DIR/repo/ops" "$STACK_DIR/secrets" "$WORK/bin" "$FAKE_STATE"
 for f in app_key db_superuser_password db_migrate_password db_app_password tunnel_token; do echo "s-$f" >"$STACK_DIR/secrets/$f"; done
@@ -159,6 +159,11 @@ date -u -d '-2 days' +%Y-%m-%dT%H:%M:%SZ >"$FAKE_STATE/snap_time"  # newest is 2
 if run 0006-gezondheid.sh; then fail "old backup must fail"; fi
 grep -q 'laatste back-up is' "$WORK/out" || fail "age logged"
 rm "$FAKE_STATE/snap_time"; pass "backup older than 36 hours fails the check"
+
+echo 'geen-tijd' >"$FAKE_STATE/snap_time"
+if run 0006-gezondheid.sh; then fail "unreadable time must fail"; fi
+grep -q 'onleesbaar' "$WORK/out" || fail "unreadable reason"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "unreadable fail ping"
+rm "$FAKE_STATE/snap_time"; pass "unreadable snapshot time is reported and pings /fail"
 
 touch "$FAKE_STATE/restic_down"
 if run 0006-gezondheid.sh; then fail "unreachable repo must fail"; fi
