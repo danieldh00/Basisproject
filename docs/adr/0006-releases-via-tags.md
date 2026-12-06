@@ -1,4 +1,4 @@
-# ADR 0005: Releases via tags en GitHub Releases
+# ADR 0006: Releases via tags en GitHub Releases
 
 - Status: geaccepteerd (keuze Daniël, 2026-12-06)
 - Datum: 2026-12-06

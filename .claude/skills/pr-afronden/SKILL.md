@@ -1,0 +1,28 @@
+---
+name: pr-afronden
+description: Rond een branch af tot een mergeklare PR: checks lokaal, changes-fragment, STAND/ADR, PR-template en opvolging. Gebruik vóór elke PR.
+---
+
+# PR afronden
+
+1. Lokaal groen (alleen wat geraakt is, en de rest als het snel kan):
+   - backend: `php artisan test`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`
+   - frontend: `npm test`, `npm run type-check`, `npm run lint`
+   - vangrails: `node --test ".claude/hooks/**/*.test.mjs"`
+   - namen: `node scripts/check-project-names.mjs origin/master`
+2. Fragment: bij app-wijzigingen `changes/<korte-naam>.md`:
+   ```md
+   ---
+   bump: patch   # major | minor | patch
+   ---
+
+   Eén zin in het Nederlands over wat er voor de gebruiker verandert.
+   ```
+   Nooit zelf taggen of releases maken: dat doet de release-workflow (tags `vX.Y.Z` + GitHub Releases).
+3. Docs: nieuw besluit in `docs/adr/NNNN-<onderwerp>.md`; nieuwe handmatige GitHub-stap in
+   `docs/GITHUB-INSTELLINGEN.md`. `docs/STAND.md` wordt bijgewerkt na de merge.
+4. PR-tekst in het Nederlands volgens `.github/pull_request_template.md`: wat en waarom, pakketcode
+   (bijv. P0.4), checklist eerlijk ingevuld, nieuwe dependencies onderbouwd.
+5. Na openen: wacht op CI en de Claude-reviews op de head-commit. Los reviewdraadjes op met een fix of
+   een onderbouwd antwoord. Auto-merge alleen bij groene CI en geslaagde reviews.
+6. Na merge: `docs/STAND.md` bijwerken (gedaan, volgende pakketten).

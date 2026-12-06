@@ -1,6 +1,6 @@
 # Releases en versies
 
-Versies volgen semver en worden volledig automatisch bepaald (ADR 0005). Nooit met de hand taggen of releasen.
+Versies volgen semver en worden volledig automatisch bepaald (ADR 0006). Nooit met de hand taggen of releasen.
 
 ## Fragmenten
 
