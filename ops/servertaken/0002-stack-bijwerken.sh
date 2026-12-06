@@ -20,9 +20,12 @@ exec 9>"$STACK_DIR/.update.lock"
 flock -n 9 || { log "andere update loopt al"; exit 0; }
 require_disk
 
-# shellcheck disable=SC1091
-set -a; source "$STACK_DIR/.env"; set +a
-[ -n "${TUNNEL_TOKEN:-}" ] || die "TUNNEL_TOKEN ontbreekt in .env"
+IMAGE_CHANNEL="$(env_get IMAGE_CHANNEL "$STACK_DIR/.env")"
+APP_IMAGE_REPO="$(env_get APP_IMAGE_REPO "$STACK_DIR/.env")"
+WEB_IMAGE_REPO="$(env_get WEB_IMAGE_REPO "$STACK_DIR/.env")"
+[[ "$IMAGE_CHANNEL" =~ ^(master|stable)$ ]] || die "IMAGE_CHANNEL moet master of stable zijn"
+[ -n "$APP_IMAGE_REPO" ] && [ -n "$WEB_IMAGE_REPO" ] || die "APP_IMAGE_REPO/WEB_IMAGE_REPO ontbreken in .env"
+[ -n "$(env_get TUNNEL_TOKEN "$STACK_DIR/.env")" ] || die "TUNNEL_TOKEN ontbreekt in .env"
 
 resolve() {
   docker pull --quiet "$1:$IMAGE_CHANNEL" >/dev/null

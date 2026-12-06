@@ -24,6 +24,15 @@ require_disk() {
   [ "$free" -ge 20 ] || die "minder dan 20% vrij op $path ($free%)"
 }
 
+# Reads one KEY from an env file without executing it (the file is never sourced).
+env_get() {
+  local key="$1" file="$2" line
+  line="$(grep -E "^${key}=" "$file" | tail -n1)" || true
+  line="${line#*=}"
+  line="${line%\"}"; line="${line#\"}"
+  printf '%s' "$line"
+}
+
 compose() {
   docker compose -f "$COMPOSE_FILE" --env-file "$STACK_DIR/.env" --env-file "$STACK_DIR/images.env" "$@"
 }
