@@ -78,6 +78,8 @@ final class TwoFactorTest extends TestCase
             $this->postJson('/api/auth/user/confirm-password', ['password' => 'fout'])->assertUnprocessable();
         }
 
+        $this->assertSame(10, AuditEntry::query()->where('event', 'auth.password_confirmation_failed')->count());
+
         $this->postJson('/api/auth/user/confirm-password', ['password' => 'fout'])->assertTooManyRequests();
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->exists());
     }

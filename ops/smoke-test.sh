@@ -59,6 +59,11 @@ psql_as app "INSERT INTO cache (key, value, expiration) VALUES ('smoke', 'x', 0)
   fail "app cannot write rows"
 if psql_as app 'CREATE TABLE smoke_should_fail (id int)' >/dev/null 2>&1; then fail "app can create tables"; fi
 if psql_as app 'DROP TABLE migrations' >/dev/null 2>&1; then fail "app can drop tables"; fi
-ok "database roles: app has DML only, nobody is superuser"
+# Audit log is append-only for app (migration 0006).
+psql_as app "INSERT INTO audit_log (id, event, occurred_at) VALUES (gen_random_uuid(), 'smoke', now())" >/dev/null ||
+  fail "app cannot write audit_log"
+if psql_as app "UPDATE audit_log SET event = 'x'" >/dev/null 2>&1; then fail "app can update audit_log"; fi
+if psql_as app 'DELETE FROM audit_log' >/dev/null 2>&1; then fail "app can delete audit_log"; fi
+ok "database roles: app has DML only, nobody is superuser, audit_log append-only"
 
 echo "SMOKE OK"
