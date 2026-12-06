@@ -64,6 +64,10 @@ test.describe('screen selection', () => {
     expect(selectScreens('e2e/support/layout.ts', all)).toEqual(all)
   })
 
+  test('runs nothing for a PR without frontend changes', () => {
+    expect(selectScreens('', all)).toEqual([])
+  })
+
   test('runs nothing when no frontend source changed', () => {
     expect(selectScreens('README.md\nCLAUDE.md', all)).toEqual([])
   })

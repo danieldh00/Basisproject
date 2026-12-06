@@ -18,10 +18,11 @@ const sharedPrefixes = ['src/', 'e2e/', 'public/', 'index.html', 'package.json',
  * On a PR only the changed screens are checked (E2E_CHANGED_FILES, newline separated, paths
  * relative to `frontend/`). A change to shared code (components, styles, router, App.vue,
  * the test setup or dependencies) can affect every screen, so then all screens run.
- * Without the variable (nightly, master) all screens run.
+ * Without the variable (nightly, master) all screens run; set but empty (a PR that does not
+ * touch the frontend) runs none.
  */
 export function selectScreens(changedFiles: string | undefined, all: Screen[] = screens): Screen[] {
-  if (changedFiles === undefined || changedFiles.trim() === '') {
+  if (changedFiles === undefined) {
     return all
   }
   const files = changedFiles.split('\n').map((f) => f.trim()).filter((f) => f !== '')

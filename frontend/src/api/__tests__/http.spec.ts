@@ -130,6 +130,12 @@ describe('api client', () => {
     await expect(client.request('/api/items', { method: 'POST' })).rejects.toBeInstanceOf(ApiError)
   })
 
+  it.each(['https://evil.example/api', '//evil.example/api', 'api/items'])('refuses the non same-origin path %s', async (path) => {
+    const { client, calls } = fakeBackend([])
+    await expect(client.request(path, { method: 'POST' })).rejects.toThrow('same-origin')
+    expect(calls).toHaveLength(0)
+  })
+
   it('lets an abort through unchanged', async () => {
     const abort = new DOMException('Aborted', 'AbortError')
     const fetcher: typeof fetch = () => Promise.reject(abort)

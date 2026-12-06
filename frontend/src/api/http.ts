@@ -105,6 +105,10 @@ export function createApiClient(deps: ApiClientDeps = {}) {
   function request(path: string, options?: NoContentRequestOptions): Promise<void>
   function request<T>(path: string, options: RequestOptions<T>): Promise<T>
   async function request<T>(path: string, options: RequestOptions<T> | NoContentRequestOptions = {}): Promise<T | undefined> {
+    // Same-origin paths only: the CSRF header and session cookie must never reach another origin.
+    if (!path.startsWith('/') || path.startsWith('//')) {
+      throw new Error(`API path must be a same-origin absolute path, got "${path}"`)
+    }
     const method = options.method ?? 'GET'
     let response = await send(path, method, options.body, options.signal, false)
     if (response.status === 419 && method !== 'GET') {
