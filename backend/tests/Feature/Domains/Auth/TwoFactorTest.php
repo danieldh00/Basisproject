@@ -44,7 +44,9 @@ final class TwoFactorTest extends TestCase
         $this->assertGuest();
         $this->getJson('/api/me')->assertUnauthorized();
 
-        $this->postJson('/api/auth/two-factor-challenge', ['code' => '000000'])->assertUnprocessable();
+        $this->postJson('/api/auth/two-factor-challenge', ['code' => '000000'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.code.0', 'De 2FA-code is ongeldig.');
         $this->assertGuest();
 
         $this->postJson('/api/auth/two-factor-challenge', ['code' => $this->otp($user)])->assertNoContent();
@@ -75,6 +77,20 @@ final class TwoFactorTest extends TestCase
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->exists());
     }
 
+    public function test_owner_disables_2fa_after_password_confirmation(): void
+    {
+        $user = $this->userWithConfirmed2fa();
+
+        $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])
+            ->deleteJson('/api/auth/user/two-factor-authentication')
+            ->assertOk();
+
+        $fresh = $user->fresh();
+        $this->assertNull($fresh?->two_factor_secret);
+        $this->assertNull($fresh?->two_factor_confirmed_at);
+        $this->assertTrue(AuditEntry::query()->where('event', '2fa.disabled')->where('user_id', $user->id)->exists());
+    }
+
     public function test_two_factor_challenge_is_throttled(): void
     {
         $user = $this->userWithConfirmed2fa();
@@ -84,7 +100,9 @@ final class TwoFactorTest extends TestCase
             $this->postJson('/api/auth/two-factor-challenge', ['code' => '000000'])->assertUnprocessable();
         }
 
-        $this->postJson('/api/auth/two-factor-challenge', ['code' => $this->otp($user)])->assertTooManyRequests();
+        $this->postJson('/api/auth/two-factor-challenge', ['code' => $this->otp($user)])
+            ->assertTooManyRequests()
+            ->assertJsonPath('message', fn (string $m): bool => str_starts_with($m, 'Te veel pogingen.'));
         $this->assertGuest();
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->where('context->scope', 'two-factor')->exists());
     }

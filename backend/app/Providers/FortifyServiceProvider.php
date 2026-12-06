@@ -36,6 +36,11 @@ final class FortifyServiceProvider extends ServiceProvider
 
         // All Fortify routes (confirm-password, password change, 2FA management, logout): per user, else per IP.
         RateLimiter::for('fortify', function (Request $request): Limit {
+            // Sign-in and the 2FA challenge have their own limiters (login, two-factor).
+            if ($request->routeIs('login.store', 'two-factor.login.store')) {
+                return Limit::none();
+            }
+
             $userId = $request->user()?->getAuthIdentifier();
 
             return Limit::perMinute(10)
@@ -69,7 +74,7 @@ final class FortifyServiceProvider extends ServiceProvider
             $retryAfter = $headers['Retry-After'] ?? null;
 
             return new JsonResponse(
-                ['message' => __('auth.throttle', ['seconds' => is_scalar($retryAfter) ? (string) $retryAfter : '60'])],
+                ['message' => __($scope === 'login' ? 'auth.throttle' : 'auth.too_many_attempts', ['seconds' => is_scalar($retryAfter) ? (string) $retryAfter : '60'])],
                 429,
                 $headers,
             );

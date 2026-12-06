@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
-use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Events\Dispatcher;
 use Laravel\Fortify\Events\PasswordUpdatedViaController;
@@ -30,7 +29,6 @@ final class RecordAuthEvents
         $events->listen(Login::class, fn (Login $e) => $this->audit->record('auth.login', self::id($e->user)));
         $events->listen(Logout::class, fn (Logout $e) => $this->audit->record('auth.logout', self::id($e->user)));
         $events->listen(Failed::class, fn (Failed $e) => $this->audit->record('auth.failed', self::id($e->user)));
-        $events->listen(PasswordReset::class, fn (PasswordReset $e) => $this->audit->record('auth.password_reset', self::id($e->user)));
 
         $userEvents = [
             TwoFactorAuthenticationEnabled::class => '2fa.enabled',
