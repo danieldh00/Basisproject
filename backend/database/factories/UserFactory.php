@@ -44,7 +44,7 @@ class UserFactory extends Factory
     }
 
     /**
-     * Owner with confirmed TOTP 2FA, required for every API route except /api/me (RequireConfirmedTwoFactor).
+     * Owner with confirmed TOTP 2FA, required for every API route except /api/me and /api/status (RequireConfirmedTwoFactor).
      */
     public function withTwoFactor(): static
     {

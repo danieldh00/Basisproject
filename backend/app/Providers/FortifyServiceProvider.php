@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domains\Audit\AuditLog;
 use App\Domains\Audit\FailedPasswordConfirmationResponse;
 use App\Domains\Audit\RecordAuthEvents;
+use App\Domains\Auth\NotifyOwnerOfSecurityChanges;
 use App\Domains\Auth\UpdateUserPassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
@@ -22,6 +23,12 @@ use Laravel\Fortify\Fortify;
  */
 final class FortifyServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // In register(), so it is bound before any provider's boot() could resolve the contract.
+        $this->app->singleton(FailedPasswordConfirmationResponseContract::class, FailedPasswordConfirmationResponse::class);
+    }
+
     public function boot(): void
     {
         Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
@@ -60,7 +67,7 @@ final class FortifyServiceProvider extends ServiceProvider
         });
 
         Event::subscribe(RecordAuthEvents::class);
-        $this->app->singleton(FailedPasswordConfirmationResponseContract::class, FailedPasswordConfirmationResponse::class);
+        Event::subscribe(NotifyOwnerOfSecurityChanges::class);
     }
 
     /**

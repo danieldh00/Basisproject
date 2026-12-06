@@ -12,6 +12,9 @@ use Symfony\Component\HttpFoundation\Response;
  * 2FA is mandatory (ASVS 2.x, ADR 0009): a signed-in user without confirmed TOTP only reaches the routes
  * needed to set it up. Runs on the whole `api` group, so every new route is protected by default.
  * Fortify's /api/auth/* routes are in the `web` group and are not affected.
+ *
+ * Relies on the web session (Sanctum SPA cookies) having resolved the user before this runs. Once token
+ * auth is added (e.g. the MCP endpoint, P5), put this middleware after Authenticate on those routes.
  */
 final class RequireConfirmedTwoFactor
 {

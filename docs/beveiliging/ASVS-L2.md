@@ -22,4 +22,4 @@ Bijwerken wanneer een pakket een eis raakt. ✓ = gedekt, ◐ = deels, ○ = ope
 ## Opgeloste gaten
 
 - Mislukte wachtwoordbevestiging komt in het audit log als `auth.password_confirmation_failed` (V7.1).
-- `audit_log` is append-only op databaseniveau: rol `app` heeft geen UPDATE/DELETE/TRUNCATE (migratie 0006, rooktest) (V7.3).
+- `audit_log` is append-only op databaseniveau: rol `app` heeft geen UPDATE/DELETE/TRUNCATE (migratie 0006, rooktest) (V7.3). Migratie 0006 slaat de REVOKE over als rol `app` nog niet bestaat: de rol moet vóór de migratie bestaan (ops/docker/db/10-roles.sh); de rooktest is het vangnet.

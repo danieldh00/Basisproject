@@ -13,7 +13,7 @@ Cloudflare Access ─ Tunnel ─ cloudflared ─ web (Caddy :8080) ─ app (PHP-
 ```
 
 Netwerken: `data` (db + Laravel-services), `web` (Caddy + app), `tunnel` (cloudflared + Caddy) zijn
-intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de tunnel en later mail
+intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de tunnel en mail
 (uitgaande calls lopen via queue-jobs, niet vanuit `app`).
 
 ## Mappen op de server
@@ -24,7 +24,7 @@ intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de 
 ├─ .env           stack-instellingen (0600), sjabloon: ops/stack.env.example
 ├─ images.env     vastgezette image-digests (schrijft servertaak 0002)
 ├─ images.prev.env vorige digests, voor terugrollen
-└─ secrets/       0700; bestanden 0444: app_key, db_*_password
+└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret (mag leeg)
 ```
 
 ## Eerste installatie (per stack)
@@ -46,6 +46,29 @@ Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je 
 - [ ] Back-ups en bewaking: zie hieronder (eenmalig per host, daarna timers per stack).
 
 Productie: dezelfde stappen met `dashboard-prod`, pas na de eerste release (tag `vX.Y.Z` → image `:stable`).
+
+## Mail via Microsoft Graph
+
+Besluit: ADR 0012. Zolang `MAIL_MAILER=log` staat, gaat mail naar de containerlog en is `secrets/graph_client_secret`
+een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, daarna per stack):
+
+- [ ] Kies een afzenderpostvak (bij voorkeur een gedeeld postvak zonder licentie, bijv. `dashboard@<jouw domein>`).
+- [ ] Entra ID → App-registraties → Nieuw: naam "Dashboard mail", één tenant, geen redirect-URI.
+      Noteer tenant-ID en client-ID. **Geef géén Graph-API-machtiging `Mail.Send` in Entra**: die geldt voor alle postvakken.
+- [ ] Certificaten en geheimen → nieuw clientgeheim (max. 24 maanden; zet een herinnering in je agenda om te roteren).
+- [ ] Exchange Online PowerShell (RBAC for Applications, vervangt Application Access Policies), beperkt tot het ene postvak:
+      ```powershell
+      New-ServicePrincipal -AppId <client-id> -ObjectId <object-id van de enterprise-app> -DisplayName "Dashboard mail"
+      New-ManagementScope -Name "Dashboard mail" -RecipientRestrictionFilter "PrimarySmtpAddress -eq 'dashboard@<jouw domein>'"
+      New-ManagementRoleAssignment -App <client-id> -Role "Application Mail.Send" -CustomResourceScope "Dashboard mail"
+      Test-ServicePrincipalAuthorization -Identity <client-id> -Resource dashboard@<jouw domein>
+      ```
+- [ ] Per stack in `.env`: `MAIL_MAILER=graph`, `MAIL_FROM_ADDRESS=<afzenderpostvak>`, `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`.
+- [ ] Clientgeheim (plakken, Enter, Ctrl-D):
+      `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/graph_client_secret && chmod 0444 /opt/dashboard/<stack>/secrets/graph_client_secret'`
+- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart met de nieuwe instellingen).
+- [ ] Controle: `sudo docker compose -p <stack> exec queue php artisan mail:test <jouw adres>`; komt er niets, dan
+      `sudo docker compose -p <stack> exec queue php artisan queue:failed`.
 
 ## Servertaken
 
