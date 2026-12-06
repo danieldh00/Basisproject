@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\Idea;
 use App\Domains\Idea\Idea;
 use App\Domains\Project\Project;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -146,7 +147,7 @@ final class IdeaApiTest extends TestCase
     {
         $idea = $this->idea();
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         DB::table('ideas')->where('id', $idea->id)->update(['status' => 'converted']);
     }
 
