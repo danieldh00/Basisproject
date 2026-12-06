@@ -39,6 +39,11 @@ test.describe('layout checker', () => {
     expect(await findLayoutProblems(p)).toEqual([])
   })
 
+  test('accepts an ellipsis through a display: contents wrapper (as Vue components can render)', async ({ page: p }) => {
+    await p.setContent(page('<p style="width:80px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis"><span style="display:contents">een veel te lange tekst</span></p>'))
+    expect(await findLayoutProblems(p)).toEqual([])
+  })
+
   test('flags an ellipsis box whose cut-off content is a block-level child (no ellipsis renders)', async ({ page: p }) => {
     await p.setContent(page('<div style="width:80px;overflow:hidden;text-overflow:ellipsis"><div style="width:200px;height:20px">blok</div></div>'))
     expect((await findLayoutProblems(p)).join('\n')).toContain('clipped content')

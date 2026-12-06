@@ -106,6 +106,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas() }
   await mockProjects(page, state)
   await mockIdeas(page, state)
+  await mockDashboard(page, state)
   await page.route('**/sanctum/csrf-cookie', (route) =>
     route.fulfill({ status: 204, headers: { 'set-cookie': 'XSRF-TOKEN=e2e; Path=/; SameSite=Lax' } }),
   )
@@ -223,5 +224,23 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
     }
     if (method === 'PATCH') Object.assign(idea, request.postDataJSON() as Partial<MockIdea>)
     return route.fulfill(one(idea))
+  })
+}
+
+/** Mocked start screen API, derived from `state.projects` so it matches the board. */
+async function mockDashboard(page: Page, state: MockState): Promise<void> {
+  await page.route('**/api/dashboard', (route) => {
+    const current = state.projects.filter((p) => p.archived_at === null)
+    const count = (status: MockProject['status']) => current.filter((p) => p.status === status).length
+    const rank = { high: 0, normal: 1, low: 2 } as const
+    const active = current.filter((p) => p.status === 'active').sort((a, b) => rank[a.priority] - rank[b.priority])
+    return route.fulfill({
+      json: {
+        data: {
+          project_counts: { planned: count('planned'), active: count('active'), on_hold: count('on_hold'), done: count('done') },
+          active_projects: active.slice(0, 8),
+        },
+      },
+    })
   })
 }

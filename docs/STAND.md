@@ -66,11 +66,18 @@ Bijwerken na elke gemergde PR.
   archiveren, en omzetten naar een project in één transactie (idee blijft gekoppeld, tweede keer is 409).
   Scherm `/ideeen` volgens ontwerp "Ideeën A" (door Claude gekozen bij afwezigheid Daniël, canvas IdeeenA-C):
   snel vastleggen, lijst met statusfilter, zijpaneel met omzetten, archief. Menu-item Ideeën.
+- Frontend-restpunten (PR 43): verwachte 401 herkend ongeacht querystring/slash/dot-segmenten; na een 403
+  `two_factor_required` haalt de SPA de gebruiker opnieuw op (`resyncSession`, met generatieteller tegen verouderde
+  antwoorden; verlopen sessie tijdens de resync gaat naar inloggen). Layoutcontrole: absolute/fixed boxen ontsnappen aan
+  knippende containers zoals in de browser, en `text-overflow: ellipsis` stelt alleen vrij als de ellips echt verschijnt.
+- P3a Startscherm "Vandaag" (ontwerp A, keuze Daniël): `/` toont begroeting, aantallen per status en actieve projecten
+  (`ProjectCard`); `GET /api/dashboard` in domein `Dashboard` via `ProjectOverview` (geen models van andere domeinen,
+  `docs/ARCHITECTUUR.md`). "Overzicht" vóór "Projecten" in de navigatie.
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P3 Dashboard (bord per status) | C | wacht op P2 |
+| P3b Startscherm: blok laatste ideeën + snelle idee-invoer | thread startscherm | volgt na deze PR |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).
