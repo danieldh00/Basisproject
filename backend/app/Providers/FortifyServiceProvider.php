@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Audit\FailedPasswordConfirmationResponse;
 use App\Domains\Audit\RecordAuthEvents;
 use App\Domains\Auth\UpdateUserPassword;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Contracts\FailedPasswordConfirmationResponse as FailedPasswordConfirmationResponseContract;
 use Laravel\Fortify\Fortify;
 
 /**
@@ -58,6 +60,7 @@ final class FortifyServiceProvider extends ServiceProvider
         });
 
         Event::subscribe(RecordAuthEvents::class);
+        $this->app->singleton(FailedPasswordConfirmationResponseContract::class, FailedPasswordConfirmationResponse::class);
     }
 
     /**
