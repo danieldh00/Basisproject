@@ -26,7 +26,7 @@ Bijwerken na elke gemergde PR.
   `docs/beveiliging/ASVS-L2.md`. Check `images` in de ruleset-JSON: **actie Daniël: ruleset opnieuw importeren**.
 - 2FA verplicht op alle API-routes, `two_factor_enabled` in `/api/me` (PR 24; voor de SPA, PR 23 van thread C).
 - Audit-aanvullingen (PR 25): mislukte wachtwoordbevestiging gelogd, `audit_log` append-only voor rol `app` (migratie 0006).
-- Mail via Microsoft Graph (PR MAILPR, ADR 0012): mailer `graph` via de databasewachtrij, beveiligingsmail na elke wijziging
+- Mail via Microsoft Graph (PR 27, ADR 0012): mailer `graph` via de databasewachtrij, beveiligingsmail na elke wijziging
   van inloggegevens, `mail:test`. **Actie Daniël:** app-registratie in Entra ID (ops/README.md).
 
 ## Volgende
