@@ -52,6 +52,10 @@ Bijwerken na elke gemergde PR.
   ontwerp "Bewerken A", door Claude gekozen bij afwezigheid Daniël (canvas BewerkenA-C, herzienbaar). Archiveren met
   ongedaan maken, archief met terugzetten. Het oude overzicht met API-status is weg. Layoutcheck: formuliervelden met een
   lange waarde tellen niet meer als afgekapt.
+- Vervolg op reviews (PR 31, 36, 39): uitgeschakelde Access-controle in productie wordt gelogd (0006 alarmeert),
+  prioriteitsvolgorde uit één bron (`ProjectPriority::rank()`), aparte `RestoreProjectController`, `archived` alleen 0/1,
+  422-tests voor gedeeltelijke updates; paneel zonder race bij snel wisselen, live region altijd aanwezig.
+  Bewust niet gedaan: unittest voor `--password-stdin` (STDIN niet te injecteren; de rooktest in `images` dekt het pad).
 
 ## Volgende
 

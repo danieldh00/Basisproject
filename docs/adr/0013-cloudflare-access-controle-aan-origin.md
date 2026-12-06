@@ -11,7 +11,8 @@ login en 2FA ertussen. Cloudflare raadt aan om de `Cf-Access-Jwt-Assertion` aan 
 
 ## Besluit
 
-- Globale middleware `RequireCloudflareAccess` (domein `Access`) controleert bij elk verzoek de Access-JWT:
+- Globale middleware `RequireCloudflareAccess` (domein `Access`) controleert bij elk verzoek dat Laravel bereikt
+  (`/api`, `/sanctum`; de SPA zelf serveert Caddy en raakt Laravel niet) de Access-JWT:
   RS256 met de sleutel van het `kid`, `aud` bevat de AUD-tag van de applicatie, `iss` is het teamdomein,
   `exp`/`nbf` met 60 s speling. Andere algoritmen worden geweigerd (geen `alg=none`/HS256-verwarring).
   Alleen `/up` is vrijgesteld (healthchecks van de containers).
@@ -30,3 +31,11 @@ login en 2FA ertussen. Cloudflare raadt aan om de `Cf-Access-Jwt-Assertion` aan 
   verzoek met het nieuwe token een 403 krijgen. Dat is acceptabel, omdat het vorige token nog 7 dagen geldig blijft.
 - P5 (`/mcp` met eigen OAuth, mogelijk een Access-bypass) moet hier een expliciete vrijstelling krijgen, met
   een eigen authenticatie op die route. Vastleggen in de P5-ADR.
+
+## Aanvulling (vervolg-PR na review)
+
+- Staat de controle uit (beide waarden leeg) terwijl `APP_ENV=production`, dan schrijft de middleware hooguit elke
+  10 minuten een `Log::error`. Servertaak 0006 telt foutregels per 11 minuten en slaat dus alarm zolang Access niet is
+  ingesteld. Strenger dicht falen met een opt-out is bewust niet gekozen: de teststack heeft nog geen Access-waarden.
+- Zonder `Cf-Access-Jwt-Assertion`-header volgt direct 403, nog vóór de sleutelcache wordt gelezen.
+

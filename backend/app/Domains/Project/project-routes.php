@@ -2,6 +2,7 @@
 
 use App\Domains\Project\ArchiveProjectController;
 use App\Domains\Project\ListProjectsController;
+use App\Domains\Project\RestoreProjectController;
 use App\Domains\Project\ShowProjectController;
 use App\Domains\Project\StoreProjectController;
 use App\Domains\Project\UpdateProjectController;
@@ -18,6 +19,6 @@ Route::middleware(['auth:sanctum'])->prefix('projects')->name('projects.')->grou
         Route::post('/', StoreProjectController::class)->name('store');
         Route::patch('/{project}', UpdateProjectController::class)->whereUuid('project')->name('update');
         Route::post('/{project}/archive', ArchiveProjectController::class)->whereUuid('project')->name('archive');
-        Route::delete('/{project}/archive', ArchiveProjectController::class)->whereUuid('project')->name('restore');
+        Route::delete('/{project}/archive', RestoreProjectController::class)->whereUuid('project')->name('restore');
     });
 });

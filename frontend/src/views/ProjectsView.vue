@@ -185,10 +185,7 @@ async function onUndo(): Promise<void> {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
-}
-
-.notice:empty {
-  display: none;
+  /* Always rendered (also when empty) so screen readers know the live region before a message arrives. */
 }
 
 .layout {
