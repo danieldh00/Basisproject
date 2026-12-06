@@ -15,6 +15,7 @@ Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecom
 | `frontend/` | Vue 3 + TypeScript strict + Vite als losse SPA. Zie `frontend/CLAUDE.md`. |
 | `docs/` | Architectuur, besluiten (`docs/adr/`), stand van zaken (`docs/STAND.md`). |
 | `changes/` | Changelog-fragmenten per PR. |
+| `.claude/` | Claude Code-inrichting: vangrails, hooks, skills, subagents. Zie `.claude/CLAUDE.md` en `docs/WERKWIJZE.md`. |
 
 ## Harde regels
 
