@@ -9,4 +9,5 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Public keys for the Cloudflare Access check at the origin (ADR 0013). Only the scheduler has internet.
-Schedule::command('access:refresh-certs')->everyMinute()->withoutOverlapping();
+// Short lock: a killed run must not block refreshes for the default 24 h (the keys' cache TTL).
+Schedule::command('access:refresh-certs')->everyMinute()->withoutOverlapping(5);
