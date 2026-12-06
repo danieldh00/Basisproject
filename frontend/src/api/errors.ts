@@ -52,6 +52,7 @@ const userMessages: Record<number, string> = {
   401: 'Je bent niet (meer) ingelogd.',
   403: 'Je hebt geen toegang tot deze actie.',
   404: 'Niet gevonden.',
+  409: 'Dat kan nu niet: de gegevens zijn intussen veranderd. Vernieuw de pagina.',
   419: 'Je sessie is verlopen. Vernieuw de pagina.',
   429: 'Te veel verzoeken. Probeer het zo opnieuw.',
 }

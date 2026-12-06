@@ -62,11 +62,15 @@ Bijwerken na elke gemergde PR.
   prioriteitsvolgorde uit één bron (`ProjectPriority::rank()`), aparte `RestoreProjectController`, `archived` alleen 0/1,
   422-tests voor gedeeltelijke updates; paneel zonder race bij snel wisselen, live region altijd aanwezig.
   Bewust niet gedaan: unittest voor `--password-stdin` (STDIN niet te injecteren; de rooktest in `images` dekt het pad).
+- P2 Ideeën (migratie 0008, ADR 0015): API met code `IDE-0001`, status Nieuw/Uitwerken/Geparkeerd/Omgezet,
+  archiveren, en omzetten naar een project in één transactie (idee blijft gekoppeld, tweede keer is 409).
+  Scherm `/ideeen` volgens ontwerp "Ideeën A" (door Claude gekozen bij afwezigheid Daniël, canvas IdeeenA-C):
+  snel vastleggen, lijst met statusfilter, zijpaneel met omzetten, archief. Menu-item Ideeën.
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P3 Dashboard (bord per status) | C | wacht op P1 Projecten en P2 |
+| P3 Dashboard (bord per status) | C | wacht op P2 |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

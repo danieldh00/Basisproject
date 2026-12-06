@@ -7,6 +7,7 @@ import { session, signOut } from '@/session'
 /** Main navigation. Add an item here when a feature adds a top-level route. */
 const items = [
   { label: 'Projecten', to: { name: 'projects' } },
+  { label: 'Ideeën', to: { name: 'ideas' } },
   { label: 'Beveiliging', to: { name: 'security' } },
 ] as const
 
