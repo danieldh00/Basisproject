@@ -34,6 +34,10 @@ Bijwerken na elke gemergde PR.
   **Actie Daniël:** afvinklijst "Back-ups en bewaking" in `ops/README.md`.
 - Mail via Microsoft Graph (PR 27, ADR 0012): mailer `graph` via de databasewachtrij, beveiligingsmail na elke wijziging
   van inloggegevens, `mail:test`. **Actie Daniël:** app-registratie in Entra ID (ops/README.md). P0 hiermee afgerond.
+- Eigenaar-account en full-stack e2e (audit M0-07): `auth:create-owner` (registratie staat uit, dit is de enige weg naar
+  binnen; weigert als er al een account is). De rooktest in `images` doorloopt nu via Caddy: account aanmaken, inloggen met
+  CSRF en Secure-cookies, 2FA instellen (QR-geheim, TOTP), uitloggen, inloggen met 2FA-challenge.
+  Open punt: de `app`-container heeft geen egress, dus de HIBP-controle bij wachtwoord wijzigen faalt open (gelogd als fout).
 - PHP-SAST (audit M0-06): workflow `semgrep` met de open PHP- en Laravel-regels op een vaste commit; sessiecookie altijd
   host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
 
