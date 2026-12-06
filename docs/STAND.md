@@ -45,8 +45,13 @@ Bijwerken na elke gemergde PR.
   poorten. **Actie Daniël:** afvinklijst "Host beveiligen" in `ops/README.md` (incl. Proxmox-firewall).
 
 - M0 Audit fundament: 14 bevindingen in Excel (buiten de publieke repo). Opgevolgd in PR 30-35: dreigingsmodel, Access-JWT,
-  bewaking, Dependabot voor Docker, host beveiligen, Semgrep en full-stack e2e. Ruleset-check `images` verplicht (Daniël).
-- P1 Projecten, deel 1: API (migratie 0007, ADR 0014) en SPA-client met Zod. Schermen volgen na een mockup met drie opties.
+  bewaking, Dependabot voor Docker, host beveiligen, Semgrep en full-stack e2e. Ruleset-checks `images` en `semgrep` verplicht (Daniël).
+- P1 Projecten, deel 1: API (migratie 0007, ADR 0014) en SPA-client met Zod.
+- P1 Projecten, deel 2: schermen. `/projecten` is het bord per status (ontwerp C) en voorlopig het startscherm (`/` verwijst
+  ernaar tot P3 Dashboard). Aanmaken en bewerken in een zijpaneel als child-route (`/projecten/nieuw`, `/projecten/:id`),
+  ontwerp "Bewerken A", door Claude gekozen bij afwezigheid Daniël (canvas BewerkenA-C, herzienbaar). Archiveren met
+  ongedaan maken, archief met terugzetten. Het oude overzicht met API-status is weg. Layoutcheck: formuliervelden met een
+  lange waarde tellen niet meer als afgekapt.
 
 ## Volgende
 

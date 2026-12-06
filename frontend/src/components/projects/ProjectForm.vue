@@ -1,0 +1,190 @@
+<script setup lang="ts">
+import { reactive } from 'vue'
+
+import {
+  createProject,
+  projectPriorities,
+  projectPriorityLabels,
+  projectStatuses,
+  projectStatusLabels,
+  updateProject,
+  type Project,
+  type ProjectInput,
+} from '@/api/projects'
+import { useSubmit } from '@/composables/useSubmit'
+
+/** Create or edit form. Limits mirror the backend FormRequests; the server stays the authority (422). */
+const props = defineProps<{ project: Project | null }>()
+const emit = defineEmits<{ saved: [project: Project] }>()
+
+const form = reactive<Required<ProjectInput>>({
+  name: props.project?.name ?? '',
+  description: props.project?.description ?? '',
+  status: props.project?.status ?? 'planned',
+  priority: props.project?.priority ?? 'normal',
+  progress: props.project?.progress ?? 0,
+})
+const { attempt, busy, error, fieldError } = useSubmit()
+
+async function onSubmit(): Promise<void> {
+  const input: ProjectInput = {
+    ...form,
+    name: form.name.trim(),
+    description: form.description?.trim() === '' ? null : (form.description?.trim() ?? null),
+  }
+  const existing = props.project
+  const saved = await attempt(() => (existing === null ? createProject(input) : updateProject(existing.id, input)))
+  if (saved !== null) emit('saved', saved)
+}
+</script>
+
+<template>
+  <form
+    class="project-form"
+    novalidate
+    @submit.prevent="onSubmit"
+  >
+    <div class="form">
+      <label for="project-name">Naam</label>
+      <input
+        id="project-name"
+        v-model="form.name"
+        class="input"
+        type="text"
+        required
+        maxlength="200"
+        autocomplete="off"
+        :aria-invalid="fieldError('name') ? 'true' : undefined"
+        :aria-describedby="fieldError('name') ? 'project-name-error' : undefined"
+      >
+      <p
+        v-if="fieldError('name')"
+        id="project-name-error"
+        class="field-error"
+      >
+        {{ fieldError('name') }}
+      </p>
+    </div>
+
+    <div class="form">
+      <label for="project-description">Omschrijving</label>
+      <textarea
+        id="project-description"
+        v-model="form.description"
+        class="input textarea"
+        rows="4"
+        maxlength="10000"
+        :aria-invalid="fieldError('description') ? 'true' : undefined"
+        :aria-describedby="fieldError('description') ? 'project-description-error' : undefined"
+      />
+      <p
+        v-if="fieldError('description')"
+        id="project-description-error"
+        class="field-error"
+      >
+        {{ fieldError('description') }}
+      </p>
+    </div>
+
+    <div class="row">
+      <div class="form">
+        <label for="project-status">Status</label>
+        <select
+          id="project-status"
+          v-model="form.status"
+          class="input"
+        >
+          <option
+            v-for="status in projectStatuses"
+            :key="status"
+            :value="status"
+          >
+            {{ projectStatusLabels[status] }}
+          </option>
+        </select>
+      </div>
+      <div class="form">
+        <label for="project-priority">Prioriteit</label>
+        <select
+          id="project-priority"
+          v-model="form.priority"
+          class="input"
+        >
+          <option
+            v-for="priority in projectPriorities"
+            :key="priority"
+            :value="priority"
+          >
+            {{ projectPriorityLabels[priority] }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form">
+      <label for="project-progress">Voortgang: {{ form.progress }}%</label>
+      <input
+        id="project-progress"
+        v-model.number="form.progress"
+        class="range"
+        type="range"
+        min="0"
+        max="100"
+        step="5"
+      >
+      <p
+        v-if="fieldError('progress')"
+        class="field-error"
+      >
+        {{ fieldError('progress') }}
+      </p>
+    </div>
+
+    <p
+      v-if="error"
+      class="form-error"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <div class="actions">
+      <button
+        type="submit"
+        class="btn btn-primary"
+        :disabled="busy"
+      >
+        {{ project === null ? 'Aanmaken' : 'Opslaan' }}
+      </button>
+    </div>
+  </form>
+</template>
+
+<style scoped>
+.project-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.textarea {
+  min-height: 96px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.range {
+  min-height: var(--target-min);
+  accent-color: var(--color-accent);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+}
+</style>

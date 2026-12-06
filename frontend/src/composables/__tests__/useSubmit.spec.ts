@@ -41,4 +41,11 @@ describe('useSubmit', () => {
     release()
     await expect(first).resolves.toBe(true)
   })
+
+  it('attempt hands back the result, or null after an API error', async () => {
+    const form = useSubmit()
+    await expect(form.attempt(() => Promise.resolve(42))).resolves.toBe(42)
+    await expect(form.attempt(() => Promise.reject(new ApiError('x', 500, 'Mis.')))).resolves.toBeNull()
+    expect(form.error.value).toBe('Mis.')
+  })
 })

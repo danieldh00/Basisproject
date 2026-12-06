@@ -36,10 +36,19 @@ export function useSubmit() {
     }
   }
 
+  /** Like `run`, but hands back the action's result, or null when it failed (the error is then shown). */
+  async function attempt<T>(action: () => Promise<T>): Promise<T | null> {
+    let result: T | null = null
+    const ok = await run(async () => {
+      result = await action()
+    })
+    return ok ? result : null
+  }
+
   /** First message for a field, for display under its input. */
   function fieldError(name: string): string | undefined {
     return fieldErrors.value[name]?.[0]
   }
 
-  return { busy, error, fieldErrors, fieldError, run }
+  return { attempt, busy, error, fieldErrors, fieldError, run }
 }
