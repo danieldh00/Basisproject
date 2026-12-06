@@ -9,7 +9,7 @@
 #              bash 0008-vanaf-pve-inrichten.sh <sha> [--vm <naam|vmid>] [--ssh <gebruiker@adres>] [--prod]
 #            --vm     naam of VMID van de VM (standaard: apps01)
 #            --ssh    via ssh in plaats van de QEMU guest agent (live uitvoer; sleutel van PVE naar de VM nodig)
-#            --prod   ook dashboard-prod inrichten (pas na P0.6 en na een release met image :stable)
+#            --prod   ook dashboard-prod inrichten (pas na een release met image :stable)
 #            --cloudflared <naam>  naam van de bestaande cloudflared-container (standaard: automatisch zoeken)
 #            --own-tunnel          eigen tunnel per stack in plaats van de bestaande container
 #            --loopback            bestaande cloudflared draait met network_mode host: web alleen op 127.0.0.1
@@ -89,7 +89,7 @@ Vooraf in Cloudflare Zero Trust (per stack):
   2. Je bestaande tunnel: public hostname wordt aan het eind getoond (http://<stack>-web:8080,
      of http://localhost:<poort> met --loopback).
      Je mag hem ook nu al toevoegen; tot de stack draait geeft hij 502.
-Tot P0.6 (eigen login + 2FA) is Cloudflare Access de enige beveiliging: zet hem aan vóór je verdergaat.
+Cloudflare Access is de buitenste beveiliging: zet hem aan vóór je verdergaat.
 
 TXT
 else
@@ -99,7 +99,7 @@ Vooraf in Cloudflare Zero Trust (per stack):
   1. Networks > Tunnels: maak een tunnel (cloudflared, remote-managed) en kopieer het token.
      Public hostname: jouw hostnaam -> service http://web:8080
   2. Access > Applications: self-hosted app op die hostname, policy alleen jij, 2FA bij de IdP.
-Tot P0.6 (eigen login + 2FA) is Cloudflare Access de enige beveiliging: zet hem aan vóór je verdergaat.
+Cloudflare Access is de buitenste beveiliging: zet hem aan vóór je verdergaat.
 
 TXT
 fi
