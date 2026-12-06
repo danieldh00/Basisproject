@@ -32,7 +32,7 @@ Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecom
 - Beslisladder vóór nieuwe code: moet het bestaan, bestaat het al, kan het platform het, pas dan een minimale wijziging.
   Geen nieuwe dependency zonder onderbouwing in de PR.
 - Nooit direct naar `master` pushen. Elke PR met app-wijzigingen heeft een fragment in `changes/`.
-- Versie en CHANGELOG worden door de release-workflow gegenereerd, nooit met de hand.
+- Versies en releasenotes maakt alleen de release-workflow (tags + GitHub Releases, `docs/RELEASE.md`). Nooit met de hand taggen.
 - Besluiten vastleggen in `docs/adr/`. Na elke gemergde PR `docs/STAND.md` bijwerken.
 
 ## Domeinbegrippen
