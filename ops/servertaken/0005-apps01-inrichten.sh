@@ -121,9 +121,7 @@ for stack in $BP_STACKS; do
 
   # --- 3. Directories, secrets and .env (0001 is idempotent) ---
   bash "$TASKS/0001-stack-aanmaken.sh" "$stack" "$BP_SHA"
-  # The stack's own checkout must be on the same commit (0001 leaves an existing checkout alone).
-  git -C "$stack_dir/repo" fetch --quiet origin
-  git -C "$stack_dir/repo" -c advice.detachedHead=false checkout --quiet "$BP_SHA"
+  # 0001 also moves an existing stack checkout to BP_SHA.
 
   domain="$(input "$stack" DOMAIN)"
   set_env "$stack_dir/.env" APP_URL "https://$domain"
