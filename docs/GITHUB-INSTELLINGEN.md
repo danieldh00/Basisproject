@@ -6,7 +6,7 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 
 | Secret | Waarvoor | Hoe |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Claude code review en Claude security review | Sleutel uit console.anthropic.com, met Claude Code-gebruik ingeschakeld |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude code review en Claude security review | Token van je Claude-abonnement: `claude setup-token` |
 | `OTHER_PROJECT_NAMES` | Check `guards`: geen namen van andere projecten in bestanden, commits en PR-teksten | Komma-gescheiden lijst. Zet dezelfde lijst als variabele in de Claude-cloudomgeving, of lokaal in `.claude/other-projects.local.txt`. Zonder secret slaagt de check met een melding. |
 
 ## GitHub App
@@ -15,8 +15,9 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 
 ## Ruleset op `master` (Settings → Rules → Rulesets)
 
-- Verplichte checks: `test`, `typecheck`, `lint`, `build`, `Claude code review`, `Claude security review`.
-  Na P0.4: ook `guards`. Later aangevuld met coverage, e2e/layout, axe, version-must-increase, gitleaks en trivy (pakket P0).
+- Verplichte checks: `test`, `typecheck`, `lint`, `build`, `coverage`, `secrets`, `trivy`,
+  `codeql (javascript-typescript)`, `codeql (actions)`, `Claude code review`, `Claude security review`.
+  Na P0.4: ook `guards`. Later aangevuld met e2e/layout, axe en version-must-increase. Importeerbare versie: `docs/github/ruleset-master.json`.
 - 0 approvals, reviewdraadjes moeten opgelost zijn.
 - Block force pushes, Restrict deletions.
 - Geen bypass-lijst.
