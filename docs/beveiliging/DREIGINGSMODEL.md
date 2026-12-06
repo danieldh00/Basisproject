@@ -38,7 +38,7 @@ Open punten verwijzen naar een M0-nummer. De details staan in het auditrapport, 
 | ⑤ | queue → internet | I: geheim lekt; S: mail uit naam van anderen | Van de app-containers zitten alleen `queue`/`scheduler` op egress (plus `cloudflared` voor de tunnel); Graph-geheim alleen in `queue`; RBAC for Applications op één postvak | Graph-geheim verloopt: roteren volgens `SLEUTELBELEID.md` |
 | ⑥ | Actions/GHCR → host | T: gemanipuleerde image of workflow | Gepinde actions, ruleset met verplichte checks en reviews, Trivy, gitleaks, images op digest, servertaken vanaf vaste SHA | Open: **M0-01**, **M0-05** |
 | ⑦ | host → back-uplocatie | I: back-up lezen; T/D: back-up wissen | restic-versleuteling, wachtwoord apart bewaard, eigen SSH-sleutel, wekelijkse hersteltest, dead man's switch | Open: bescherming tegen wissen door root op de host (bij go-live) |
-| — | host zelf | E: root op apps01 | Containers non-root, read_only, cap_drop ALL (behalve `db`, zie `ops/CLAUDE.md`) | Open: **M0-03** |
+| — | host zelf | E: root op apps01 | Containers non-root, read_only, cap_drop ALL (behalve `db`, zie `ops/CLAUDE.md`); servertaak 0007: automatische updates, SSH alleen met sleutels, NTP, controle op open poorten | Open: Proxmox-firewall aanzetten (actie Daniël, `ops/README.md`) |
 
 ## Herzien wanneer
 

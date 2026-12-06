@@ -40,6 +40,9 @@ Bijwerken na elke gemergde PR.
   Open punt: de `app`-container heeft geen egress, dus de HIBP-controle bij wachtwoord wijzigen faalt open (gelogd als fout).
 - PHP-SAST (audit M0-06): workflow `semgrep` met de open PHP- en Laravel-regels op een vaste commit; sessiecookie altijd
   host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
+- Dreigingsmodel (PR 30): STRIDE per vertrouwensgrens in `docs/beveiliging/DREIGINGSMODEL.md` (audit M0-02).
+- Host beveiligen (servertaak 0007, audit M0-03): automatische updates, SSH alleen met sleutels, NTP, controle op open
+  poorten. **Actie Daniël:** afvinklijst "Host beveiligen" in `ops/README.md` (incl. Proxmox-firewall).
 
 - M0 Audit fundament: 14 bevindingen in Excel (buiten de publieke repo). Opgevolgd in PR 30-35: dreigingsmodel, Access-JWT,
   bewaking, Dependabot voor Docker, host beveiligen, Semgrep en full-stack e2e. Ruleset-check `images` verplicht (Daniël).
