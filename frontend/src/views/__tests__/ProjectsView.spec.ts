@@ -8,8 +8,18 @@ import { makeProject } from '@/components/projects/__tests__/project-fixture'
 
 import ProjectsView from '../ProjectsView.vue'
 
+const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
+
+/** Every project the routes mention gets an empty task list, unless the test sets one. */
+function withEmptyTasks(routes: Routes): Routes {
+  const ids = new Set(JSON.stringify(routes).match(uuid) ?? [])
+  const tasks: Routes = {}
+  for (const id of ids) tasks[`GET /api/projects/${id}/tasks`] = [200, { data: [] }]
+  return { ...tasks, ...routes }
+}
+
 async function mountAt(path: string, routes: Routes) {
-  const calls = stubFetch(routes)
+  const calls = stubFetch(withEmptyTasks(routes))
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -56,7 +66,7 @@ describe('ProjectsView', () => {
     expect(document.activeElement?.id).toBe('paneel-titel')
     expect(wrapper.get('#paneel-titel').text()).toBe(`${project.code} bewerken`)
     expect(wrapper.get('[aria-current="true"]').text()).toContain('Thuisnetwerk')
-    expect(calls).toEqual(['GET /api/projects'])
+    expect(calls).toEqual(['GET /api/projects', `GET /api/projects/${project.id}/tasks`])
   })
 
   it('fetches a linked project that is not on the board and says when it is archived', async () => {
@@ -195,7 +205,7 @@ describe('ProjectsView', () => {
     const shown = makeProject({ name: 'Zichtbaar' })
     const slowId = '0193a1c2-7d4e-7f00-8a00-00000000eeee'
     let failSlow: () => void = () => undefined
-    const calls = stubFetch({ 'GET /api/projects': [200, { data: [shown] }] })
+    const calls = stubFetch(withEmptyTasks({ 'GET /api/projects': [200, { data: [shown] }] }))
     const routed = globalThis.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.pathname : input.url
@@ -237,5 +247,24 @@ describe('ProjectsView', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(wrapper.get('aside').text()).toContain('12:40')
+  })
+  it('updates the card after a task is ticked off', async () => {
+    const project = makeProject({ name: 'Proxmox' })
+    const task = {
+      id: '0193a1c2-7d4e-7f00-8a00-000000000901', title: 'Back-up', done: false, done_at: null, position: 0,
+      github_issue_number: null, created_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z',
+    }
+    const { wrapper } = await mountAt(`/projecten/${project.id}`, {
+      'GET /api/projects': [200, { data: [{ ...project, progress_from_tasks: true, tasks_total: 2, tasks_done: 0 }] }],
+      [`GET /api/projects/${project.id}/tasks`]: [200, { data: [task] }],
+      [`PATCH /api/projects/${project.id}/tasks/${task.id}`]: [200, { data: { ...task, done: true, done_at: '2026-12-06T11:00:00Z' } }],
+      [`GET /api/projects/${project.id}`]: [200, { data: { ...project, progress: 50, progress_from_tasks: true, tasks_total: 2, tasks_done: 1 } }],
+    })
+    expect(wrapper.get('.project-card').text()).toContain('0/2 taken')
+
+    await wrapper.get('aside input[type="checkbox"]').trigger('change')
+    await flushPromises()
+    expect(wrapper.get('.project-card').text()).toContain('1/2 taken')
+    expect(wrapper.get('aside').text()).toContain('Voortgang: 50%')
   })
 })

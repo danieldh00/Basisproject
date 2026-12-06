@@ -21,6 +21,7 @@ final class UpdateProjectRequest extends FormRequest
             'status' => ['sometimes', Rule::enum(ProjectStatus::class)],
             'priority' => ['sometimes', Rule::enum(ProjectPriority::class)],
             'progress' => ['sometimes', 'integer', 'between:0,100'],
+            'github_repo' => ['sometimes', 'nullable', 'string', 'max:140', 'regex:'.Project::GITHUB_REPO_PATTERN, 'not_regex:/\/\.\.?$/'],
         ];
     }
 }

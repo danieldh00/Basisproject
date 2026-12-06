@@ -36,7 +36,7 @@ updates:
       # Node majors are a deliberate switch (runtime, CI and @types/node together), never a Dependabot bump.
       - dependency-name: node
         update-types: ['version-update:semver-major']
-      # PHP stays on 8.5 (ADR 0008, Daniel 2026-12-06): only patch updates of the base image. Reassess spring 2027.
+      # PHP stays on 8.5 (ADR 0008, Daniel 2026-12-06): patches arrive as digest updates of the 8.5 tag. Reassess spring 2027.
       - dependency-name: php
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
     groups:

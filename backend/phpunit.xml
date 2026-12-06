@@ -19,6 +19,8 @@
     </source>
     <php>
         <env name="APP_ENV" value="testing"/>
+        <!-- Never pick up a developer's or CI's own GitHub token (ADR 0017). -->
+        <env name="GITHUB_TOKEN" value="" force="true"/>
         <env name="APP_KEY" value="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="/>
         <env name="SANCTUM_STATEFUL_DOMAINS" value="localhost"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

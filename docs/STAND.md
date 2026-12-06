@@ -80,6 +80,12 @@ Bijwerken na elke gemergde PR.
 - P3b Startscherm: blok "Laatste ideeën" (5 open ideeën, zonder gearchiveerde en omgezette) met snelle invoer
   (`QuickCapture` hergebruikt) via `IdeaOverview`; bordvolgorde op één plek (`Project::inBoardOrder`). P3 hiermee af.
 
+- Dependabot slaat PHP-minors en -majors over (PR 42): Daniël blijft op PHP 8.5 (aanvulling ADR 0008), herbeoordelen voorjaar 2027.
+- P1b/P1c/P1d Taken, prompt en GitHub (migraties 0009-0010, ADR 0016-0017): taken per project in het zijpaneel,
+  voortgang volgt uit afgerond/totaal, knop "Prompt genereren" (Markdown naar het klembord), GitHub-repository per
+  project met issues als taken (pull elke 5 minuten via de queue, "Nu synchroniseren"). **Actie Daniël:**
+  fine-grained token (Issues read, Metadata read) als `secrets/github_token` (afvinklijst in `ops/README.md`).
+
 ## Volgende
 
 | Pakket | Thread | Stand |

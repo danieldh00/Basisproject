@@ -21,6 +21,13 @@ return [
         'client_secret' => (string) env('GRAPH_CLIENT_SECRET', ''),
     ],
 
+    // Issues of a project's repository become tasks (ADR 0017). Read-only fine-grained token; the entrypoint sets
+    // GITHUB_TOKEN from GITHUB_TOKEN_FILE, in the queue container only. Empty means sync is off.
+    'github' => [
+        'token' => trim((string) env('GITHUB_TOKEN', '')),
+        'api_url' => (string) env('GITHUB_API_URL', 'https://api.github.com'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

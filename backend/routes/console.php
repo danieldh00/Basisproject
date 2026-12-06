@@ -11,3 +11,6 @@ Artisan::command('inspire', function () {
 // Public keys for the Cloudflare Access check at the origin (ADR 0013). Only the scheduler has internet.
 // Short lock: a killed run must not block refreshes for the default 24 h (the keys' cache TTL).
 Schedule::command('access:refresh-certs')->everyMinute()->withoutOverlapping(5);
+
+// GitHub issues become tasks (ADR 0017). Pull instead of a webhook: nothing from outside has to reach the app.
+Schedule::command('github:sync')->everyFiveMinutes()->withoutOverlapping(10);

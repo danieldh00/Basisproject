@@ -8,6 +8,7 @@ import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
 import ProjectForm from './ProjectForm.vue'
+import ProjectTasks from './ProjectTasks.vue'
 
 /**
  * Side panel next to the board (design "Bewerken A"): create a project (no id) or edit one.
@@ -68,6 +69,17 @@ watch(
 function onSaved(saved: Project): void {
   if (loaded.value?.id === saved.id) loaded.value = saved
   emit('saved', saved)
+}
+
+/** Tasks changed: reload the project so progress and the card's task count follow. */
+async function onTasksChanged(): Promise<void> {
+  const current = project.value
+  if (current === null) return
+  try {
+    onSaved(await fetchProject(current.id))
+  } catch {
+    // The task change itself succeeded; the board catches up on the next change or reload.
+  }
 }
 
 async function onArchive(): Promise<void> {
@@ -133,6 +145,12 @@ async function onArchive(): Promise<void> {
         :key="project?.id ?? 'nieuw'"
         :project="project"
         @saved="onSaved"
+      />
+      <ProjectTasks
+        v-if="project"
+        :key="`taken-${project.id}-${project.github_repo ?? ''}`"
+        :project="project"
+        @changed="onTasksChanged"
       />
       <div
         v-if="project && !project.archived_at"

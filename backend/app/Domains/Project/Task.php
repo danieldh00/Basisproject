@@ -1,0 +1,74 @@
+<?php
+
+namespace App\Domains\Project;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * A task of a project (P1b, ADR 0016). Open tasks have done_at null.
+ *
+ * @property string $id
+ * @property string $project_id
+ * @property string $title
+ * @property CarbonImmutable|null $done_at
+ * @property int $position
+ * @property int|null $github_issue_number
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
+ */
+final class Task extends Model
+{
+    use HasUuids;
+
+    protected $table = 'project_tasks';
+
+    /** Every column the API returns; queries select exactly these (no SELECT *). */
+    public const array COLUMNS = ['id', 'project_id', 'title', 'done_at', 'position', 'github_issue_number', 'created_at', 'updated_at'];
+
+    /** One owner; a hard cap per project keeps lists and the prompt bounded. */
+    public const int MAX_PER_PROJECT = 500;
+
+    /** @var list<string> */
+    protected $fillable = ['title', 'position'];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'done_at' => 'immutable_datetime',
+            'position' => 'integer',
+            'github_issue_number' => 'integer',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+
+    /**
+     * The tasks of one project in list order.
+     *
+     * @return Builder<self>
+     */
+    public static function forProject(string $projectId): Builder
+    {
+        return self::query()->select(self::COLUMNS)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
+    }
+
+    /** Position for a new task: after the last one. */
+    public static function nextPosition(string $projectId): int
+    {
+        $max = self::query()->where('project_id', $projectId)->max('position');
+
+        return is_numeric($max) ? (int) $max + 1 : 0;
+    }
+
+    /** Loads one task of the given project, or throws ModelNotFoundException (404). */
+    public static function findForApi(string $projectId, string $id): self
+    {
+        return self::query()->select(self::COLUMNS)->where('project_id', $projectId)->findOrFail($id);
+    }
+}
