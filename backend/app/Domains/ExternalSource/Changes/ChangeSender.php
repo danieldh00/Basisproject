@@ -49,7 +49,8 @@ final class ChangeSender
         }
         $source = ExternalSource::query()->select(ExternalSource::COLUMNS)->find($change->source_id);
         $collection = ExternalCollection::query()->select(ExternalCollection::COLUMNS)->find($change->collection_id);
-        if ($source === null || $collection === null) {
+        if ($source === null || $collection === null || ! $source->enabled) {
+            // Switched off after queueing: the change stays pending and can be retried once the source is on again.
             return;
         }
 

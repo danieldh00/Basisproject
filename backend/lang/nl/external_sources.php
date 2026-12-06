@@ -9,4 +9,5 @@ return [
     'change_open' => 'Er staat al een wijziging op dit record klaar. Wacht tot die verwerkt is, of los het conflict eerst op.',
     'change_busy' => 'Deze wijziging wordt nog verstuurd.',
     'not_allowed' => 'De bron staat deze actie op deze collectie niet toe.',
+    'no_changes' => 'Er is niets gewijzigd.',
 ];

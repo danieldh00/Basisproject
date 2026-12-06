@@ -190,6 +190,22 @@ final class RecordApiTest extends TestCase
         $this->getJson($this->url('?q=woestijn'))->assertOk()->assertJsonPath('meta.total', 1);
     }
 
+    public function test_saving_without_changes_queues_nothing(): void
+    {
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Dune'], 'version' => $this->version('b1')])
+            ->assertUnprocessable()->assertJsonValidationErrors('data');
+        $this->assertSame(0, ExternalChange::query()->count());
+    }
+
+    public function test_a_switched_off_source_takes_no_writes(): void
+    {
+        DB::table('external_sources')->where('id', $this->source->id)->update(['enabled' => false]);
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'X'], 'version' => $this->version('b1')])
+            ->assertUnprocessable()->assertJsonValidationErrors('enabled');
+        $this->postJson($this->url(), ['data' => ['title' => 'Nieuw']])->assertUnprocessable();
+        $this->assertSame(0, ExternalChange::query()->count());
+    }
+
     public function test_create_and_delete(): void
     {
         $this->postJson($this->url(), ['data' => ['title' => 'Nieuw boek', 'status' => 'wish']])
@@ -254,7 +270,7 @@ final class RecordApiTest extends TestCase
     public function test_unknown_field_types_and_read_only_collections_cannot_be_written(): void
     {
         // `score` has a type this dashboard does not know: ignored, never sent.
-        $this->putJson($this->url('/b1'), ['data' => ['score' => 5], 'version' => $this->version('b1')])->assertAccepted();
+        $this->putJson($this->url('/b1'), ['data' => ['score' => 5, 'title' => 'Dune 2'], 'version' => $this->version('b1')])->assertAccepted();
         $put = collect($this->books->requests)->last(fn ($request) => $request->method() === 'PUT');
         $this->assertNotNull($put);
         $this->assertArrayNotHasKey('score', $put->data());

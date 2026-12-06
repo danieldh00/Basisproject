@@ -6,6 +6,7 @@ use App\Domains\ExternalSource\Changes\ChangeAction;
 use App\Domains\ExternalSource\Changes\ChangeQueue;
 use App\Domains\ExternalSource\Changes\RecordRules;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -24,6 +25,9 @@ final class UpdateRecordController
         $data = $request->validated('data');
         // Validated as a whole, stored as only what changed: the sender lays it over the newest mirror (RecordRules::updateBody).
         $values = RecordRules::changed($rules->validate($model, $data, $found->data), $found->data);
+        if ($values === []) {
+            throw ValidationException::withMessages(['data' => __('external_sources.no_changes')]);
+        }
         $version = $request->validated('version');
         $change = $queue->queue($sourceModel, $model, ChangeAction::Update, $found->remote_id, $values, is_numeric($version) ? (int) $version : null, StoreSourceController::userId($request));
 
