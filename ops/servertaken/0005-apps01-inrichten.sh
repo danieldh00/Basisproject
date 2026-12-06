@@ -17,8 +17,10 @@
 # Duur:      5-15 minuten bij de eerste keer (Docker en images), daarna ongeveer een minuut.
 # Idempotent: Docker en bestaande geheimen blijven staan; hostnaam en token worden alleen herschreven
 #            als ze anders zijn. Nogmaals draaien is veilig.
-# Terugdraaien: per stack `systemctl disable --now dashboard-update@<stack>.timer`, dan in
-#            /opt/dashboard/<stack>: docker compose down -v (wist de database!) en de map verwijderen.
+# Terugdraaien: per stack `systemctl disable --now dashboard-update@<stack>.timer`; bij TUNNEL_MODE=shared
+#            daarna `docker network disconnect <stack>_tunnel <cloudflared-container>` (anders kan compose het
+#            netwerk niet weghalen); dan in /opt/dashboard/<stack>: docker compose down -v (wist de database!)
+#            en de map verwijderen.
 set -euo pipefail
 
 log() { printf '[%s] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*"; }

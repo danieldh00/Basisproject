@@ -31,10 +31,10 @@ RAW_BASE="${RAW_BASE:-https://raw.githubusercontent.com/danieldh00/Basisproject}
 SHA="" VM="apps01" SSH_TARGET="" STACKS="dashboard-test" TUNNEL_MODE="shared" CLOUDFLARED=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --vm) VM="${2:-}"; shift 2 ;;
-    --ssh) SSH_TARGET="${2:-}"; shift 2 ;;
+    --vm) [ $# -ge 2 ] || die "--vm vraagt een waarde"; VM="$2"; shift 2 ;;
+    --ssh) [ $# -ge 2 ] || die "--ssh vraagt een waarde"; SSH_TARGET="$2"; shift 2 ;;
     --prod) STACKS="dashboard-test dashboard-prod"; shift ;;
-    --cloudflared) CLOUDFLARED="${2:-}"; shift 2 ;;
+    --cloudflared) [ $# -ge 2 ] || die "--cloudflared vraagt een waarde"; CLOUDFLARED="$2"; shift 2 ;;
     --own-tunnel) TUNNEL_MODE="own"; shift ;;
     -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     -*) die "onbekende optie: $1" ;;
