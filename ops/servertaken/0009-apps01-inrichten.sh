@@ -95,7 +95,9 @@ fi
 if [ "$BP_TUNNEL_MODE" = shared ] || [ "$BP_TUNNEL_MODE" = loopback ]; then
   cf="${BP_SHARED_CLOUDFLARED:-}"
   if [ -z "$cf" ]; then
-    cf="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^(docker\.io\/)?cloudflare\/cloudflared([:@]|$)/ { print $1 }')"
+    # Skip the stacks' own cloudflared (--own-tunnel): 0002 removes it once the mode is no longer own.
+    cf="$(docker ps --format '{{.Names}} {{.Image}} {{.Label "com.docker.compose.project"}}' |
+      awk '$2 ~ /^(docker\.io\/)?cloudflare\/cloudflared([:@]|$)/ && $3 !~ /^dashboard-(test|prod)$/ { print $1 }')"
     [ -n "$cf" ] || die "geen draaiende cloudflared-container gevonden; geef de naam mee of kies een eigen tunnel"
     [ "$(printf '%s\n' "$cf" | wc -l)" = 1 ] || die "meerdere cloudflared-containers gevonden ($(echo $cf)); geef de naam mee"
   fi

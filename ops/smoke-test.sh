@@ -21,7 +21,8 @@ chmod 444 "$SECRETS_DIR"/*
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
 compose_loopback() { docker compose -f "$OPS/compose.yaml" -f "$OPS/compose.loopback.yaml" "$@"; }
 # The base config (TUNNEL_MODE own/shared) must never publish a host port; only the loopback override may.
-if docker compose -f "$OPS/compose.yaml" config --format json | grep -q '"published"'; then
+base_config="$(docker compose -f "$OPS/compose.yaml" config --format json)"
+if grep -q '"published"' <<<"$base_config"; then
   echo "SMOKE FAIL: compose.yaml publishes a host port" >&2; exit 1
 fi
 cleanup() {

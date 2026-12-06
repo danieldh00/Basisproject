@@ -47,6 +47,7 @@ fail() { echo "not ok - $*"; cat "$WORK/out"; exit 1; }
 ENV="$WORK/root/dashboard-test/.env"
 
 echo "cf-main cloudflare/cloudflared:2026.11.0" >"$WORK/ps"
+echo "dashboard-test-cloudflared-1 cloudflare/cloudflared:2026.11.0 dashboard-test" >>"$WORK/ps"
 run BP_TEST_DOMAIN=dashboard.example.test || fail "shared run"
 grep -qx 'APP_URL=https://dashboard.example.test' "$ENV" || fail "APP_URL"
 grep -qx 'APP_DOMAIN=dashboard.example.test' "$ENV" || fail "APP_DOMAIN"
@@ -56,7 +57,7 @@ grep -q "systemctl enable --now dashboard-update@dashboard-test.timer" "$WORK/ca
 [ -f "$WORK/systemd/dashboard-update@.timer" ] || fail "units installed"
 [ ! -e "$WORK/root/dashboard-test/secrets/tunnel_token" ] || fail "no token in shared mode"
 grep -q 'http://dashboard-test-web:8080' "$WORK/out" || fail "route shown"
-pass "shared tunnel: .env filled, cloudflared detected, 0002 and timer run"
+pass "shared tunnel: .env filled, cloudflared detected (own stack cloudflared skipped), 0002 and timer run"
 
 cp "$ENV" "$WORK/env.before"; run BP_TEST_DOMAIN=dashboard.example.test || fail "second run"
 cmp -s "$ENV" "$WORK/env.before" || fail ".env unchanged"; pass "second run is idempotent"
