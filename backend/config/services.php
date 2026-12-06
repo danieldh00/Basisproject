@@ -28,6 +28,13 @@ return [
         'api_url' => (string) env('GITHUB_API_URL', 'https://api.github.com'),
     ],
 
+    // External sources (ADR 0018): one folder per source (token, optional Cloudflare Access service token), mounted
+    // in the queue container only. http:// base URLs only when allow_http is set (local tests); production is https.
+    'external_sources' => [
+        'secrets_dir' => (string) env('EXTERNAL_SOURCES_SECRETS_DIR', '/run/secrets/external_sources'),
+        'allow_http' => (bool) env('EXTERNAL_SOURCES_ALLOW_HTTP', false),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

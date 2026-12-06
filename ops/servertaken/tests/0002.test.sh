@@ -149,5 +149,10 @@ grep -qx keep "$STACK_DIR/secrets/graph_client_secret" || fail "existing graph s
 rm -f "$STACK_DIR/secrets/github_token"; echo keep >"$STACK_DIR/secrets/github_token"; run || true
 grep -qx keep "$STACK_DIR/secrets/github_token" || fail "existing github_token overwritten"
 pass "empty graph_client_secret and github_token placeholders are created once and never overwritten"
+
 [ "$(wc -l <"$FAKE_STATE/rms")" = 2 ] || fail "own mode never removes cloudflared"; pass "own mode keeps its cloudflared"
+[ -d "$STACK_DIR/secrets/external_sources" ] || fail "external_sources folder"
+mkdir -p "$STACK_DIR/secrets/external_sources/bron"; echo keep >"$STACK_DIR/secrets/external_sources/bron/token"; run || true
+grep -qx keep "$STACK_DIR/secrets/external_sources/bron/token" || fail "external source secret touched"
+pass "external_sources folder is created once and its contents are never touched"
 echo "all 0002 tests passed"

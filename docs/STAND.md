@@ -86,6 +86,13 @@ Bijwerken na elke gemergde PR.
   project met issues als taken (pull elke 5 minuten via de queue, "Nu synchroniseren"). **Actie Daniël:**
   fine-grained token (Issues read, Metadata read) als `secrets/github_token` (afvinklijst in `ops/README.md`).
 
+- Externe bronnen (migratie 0011, ADR 0018): generiek domein `ExternalSource` met spiegel per bron, pull-sync
+  elke 5 minuten via de queue, schrijven met If-Match en conflictstatus, API onder `/api/external-sources`. Getest met
+  twee nepbronnen. Schermen (ontwerp A, keuze Daniël): menu "Bronnen" met een kaart per bron, per collectie een tabel
+  met zoeken en paginering, zijpaneel met formulier uit `/meta`, status van wijzigingen (opnieuw proberen of verwerpen)
+  en Excel-export (eigen .xlsx-schrijver, geen dependency). **Actie Daniël:** per bron een geheimenmap op de server
+  (afvinklijst in `ops/README.md`).
+
 ## Volgende
 
 | Pakket | Thread | Stand |

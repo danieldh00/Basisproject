@@ -17,7 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
-    ->withCommands([__DIR__.'/../app/Domains/Access/Console', __DIR__.'/../app/Domains/Auth/Console', __DIR__.'/../app/Domains/Project/Console', __DIR__.'/../app/Domains/Mail/Console'])
+    // Every domain's Console folder, so a new domain with commands needs no edit here.
+    ->withCommands(glob(__DIR__.'/../app/Domains/*/Console', GLOB_ONLYDIR) ?: [])
     ->withMiddleware(function (Middleware $middleware): void {
         // Defense in depth: every request must carry a valid Cloudflare Access JWT (ADR 0013).
         $middleware->prepend(RequireCloudflareAccess::class);

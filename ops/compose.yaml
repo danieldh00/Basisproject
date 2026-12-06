@@ -135,6 +135,14 @@ services:
       DB_PASSWORD_FILE: /run/secrets/db_app_password
       GRAPH_CLIENT_SECRET_FILE: /run/secrets/graph_client_secret
       GITHUB_TOKEN_FILE: /run/secrets/github_token
+      # External sources (ADR 0018): one folder per source (token, optional Access service token), read per job.
+      EXTERNAL_SOURCES_SECRETS_DIR: /run/secrets/external_sources
+    # A folder, not a compose secret: sources are added at runtime, each with its own folder. Read-only.
+    volumes:
+      - type: bind
+        source: '${SECRETS_DIR}/external_sources'
+        target: /run/secrets/external_sources
+        read_only: true
     networks: [data, egress]
     mem_limit: 256m
     healthcheck:
