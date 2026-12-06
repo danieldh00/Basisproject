@@ -48,6 +48,8 @@ esac
 
 # Stacks created before mail existed: compose needs the file, an empty one keeps mail on `log`.
 optional_secret graph_client_secret
+# compose.yaml declares tunnel_token at top level; shared/loopback never write it (own still requires it non-empty).
+[ "$TUNNEL_MODE" = own ] || optional_secret tunnel_token
 
 # A detected mode switch forces a `compose up` even without new images (web needs the new port/alias).
 MODE_SWITCHED=
