@@ -9,7 +9,7 @@ import { selectScreens } from './support/screens'
 for (const screen of selectScreens(process.env.E2E_CHANGED_FILES)) {
   test.describe(`screen: ${screen.name}`, () => {
     test.beforeEach(async ({ page }) => {
-      await mockApi(page)
+      await mockApi(page, screen.visitor)
       await page.goto(screen.path)
       await page.waitForLoadState('networkidle')
     })
