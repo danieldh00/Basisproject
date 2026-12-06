@@ -36,7 +36,7 @@ Een fine-grained personal access token, nodig omdat een tag van de standaardtoke
 2. Repository access: alleen `Basisproject`. Permissions: **Contents: Read and write**, verder niets.
 3. Vervaldatum: maximaal 1 jaar.
 4. Zet de token als repo-secret `RELEASE_TOKEN`.
-5. Leg de vervaldatum vast in `.github/release-token-expiry` (formaat `YYYY-MM-DD`) via een PR.
+5. Leg de vervaldatum vast in `.github/release-token-expiry` (formaat `YYYY-MM-DD`, of `nooit` voor een token zonder vervaldatum) via een PR.
 
 | Veld | Waarde |
 |---|---|
