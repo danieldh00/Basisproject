@@ -4,11 +4,12 @@
 #
 # Docker ignores `ports:` for a container that is only on internal networks (web and tunnel are), so web
 # joins one extra, non-internal network here. Masquerading is off on it: the published port works, and
-# outbound packets leave without NAT (private source address), so in practice no replies come back. Map form, so the tunnel alias from compose.yaml is kept.
+# outbound packets leave without NAT (private source address), so in practice no replies come back.
 services:
   web:
     ports:
       - '127.0.0.1:${WEB_LOOPBACK_PORT:?WEB_LOOPBACK_PORT ontbreekt}:8080'
+    # Map form, so the tunnel alias from compose.yaml is kept.
     networks:
       loopback: {}
 networks:

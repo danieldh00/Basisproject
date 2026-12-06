@@ -24,7 +24,7 @@ intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de 
 ├─ .env           stack-instellingen (0600), sjabloon: ops/stack.env.example
 ├─ images.env     vastgezette image-digests (schrijft servertaak 0002)
 ├─ images.prev.env vorige digests, voor terugrollen
-└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret (mag leeg)
+└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret en github_token (beide mogen leeg)
 ```
 
 ## Eerste installatie: in één keer vanaf de Proxmox-host (aanbevolen)
@@ -104,6 +104,20 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 - [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart met de nieuwe instellingen).
 - [ ] Controle: `sudo docker compose -p <stack> exec queue php artisan mail:test <jouw adres>`; komt er niets, dan
       `sudo docker compose -p <stack> exec queue php artisan queue:failed`.
+
+## GitHub-issues als taken (P1d)
+
+De app haalt elke 5 minuten de issues op van de GitHub-repo die bij een project hoort (alleen lezen, geen webhook).
+Zolang `secrets/github_token` leeg is, staat de sync uit en toont het dashboard "geen token". Afvinklijst:
+
+- [ ] GitHub → Settings → Developer settings → Fine-grained tokens → nieuw token: alleen de repo's die je wilt koppelen,
+      rechten **Issues: Read-only** en **Metadata: Read-only** (verplicht), verder niets. Kies een vervaldatum en zet een
+      herinnering om te vernieuwen.
+- [ ] Token (plakken, Enter, Ctrl-D):
+      `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/github_token && chmod 0444 /opt/dashboard/<stack>/secrets/github_token'`
+- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart queue en scheduler).
+
+Alleen `queue` en `scheduler` krijgen het token en hebben uitgaand verkeer; `app` niet.
 
 ## Servertaken
 
