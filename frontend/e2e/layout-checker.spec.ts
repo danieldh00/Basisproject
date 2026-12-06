@@ -1,0 +1,89 @@
+import { expect, test } from '@playwright/test'
+
+import { findLayoutProblems } from './support/layout'
+import { selectScreens, type Screen } from './support/screens'
+
+/** Self-tests: each layout rule must catch a known-bad page, and pass a known-good one. */
+test.describe('layout checker', () => {
+  test.skip(({ viewport }) => viewport?.width !== 1440, 'viewport-independent; runs once')
+
+  const page = (body: string) => `<!doctype html><html><body style="margin:0">${body}</body></html>`
+
+  test('passes a clean page', async ({ page: p }) => {
+    await p.setContent(page('<div style="display:flex;gap:8px"><button style="width:44px;height:44px">a</button><button style="width:44px;height:44px">b</button></div>'))
+    expect(await findLayoutProblems(p)).toEqual([])
+  })
+
+  test('detects horizontal overflow', async ({ page: p }) => {
+    await p.setContent(page('<div style="width:3000px;height:10px"></div>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('page overflows horizontally')
+  })
+
+  test('detects overlapping siblings', async ({ page: p }) => {
+    await p.setContent(page('<div><div style="height:40px;margin-bottom:-20px">a</div><div style="height:40px">b</div></div>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('overlap:')
+  })
+
+  test('detects clipped text', async ({ page: p }) => {
+    await p.setContent(page('<div style="width:40px;overflow:hidden;white-space:nowrap">een veel te lange tekst</div>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('clipped content')
+  })
+
+  test('detects too small targets', async ({ page: p }) => {
+    await p.setContent(page('<button style="width:16px;height:16px;padding:0">x</button>'))
+    expect((await findLayoutProblems(p)).join('\n')).toContain('target smaller than 24px')
+  })
+
+  test('exempts links inside running text from the target size rule', async ({ page: p }) => {
+    await p.setContent(page('<p style="font-size:12px;line-height:16px">Lees <a href="#x">meer</a> hier.</p>'))
+    expect(await findLayoutProblems(p)).toEqual([])
+  })
+
+  test('respects data-layout-ignore', async ({ page: p }) => {
+    await p.setContent(page('<div data-layout-ignore style="width:3000px;height:10px;position:absolute"></div>'))
+    expect((await findLayoutProblems(p)).filter((x) => !x.startsWith('page overflows'))).toEqual([])
+  })
+})
+
+test.describe('screen selection', () => {
+  test.skip(({ viewport }) => viewport?.width !== 1440, 'viewport-independent; runs once')
+
+  const all: Screen[] = [
+    { name: 'a', path: '/a', view: 'src/views/AView.vue' },
+    { name: 'b', path: '/b', view: 'src/views/BView.vue' },
+  ]
+
+  test('runs all screens without a change list', () => {
+    expect(selectScreens(undefined, all)).toEqual(all)
+  })
+
+  test('runs only changed views', () => {
+    expect(selectScreens('src/views/BView.vue\nREADME.md', all).map((s) => s.name)).toEqual(['b'])
+  })
+
+  test('runs all screens when shared code changed', () => {
+    expect(selectScreens('src/views/BView.vue\nsrc/components/Card.vue', all)).toEqual(all)
+  })
+
+  test('runs all screens when a non-screen file under src/views changed', () => {
+    expect(selectScreens('src/views/projects/ProjectCard.vue', all)).toEqual(all)
+  })
+
+  test('runs all screens when the test setup changed', () => {
+    expect(selectScreens('e2e/support/layout.ts', all)).toEqual(all)
+  })
+
+  test('runs all screens when the e2e workflow changed', () => {
+    expect(selectScreens('.github/workflows/e2e.yml', all)).toEqual(all)
+    expect(selectScreens('.env.production', all)).toEqual(all)
+    expect(selectScreens('tsconfig.app.json', all)).toEqual(all)
+  })
+
+  test('runs nothing for a PR without frontend changes', () => {
+    expect(selectScreens('', all)).toEqual([])
+  })
+
+  test('runs nothing when no frontend source changed', () => {
+    expect(selectScreens('README.md\nCLAUDE.md', all)).toEqual([])
+  })
+})

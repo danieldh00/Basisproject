@@ -23,7 +23,8 @@ return [
 
     /*
     | Proxies trusted for X-Forwarded-* headers (the web container behind Cloudflare Tunnel on apps01).
-    | Comma-separated IPs or CIDR ranges. Empty means: trust no proxy.
+    | Comma-separated IPs or CIDR ranges, or '*' to trust the calling proxy (the container: PHP-FPM is
+    | reachable from the web container only). Empty means: trust no proxy.
     */
 
     'trusted_proxies' => array_values(array_filter(explode(',', (string) env('TRUSTED_PROXIES', '')))),
