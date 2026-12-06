@@ -84,6 +84,19 @@ final class PasswordChangeTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('password');
     }
 
+    public function test_password_longer_than_72_characters_is_rejected(): void
+    {
+        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
+        $long = str_repeat('a', 73);
+
+        // bcrypt only uses the first 72 bytes; reject instead of silently truncating.
+        $this->actingAs(User::factory()->create())->putJson('/api/auth/user/password', [
+            'current_password' => 'password',
+            'password' => $long,
+            'password_confirmation' => $long,
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+    }
+
     public function test_leaked_password_is_rejected(): void
     {
         $suffix = strtoupper(substr(sha1(self::NEW_PASSWORD), 5));

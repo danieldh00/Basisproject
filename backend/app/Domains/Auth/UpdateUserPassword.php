@@ -22,7 +22,7 @@ final class UpdateUserPassword implements UpdatesUserPasswords
         /** @var array{password: string} $valid */
         $valid = Validator::make($input, [
             'current_password' => ['required', 'string', 'current_password:web'],
-            'password' => ['required', 'string', Password::min(12)->uncompromised(), 'confirmed'],
+            'password' => ['required', 'string', Password::min(12)->max(72)->uncompromised(), 'confirmed'],
         ])->validateWithBag('updatePassword');
 
         $user->forceFill(['password' => $valid['password']])->save();

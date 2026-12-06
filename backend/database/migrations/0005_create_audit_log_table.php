@@ -14,7 +14,8 @@ return new class extends Migration
         Schema::create('audit_log', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('event', 64)->index();
-            $table->foreignUuid('user_id')->nullable()->index();
+            // Deliberately no foreign key: an audit entry must outlive its user and may name an unknown id.
+            $table->uuid('user_id')->nullable()->index();
             $table->string('ip_address', 45)->nullable();
             $table->string('user_agent', 512)->nullable();
             $table->jsonb('context')->nullable();
