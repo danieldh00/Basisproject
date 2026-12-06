@@ -5,7 +5,7 @@ export const BUMPS = ['patch', 'minor', 'major']
 
 /** Paths whose change counts as an app change and therefore needs a fragment. */
 const APP_PATHS = [
-  /^backend\/(app|bootstrap|config|database|routes|resources|public)\//,
+  /^backend\/(app|bootstrap|config|database|lang|routes|resources|public)\//,
   /^backend\/composer\.(json|lock)$/,
   /^frontend\/(src|public)\//,
   /^frontend\/(index\.html|vite\.config\.ts)$/,

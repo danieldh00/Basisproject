@@ -111,5 +111,11 @@ sed -i '/^TUNNEL_MODE=/d;/^SHARED_CLOUDFLARED_CONTAINER=/d' "$STACK_DIR/.env"; m
 
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"
 if run; then fail "invalid channel"; fi; pass "invalid IMAGE_CHANNEL is refused"
+sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=master/' "$STACK_DIR/.env"
+[ -f "$STACK_DIR/secrets/graph_client_secret" ] || fail "graph placeholder"
+[ ! -s "$STACK_DIR/secrets/graph_client_secret" ] || fail "graph placeholder must be empty"
+rm -f "$STACK_DIR/secrets/graph_client_secret"; echo keep >"$STACK_DIR/secrets/graph_client_secret"; run || true
+grep -qx keep "$STACK_DIR/secrets/graph_client_secret" || fail "existing graph secret overwritten"
+pass "empty graph_client_secret placeholder is created once and never overwritten"
 [ "$(wc -l <"$FAKE_STATE/rms")" = 1 ] || fail "own mode never removes cloudflared"; pass "own mode keeps its cloudflared"
 echo "all 0002 tests passed"

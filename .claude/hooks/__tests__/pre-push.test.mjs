@@ -51,6 +51,19 @@ test('runs scripts/release/check.mjs when present', () => {
   assert.equal(checkPush(`refs/heads/feature ${sha} refs/heads/feature ${ZERO}\n`, dir).length, 1);
 });
 
+test('skips scripts/release/check.mjs for a sha other than HEAD', () => {
+  const dir = makeRepo({ 'scripts/release/check.mjs': 'process.exit(1)\n' });
+  const sha = commit(dir, { 'backend/app/x.php': '<?php\n', 'changes/x.md': '---\nbump: patch\n---\nx\n' });
+  commit(dir, { 'docs/x.md': 'x\n' });
+  assert.deepEqual(checkPush(`refs/heads/feature ${sha} refs/heads/feature ${ZERO}\n`, dir), []);
+});
+
+test('reports a missing fragment once, without running check.mjs', () => {
+  const dir = makeRepo({ 'scripts/release/check.mjs': 'process.exit(1)\n' });
+  const sha = commit(dir, { 'backend/app/x.php': '<?php\n' });
+  assert.equal(checkPush(`refs/heads/feature ${sha} refs/heads/feature ${ZERO}\n`, dir).length, 1);
+});
+
 test('ignores branch deletions', () => {
   const dir = makeRepo();
   assert.deepEqual(checkPush(`(delete) ${ZERO} refs/heads/feature ${ZERO}\n`, dir), []);

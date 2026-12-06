@@ -21,15 +21,52 @@ Bijwerken na elke gemergde PR.
   via workflow `images` (rooktest + Trivy vóór taggen), compose-stack met twee DB-rollen, servertaken 0001-0003 met
   systemd-timer, tunneltoken als geheim. Go-live-afvinklijst in `docs/GO-LIVE.md`; eerste installatie volgens `ops/README.md`.
   Actie Daniël: `images` als verplichte check in de ruleset (`docs/GITHUB-INSTELLINGEN.md`).
-- Installatie vanaf de Proxmox-host (servertaken 0004/0005): één script richt apps01 in, hergebruikt de bestaande
+- Installatie vanaf de Proxmox-host (servertaken 0008/0009): één script richt apps01 in, hergebruikt de bestaande
   cloudflared-container (`TUNNEL_MODE=shared`, ADR 0005-aanvulling). Draait die met host-netwerk, dan op verzoek (`--loopback`)
   (web alleen op 127.0.0.1). Actie Daniël: deze uitzondering op "geen hostpoorten" bevestigen of afwijzen.
+- P0.6 Auth en beveiliging (PR 19, ADR 0009): Fortify headless onder `/api/auth` (inloggen, TOTP-2FA met herstelcodes,
+  wachtwoord wijzigen met HIBP), rate limits met lockout in het audit log, sessies versleuteld/Secure/strict, andere sessies
+  vervallen na wachtwoordwijziging, noodrem `auth:revoke-sessions` / `auth:reset-2fa`, domein `Audit`, Nederlandse teksten,
+  `docs/beveiliging/ASVS-L2.md`. Check `images` in de ruleset-JSON: **actie Daniël: ruleset opnieuw importeren**.
+- 2FA verplicht op alle API-routes, `two_factor_enabled` in `/api/me` (PR 24).
+- SPA inloggen en 2FA (PR 23, ADR 0011): `/inloggen` (ontwerp A, door Claude gekozen bij afwezigheid Daniël; canvas LoginA-C),
+  `/beveiliging` (verplichte 2FA-instelling met QR en herstelcodes, wachtwoord wijzigen), uitloggen, router-guard
+  (routes standaard privé). Vervolg: verlopen sessie en 403 `two_factor_required` sturen de SPA naar inloggen/beveiliging.
+- Audit-aanvullingen (PR 25): mislukte wachtwoordbevestiging gelogd, `audit_log` append-only voor rol `app` (migratie 0006).
+- P0.8 Back-ups en bewaking (PR 22, ADR 0010): restic naar off-site repository, dagelijkse back-up, wekelijkse
+  automatische hersteltest, gezondheidscheck elke 10 min met ping-dienst per stack, `docs/INCIDENT.md`, sleutelbeleid.
+  **Actie Daniël:** afvinklijst "Back-ups en bewaking" in `ops/README.md`.
+- Mail via Microsoft Graph (PR 27, ADR 0012): mailer `graph` via de databasewachtrij, beveiligingsmail na elke wijziging
+  van inloggegevens, `mail:test`. **Actie Daniël:** app-registratie in Entra ID (ops/README.md). P0 hiermee afgerond.
+- Eigenaar-account en full-stack e2e (audit M0-07): `auth:create-owner` (registratie staat uit, dit is de enige weg naar
+  binnen; weigert als er al een account is). De rooktest in `images` doorloopt nu via Caddy: account aanmaken, inloggen met
+  CSRF en Secure-cookies, 2FA instellen (QR-geheim, TOTP), uitloggen, inloggen met 2FA-challenge.
+  Open punt: de `app`-container heeft geen egress, dus de HIBP-controle bij wachtwoord wijzigen faalt open (gelogd als fout).
+- PHP-SAST (audit M0-06): workflow `semgrep` met de open PHP- en Laravel-regels op een vaste commit; sessiecookie altijd
+  host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
+- Dreigingsmodel (PR 30): STRIDE per vertrouwensgrens in `docs/beveiliging/DREIGINGSMODEL.md` (audit M0-02).
+- Host beveiligen (servertaak 0007, audit M0-03): automatische updates, SSH alleen met sleutels, NTP, controle op open
+  poorten. **Actie Daniël:** afvinklijst "Host beveiligen" in `ops/README.md` (incl. Proxmox-firewall).
+
+- Ops-vervolg (review PR 32/33): 0006 meldt `reboot-required` en test de paden 'niet leesbaar'; 0007 controleert het pakket
+  unattended-upgrades, wacht kort op NTP-synchronisatie en heeft een terugdraairegel die ook bij socket-activatie klopt.
+- M0 Audit fundament: 14 bevindingen in Excel (buiten de publieke repo). Opgevolgd in PR 30-35: dreigingsmodel, Access-JWT,
+  bewaking, Dependabot voor Docker, host beveiligen, Semgrep en full-stack e2e. Ruleset-checks `images` en `semgrep` verplicht (Daniël).
+- P1 Projecten, deel 1: API (migratie 0007, ADR 0014) en SPA-client met Zod.
+- P1 Projecten, deel 2: schermen. `/projecten` is het bord per status (ontwerp C) en voorlopig het startscherm (`/` verwijst
+  ernaar tot P3 Dashboard). Aanmaken en bewerken in een zijpaneel als child-route (`/projecten/nieuw`, `/projecten/:id`),
+  ontwerp "Bewerken A", door Claude gekozen bij afwezigheid Daniël (canvas BewerkenA-C, herzienbaar). Archiveren met
+  ongedaan maken, archief met terugzetten. Het oude overzicht met API-status is weg. Layoutcheck: formuliervelden met een
+  lange waarde tellen niet meer als afgekapt.
+- Vervolg op reviews (PR 31, 36, 39): uitgeschakelde Access-controle in productie wordt gelogd (0006 alarmeert),
+  prioriteitsvolgorde uit één bron (`ProjectPriority::rank()`), aparte `RestoreProjectController`, `archived` alleen 0/1,
+  422-tests voor gedeeltelijke updates; paneel zonder race bij snel wisselen, live region altijd aanwezig.
+  Bewust niet gedaan: unittest voor `--password-stdin` (STDIN niet te injecteren; de rooktest in `images` dekt het pad).
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P0.6 Auth en beveiliging | A | volgende |
-| P0.8 Beheer | A | na P0.6 |
+| P3 Dashboard (bord per status) | C | wacht op P1 Projecten en P2 |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

@@ -8,7 +8,7 @@
 # Secrets can be passed as files: <NAME>_FILE=/run/secrets/... sets <NAME> from that file.
 set -eu
 
-for var in APP_KEY DB_PASSWORD MAIL_PASSWORD; do
+for var in APP_KEY DB_PASSWORD MAIL_PASSWORD GRAPH_CLIENT_SECRET; do
   file_var="${var}_FILE"
   eval "file=\${$file_var:-}"
   if [ -n "$file" ]; then
@@ -34,7 +34,8 @@ php artisan event:cache --quiet
 case "${1:-app}" in
   app) exec php-fpm --nodaemonize ;;
   queue) exec php artisan queue:work --sleep=3 --tries=3 --max-time=3600 --memory=192 ;;
-  scheduler) exec php artisan schedule:work ;;
+  # Fetch the Access keys right away, so the origin check does not wait for the first scheduled minute.
+  scheduler) php artisan access:refresh-certs || true; exec php artisan schedule:work ;;
   migrate) exec php artisan migrate --force --no-interaction ;;
   *) exec "$@" ;;
 esac

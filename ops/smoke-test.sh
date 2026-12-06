@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test of the full stack (CI job `images`, or locally): starts ops/compose.yaml with throwaway
-# secrets and checks the chain web -> app -> db, security headers, noindex and the database roles.
+# secrets and checks the chain web -> app -> db, security headers, noindex, the database roles, the mail queue and
+# the full sign-in flow (owner account, login, mandatory 2FA setup, 2FA challenge) through Caddy.
 # Runs with compose.loopback.yaml as well, so the only host port (TUNNEL_MODE=loopback) is tested for real.
 # Usage: ops/smoke-test.sh <app-image> <web-image>
 set -euo pipefail
@@ -13,7 +14,7 @@ export APP_URL=http://localhost APP_DOMAIN=localhost WEB_LOOPBACK_PORT="${WEB_LO
 
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
-for s in db_superuser_password db_migrate_password db_app_password; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
+for s in db_superuser_password db_migrate_password db_app_password tunnel_token graph_client_secret; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
 chmod 444 "$SECRETS_DIR"/*
 
 compose() { docker compose -f "$OPS/compose.yaml" -f "$OPS/compose.loopback.yaml" "$@"; }
@@ -64,6 +65,83 @@ psql_as app "INSERT INTO cache (key, value, expiration) VALUES ('smoke', 'x', 0)
   fail "app cannot write rows"
 if psql_as app 'CREATE TABLE smoke_should_fail (id int)' >/dev/null 2>&1; then fail "app can create tables"; fi
 if psql_as app 'DROP TABLE migrations' >/dev/null 2>&1; then fail "app can drop tables"; fi
-ok "database roles: app has DML only, nobody is superuser"
+# Audit log is append-only for app (migration 0006).
+psql_as app "INSERT INTO audit_log (id, event, occurred_at) VALUES (gen_random_uuid(), 'smoke', now())" >/dev/null ||
+  fail "app cannot write audit_log"
+if psql_as app "UPDATE audit_log SET event = 'x'" >/dev/null 2>&1; then fail "app can update audit_log"; fi
+if psql_as app 'DELETE FROM audit_log' >/dev/null 2>&1; then fail "app can delete audit_log"; fi
+ok "database roles: app has DML only, nobody is superuser, audit_log append-only"
+
+# Default mail setup (log mailer, no MAIL_FROM_ADDRESS): a queued mail must be processed, not end in failed_jobs.
+compose exec -T queue php artisan mail:test smoke@example.test >/dev/null || fail "mail:test failed"
+for _ in $(seq 1 20); do [ "$(psql_as postgres 'SELECT count(*) FROM jobs')" = 0 ] && break; sleep 1; done
+[ "$(psql_as postgres 'SELECT count(*) FROM jobs')" = 0 ] || fail "queued mail was not processed"
+[ "$(psql_as postgres 'SELECT count(*) FROM failed_jobs')" = 0 ] || fail "queued mail failed (see failed_jobs)"
+ok "queued mail is processed by the queue worker with the default log mailer"
+
+# Full sign-in flow through Caddy as a browser would do it (audit M0-07). curl runs in its own container on the
+# internal `web` network; the URL uses host "localhost" so curl sends the Secure session cookies over plain HTTP
+# (localhost is a secure context) and Sanctum treats the request as stateful (SANCTUM_STATEFUL_DOMAINS=localhost).
+CURL_IMAGE=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+mkdir -m 777 "$WORK/jar"
+OWNER=owner@example.test OWNER_PW="smoke-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
+# Runs in `queue`: the only Laravel service with egress, so the HIBP check of the password really runs.
+printf '%s\n' "$OWNER_PW" | compose exec -T queue php artisan auth:create-owner "$OWNER" --password-stdin >/dev/null ||
+  fail "auth:create-owner"
+if printf '%s\n' "$OWNER_PW" | compose exec -T queue php artisan auth:create-owner second@example.test --password-stdin >/dev/null 2>&1; then
+  fail "a second account could be created"
+fi
+ok "owner account created once via the CLI"
+
+# api <method> <path> [json]: prints the body, then the status code on the last line.
+api() {
+  local xsrf
+  xsrf="$(awk '$6 == "XSRF-TOKEN" { print $7 }' "$WORK/jar/cookies" 2>/dev/null || true)"
+  xsrf="$(printf '%b' "${xsrf//%/\\x}")" # URL-decode (the cookie value is percent-encoded)
+  docker run --rm --network "${STACK_NAME}_web" -v "$WORK/jar:/jar" "$CURL_IMAGE" -sS \
+    --connect-to localhost:80:web:8080 -b /jar/cookies -c /jar/cookies \
+    -H 'Accept: application/json' -H 'Content-Type: application/json' \
+    -H 'Origin: http://localhost' -H 'Referer: http://localhost/' -H "X-XSRF-TOKEN: $xsrf" \
+    -X "$1" ${3:+--data "$3"} -w '\n%{http_code}' "http://localhost$2"
+}
+# expect_api <status> <method> <path> [json]: fails unless the status matches; the body lands in $body.
+expect_api() {
+  local want="$1" out; shift
+  out="$(api "$@")" || fail "$1 $2: curl failed"
+  body="$(sed '$d' <<<"$out")"
+  [ "$(tail -n1 <<<"$out")" = "$want" ] || fail "$1 $2: expected $want, got $(tail -n1 <<<"$out"): $body"
+}
+totp() { compose exec -T app php -r 'require "vendor/autoload.php"; echo (new PragmaRX\Google2FA\Google2FA())->getCurrentOtp($argv[1]);' "$1"; }
+
+expect_api 204 GET /sanctum/csrf-cookie
+expect_api 422 POST /api/auth/login "{\"email\":\"$OWNER\",\"password\":\"wrong-password-123\"}"
+expect_api 200 POST /api/auth/login "{\"email\":\"$OWNER\",\"password\":\"$OWNER_PW\"}"
+grep -q '"two_factor":false' <<<"$body" || fail "login without 2FA should say two_factor false: $body"
+expect_api 200 GET /api/me
+grep -q '"two_factor_enabled":false' <<<"$body" || fail "/api/me before 2FA: $body"
+ok "login through Caddy with CSRF and Secure session cookies"
+
+expect_api 201 POST /api/auth/user/confirm-password "{\"password\":\"$OWNER_PW\"}"
+expect_api 200 POST /api/auth/user/two-factor-authentication
+expect_api 200 GET /api/auth/user/two-factor-qr-code
+secret="$(grep -o 'secret=[A-Z2-7]*' <<<"$body" | head -n1 | cut -d= -f2)"
+[ -n "$secret" ] || fail "no TOTP secret in the QR code response"
+expect_api 422 POST /api/auth/user/confirmed-two-factor-authentication '{"code":"000000"}'
+expect_api 200 POST /api/auth/user/confirmed-two-factor-authentication "{\"code\":\"$(totp "$secret")\"}"
+expect_api 200 GET /api/auth/user/two-factor-recovery-codes
+recovery="$(grep -o '"[A-Za-z0-9]\{10\}-[A-Za-z0-9]\{10\}"' <<<"$body" | head -n1 | tr -d '"')"
+[ -n "$recovery" ] || fail "no recovery codes: $body"
+ok "2FA set up: password confirmation, QR secret, TOTP confirmation, recovery codes"
+
+expect_api 204 POST /api/auth/logout
+expect_api 401 GET /api/me
+expect_api 204 GET /sanctum/csrf-cookie
+expect_api 200 POST /api/auth/login "{\"email\":\"$OWNER\",\"password\":\"$OWNER_PW\"}"
+grep -q '"two_factor":true' <<<"$body" || fail "login with 2FA should say two_factor true: $body"
+expect_api 401 GET /api/me
+expect_api 204 POST /api/auth/two-factor-challenge "{\"recovery_code\":\"$recovery\"}"
+expect_api 200 GET /api/me
+grep -q '"two_factor_enabled":true' <<<"$body" || fail "/api/me after the 2FA challenge: $body"
+ok "logout, login with 2FA challenge (recovery code), signed in"
 
 echo "SMOKE OK"

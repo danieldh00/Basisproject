@@ -46,6 +46,9 @@ case "$TUNNEL_MODE" in
   *) die "TUNNEL_MODE moet own, shared of loopback zijn" ;;
 esac
 
+# Stacks created before mail existed: compose needs the file, an empty one keeps mail on `log`.
+optional_secret graph_client_secret
+
 # Switching from own to shared/loopback: --remove-orphans skips services of a disabled profile, so the
 # stack's own cloudflared would keep running with the old token. Remove it explicitly.
 if [ "$TUNNEL_MODE" != own ]; then

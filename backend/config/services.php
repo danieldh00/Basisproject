@@ -14,6 +14,13 @@ return [
     |
     */
 
+    // App registration for mail via Microsoft Graph (ADR 0012). The secret comes from GRAPH_CLIENT_SECRET_FILE in the container.
+    'microsoft_graph' => [
+        'tenant_id' => (string) env('GRAPH_TENANT_ID', ''),
+        'client_id' => (string) env('GRAPH_CLIENT_ID', ''),
+        'client_secret' => (string) env('GRAPH_CLIENT_SECRET', ''),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
