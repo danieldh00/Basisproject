@@ -3,6 +3,7 @@
 namespace App\Domains\Access\Console;
 
 use App\Domains\Access\AccessCertificates;
+use App\Domains\Access\AccessConfig;
 use Illuminate\Console\Command;
 
 /**
@@ -17,10 +18,16 @@ final class RefreshAccessCertificatesCommand extends Command
     public function handle(AccessCertificates $certificates): int
     {
         $teamDomain = config()->string('access.team_domain');
-        if ($teamDomain === '') {
-            $this->line('Cloudflare Access-controle staat uit (CF_ACCESS_TEAM_DOMAIN leeg).');
+        $audience = config()->string('access.aud');
+        if ($teamDomain === '' && $audience === '') {
+            $this->line('Cloudflare Access-controle staat uit (CF_ACCESS_TEAM_DOMAIN en CF_ACCESS_AUD leeg).');
 
             return self::SUCCESS;
+        }
+        if (! AccessConfig::valid($teamDomain, $audience)) {
+            $this->error('Ongeldige Access-config: vul CF_ACCESS_TEAM_DOMAIN (<team>.cloudflareaccess.com) én CF_ACCESS_AUD in. De app weigert verzoeken tot dit klopt.');
+
+            return self::FAILURE;
         }
 
         $count = $certificates->refresh($teamDomain);

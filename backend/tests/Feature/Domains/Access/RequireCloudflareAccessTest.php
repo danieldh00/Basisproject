@@ -121,6 +121,41 @@ final class RequireCloudflareAccessTest extends TestCase
             ->assertStatus(503)->assertHeader('Retry-After', '60');
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function brokenConfigs(): iterable
+    {
+        yield 'only team domain' => [self::TEAM, ''];
+        yield 'only aud' => ['', self::AUD];
+        yield 'not an access domain' => ['example.com', self::AUD];
+    }
+
+    #[DataProvider('brokenConfigs')]
+    public function test_half_or_malformed_config_fails_closed(string $team, string $aud): void
+    {
+        config(['access.team_domain' => $team, 'access.aud' => $aud]);
+
+        $this->getJson('/api/status', ['Cf-Access-Jwt-Assertion' => $this->jwt()])->assertStatus(503);
+
+        $command = $this->artisan('access:refresh-certs');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertFailed()->run();
+    }
+
+    public function test_team_domain_is_normalized(): void
+    {
+        putenv('CF_ACCESS_TEAM_DOMAIN=https://Team.cloudflareaccess.com/');
+        try {
+            $config = require base_path('config/access.php');
+        } finally {
+            putenv('CF_ACCESS_TEAM_DOMAIN');
+        }
+
+        $this->assertIsArray($config);
+        $this->assertSame(self::TEAM, $config['team_domain']);
+    }
+
     public function test_check_is_off_when_not_configured(): void
     {
         config(['access.team_domain' => '', 'access.aud' => '']);

@@ -9,7 +9,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Defense in depth behind Cloudflare Access (ADR 0013): every request must carry a valid Access JWT for
- * this application. Only /up is exempt (container healthchecks call it directly). Off when not configured.
+ * this application. Only /up is exempt (container healthchecks call it directly). Off only when both settings
+ * are empty; a half or malformed configuration fails closed, so a typo cannot silently switch the check off.
  */
 final class RequireCloudflareAccess
 {
@@ -25,11 +26,11 @@ final class RequireCloudflareAccess
     {
         $teamDomain = config()->string('access.team_domain');
         $audience = config()->string('access.aud');
-        if ($teamDomain === '' || $audience === '' || $request->is('up')) {
+        if (($teamDomain === '' && $audience === '') || $request->is('up')) {
             return $next($request);
         }
 
-        $certs = $this->certificates->cached();
+        $certs = AccessConfig::valid($teamDomain, $audience) ? $this->certificates->cached() : [];
         if ($certs === []) {
             // Fail closed: the scheduler has not fetched the keys yet (normally within a minute after start).
             return new JsonResponse(['message' => __('access.unavailable'), 'code' => 'access_unavailable'], 503, ['Retry-After' => '60']);
