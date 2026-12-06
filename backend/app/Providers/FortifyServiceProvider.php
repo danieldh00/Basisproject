@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use App\Domains\Audit\AuditLog;
 use App\Domains\Audit\RecordAuthEvents;
 use App\Domains\Auth\UpdateUserPassword;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,17 +28,38 @@ final class FortifyServiceProvider extends ServiceProvider
             $email = Str::lower($request->string(Fortify::username())->toString());
 
             return [
-                Limit::perMinute(5)->by($email.'|'.$request->ip()),
-                Limit::perMinute(20)->by('ip:'.$request->ip()),
+                Limit::perMinute(5)->by($email.'|'.$request->ip())->response(self::lockout('login')),
+                Limit::perMinute(20)->by('ip:'.$request->ip())->response(self::lockout('login')),
             ];
         });
 
         RateLimiter::for('two-factor', function (Request $request): Limit {
             $loginId = $request->session()->get('login.id');
 
-            return Limit::perMinute(5)->by(is_string($loginId) ? $loginId : 'ip:'.$request->ip());
+            return Limit::perMinute(5)
+                ->by(is_string($loginId) ? $loginId : 'ip:'.$request->ip())
+                ->response(self::lockout('two-factor'));
         });
 
         Event::subscribe(RecordAuthEvents::class);
+    }
+
+    /**
+     * Throttle middleware does not dispatch Lockout, so the 429 response itself writes the audit entry.
+     *
+     * @return \Closure(Request, array<string, string>): JsonResponse
+     */
+    private static function lockout(string $scope): \Closure
+    {
+        return static function (Request $request, array $headers) use ($scope): JsonResponse {
+            app(AuditLog::class)->record('auth.lockout', null, ['scope' => $scope]);
+            $retryAfter = $headers['Retry-After'] ?? null;
+
+            return new JsonResponse(
+                ['message' => __('auth.throttle', ['seconds' => is_scalar($retryAfter) ? (string) $retryAfter : '60'])],
+                429,
+                $headers,
+            );
+        };
     }
 }

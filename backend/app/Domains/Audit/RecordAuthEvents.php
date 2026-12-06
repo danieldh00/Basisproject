@@ -4,7 +4,6 @@ namespace App\Domains\Audit;
 
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
-use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
@@ -31,7 +30,6 @@ final class RecordAuthEvents
         $events->listen(Login::class, fn (Login $e) => $this->audit->record('auth.login', self::id($e->user)));
         $events->listen(Logout::class, fn (Logout $e) => $this->audit->record('auth.logout', self::id($e->user)));
         $events->listen(Failed::class, fn (Failed $e) => $this->audit->record('auth.failed', self::id($e->user)));
-        $events->listen(Lockout::class, fn () => $this->audit->record('auth.lockout'));
         $events->listen(PasswordReset::class, fn (PasswordReset $e) => $this->audit->record('auth.password_reset', self::id($e->user)));
 
         $userEvents = [

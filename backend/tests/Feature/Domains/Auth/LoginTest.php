@@ -58,7 +58,10 @@ final class LoginTest extends TestCase
             $this->postJson('/api/auth/login', ['email' => 'eigenaar@example.com', 'password' => 'fout'])->assertUnprocessable();
         }
 
-        $this->postJson('/api/auth/login', ['email' => 'eigenaar@example.com', 'password' => 'fout'])->assertTooManyRequests();
+        $this->postJson('/api/auth/login', ['email' => 'eigenaar@example.com', 'password' => 'fout'])
+            ->assertTooManyRequests()
+            ->assertJsonPath('message', fn (string $m): bool => str_starts_with($m, 'Te veel inlogpogingen.'));
+        $this->assertTrue(AuditEntry::query()->where('event', 'auth.lockout')->exists());
     }
 
     public function test_logout_ends_the_session(): void
