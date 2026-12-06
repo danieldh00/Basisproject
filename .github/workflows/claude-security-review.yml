@@ -1,5 +1,7 @@
 # Claude security review on every push to a PR. Required check "Claude security review" in the master ruleset.
-# run-every-commit makes a new push re-run the review; any finding fails the check.
+# Runs claude-code-action with the subscription token (CLAUDE_CODE_OAUTH_TOKEN): the separate
+# claude-code-security-review action only accepts an API key. The job fails when Claude reports
+# security findings or when the review does not complete.
 name: Claude security review
 
 on:
@@ -9,6 +11,7 @@ on:
 permissions:
   contents: read
   pull-requests: write
+  id-token: write
 
 concurrency:
   group: claude-security-review-${{ github.event.pull_request.number }}
@@ -23,34 +26,40 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          fetch-depth: 2
+          fetch-depth: 1
           persist-credentials: false
 
       - name: Security review
         id: security
-        uses: anthropics/claude-code-security-review@0c6a49f1fa56a1d472575da86a94dbc1edb78eda # main, 2026-12-05
+        uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
         with:
-          claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
-          claude-model: claude-opus-5-5
-          comment-pr: true
-          upload-results: false
-          run-every-commit: true
-          exclude-directories: backend/vendor,frontend/node_modules
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+            HEAD SHA: ${{ github.event.pull_request.head.sha }}
 
-      - name: Fail when the review did not complete
-        # The action reports 0 findings even when Claude could not run (for example an invalid API key).
-        # Its results file then holds an "error" field; a missing or errored result must fail the check.
-        env:
-          RESULTS: ${{ runner.workspace }}/../_actions/anthropics/claude-code-security-review/0c6a49f1fa56a1d472575da86a94dbc1edb78eda/claudecode/claudecode-results.json
-        run: |
-          if [ ! -s "$RESULTS" ]; then echo "::error::No security review result"; exit 1; fi
-          if jq -e '.error' "$RESULTS" > /dev/null; then echo "::error::$(jq -r '.error' "$RESULTS" | head -c 300)"; exit 1; fi
-          echo "Security review completed"
+            Perform a security review of ONLY the changes in this pull request (use gh pr diff).
+            Baseline: OWASP ASVS level 2. Look for injection (SQL, command, template), broken
+            authentication or authorization, missing CSRF protection, missing input validation,
+            secrets or internal hostnames committed to this public repository, insecure
+            deserialization, SSRF, path traversal, XSS, unsafe GitHub Actions usage
+            (untrusted input in run steps, unpinned actions, excessive permissions) and
+            vulnerable dependency changes.
+            Report only findings you are confident are real and exploitable (high or medium severity);
+            skip style issues, theoretical issues and denial of service.
+            Write findings in Dutch as inline comments, plus one short summary comment.
+          claude_args: |
+            --model claude-opus-5-5
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+            --json-schema '{"type":"object","properties":{"findings":{"type":"integer","minimum":0},"summary":{"type":"string"}},"required":["findings","summary"]}'
 
       - name: Fail on findings
         env:
-          FINDINGS: ${{ steps.security.outputs.findings-count }}
+          RESULT: ${{ steps.security.outputs.structured_output }}
         run: |
-          echo "Security findings: ${FINDINGS:-0}"
-          test "${FINDINGS:-0}" -eq 0
+          # An empty result means the review did not finish; that must fail the check too.
+          findings=$(jq -er '.findings' <<<"$RESULT") || { echo "No review result"; exit 1; }
+          echo "Security findings: $findings"
+          jq -r '.summary' <<<"$RESULT"
+          test "$findings" -eq 0

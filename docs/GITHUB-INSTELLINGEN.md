@@ -6,7 +6,7 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 
 | Secret | Waarvoor | Hoe |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Claude code review en Claude security review | Sleutel uit console.anthropic.com, met Claude Code-gebruik ingeschakeld |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude code review en Claude security review | Token van je Claude-abonnement: `claude setup-token` |
 
 ## GitHub App
 
