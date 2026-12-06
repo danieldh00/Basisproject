@@ -5,10 +5,17 @@ import { ref } from 'vue'
 const props = defineProps<{ codes: string[] }>()
 const emit = defineEmits<{ done: [] }>()
 const copied = ref(false)
+const copyFailed = ref(false)
 
 async function copy(): Promise<void> {
-  await navigator.clipboard.writeText(props.codes.join('\n'))
-  copied.value = true
+  try {
+    await navigator.clipboard.writeText(props.codes.join('\n'))
+    copied.value = true
+    copyFailed.value = false
+  } catch {
+    // No permission or no secure context: the codes stay visible for manual selection.
+    copyFailed.value = true
+  }
 }
 </script>
 
@@ -26,6 +33,13 @@ async function copy(): Promise<void> {
         <code>{{ code }}</code>
       </li>
     </ul>
+    <p
+      v-if="copyFailed"
+      class="form-error"
+      role="alert"
+    >
+      Kopiëren lukte niet, selecteer de codes handmatig.
+    </p>
     <div class="actions">
       <button
         class="btn btn-secondary"

@@ -21,4 +21,12 @@ describe('RecoveryCodes', () => {
     await done?.trigger('click')
     expect(wrapper.emitted('done')).toHaveLength(1)
   })
+
+  it('says so when copying is not allowed', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => Promise.reject(new Error('denied')) } })
+    const wrapper = mount(RecoveryCodes, { props: { codes: ['a-1'] } })
+    await wrapper.findAll('button')[0]?.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Kopiëren lukte niet')
+  })
 })
