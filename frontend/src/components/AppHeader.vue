@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, useRouter } from 'vue-router'
 
+import { useSubmit } from '@/composables/useSubmit'
 import { session, signOut } from '@/session'
 
 /** Main navigation. Add an item here when a feature adds a top-level route. */
@@ -11,12 +12,12 @@ const items = [
 
 const router = useRouter()
 
+const { busy, error, run } = useSubmit()
+
+/** Only leaves the page once the server ended the session; otherwise says so (no false sense of safety). */
 async function onSignOut(): Promise<void> {
-  try {
-    await signOut()
-  } finally {
-    await router.replace({ name: 'login' })
-  }
+  const ok = await run(() => signOut())
+  if (ok) await router.replace({ name: 'login' })
 }
 </script>
 
@@ -43,6 +44,7 @@ async function onSignOut(): Promise<void> {
           <button
             class="nav-link sign-out"
             type="button"
+            :disabled="busy"
             @click="onSignOut"
           >
             Uitloggen
@@ -50,6 +52,13 @@ async function onSignOut(): Promise<void> {
         </li>
       </ul>
     </nav>
+    <p
+      v-if="error"
+      class="form-error sign-out-error"
+      role="alert"
+    >
+      Uitloggen mislukt: {{ error }}
+    </p>
   </header>
 </template>
 
@@ -96,6 +105,11 @@ ul {
   background: var(--color-inverse-bg);
   color: var(--color-inverse-text);
   font-weight: 500;
+}
+
+.sign-out-error {
+  flex-basis: 100%;
+  margin: 0;
 }
 
 .sign-out {

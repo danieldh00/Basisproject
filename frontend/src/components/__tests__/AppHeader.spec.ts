@@ -1,8 +1,9 @@
 import { mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { fakeApi, owner } from '@/__tests__/fake-api'
+import { fakeApi, owner, stubFetch } from '@/__tests__/fake-api'
 import { refreshSession, resetSessionForTests } from '@/session'
 
 import AppHeader from '../AppHeader.vue'
@@ -23,6 +24,10 @@ describe('AppHeader', () => {
     resetSessionForTests()
   })
 
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('hides the navigation for guests', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [401, {}] }))
     const router = makeRouter()
@@ -41,5 +46,30 @@ describe('AppHeader', () => {
     const active = wrapper.get('[aria-current="page"]')
     expect(active.text()).toBe('Overzicht')
     expect(wrapper.text()).toContain('Uitloggen')
+  })
+
+  it('goes to the sign-in page after the server ended the session', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    stubFetch({ 'POST /api/auth/logout': [204] })
+    const router = makeRouter()
+    await router.push('/')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Uitloggen')?.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('login')
+  })
+
+  it('stays and says so when signing out fails', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    stubFetch({ 'POST /api/auth/logout': [500, {}] })
+    const router = makeRouter()
+    await router.push('/')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Uitloggen')?.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('home')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Uitloggen mislukt')
   })
 })

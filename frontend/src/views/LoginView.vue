@@ -2,7 +2,7 @@
 import { nextTick, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
-import { completeTwoFactorChallenge, login } from '@/api/auth'
+import { completeTwoFactorChallenge, login, type Me } from '@/api/auth'
 import { useSubmit } from '@/composables/useSubmit'
 import { refreshSession, safeRedirect } from '@/session'
 
@@ -18,9 +18,17 @@ const password = ref('')
 const code = ref('')
 const codeInput = useTemplateRef<HTMLInputElement>('codeInput')
 
+/**
+ * The server session exists now; load it inside `run` so a failing /api/me shows a message instead
+ * of leaving a silent sign-in screen.
+ */
 async function finish(): Promise<void> {
-  const user = await refreshSession()
-  const target = user?.two_factor_enabled === false ? '/beveiliging' : safeRedirect(route.query.terug)
+  const result: { user: Me | null } = { user: null }
+  const ok = await run(async () => {
+    result.user = await refreshSession()
+  })
+  if (!ok) return
+  const target = result.user?.two_factor_enabled === false ? '/beveiliging' : safeRedirect(route.query.terug)
   await router.replace(target)
 }
 

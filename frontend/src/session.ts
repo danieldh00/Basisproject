@@ -5,8 +5,8 @@ import { ApiError } from './api/errors'
 import type { ApiClient } from './api/http'
 
 /**
- * The signed-in user, shared app-wide. `loaded` is false until the first /api/me call settled,
- * so the router guard can wait for it once instead of on every navigation.
+ * The signed-in user, shared app-wide. `loaded` turns true once /api/me gave an answer (the user or
+ * a 401), so the router guard fetches it once; after a failure (5xx, network) it retries next time.
  */
 const user = ref<Me | null>(null)
 const loaded = ref(false)
@@ -18,22 +18,33 @@ export async function refreshSession(client?: ApiClient): Promise<Me | null> {
   try {
     user.value = await fetchMe(client)
   } catch (error) {
-    if (!(error instanceof ApiError && error.status === 401)) {
+    if (!isUnauthenticated(error)) {
       throw error
     }
     user.value = null
-  } finally {
-    loaded.value = true
   }
+  loaded.value = true
   return user.value
 }
 
+/**
+ * Ends the session on the server. The user is only cleared locally once the server confirmed it
+ * (or answers 401: already signed out); otherwise the error propagates and the session stays, so
+ * the UI never claims a sign-out that did not happen.
+ */
 export async function signOut(client?: ApiClient): Promise<void> {
   try {
     await apiLogout(client)
-  } finally {
-    user.value = null
+  } catch (error) {
+    if (!isUnauthenticated(error)) {
+      throw error
+    }
   }
+  user.value = null
+}
+
+function isUnauthenticated(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 401
 }
 
 /** Only same-origin app paths are accepted as a post-login destination (no open redirect). */

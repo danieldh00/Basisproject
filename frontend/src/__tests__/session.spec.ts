@@ -20,15 +20,27 @@ describe('session', () => {
     expect(session.loaded).toBe(true)
   })
 
-  it('propagates other errors but marks the session as loaded', async () => {
+  it('propagates other errors and leaves the session unloaded, so the guard retries', async () => {
     await expect(refreshSession(fakeApi({ 'GET /api/me': [500, {}] }))).rejects.toThrow('HTTP 500')
-    expect(session.loaded).toBe(true)
+    expect(session.loaded).toBe(false)
   })
 
-  it('clears the user on sign-out, even when the request fails', async () => {
+  it('clears the user after the server confirmed the sign-out', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    await signOut(fakeApi({ 'POST /api/auth/logout': [204] }))
+    expect(session.user).toBeNull()
+  })
+
+  it('treats a 401 on sign-out as already signed out', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    await signOut(fakeApi({ 'POST /api/auth/logout': [401, {}] }))
+    expect(session.user).toBeNull()
+  })
+
+  it('keeps the user when the sign-out fails, so the UI does not pretend', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     await expect(signOut(fakeApi({ 'POST /api/auth/logout': [500, {}] }))).rejects.toThrow()
-    expect(session.user).toBeNull()
+    expect(session.user).toEqual(owner)
   })
 })
 

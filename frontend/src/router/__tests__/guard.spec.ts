@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalized } from 'vue-router'
 
-import { fakeApi, owner } from '@/__tests__/fake-api'
+import { fakeApi, owner, stubFetch } from '@/__tests__/fake-api'
 import { refreshSession, resetSessionForTests } from '@/session'
 
 import { authGuard } from '../guard'
@@ -13,6 +13,19 @@ function route(name: string, fullPath: string, isPublic = false): RouteLocationN
 describe('authGuard', () => {
   beforeEach(() => {
     resetSessionForTests()
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('shows the page when the API fails, and asks again on the next navigation', async () => {
+    const calls = stubFetch({ 'GET /api/me': [503, {}] })
+    expect(await authGuard(route('home', '/'))).toBe(true)
+    stubFetch({ 'GET /api/me': [200, owner] })
+    expect(await authGuard(route('home', '/'))).toBe(true)
+    expect(calls).toEqual(['GET /api/me'])
+    expect(await authGuard(route('login', '/inloggen', true))).toEqual({ name: 'home' })
   })
 
   it('sends guests to the sign-in page with a return path', async () => {
