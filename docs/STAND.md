@@ -34,6 +34,8 @@ Bijwerken na elke gemergde PR.
   **Actie Daniël:** afvinklijst "Back-ups en bewaking" in `ops/README.md`.
 - Mail via Microsoft Graph (PR 27, ADR 0012): mailer `graph` via de databasewachtrij, beveiligingsmail na elke wijziging
   van inloggegevens, `mail:test`. **Actie Daniël:** app-registratie in Entra ID (ops/README.md). P0 hiermee afgerond.
+- PHP-SAST (audit M0-06): workflow `semgrep` met de open PHP- en Laravel-regels op een vaste commit; sessiecookie altijd
+  host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
 - Dreigingsmodel (PR 30): STRIDE per vertrouwensgrens in `docs/beveiliging/DREIGINGSMODEL.md` (audit M0-02).
 - Host beveiligen (servertaak 0007, audit M0-03): automatische updates, SSH alleen met sleutels, NTP, controle op open
   poorten. **Actie Daniël:** afvinklijst "Host beveiligen" in `ops/README.md` (incl. Proxmox-firewall).
