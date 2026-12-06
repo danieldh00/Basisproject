@@ -74,6 +74,15 @@ final class LoginTest extends TestCase
         $this->assertSame(1, AuditEntry::query()->where('event', 'auth.lockout')->count());
     }
 
+    public function test_twenty_attempts_per_ip_over_all_accounts(): void
+    {
+        for ($i = 0; $i < 20; $i++) {
+            $this->postJson('/api/auth/login', ['email' => "iemand{$i}@example.com", 'password' => 'fout'])->assertUnprocessable();
+        }
+
+        $this->postJson('/api/auth/login', ['email' => 'nog-een@example.com', 'password' => 'fout'])->assertTooManyRequests();
+    }
+
     public function test_logout_ends_the_session(): void
     {
         $user = User::factory()->create();
