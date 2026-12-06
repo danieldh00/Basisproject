@@ -10,10 +10,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { isAppPath } from '../scripts/release/lib.mjs';
+import { isAppPath, isFragmentPath } from '../scripts/release/lib.mjs';
 
 const ZERO = /^0+$/;
-const FRAGMENT = /^changes\/(?!README\.md$)[^/]+\.md$/;
 
 /** @param {string[]} args @param {string} cwd */
 function git(args, cwd) {
@@ -60,7 +59,7 @@ export function checkPush(stdin, cwd) {
     const changed = git(['diff', '--name-only', `${base}..${localSha}`], cwd).split('\n').filter(Boolean);
     const added = git(['diff', '--name-only', '--diff-filter=A', `${base}..${localSha}`], cwd).split('\n');
     const touchesApp = changed.some(isAppPath);
-    if (touchesApp && !added.some((f) => FRAGMENT.test(f))) {
+    if (touchesApp && !added.some(isFragmentPath)) {
       problems.push(
         `${remoteRef}: app-code gewijzigd zonder changelog-fragment. Voeg changes/<naam>.md toe met een bump-veld (major/minor/patch).`,
       );

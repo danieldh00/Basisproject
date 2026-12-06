@@ -12,6 +12,11 @@ const APP_PATHS = [
   /^frontend\/package(-lock)?\.json$/,
 ]
 
+/** Changelog fragment path: changes/<name>.md at the top level, README excluded. */
+export function isFragmentPath(path) {
+  return /^changes\/(?!README\.md$)[^/]+\.md$/.test(path)
+}
+
 export function isAppPath(path) {
   return APP_PATHS.some((re) => re.test(path))
 }

@@ -3,7 +3,7 @@
 // Usage: node scripts/release/check.mjs <base-ref>
 // Fails when app code changed without a new fragment in changes/, when a fragment is malformed,
 // or when the version computed from the pending fragments is not higher than the last release.
-import { bumpVersion, compareVersions, highestBump, isAppPath } from './lib.mjs'
+import { bumpVersion, compareVersions, highestBump, isAppPath, isFragmentPath } from './lib.mjs'
 import { changedFiles, fragmentPathsSince, lastReleaseTag, readFragments } from './git.mjs'
 
 const base = process.argv[2]
@@ -16,11 +16,12 @@ const cwd = process.cwd()
 try {
   const changed = changedFiles(base, cwd)
   const appChanges = changed.filter(isAppPath)
-  const newFragments = changedFiles(base, cwd, 'A').filter((p) => /^changes\/[^/]+\.md$/.test(p))
+  const newFragments = changedFiles(base, cwd, 'A').filter(isFragmentPath)
 
   const tag = lastReleaseTag(cwd)
   const current = tag ? tag.slice(1) : '0.0.0'
   const pending = readFragments(fragmentPathsSince(tag, cwd), cwd)
+  // Validate new fragments that are not pending, e.g. a path that already existed at the tag (deleted and re-added).
   readFragments(newFragments.filter((p) => !pending.some((f) => f.name === p)), cwd)
 
   if (appChanges.length > 0 && newFragments.length === 0) {
@@ -32,6 +33,7 @@ try {
 
   const bump = highestBump(pending)
   const next = bump ? bumpVersion(current, bump) : current
+  // Safety net: unreachable while the fragment guard above holds, kept as the check this job is named after.
   if (appChanges.length > 0 && compareVersions(next, current) <= 0) {
     console.error(`Versie ${next} is niet hoger dan de laatste release ${current}.`)
     process.exit(1)

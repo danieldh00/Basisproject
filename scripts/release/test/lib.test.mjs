@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { bumpVersion, compareVersions, highestBump, isAppPath, parseFragment, releaseNotes } from '../lib.mjs'
+import { bumpVersion, compareVersions, highestBump, isAppPath, isFragmentPath, parseFragment, releaseNotes } from '../lib.mjs'
 
 test('parseFragment reads bump and body', () => {
   assert.deepEqual(parseFragment('changes/a.md', '---\nbump: minor\n---\n\nNieuwe functie.\n'), {
@@ -46,4 +46,10 @@ test('releaseNotes groups by impact', () => {
     { name: 'changes/a.md', bump: 'minor', body: 'Nieuw scherm.' },
   ])
   assert.equal(notes, '## 1.1.0\n\n### Nieuw\n\n- Nieuw scherm.\n\n### Verbeteringen en fixes\n\n- Fix.\n')
+})
+
+test('isFragmentPath accepts top-level fragments only, not the README', () => {
+  assert.equal(isFragmentPath('changes/foo.md'), true)
+  assert.equal(isFragmentPath('changes/README.md'), false)
+  assert.equal(isFragmentPath('changes/sub/foo.md'), false)
 })

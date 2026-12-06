@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import { parseFragment } from './lib.mjs'
+import { isFragmentPath, parseFragment } from './lib.mjs'
 
 function git(args, cwd) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
@@ -29,7 +29,7 @@ export function fragmentPathsSince(ref, cwd) {
   const out = ref
     ? git(['diff', '--name-only', '--diff-filter=A', ref, 'HEAD', '--', ':(glob)changes/*.md'], cwd)
     : git(['ls-files', '--', ':(glob)changes/*.md'], cwd)
-  return out === '' ? [] : out.split('\n')
+  return out === '' ? [] : out.split('\n').filter(isFragmentPath)
 }
 
 export function readFragments(paths, cwd) {
