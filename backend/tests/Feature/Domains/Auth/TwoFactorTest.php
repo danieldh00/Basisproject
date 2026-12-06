@@ -62,6 +62,11 @@ final class TwoFactorTest extends TestCase
         $this->postJson('/api/auth/two-factor-challenge', ['recovery_code' => $code])->assertNoContent();
 
         $this->assertNotContains($code, $user->fresh()?->recoveryCodes() ?? []);
+
+        $this->postJson('/api/auth/logout')->assertNoContent();
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])->assertOk();
+        $this->postJson('/api/auth/two-factor-challenge', ['recovery_code' => $code])->assertUnprocessable();
+        $this->assertGuest();
         $this->assertTrue(AuditEntry::query()->where('event', '2fa.recovery_code_used')->exists());
     }
 

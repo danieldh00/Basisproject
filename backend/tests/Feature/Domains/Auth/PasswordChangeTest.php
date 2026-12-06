@@ -49,6 +49,14 @@ final class PasswordChangeTest extends TestCase
 
         $this->assertNotSame($oldHash, session('password_hash_web'));
         $this->withHeaders($spa)->getJson('/api/me')->assertOk();
+
+        // Another session still carries the old hash: signed out on /api and on /api/auth.
+        $this->flushSession();
+        $this->actingAs($user)->withSession(['password_hash_web' => $oldHash])
+            ->withHeaders($spa)->getJson('/api/me')->assertUnauthorized();
+        $this->flushSession();
+        $this->actingAs($user)->withSession(['password_hash_web' => $oldHash])
+            ->getJson('/api/auth/user/two-factor-qr-code')->assertUnauthorized();
     }
 
     public function test_wrong_current_password_is_rejected(): void
