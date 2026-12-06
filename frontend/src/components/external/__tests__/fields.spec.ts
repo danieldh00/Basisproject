@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildPayload, formatDuration, formatValue, fromFormValue, parseDuration, recordTitle, tableColumns, toFormValue } from '../fields'
+import { buildPayload, formatDuration, formatValue, fromFormValue, fromLocalInput, parseDuration, recordTitle, tableColumns, toFormValue, toLocalInput } from '../fields'
 
 import { books } from './source-fixture'
 
@@ -55,6 +55,17 @@ describe('external source fields', () => {
     expect(fromFormValue({ ...field('notes'), type: 'json' }, '[1]')).toEqual({ ok: true, value: [1] })
     const local = toFormValue({ ...field('title'), type: 'datetime' }, Date.UTC(2026, 11, 6, 11, 40))
     expect(fromFormValue({ ...field('title'), type: 'datetime', required: false }, local)).toEqual({ ok: true, value: Date.UTC(2026, 11, 6, 11, 40) })
+  })
+
+  it('shows and reads date and time in Europe/Amsterdam, whatever the browser zone', () => {
+    expect(toLocalInput(Date.UTC(2026, 11, 6, 11, 40))).toBe('2026-12-06T12:40')
+    expect(toLocalInput(Date.UTC(2026, 6, 1, 11, 40))).toBe('2026-07-01T13:40')
+    expect(fromLocalInput('2026-12-06T12:40')).toBe(Date.UTC(2026, 11, 6, 11, 40))
+    expect(fromLocalInput('2026-07-01T13:40:30')).toBe(Date.UTC(2026, 6, 1, 11, 40, 30))
+    // Around the switch to summer time (29 March 2026, 02:00 → 03:00).
+    expect(fromLocalInput('2026-03-29T01:30')).toBe(Date.UTC(2026, 2, 29, 0, 30))
+    expect(fromLocalInput('2026-03-29T03:30')).toBe(Date.UTC(2026, 2, 29, 1, 30))
+    expect(fromLocalInput('morgen')).toBeNull()
   })
 
   it('sends only editable fields, and on update only the changed ones', () => {

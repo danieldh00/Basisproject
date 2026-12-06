@@ -75,12 +75,36 @@ export function recordTitle(collection: ExternalCollection, data: Record<string,
   return typeof value === 'string' && value.trim() !== '' ? value : remoteId
 }
 
-const pad = (part: number): string => String(part).padStart(2, '0')
+const ZONE = 'Europe/Amsterdam'
+const wallClock = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
 
-/** Epoch ms → value for `<input type="datetime-local">` in the browser's time zone (the owner's, Europe/Amsterdam). */
+/** Epoch ms → value for `<input type="datetime-local">` in Europe/Amsterdam, whatever zone the browser is in. */
 export function toLocalInput(epochMs: number): string {
-  const date = new Date(epochMs)
-  return `${String(date.getFullYear())}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
+  return wallClock.format(new Date(epochMs)).replace(' ', 'T')
+}
+
+/** Amsterdam wall-clock time of an instant, read as if it were UTC (the zone offset is the difference). */
+function wallClockAsUtc(epochMs: number): number {
+  const [date = '', time = ''] = wallClock.format(new Date(epochMs)).split(' ')
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number)
+  const [hour = 0, minute = 0] = time.split(':').map(Number)
+  return Date.UTC(year, month - 1, day, hour, minute)
+}
+
+/** `datetime-local` value (Europe/Amsterdam wall clock) → epoch ms; null if it is not a valid date and time. */
+export function fromLocalInput(text: string): number | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(text)
+  if (!match) return null
+  const [, year, month, day, hour, minute, second] = match.map(Number)
+  const asUtc = Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1, hour ?? 0, minute ?? 0)
+  if (!Number.isFinite(asUtc)) return null
+  // Subtract the zone offset; a second pass settles the offset on the far side of a DST switch.
+  let instant = asUtc - (wallClockAsUtc(asUtc) - asUtc)
+  instant = asUtc - (wallClockAsUtc(instant) - instant)
+  // No seconds in the input: Number(undefined) is NaN.
+  return instant + (second !== undefined && Number.isFinite(second) ? second : 0) * 1000
 }
 
 /** Starting value of a form control for a field. */
@@ -110,8 +134,8 @@ export function fromFormValue(field: ExternalField, raw: FormValue): Parsed {
       return Number.isInteger(value) ? { ok: true, value } : { ok: false, error: 'Vul een geheel getal in.' }
     }
     case 'datetime': {
-      const value = new Date(text).getTime()
-      return Number.isFinite(value) ? { ok: true, value } : { ok: false, error: 'Vul een datum en tijd in.' }
+      const value = fromLocalInput(text)
+      return value === null ? { ok: false, error: 'Vul een datum en tijd in.' } : { ok: true, value }
     }
     case 'duration': {
       const value = parseDuration(text)

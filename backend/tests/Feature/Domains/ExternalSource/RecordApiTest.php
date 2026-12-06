@@ -200,6 +200,10 @@ final class RecordApiTest extends TestCase
         $this->postJson("/api/external-sources/{$this->source->id}/changes/{$changeId}/retry")->assertConflict();
         $this->getJson($this->url('/b1'))->assertJsonPath('data.change.status', 'pending');
 
+        // Just under the limit it is still treated as on its way.
+        DB::table('external_changes')->update(['updated_at' => now()->subMinutes(9)]);
+        $this->postJson("/api/external-sources/{$this->source->id}/changes/{$changeId}/retry")->assertConflict();
+
         // A pending change older than 10 minutes counts as stuck (its job died) and may be retried.
         $oldRequestId = ExternalChange::query()->findOrFail($changeId)->request_id;
         DB::table('external_changes')->update(['updated_at' => now()->subMinutes(11)]);
