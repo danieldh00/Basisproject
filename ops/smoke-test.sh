@@ -17,6 +17,8 @@ mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
 for s in db_superuser_password db_migrate_password db_app_password tunnel_token graph_client_secret github_token; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
 chmod 444 "$SECRETS_DIR"/*
+# External sources (ADR 0018): an empty folder = no sources; the queue must start with it.
+mkdir -m 755 "$SECRETS_DIR/external_sources"
 
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
 compose_loopback() { docker compose -f "$OPS/compose.yaml" -f "$OPS/compose.loopback.yaml" "$@"; }

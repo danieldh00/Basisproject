@@ -1,0 +1,139 @@
+<?php
+
+namespace App\Domains\ExternalSource\Changes;
+
+use App\Domains\ExternalSource\Client\FieldType;
+use App\Domains\ExternalSource\ExternalCollection;
+use Closure;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Validates record data against the collection's /meta description, before anything is queued (ADR 0018).
+ * Only editable fields are sent; unknown keys are a 422, read-only fields are ignored (the form may send the whole
+ * record). The source validates again; this check gives the owner an immediate Dutch error.
+ */
+final class RecordRules
+{
+    /** Largest JSON value per field we accept from the form. */
+    private const int MAX_JSON_BYTES = 100000;
+
+    /**
+     * Returns the editable fields of $data, merged over $current (for an update), validated.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $current  the mirrored record (update) or [] (create)
+     * @return array<string, mixed>
+     *
+     * @throws ValidationException
+     */
+    public function validate(ExternalCollection $collection, array $data, array $current = []): array
+    {
+        $fields = [];
+        foreach ($collection->fields() as $field) {
+            if (is_string($field['name'] ?? null)) {
+                $fields[$field['name']] = $field;
+            }
+        }
+        $unknown = array_diff(array_keys($data), array_keys($fields));
+        if ($unknown !== []) {
+            throw ValidationException::withMessages(['data' => __('external_sources.unknown_fields', ['fields' => implode(', ', $unknown)])]);
+        }
+
+        $editable = array_filter($fields, fn (array $field): bool => ($field['editable'] ?? false) === true);
+        $values = [];
+        foreach (array_keys($editable) as $name) {
+            if (array_key_exists($name, $data)) {
+                $values[$name] = $data[$name];
+            } elseif (array_key_exists($name, $current)) {
+                $values[$name] = $current[$name];
+            }
+        }
+
+        $rules = [];
+        $attributes = [];
+        foreach ($editable as $name => $field) {
+            $rules[$name] = $this->rules($field);
+            $attributes[$name] = is_string($field['label'] ?? null) ? $field['label'] : $name;
+        }
+        // Keys are field names from /meta; dots would be read as nesting, which the name pattern already excludes.
+        $validator = Validator::make($values, $rules, [], $attributes);
+        if ($validator->fails()) {
+            $messages = [];
+            foreach ($validator->errors()->messages() as $key => $list) {
+                $messages['data.'.$key] = $list;
+            }
+            throw ValidationException::withMessages($messages);
+        }
+
+        return $values;
+    }
+
+    /**
+     * @param  array<string, mixed>  $field
+     * @return list<mixed>
+     */
+    private function rules(array $field): array
+    {
+        $rules = [($field['required'] ?? false) === true ? 'required' : 'nullable'];
+        $min = $field['min'] ?? null;
+        $max = $field['max'] ?? null;
+        $maxLength = is_int($field['maxLength'] ?? null) ? $field['maxLength'] : null;
+
+        $type = FieldType::tryFrom(is_string($field['type'] ?? null) ? $field['type'] : '');
+        switch ($type) {
+            case FieldType::Text:
+                array_push($rules, 'string', 'max:'.($maxLength ?? 10000));
+                break;
+            case FieldType::Textarea:
+                array_push($rules, 'string', 'max:'.($maxLength ?? 100000));
+                break;
+            case FieldType::Number:
+                $rules[] = 'numeric';
+                break;
+            case FieldType::Integer:
+                $rules[] = 'integer';
+                break;
+            case FieldType::Boolean:
+                $rules[] = 'boolean:strict';
+                break;
+            case FieldType::Datetime:
+            case FieldType::Duration:
+                array_push($rules, 'integer', 'min:0');
+                break;
+            case FieldType::Enum:
+                $options = is_array($field['options'] ?? null) ? $field['options'] : [];
+                $rules[] = Rule::in(array_map(fn (mixed $option): mixed => is_array($option) ? ($option['value'] ?? null) : null, $options));
+                break;
+            case FieldType::Reference:
+                array_push($rules, 'string', 'max:200');
+                break;
+            case FieldType::Json:
+                $rules[] = $this->jsonSize();
+                break;
+            case null:
+                // Unknown types are never editable (MetaParser), so this is not reached.
+                break;
+        }
+        // min/max are values for numbers; for text the contract uses maxLength.
+        $numeric = in_array($type, [FieldType::Number, FieldType::Integer, FieldType::Datetime, FieldType::Duration], true);
+        if ($numeric && (is_int($min) || is_float($min))) {
+            $rules[] = 'min:'.$min;
+        }
+        if ($numeric && (is_int($max) || is_float($max))) {
+            $rules[] = 'max:'.$max;
+        }
+
+        return $rules;
+    }
+
+    private function jsonSize(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (strlen((string) json_encode($value)) > self::MAX_JSON_BYTES) {
+                $fail(__('external_sources.json_too_large'));
+            }
+        };
+    }
+}

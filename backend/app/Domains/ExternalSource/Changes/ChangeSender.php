@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Domains\ExternalSource\Changes;
+
+use App\Domains\Audit\AuditLog;
+use App\Domains\ExternalSource\Client\AdminApiClient;
+use App\Domains\ExternalSource\Client\RemoteItem;
+use App\Domains\ExternalSource\Client\SourceCredentials;
+use App\Domains\ExternalSource\Client\SourceError;
+use App\Domains\ExternalSource\Client\SourceRequestFailed;
+use App\Domains\ExternalSource\Client\SourceSecrets;
+use App\Domains\ExternalSource\Client\VersionConflict;
+use App\Domains\ExternalSource\Client\WriteRejected;
+use App\Domains\ExternalSource\ExternalChange;
+use App\Domains\ExternalSource\ExternalCollection;
+use App\Domains\ExternalSource\ExternalSource;
+use App\Domains\ExternalSource\Sync\RecordMirror;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Sends one queued change to its source with If-Match (ADR 0018) and stores the outcome:
+ * done (the answer goes into the mirror), conflict (412: the source's current version goes into the mirror),
+ * or failed (refused with the source's message, or unreachable). Each outcome is audited with the request id.
+ */
+final class ChangeSender
+{
+    public function __construct(
+        private readonly AdminApiClient $client,
+        private readonly SourceSecrets $secrets,
+        private readonly RecordMirror $mirror,
+        private readonly AuditLog $audit,
+    ) {}
+
+    public function send(string $changeId): void
+    {
+        // Claim the change: only a pending one is sent, and only once even if the job runs twice.
+        $change = DB::transaction(function () use ($changeId): ?ExternalChange {
+            $change = ExternalChange::query()->select(ExternalChange::COLUMNS)->lockForUpdate()->find($changeId);
+
+            return $change?->status === ChangeStatus::Pending ? $change : null;
+        });
+        if ($change === null) {
+            return;
+        }
+        $source = ExternalSource::query()->select(ExternalSource::COLUMNS)->find($change->source_id);
+        $collection = ExternalCollection::query()->select(ExternalCollection::COLUMNS)->find($change->collection_id);
+        if ($source === null || $collection === null) {
+            return;
+        }
+
+        try {
+            $item = $this->call($source, $collection, $change);
+            if ($item !== null) {
+                $this->mirror->upsert($source->id, $collection->id, [$item]);
+                $change->remote_id ??= $item->id;
+            } elseif ($change->action === ChangeAction::Delete) {
+                // 204 carries no version; the next sync brings the tombstone. Hide it right away.
+                DB::table('external_records')->where('collection_id', $collection->id)->where('remote_id', $change->remote_id)->update(['deleted' => true]);
+            }
+            $this->finish($change, $source, $collection, ChangeStatus::Done, null, null);
+        } catch (VersionConflict $e) {
+            if ($e->current !== null) {
+                $this->mirror->upsert($source->id, $collection->id, [$e->current]);
+            }
+            $this->finish($change, $source, $collection, ChangeStatus::Conflict, SourceError::VersionConflict, null);
+        } catch (WriteRejected $e) {
+            $this->finish($change, $source, $collection, ChangeStatus::Failed, SourceError::Rejected, $e->remoteMessage === '' ? null : $e->remoteMessage);
+        } catch (SourceRequestFailed $e) {
+            if ($e->reason !== SourceError::NoSecret) {
+                Log::warning('External source write failed', ['source' => $source->name, 'reason' => $e->getMessage(), 'request_id' => $change->request_id]);
+            }
+            $this->finish($change, $source, $collection, ChangeStatus::Failed, $e->reason, null);
+        }
+    }
+
+    /**
+     * @throws SourceRequestFailed
+     */
+    private function call(ExternalSource $source, ExternalCollection $collection, ExternalChange $change): ?RemoteItem
+    {
+        $credentials = $this->secrets->for($source->secret_ref);
+        $fields = $collection->fieldNames();
+        $payload = $change->payload ?? [];
+
+        return match ($change->action) {
+            ChangeAction::Create => $this->client->create($source->base_url, $credentials, $change->request_id, $collection->name, $payload, $fields),
+            ChangeAction::Update => $this->client->update($source->base_url, $credentials, $change->request_id, $collection->name, (string) $change->remote_id, (int) $change->base_version, $payload, $fields),
+            ChangeAction::Delete => $this->deleteRemote($source, $collection, $change, $credentials, $fields),
+        };
+    }
+
+    /**
+     * @param  list<string>  $fields
+     */
+    private function deleteRemote(ExternalSource $source, ExternalCollection $collection, ExternalChange $change, SourceCredentials $credentials, array $fields): null
+    {
+        $this->client->delete($source->base_url, $credentials, $change->request_id, $collection->name, (string) $change->remote_id, (int) $change->base_version, $fields);
+
+        return null;
+    }
+
+    private function finish(ExternalChange $change, ExternalSource $source, ExternalCollection $collection, ChangeStatus $status, ?SourceError $error, ?string $message): void
+    {
+        $change->status = $status;
+        $change->error = $error;
+        $change->message = $message;
+        $change->processed_at = now()->toImmutable();
+        $change->save();
+
+        $this->audit->record('external_source.change_'.$status->value, $change->user_id, [
+            'source' => $source->name, 'collection' => $collection->name, 'action' => $change->action->value,
+            'remote_id' => $change->remote_id, 'request_id' => $change->request_id, 'error' => $error?->value,
+        ]);
+    }
+}

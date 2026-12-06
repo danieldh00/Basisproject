@@ -24,7 +24,7 @@ intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de 
 ├─ .env           stack-instellingen (0600), sjabloon: ops/stack.env.example
 ├─ images.env     vastgezette image-digests (schrijft servertaak 0002)
 ├─ images.prev.env vorige digests, voor terugrollen
-└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret en github_token (beide mogen leeg)
+└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret en github_token (beide mogen leeg); map external_sources/ (0755, per bron een submap)
 ```
 
 ## Eerste installatie: in één keer vanaf de Proxmox-host (aanbevolen)
@@ -123,6 +123,21 @@ Alleen `queue` krijgt het token (de scheduler zet alleen sync-jobs klaar); `app`
 `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = lege waarde = sync uit).
 Let op voor de app: `app` heeft het token niet, dus de API kan de tokenstatus niet uit `config()` halen; de sync-job
 slaat die status op en de API leest hem uit de database.
+
+## Externe bronnen (ADR 0018)
+
+Elke externe bron heeft een eigen geheimenmap `secrets/external_sources/<geheimnaam>/` (de geheimnaam vul je in bij de
+bron in het dashboard). Alleen `queue` krijgt de map (alleen-lezen) en leest de bestanden bij elk verzoek; een herstart is
+niet nodig. Ontbreekt de map of het token, dan staat alleen die bron op "geen geheim"; andere bronnen lopen door.
+Afvinklijst per bron:
+
+- [ ] Map: `sudo install -d -m 0755 /opt/dashboard/<stack>/secrets/external_sources/<geheimnaam>`
+- [ ] Token van de bron (plakken, Enter, Ctrl-D):
+      `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/external_sources/<geheimnaam>/token && chmod 0444 /opt/dashboard/<stack>/secrets/external_sources/<geheimnaam>/token'`
+- [ ] Staat de bron achter Cloudflare Access: maak een service token (Zero Trust → Access → Service auth) en zet het in
+      dezelfde map als `cf_access_client_id` en `cf_access_client_secret` (zelfde commando, andere bestandsnaam).
+      Beide bestanden of geen van beide.
+- [ ] In het dashboard: Bronnen → Nieuwe bron, met het adres (https) en de geheimnaam. De eerste synchronisatie start vanzelf.
 
 ## Servertaken
 

@@ -1,0 +1,263 @@
+<?php
+
+namespace Tests\Feature\Domains\ExternalSource;
+
+use App\Domains\ExternalSource\Changes\SendExternalChangeJob;
+use App\Domains\ExternalSource\ExternalChange;
+use App\Domains\ExternalSource\ExternalSource;
+use App\Domains\ExternalSource\Sync\SourceSync;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\TestCase;
+
+final class RecordApiTest extends TestCase
+{
+    use ExternalSourceFixtures;
+    use RefreshDatabase;
+
+    private ExternalSource $source;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpSources();
+        $this->books->put('books', 'b1', ['title' => 'Dune', 'pages' => 412, 'status' => 'read', 'notes' => 'Woestijn']);
+        $this->books->put('books', 'b2', ['title' => 'Emma', 'pages' => 320, 'status' => 'wish']);
+        $this->books->put('books', 'b3', ['title' => 'Ulysses', 'pages' => 730, 'status' => 'wish']);
+        $this->source = $this->source($this->books, 'Boeken', 'boeken');
+        $this->resync();
+        $this->owner();
+    }
+
+    private function resync(): void
+    {
+        app(SourceSync::class)->sync(ExternalSource::findForApi($this->source->id));
+    }
+
+    private function url(string $suffix = ''): string
+    {
+        return "/api/external-sources/{$this->source->id}/collections/books/records{$suffix}";
+    }
+
+    private function version(string $id): int
+    {
+        $version = $this->getJson($this->url("/{$id}"))->assertOk()->json('data.version');
+        $this->assertIsInt($version);
+
+        return $version;
+    }
+
+    public function test_list_pages_sorts_and_returns_the_collection_description(): void
+    {
+        $response = $this->getJson($this->url('?per_page=2&sort=pages&dir=asc'))->assertOk()
+            ->assertJsonPath('meta.total', 3)
+            ->assertJsonPath('meta.last_page', 2)
+            ->assertJsonPath('data.0.remote_id', 'b2')
+            ->assertJsonPath('data.1.remote_id', 'b1')
+            ->assertJsonPath('data.0.change', null)
+            ->assertJsonPath('collection.name', 'books')
+            ->assertJsonPath('collection.title_field', 'title')
+            ->assertJsonPath('collection.fields.0.name', 'title')
+            ->assertJsonPath('collection.count', 3);
+        $row = $response->json('data.0');
+        $this->assertIsArray($row);
+        $this->assertSame(['remote_id', 'version', 'deleted', 'data', 'synced_at', 'change'], array_keys($row));
+
+        $this->getJson($this->url('?per_page=2&page=2&sort=pages&dir=asc'))->assertJsonPath('data.0.remote_id', 'b3');
+    }
+
+    public function test_search_and_filter_use_the_fields_from_meta(): void
+    {
+        $this->getJson($this->url('?q=woestijn'))->assertOk()->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.remote_id', 'b1');
+        $this->getJson($this->url('?q=100%25'))->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson($this->url('?filter[status]=wish'))->assertOk()->assertJsonPath('meta.total', 2);
+        $this->getJson($this->url('?filter[bestaatniet]=x'))->assertUnprocessable()->assertJsonValidationErrors('filter');
+        $this->getJson($this->url('?sort=bestaatniet'))->assertUnprocessable()->assertJsonValidationErrors('sort');
+        $this->getJson($this->url('?per_page=500'))->assertUnprocessable()->assertJsonValidationErrors('per_page');
+    }
+
+    public function test_deleted_records_only_on_request(): void
+    {
+        $this->books->tombstone('books', 'b3');
+        $this->resync();
+
+        $this->getJson($this->url())->assertJsonPath('meta.total', 2);
+        $this->getJson($this->url('?deleted=1'))->assertJsonPath('meta.total', 1)->assertJsonPath('data.0.deleted', true);
+    }
+
+    public function test_unknown_collection_record_or_source_is_404(): void
+    {
+        $this->getJson("/api/external-sources/{$this->source->id}/collections/onbekend/records")->assertNotFound();
+        $this->getJson($this->url('/onbekend'))->assertNotFound();
+        $this->getJson('/api/external-sources/'.Str::uuid().'/collections/books/records')->assertNotFound();
+        // A collection of another source is not reachable through this one.
+        $notes = $this->source($this->notes, 'Notities', 'notities');
+        app(SourceSync::class)->sync($notes);
+        $this->getJson("/api/external-sources/{$this->source->id}/collections/notes/records")->assertNotFound();
+    }
+
+    public function test_update_is_sent_with_if_match_and_lands_in_the_mirror(): void
+    {
+        $version = $this->version('b1');
+
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Dune Messiah', 'readingTime' => 99], 'version' => $version])
+            ->assertAccepted()
+            ->assertJsonPath('data.action', 'update')
+            ->assertJsonPath('data.status', 'pending');
+
+        // QUEUE_CONNECTION=sync: the job already ran.
+        $this->getJson($this->url('/b1'))->assertJsonPath('data.data.title', 'Dune Messiah')->assertJsonPath('data.change', null);
+        $put = collect($this->books->requests)->last(fn ($request) => $request->method() === 'PUT');
+        $this->assertNotNull($put);
+        $this->assertSame([(string) $version], $put->header('If-Match'));
+        $this->assertSame('Dune Messiah', $put->data()['title']);
+        $this->assertArrayNotHasKey('readingTime', $put->data(), 'read-only fields are never sent');
+        $this->assertSame(412, $put->data()['pages'], 'unchanged editable fields are sent as they are');
+        $change = ExternalChange::query()->firstOrFail();
+        $this->assertSame([$change->request_id], $put->header('X-Request-Id'));
+        $this->assertDatabaseHas('audit_log', ['event' => 'external_source.change_done']);
+    }
+
+    public function test_conflict_keeps_the_change_and_mirrors_the_current_version(): void
+    {
+        $version = $this->version('b1');
+        $this->books->put('books', 'b1', ['title' => 'Elders gewijzigd']);
+
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Mijn versie'], 'version' => $version])->assertAccepted();
+
+        $this->getJson($this->url('/b1'))
+            ->assertJsonPath('data.data.title', 'Elders gewijzigd')
+            ->assertJsonPath('data.change.status', 'conflict')
+            ->assertJsonPath('data.change.error', 'version_conflict')
+            ->assertJsonPath('data.change.payload.title', 'Mijn versie');
+
+        // Another edit waits until the conflict is resolved.
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Nog een'], 'version' => $version])->assertConflict();
+
+        // Retry: deliberately over the newest version.
+        $changeId = $this->getJson("/api/external-sources/{$this->source->id}/changes")->assertOk()->assertJsonPath('data.0.collection', 'books')->json('data.0.id');
+        $this->assertIsString($changeId);
+        $this->postJson("/api/external-sources/{$this->source->id}/changes/{$changeId}/retry")->assertAccepted();
+        $this->getJson($this->url('/b1'))->assertJsonPath('data.data.title', 'Mijn versie')->assertJsonPath('data.change', null);
+    }
+
+    public function test_dismissing_a_conflict_keeps_the_source_version(): void
+    {
+        $version = $this->version('b1');
+        $this->books->put('books', 'b1', ['title' => 'Elders gewijzigd']);
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Mijn versie'], 'version' => $version])->assertAccepted();
+        $changeId = ExternalChange::query()->firstOrFail()->id;
+
+        $this->deleteJson("/api/external-sources/{$this->source->id}/changes/{$changeId}")->assertNoContent();
+
+        $this->getJson($this->url('/b1'))->assertJsonPath('data.data.title', 'Elders gewijzigd')->assertJsonPath('data.change', null);
+        $this->assertDatabaseHas('audit_log', ['event' => 'external_source.change_dismissed']);
+    }
+
+    public function test_a_pending_change_cannot_be_dismissed_or_retried(): void
+    {
+        Queue::fake();
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'X'], 'version' => $this->version('b1')])->assertAccepted();
+        Queue::assertPushed(SendExternalChangeJob::class);
+        $changeId = ExternalChange::query()->firstOrFail()->id;
+
+        $this->deleteJson("/api/external-sources/{$this->source->id}/changes/{$changeId}")->assertConflict();
+        $this->postJson("/api/external-sources/{$this->source->id}/changes/{$changeId}/retry")->assertConflict();
+        $this->getJson($this->url('/b1'))->assertJsonPath('data.change.status', 'pending');
+
+        // A pending change older than 10 minutes counts as stuck (its job died) and may be retried.
+        DB::table('external_changes')->update(['updated_at' => now()->subMinutes(11)]);
+        $this->postJson("/api/external-sources/{$this->source->id}/changes/{$changeId}/retry")->assertAccepted();
+    }
+
+    public function test_create_and_delete(): void
+    {
+        $this->postJson($this->url(), ['data' => ['title' => 'Nieuw boek', 'status' => 'wish']])
+            ->assertAccepted()->assertJsonPath('data.action', 'create')->assertJsonPath('data.remote_id', null);
+        $this->getJson($this->url('?q=nieuw boek'))->assertJsonPath('meta.total', 1);
+        $this->assertNotNull(ExternalChange::query()->value('remote_id'));
+
+        $this->deleteJson($this->url('/b2'), ['version' => $this->version('b2')])->assertAccepted();
+        $this->getJson($this->url('/b2'))->assertJsonPath('data.deleted', true);
+        $this->resync();
+        $this->getJson($this->url('/b2'))->assertJsonPath('data.deleted', true);
+        $this->putJson($this->url('/b2'), ['data' => [], 'version' => 1])->assertNotFound();
+    }
+
+    public function test_a_refusal_keeps_the_sources_message(): void
+    {
+        $this->postJson($this->url(), ['data' => ['title' => 'weiger']])->assertAccepted();
+
+        $change = $this->getJson("/api/external-sources/{$this->source->id}/changes")->assertOk()->json('data.0');
+        $this->assertIsArray($change);
+        $this->assertSame('failed', $change['status']);
+        $this->assertSame('rejected', $change['error']);
+        $this->assertSame('Titel is niet toegestaan. Regel twee', $change['message']);
+    }
+
+    public function test_an_unreachable_source_fails_the_change_without_a_failed_job(): void
+    {
+        $this->books->failWith = 503;
+
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'X'], 'version' => $this->version('b1')])->assertAccepted();
+
+        $this->getJson($this->url('/b1'))->assertJsonPath('data.change.status', 'failed')->assertJsonPath('data.change.error', 'unreachable');
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, string}>
+     */
+    public static function invalidData(): array
+    {
+        return [
+            'required missing' => [['notes' => 'x'], 'data.title'],
+            'too long' => [['title' => str_repeat('a', 81)], 'data.title'],
+            'below min' => [['title' => 'x', 'pages' => 0], 'data.pages'],
+            'not an integer' => [['title' => 'x', 'pages' => 'veel'], 'data.pages'],
+            'not an option' => [['title' => 'x', 'status' => 'kwijt'], 'data.status'],
+            'not a boolean' => [['title' => 'x', 'finished' => 'ja'], 'data.finished'],
+            'unknown field' => [['title' => 'x', 'onbekend' => 1], 'data'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    #[DataProvider('invalidData')]
+    public function test_data_is_validated_against_meta(array $data, string $error): void
+    {
+        $this->postJson($this->url(), ['data' => $data])->assertUnprocessable()->assertJsonValidationErrors($error);
+        $this->assertSame(0, ExternalChange::query()->count());
+    }
+
+    public function test_unknown_field_types_and_read_only_collections_cannot_be_written(): void
+    {
+        // `score` has a type this dashboard does not know: ignored, never sent.
+        $this->putJson($this->url('/b1'), ['data' => ['score' => 5], 'version' => $this->version('b1')])->assertAccepted();
+        $put = collect($this->books->requests)->last(fn ($request) => $request->method() === 'PUT');
+        $this->assertNotNull($put);
+        $this->assertArrayNotHasKey('score', $put->data());
+
+        $authors = "/api/external-sources/{$this->source->id}/collections/authors/records";
+        $this->postJson($authors, ['data' => ['name' => 'X']])->assertStatus(405);
+    }
+
+    public function test_write_endpoints_need_auth_and_2fa(): void
+    {
+        $this->app['auth']->forgetGuards();
+        $this->putJson($this->url('/b1'), ['data' => [], 'version' => 1])->assertUnauthorized();
+        $this->actingAs(User::factory()->create());
+        $this->putJson($this->url('/b1'), ['data' => [], 'version' => 1])->assertForbidden();
+    }
+
+    public function test_version_is_required_for_update_and_delete(): void
+    {
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'X']])->assertUnprocessable()->assertJsonValidationErrors('version');
+        $this->deleteJson($this->url('/b1'))->assertUnprocessable()->assertJsonValidationErrors('version');
+    }
+}

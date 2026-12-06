@@ -14,3 +14,6 @@ Schedule::command('access:refresh-certs')->everyMinute()->withoutOverlapping(5);
 
 // GitHub issues become tasks (ADR 0017). Pull instead of a webhook: nothing from outside has to reach the app.
 Schedule::command('github:sync')->everyFiveMinutes()->withoutOverlapping(10);
+
+// External sources (ADR 0018): one sync job per enabled source, so a failing source never delays the others.
+Schedule::command('external-sources:sync')->everyFiveMinutes()->withoutOverlapping(10);
