@@ -72,8 +72,12 @@ describe('resyncSession', () => {
     expect(session.user?.two_factor_enabled).toBe(false)
   })
 
-  it('swallows errors, because the failed request reports its own', async () => {
-    await expect(resyncSession(fakeApi({ 'GET /api/me': [500, {}] }))).resolves.toBeUndefined()
+  it('swallows errors, and frees the shared request so a later 403 resyncs again', async () => {
+    const calls: string[] = []
+    const client = createApiClient({ readCookies: () => 'XSRF-TOKEN=test', fetcher: routeFetcher({ 'GET /api/me': [500, {}] }, calls) })
+    await expect(resyncSession(client)).resolves.toBeUndefined()
+    await resyncSession(client)
+    expect(calls).toEqual(['GET /api/me', 'GET /api/me'])
   })
 })
 
