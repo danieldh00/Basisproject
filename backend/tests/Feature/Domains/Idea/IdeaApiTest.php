@@ -113,7 +113,9 @@ final class IdeaApiTest extends TestCase
             ->assertJsonPath('data.project.name', 'Webshop');
         $this->assertIsString($response->json('data.converted_at'));
 
-        $project = Project::findForApi((string) $response->json('data.project.id'));
+        $projectId = $response->json('data.project.id');
+        $this->assertIsString($projectId);
+        $project = Project::findForApi($projectId);
         $this->assertSame('Verkoop van prints', $project->description);
         $this->assertSame('planned', $project->status->value);
         $this->getJson('/api/projects')->assertOk()->assertJsonCount(1, 'data');
