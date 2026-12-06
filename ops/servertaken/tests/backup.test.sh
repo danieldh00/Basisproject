@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# Tests servertaken 0004-0006 with fake docker/restic/curl/systemctl on PATH.
+# Run: bash ops/servertaken/tests/backup.test.sh
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+TASKS="$HERE/.."
+WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+
+export DASHBOARD_ROOT="$WORK/root" FAKE_STATE="$WORK/state" BACKUP_ENV="$WORK/backup.env"
+export DOCKER_DATA_ROOT="$WORK" CHECK_DISK_PATHS="$WORK"
+STACK_DIR="$DASHBOARD_ROOT/dashboard-test"
+mkdir -p "$STACK_DIR/repo/ops" "$STACK_DIR/secrets" "$WORK/bin" "$FAKE_STATE"
+for f in app_key db_superuser_password db_migrate_password db_app_password tunnel_token; do echo "s-$f" >"$STACK_DIR/secrets/$f"; done
+echo 'image: postgres:17-alpine@sha256:0000000000000000000000000000000000000000000000000000000000000000' >"$STACK_DIR/repo/ops/compose.yaml"
+echo STACK_NAME=dashboard-test >"$STACK_DIR/.env"
+echo APP_IMAGE=x >"$STACK_DIR/images.env"
+echo geheim >"$WORK/restic-password"
+cat >"$BACKUP_ENV" <<ENV
+RESTIC_REPOSITORY=sftp:example:/repo
+RESTIC_PASSWORD_FILE=$WORK/restic-password
+BACKUP_PING_URL=https://ping.example/backup
+RESTORE_PING_URL=https://ping.example/restore
+CHECK_PING_URL=https://ping.example/check
+ENV
+
+# id -u must say root
+cat >"$WORK/bin/id" <<'SH'
+#!/usr/bin/env bash
+echo 0
+SH
+cat >"$WORK/bin/curl" <<'SH'
+#!/usr/bin/env bash
+echo "${@: -1}" >>"$FAKE_STATE/pings"
+SH
+cat >"$WORK/bin/systemctl" <<'SH'
+#!/usr/bin/env bash
+cat "$FAKE_STATE/failed_units" 2>/dev/null || true
+SH
+# Fake restic: a "snapshot" is a copy of the backed-up directory.
+cat >"$WORK/bin/restic" <<'SH'
+#!/usr/bin/env bash
+[ ! -e "$FAKE_STATE/restic_down" ] || exit 1
+case "$1" in
+  snapshots)
+    if [ -d "$FAKE_STATE/snap" ]; then echo "[{\"time\":\"$(cat "$FAKE_STATE/snap_time" 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)\"}]"; else echo '[]'; fi ;;
+  backup) rm -rf "$FAKE_STATE/snap"; mkdir -p "$FAKE_STATE/snap"; cp -a "${@: -1}/." "$FAKE_STATE/snap/"; echo "$*" >"$FAKE_STATE/backup_args" ;;
+  forget) echo "$*" >"$FAKE_STATE/forget_args" ;;
+  restore)
+    target=""; while [ $# -gt 0 ]; do [ "$1" = --target ] && target="$2"; shift; done
+    mkdir -p "$target/snap"; cp -a "$FAKE_STATE/snap/." "$target/snap/" ;;
+esac
+SH
+# Fake docker: compose exec pg_dump writes a dump; ps lists healthy containers; run/exec emulate postgres.
+cat >"$WORK/bin/docker" <<'SH'
+#!/usr/bin/env bash
+args=" $* "
+case "$1" in
+  compose)
+    if [[ "$args" == *" pg_dump "* ]]; then [ -e "$FAKE_STATE/emptydump" ] || echo PGDMP-data; exit 0; fi
+    if [[ "$args" == *" pg_restore "* ]]; then cat >/dev/null; exit 0; fi
+    if [[ "$args" == *" ps --all "* ]]; then cat "$FAKE_STATE/ps" 2>/dev/null || printf 'dashboard-test-app-1 running healthy\ndashboard-test-migrate-1 exited \ndashboard-test-web-1 running healthy\n'; exit 0; fi
+    if [[ "$args" == *" ps --services "* ]]; then echo app; exit 0; fi
+    exit 0 ;;
+  run|rm) echo "$*" >>"$FAKE_STATE/docker_log"; exit 0 ;;
+  exec)
+    if [[ "$args" == *" pg_restore "* ]]; then cat >"$FAKE_STATE/restored"; exit 0; fi
+    if [[ "$args" == *"count(*) from migrations"* ]]; then cat "$FAKE_STATE/migrations" 2>/dev/null || echo 5; exit 0; fi
+    if [[ "$args" == *"count(*) from audit_log"* ]]; then echo 3; exit 0; fi
+    if [[ "$args" == *"to_regclass"* || "$args" == *"set role app"* ]]; then echo t; exit 0; fi
+    if [[ "$args" == *" psql -v ON_ERROR_STOP=1 "* ]]; then cat >"$FAKE_STATE/prep_sql"; exit 0; fi
+    exit 0 ;;
+esac
+exit 0
+SH
+chmod +x "$WORK"/bin/*
+export PATH="$WORK/bin:$PATH"
+run() { bash "$TASKS/$1" dashboard-test >"$WORK/out" 2>&1; }
+pass() { echo "ok - $*"; }
+fail() { echo "not ok - $*"; cat "$WORK/out"; exit 1; }
+lastping() { tail -n1 "$FAKE_STATE/pings"; }
+
+# 0004 backup
+run 0004-backup.sh || fail "backup"
+[ "$(cat "$FAKE_STATE/snap/app.dump")" = PGDMP-data ] || fail "dump in snapshot"
+[ -s "$FAKE_STATE/snap/secrets/app_key" ] && [ -s "$FAKE_STATE/snap/stack.env" ] || fail "secrets and env in snapshot"
+grep -q -- '--tag dashboard-test' "$FAKE_STATE/backup_args" || fail "tagged"
+grep -q -- '--keep-daily 7' "$FAKE_STATE/forget_args" || fail "retention"
+[ "$(lastping)" = https://ping.example/backup ] || fail "success ping"
+[ -z "$(find "$STACK_DIR" -maxdepth 1 -name '.backup.*' -type d)" ] || fail "work dir cleaned"
+pass "backup snapshots dump, secrets and env, applies retention and pings"
+
+touch "$FAKE_STATE/emptydump"
+if run 0004-backup.sh; then fail "empty dump must fail"; fi
+[ "$(lastping)" = https://ping.example/backup/fail ] || fail "fail ping"
+rm "$FAKE_STATE/emptydump"; pass "empty dump fails and pings /fail"
+
+mv "$BACKUP_ENV" "$WORK/b.env"
+if run 0004-backup.sh; then fail "missing backup.env must fail"; fi
+grep -q 'backup.env ontbreekt' "$WORK/out" || fail "clear message"
+mv "$WORK/b.env" "$BACKUP_ENV"; pass "missing backup.env stops with a clear message"
+
+# 0005 restore test
+run 0005-hersteltest.sh || fail "restore test"
+[ "$(cat "$FAKE_STATE/restored")" = PGDMP-data ] || fail "dump restored into container"
+grep -q -- '--network none' "$FAKE_STATE/docker_log" || fail "throwaway container has no network"
+grep -q 'ALTER SCHEMA public OWNER TO app_migrate' "$FAKE_STATE/prep_sql" || fail "roles prepared like production"
+grep -q 'postgres:17-alpine@sha256:0000' "$FAKE_STATE/docker_log" || fail "same postgres image as compose"
+grep -q '^rm -f hersteltest-' "$FAKE_STATE/docker_log" || fail "container removed"
+[ "$(lastping)" = https://ping.example/restore ] || fail "restore ping"
+pass "restore test restores into a throwaway container without network and pings"
+
+rm "$FAKE_STATE/snap/secrets/app_key"
+if run 0005-hersteltest.sh; then fail "missing secret must fail"; fi
+[ "$(lastping)" = https://ping.example/restore/fail ] || fail "restore fail ping"
+echo s >"$FAKE_STATE/snap/secrets/app_key"; pass "snapshot without a secret fails the restore test"
+
+echo 0 >"$FAKE_STATE/migrations"
+if run 0005-hersteltest.sh; then fail "empty schema must fail"; fi
+rm "$FAKE_STATE/migrations"; pass "restored database without migrations fails"
+
+# 0006 health
+run 0006-gezondheid.sh || fail "healthy"
+[ "$(lastping)" = https://ping.example/check ] || fail "check ping"
+pass "healthy stack pings OK"
+
+printf 'dashboard-test-app-1 running unhealthy\n' >"$FAKE_STATE/ps"
+if run 0006-gezondheid.sh; then fail "unhealthy must fail"; fi
+grep -q 'unhealthy' "$WORK/out" || fail "reason logged"; [ "$(lastping)" = https://ping.example/check/fail ] || fail "fail ping"
+rm "$FAKE_STATE/ps"; pass "unhealthy container fails the check"
+
+echo 'dashboard-backup@dashboard-test.service loaded failed failed' >"$FAKE_STATE/failed_units"
+if run 0006-gezondheid.sh; then fail "failed unit must fail"; fi
+grep -q 'mislukte units: dashboard-backup@' "$WORK/out" || fail "unit named"
+rm "$FAKE_STATE/failed_units"; pass "failed systemd unit fails the check"
+
+date -u -d '-2 days' +%Y-%m-%dT%H:%M:%SZ >"$FAKE_STATE/snap_time"
+if run 0006-gezondheid.sh; then fail "old backup must fail"; fi
+grep -q 'laatste back-up is' "$WORK/out" || fail "age logged"
+rm "$FAKE_STATE/snap_time"; pass "backup older than 36 hours fails the check"

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Servertaak 0006 — gezondheidscheck van één stack (schijf, containers, mislukte taken, back-upleeftijd).
+# Doel:      één signaal naar de monitoring: OK als alles klopt, anders /fail met de reden in het journal.
+#            Controleert: vrije ruimte (>= 20% op Docker-schijf en /), alle containers van de stack
+#            draaien en zijn gezond, geen mislukte dashboard-systemd-units, laatste snapshot < 36 uur.
+# Gebruik:   sudo ops/servertaken/0006-gezondheid.sh <dashboard-test|dashboard-prod>
+#            Draait elke 10 minuten via dashboard-gezondheid@<stack>.timer (ops/systemd/).
+# Vereist:   root; docker, restic, curl, systemctl; /etc/dashboard/backup.env.
+# Idempotent: ja, alleen lezen.
+set -euo pipefail
+source "$(dirname "$0")/lib.sh"
+
+use_stack "${1:-}"
+[ "$(id -u)" = 0 ] || die "draai als root"
+require_cmd docker restic curl systemctl
+load_backup_env
+
+problems=()
+
+free_pct() { df -P "$1" 2>/dev/null | awk 'NR==2 { gsub("%", "", $5); print 100 - $5 }'; }
+# shellcheck disable=SC2086 # word splitting is intended (list of paths)
+for path in ${CHECK_DISK_PATHS:-${DOCKER_DATA_ROOT:-/var/lib/docker} /}; do
+  free="$(free_pct "$path")"
+  if [[ ! "$free" =~ ^[0-9]+$ ]]; then problems+=("vrije ruimte op $path onbekend")
+  elif [ "$free" -lt 20 ]; then problems+=("$path: nog $free% vrij"); fi
+done
+
+# Every running service must be healthy or have no healthcheck; one-shot migrate is allowed to have exited.
+while read -r name state health; do
+  [ -n "$name" ] || continue
+  case "$name" in *-migrate-*) continue ;; esac
+  [ "$state" = running ] || { problems+=("container $name: $state"); continue; }
+  [[ "$health" =~ ^(healthy|)$ ]] || problems+=("container $name: $health")
+done < <(compose ps --all --format '{{.Name}} {{.State}} {{.Health}}')
+[ "$(compose ps --services --status running | wc -l)" -gt 0 ] || problems+=("geen draaiende containers")
+
+failed="$(systemctl list-units --failed --plain --no-legend 'dashboard-*' | awk '{print $1}' | tr '\n' ' ')"
+[ -z "${failed// /}" ] || problems+=("mislukte units: $failed")
+
+last="$(restic snapshots --tag "$STACK" --host apps01 --latest 1 --json 2>/dev/null |
+  grep -Eo '"time":"[^"]+"' | head -n1 | cut -d'"' -f4)"
+if [ -z "$last" ]; then problems+=("geen back-up gevonden")
+else
+  age_h=$(( ( $(date +%s) - $(date -d "$last" +%s) ) / 3600 ))
+  [ "$age_h" -lt 36 ] || problems+=("laatste back-up is $age_h uur oud")
+fi
+
+if [ "${#problems[@]}" -gt 0 ]; then
+  printf '%s\n' "${problems[@]}" | while read -r p; do log "PROBLEEM: $p"; done
+  ping_url "${CHECK_PING_URL:-}" /fail
+  exit 1
+fi
+log "gezond"
+ping_url "${CHECK_PING_URL:-}"

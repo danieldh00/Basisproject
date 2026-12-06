@@ -1,0 +1,11 @@
+# Installs to /etc/systemd/system/ (see ops/README.md). Instance = stack name, e.g. dashboard-test.
+[Unit]
+Description=Dashboard-stack gezondheidscheck (%i)
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/dashboard/%i/repo/ops/servertaken/0006-gezondheid.sh %i
+Nice=10
+IOSchedulingClass=idle

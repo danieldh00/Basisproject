@@ -37,3 +37,26 @@ env_get() {
 compose() {
   docker compose -f "$COMPOSE_FILE" --env-file "$STACK_DIR/.env" --env-file "$STACK_DIR/images.env" "$@"
 }
+
+# Host-wide settings for backups and monitoring (never in the repo): /etc/dashboard/backup.env, mode 0600.
+# Template: ops/backup.env.example. Exports RESTIC_* and provider variables for restic.
+BACKUP_ENV="${BACKUP_ENV:-/etc/dashboard/backup.env}"
+load_backup_env() {
+  [ -f "$BACKUP_ENV" ] || die "$BACKUP_ENV ontbreekt (sjabloon: ops/backup.env.example)"
+  local key value
+  for key in RESTIC_REPOSITORY RESTIC_PASSWORD_FILE AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY \
+    B2_ACCOUNT_ID B2_ACCOUNT_KEY BACKUP_PING_URL RESTORE_PING_URL CHECK_PING_URL; do
+    value="$(env_get "$key" "$BACKUP_ENV")"
+    [ -z "$value" ] || export "$key=$value"
+  done
+  [ -n "${RESTIC_REPOSITORY:-}" ] || die "RESTIC_REPOSITORY ontbreekt in $BACKUP_ENV"
+  [ -s "${RESTIC_PASSWORD_FILE:-}" ] || die "RESTIC_PASSWORD_FILE ontbreekt of is leeg"
+}
+
+# Dead man's switch: ping <url> on success, <url>/fail on failure. A missing ping also raises an alarm
+# at the ping service, so a task that never runs is noticed too. No URL = no ping.
+ping_url() {
+  local url="$1" suffix="${2:-}"
+  [ -n "$url" ] || return 0
+  curl -fsS -m 10 --retry 3 -o /dev/null "$url$suffix" || log "ping naar monitoring mislukt"
+}
