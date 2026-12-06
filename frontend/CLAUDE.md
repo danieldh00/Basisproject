@@ -45,4 +45,6 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 - Op een PR draaien alleen de gewijzigde schermen; bij gedeelde code (componenten, stijlen, router,
   testsetup) alle schermen. 's Nachts en op `master` draait de volledige suite (`.github/workflows/e2e.yml`).
 - Bewust overlappende elementen (overlays) krijgen `data-layout-ignore`.
+- Een bewust zijwaarts scrollende container (het bord op 375 px) krijgt `data-layout-scroll-x`; zonder dat attribuut
+  meldt de controle horizontaal scrollen, ook in een verticale scrollzone.
 - Lokaal met een voorgeïnstalleerde Chromium: `PW_CHROMIUM_PATH=/pad/naar/chrome npm run test:e2e`.

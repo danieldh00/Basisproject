@@ -43,7 +43,7 @@ test.describe('layout checker', () => {
     await p.setViewportSize({ width: 375, height: 600 })
     await p.setContent(
       page(
-        '<div style="overflow-x:auto;display:flex;gap:8px">' +
+        '<div data-layout-scroll-x style="overflow-x:auto;display:flex;gap:8px">' +
           '<section style="flex:0 0 280px;height:100px">a</section><section style="flex:0 0 280px;height:100px">b</section>' +
           '</div>',
       ),
@@ -53,8 +53,18 @@ test.describe('layout checker', () => {
 
   test('still flags a scroll container that itself sticks out of the viewport', async ({ page: p }) => {
     await p.setViewportSize({ width: 375, height: 600 })
-    await p.setContent(page('<div style="overflow-x:auto;width:500px;height:20px;position:absolute"><div style="width:900px;height:10px"></div></div>'))
+    await p.setContent(
+      page('<div data-layout-scroll-x style="overflow-x:auto;width:500px;height:20px;position:absolute"><div style="width:900px;height:10px"></div></div>'),
+    )
     expect((await findLayoutProblems(p)).join('\n')).toContain('outside viewport: <div> ""')
+  })
+
+  test('flags a too-wide child in a vertical scroll area (overflow-y alone makes overflow-x auto)', async ({ page: p }) => {
+    await p.setViewportSize({ width: 375, height: 600 })
+    await p.setContent(page('<div style="overflow-y:auto;height:100px"><div style="width:600px;height:20px"></div></div>'))
+    const problems = (await findLayoutProblems(p)).join('\n')
+    expect(problems).toContain('unintended horizontal scroll')
+    expect(problems).toContain('outside viewport')
   })
 
   test('does not count wrapped inline siblings as overlapping', async ({ page: p }) => {

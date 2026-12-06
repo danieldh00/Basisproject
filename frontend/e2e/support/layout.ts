@@ -3,15 +3,19 @@ import type { Page } from '@playwright/test'
 /**
  * DOM/CSS layout checks (no screenshots). Returns a list of human-readable problems:
  * - horizontal overflow of the page,
- * - visible elements that stick out of the viewport horizontally (elements inside a horizontal scroll or
- *   clip container are measured against that container instead: a board with columns that scroll
- *   sideways on 375 px is fine as long as the container itself fits),
+ * - visible elements that stick out of the viewport horizontally. Exempt: elements inside an intended
+ *   horizontal scroller (`data-layout-scroll-x`, e.g. the board on 375 px) or inside a clipping box
+ *   (overflow-x hidden/clip, whose clipping is reported by the rule below); the container itself is checked,
+ * - unintended horizontal scrolling: a box that scrolls sideways (scrollWidth > clientWidth with overflow-x
+ *   auto/scroll) without `data-layout-scroll-x`. Note that `overflow-y: auto` alone computes overflow-x to
+ *   auto as well, so a vertical scroll area with a too-wide child is caught here,
  * - text clipped inside its own box (overflow hidden with scrollWidth > clientWidth),
  * - overlapping siblings (two visible, non-positioned children of one parent that intersect; inline
  *   elements are compared per line box via getClientRects, so wrapped text does not count),
  * - interactive elements smaller than 24×24 px (WCAG 2.2 target size, minimum; links in running text exempt).
  *
- * Elements can opt out with `data-layout-ignore` (e.g. intentional overlays).
+ * Elements can opt out with `data-layout-ignore` (e.g. intentional overlays); an intended sideways
+ * scroller gets `data-layout-scroll-x`.
  */
 export async function findLayoutProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -32,12 +36,16 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
       return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0
     }
     const ignored = (el: Element): boolean => el.closest('[data-layout-ignore]') !== null
-    /** Nearest ancestor (below body) that scrolls or clips horizontally; its own box is checked instead. */
-    const horizontalContainer = (el: Element): Element | null => {
+    /**
+     * Whether an ancestor (below body) legitimately takes over the horizontal check: an opted-in scroller, or a
+     * clipping box. Computed style cannot tell an intended sideways scroller from a vertical scroll area
+     * (overflow-y: auto turns overflow-x into auto too), hence the explicit `data-layout-scroll-x`.
+     */
+    const inHorizontalContainer = (el: Element): boolean => {
       for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
-        if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(node).overflowX)) return node
+        if (node.hasAttribute('data-layout-scroll-x') || ['hidden', 'clip'].includes(getComputedStyle(node).overflowX)) return true
       }
-      return null
+      return false
     }
     const intersects = (a: DOMRect, b: DOMRect): boolean =>
       Math.min(a.right, b.right) - Math.max(a.left, b.left) > tolerance && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > tolerance
@@ -56,8 +64,12 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
     for (const el of elements) {
       const rect = el.getBoundingClientRect()
       const style = getComputedStyle(el)
-      if ((rect.left < -tolerance || rect.right > viewportWidth + tolerance) && horizontalContainer(el) === null) {
+      if ((rect.left < -tolerance || rect.right > viewportWidth + tolerance) && !inHorizontalContainer(el)) {
         problems.push(`outside viewport: ${describe(el)} (${String(Math.round(rect.left))}..${String(Math.round(rect.right))})`)
+      }
+      const scrollsX = ['auto', 'scroll'].includes(style.overflowX) && el.scrollWidth > el.clientWidth + tolerance
+      if (scrollsX && !el.hasAttribute('data-layout-scroll-x')) {
+        problems.push(`unintended horizontal scroll: ${describe(el)} (${String(el.scrollWidth)}px in ${String(el.clientWidth)}px)`)
       }
       const clips = ['hidden', 'clip'].includes(style.overflowX)
       if (clips && el.scrollWidth > el.clientWidth + tolerance && style.textOverflow !== 'ellipsis') {
