@@ -16,7 +16,7 @@ IMAGE_CHANNEL=master
 APP_IMAGE_REPO=ghcr.io/x/app
 WEB_IMAGE_REPO=ghcr.io/x/web
 ROBOTS_TAG="noindex, nofollow"
-APP_URL=https://<hostnaam>
+APP_URL=https://dashboard.example.test
 ENV
 
 # Fake docker: digest comes from $FAKE_STATE/digest, `compose up` fails when $FAKE_STATE/fail exists.
@@ -31,6 +31,9 @@ case "$1" in
 esac
 SH
 chmod +x "$WORK/bin/docker"
+# Fake id: root unless $FAKE_STATE/uid says otherwise.
+printf '#!/usr/bin/env bash\ncat "%s/uid" 2>/dev/null || echo 0\n' "$FAKE_STATE" >"$WORK/bin/id"
+chmod +x "$WORK/bin/id"
 export PATH="$WORK/bin:$PATH" DOCKER_DATA_ROOT="$WORK"
 run() { bash "$TASK" dashboard-test "$@" >"$WORK/out" 2>&1; }
 ups() { wc -l <"$FAKE_STATE/ups" 2>/dev/null | tr -d ' ' || echo 0; }
@@ -66,6 +69,13 @@ pass "failed pull fails visibly instead of using the stale local tag"
 
 if run --forse; then fail "unknown option"; fi; grep -q 'onbekende optie' "$WORK/out" || fail "option error"
 pass "unknown option is refused"
+
+echo 1000 >"$FAKE_STATE/uid"; if run; then fail "non-root"; fi; grep -q 'draai als root' "$WORK/out" || fail "root error"
+rm "$FAKE_STATE/uid"; pass "non-root is refused"
+
+sed -i 's#^APP_URL=.*#APP_URL=https://<hostnaam>#' "$STACK_DIR/.env"
+if run; then fail "placeholder"; fi; grep -q 'vul APP_URL' "$WORK/out" || fail "placeholder error"
+sed -i 's#^APP_URL=.*#APP_URL=https://dashboard.example.test#' "$STACK_DIR/.env"; pass "placeholder hostname is refused"
 
 sed -i 's/^IMAGE_CHANNEL=.*/IMAGE_CHANNEL=evil;rm/' "$STACK_DIR/.env"
 if run; then fail "invalid channel"; fi; pass "invalid IMAGE_CHANNEL is refused"
