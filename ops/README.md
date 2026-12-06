@@ -13,7 +13,8 @@ Cloudflare Access ─ Tunnel ─ cloudflared ─ web (Caddy :8080) ─ app (PHP-
 ```
 
 Netwerken: `data` (db + Laravel-services), `web` (Caddy + app), `tunnel` (cloudflared + Caddy) zijn
-intern; alleen `egress` (cloudflared, app, queue, scheduler) heeft internet, voor de tunnel en later mail.
+intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de tunnel en later mail
+(uitgaande calls lopen via queue-jobs, niet vanuit `app`).
 
 ## Mappen op de server
 

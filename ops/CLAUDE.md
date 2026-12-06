@@ -10,7 +10,8 @@ Werkinstructie voor Daniël: `ops/README.md`.
 - Claude voert nooit commando's uit op de server. Serverwerk = een servertaak in `servertaken/`
   (skill `/servertaak`), die Daniël draait vanaf een vaste commit-SHA.
 - Base images en actions vastgezet op digest/SHA. Bijwerken in een eigen PR.
-- Containers draaien als non-root, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`. Er worden geen
+- Containers draaien als non-root, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`. Uitzondering: `db`
+  (entrypoint start als root, houdt alleen CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID, niet read_only). Er worden geen
   poorten op de host gepubliceerd; de enige ingang is de Cloudflare Tunnel.
 - De app gebruikt databaserol `app` (alleen DML). Alleen de service `migrate` gebruikt `app_migrate`
   (DDL). De superuser is alleen voor init en servertaken.

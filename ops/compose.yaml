@@ -44,7 +44,8 @@ x-laravel: &laravel
     SESSION_SECURE_COOKIE: 'true'
     SESSION_SAME_SITE: strict
     SANCTUM_STATEFUL_DOMAINS: ${APP_DOMAIN:?APP_DOMAIN ontbreekt}
-    # PHP-FPM is only reachable from the web container, so the direct peer is always Caddy.
+    # PHP-FPM is reachable from web and from our own containers on `data` (db, migrate, queue, scheduler);
+    # never from cloudflared or the internet. Caddy sets X-Forwarded-For to the real client IP.
     TRUSTED_PROXIES: '*'
     CACHE_STORE: database
     QUEUE_CONNECTION: database
@@ -62,6 +63,10 @@ services:
       APP_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
       APP_DB_PASSWORD_FILE: /run/secrets/db_app_password
     secrets: [db_superuser_password, db_migrate_password, db_app_password]
+    # The postgres entrypoint starts as root to chown the data dir and drop to the postgres user;
+    # it keeps only the capabilities that needs. Not read_only: PostgreSQL writes outside its volume (/run).
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     volumes:
       - db:/var/lib/postgresql/data
       - ./docker/db/10-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
@@ -98,8 +103,15 @@ services:
   app:
     <<: *laravel
     command: ['app']
-    networks: [data, web, egress]
+    # No egress: outgoing mail and HTTP calls run in queue jobs.
+    networks: [data, web]
     mem_limit: 512m
+    healthcheck:
+      test: ['CMD', 'php', '-r', 'exit(@fsockopen("127.0.0.1", 9000) ? 0 : 1);']
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -108,6 +120,13 @@ services:
     command: ['queue']
     networks: [data, egress]
     mem_limit: 256m
+    healthcheck:
+      # A worker that crash-loops never stays up long enough to pass: `up --wait` fails and 0002 rolls back.
+      test: ['CMD-SHELL', 'pgrep -f "artisan queue:work" >/dev/null']
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     depends_on:
       migrate: { condition: service_completed_successfully }
 
@@ -116,6 +135,12 @@ services:
     command: ['scheduler']
     networks: [data, egress]
     mem_limit: 256m
+    healthcheck:
+      test: ['CMD-SHELL', 'pgrep -f "artisan schedule:work" >/dev/null']
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     depends_on:
       migrate: { condition: service_completed_successfully }
 
