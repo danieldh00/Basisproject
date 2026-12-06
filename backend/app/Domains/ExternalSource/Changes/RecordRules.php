@@ -20,7 +20,8 @@ final class RecordRules
     private const int MAX_JSON_BYTES = 100000;
 
     /**
-     * Returns the editable fields of $data, merged over $current (for an update), validated.
+     * Returns the editable fields of $data, merged over $current (for an update). A create is validated as a whole,
+     * an update only on the fields that differ from $current.
      *
      * @param  array<string, mixed>  $data
      * @param  array<string, mixed>  $current  the mirrored record (update) or [] (create)
@@ -51,9 +52,12 @@ final class RecordRules
             }
         }
 
+        // An update checks only what the owner changed: a stored value the source itself let through (say an enum
+        // option that was removed later) must not block an edit of another field. The source checks the whole record.
+        $checked = $current === [] ? $editable : array_intersect_key($editable, self::changed($values, $current));
         $rules = [];
         $attributes = [];
-        foreach ($editable as $name => $field) {
+        foreach ($checked as $name => $field) {
             $rules[$name] = $this->rules($field);
             $attributes[$name] = is_string($field['label'] ?? null) ? $field['label'] : $name;
         }

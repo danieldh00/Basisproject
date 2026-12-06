@@ -176,6 +176,17 @@ final class RecordApiTest extends TestCase
         $this->getJson($this->url('?sort=version'))->assertUnprocessable()->assertJsonValidationErrors('sort');
     }
 
+    public function test_an_invalid_stored_value_does_not_block_editing_another_field(): void
+    {
+        // The source holds a status that is not (or no longer) one of its options.
+        DB::table('external_records')->where('remote_id', 'b1')->update(['data' => DB::raw("jsonb_set(data, '{status}', '\"lost\"')")]);
+
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Nieuwe titel', 'status' => 'lost'], 'version' => $this->version('b1')])->assertAccepted();
+        // Changing that field itself is still checked.
+        DB::table('external_changes')->delete();
+        $this->putJson($this->url('/b1'), ['data' => ['status' => 'kwijt'], 'version' => $this->version('b1')])->assertUnprocessable()->assertJsonValidationErrors('data.status');
+    }
+
     public function test_dismissing_a_conflict_keeps_the_source_version(): void
     {
         $version = $this->version('b1');
