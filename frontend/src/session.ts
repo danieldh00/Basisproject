@@ -85,6 +85,7 @@ export function safeRedirect(target: unknown): string {
 
 /** Test helper: reset the module state between tests. */
 export function resetSessionForTests(): void {
+  pendingResync = null
   user.value = null
   loaded.value = false
 }
