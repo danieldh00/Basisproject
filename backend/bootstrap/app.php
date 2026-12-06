@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands([__DIR__.'/../app/Domains/Auth/Console'])
     ->withMiddleware(function (Middleware $middleware): void {
         // Sanctum SPA authentication: session cookies for requests from the stateful (same-origin) frontend.
         $middleware->statefulApi();

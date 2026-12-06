@@ -15,7 +15,7 @@ Korte omschrijving voor de releasenotes, in het Nederlands.
 ```
 
 - `patch`: fix of kleine verbetering · `minor`: nieuwe functie · `major`: ingrijpende of brekende wijziging.
-- App-code = `backend/{app,bootstrap,config,database,routes,resources,public}`, `backend/composer.*`,
+- App-code = `backend/{app,bootstrap,config,database,lang,routes,resources,public}`, `backend/composer.*`,
   `frontend/{src,public}`, `frontend/index.html`, `frontend/vite.config.ts`, `frontend/package*.json`,
   `ops/docker/**` en `.dockerignore` (alles wat in de images komt). Tests, docs, CI en servertaken vallen erbuiten.
   Eén bron: `isAppPath` in `scripts/release/lib.mjs`, ook gebruikt door de pre-push-hook.
