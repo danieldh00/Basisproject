@@ -30,6 +30,7 @@ cat >"$WORK/bin/docker" <<'SH'
 case "$1" in
   compose) [ "$2" != version ] || exit 0; echo "compose $*" >>"$WORK/calls" ;;
   --version) echo "Docker version test" ;;
+  version) cat "$WORK/engine" 2>/dev/null || echo 28.5.1 ;;
   ps) cat "$WORK/ps" 2>/dev/null ;;
   container) name="${@: -1}"; grep -q "^$name " "$WORK/ps" || exit 1
              [[ " $* " != *" --format "* ]] || cat "$WORK/netmode" 2>/dev/null || echo bridge ;;
@@ -75,13 +76,15 @@ run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b BP_TUNNEL_M
 grep -qx 'TUNNEL_MODE=loopback' "$ENV" || fail "loopback mode"; grep -qx 'WEB_LOOPBACK_PORT=18080' "$ENV" || fail "port"
 grep -q 'http://localhost:18080' "$WORK/out" || fail "loopback route shown"
 grep -q 'curl http://127.0.0.1:18080/up' "$WORK/calls" || fail "host check on loopback port"
+echo 27.5.1 >"$WORK/engine"; if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b BP_TUNNEL_MODE=loopback; then fail "old engine"; fi
+grep -q 'Docker Engine 28' "$WORK/out" || fail "old engine msg"; rm "$WORK/engine"
 touch "$WORK/curlfail"; if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b BP_TUNNEL_MODE=loopback; then fail "unpublished port"; fi
 grep -q 'niet bereikbaar vanaf de host' "$WORK/out" || fail "unpublished msg"; rm "$WORK/curlfail"
 echo container:abc >"$WORK/netmode"
 if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b; then fail "container netmode"; fi
 rm "$WORK/netmode"
 if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b BP_TUNNEL_MODE=loopback; then fail "loopback without host net"; fi
-pass "host-networked cloudflared needs explicit --loopback; container networking is refused"
+pass "host-networked cloudflared needs explicit --loopback and Engine 28+; container networking is refused"
 
 run BP_TEST_DOMAIN=dashboard.example.test BP_TUNNEL_MODE=own BP_TEST_TUNNEL_TOKEN=tok-123456 || fail "own"
 grep -qx 'TUNNEL_MODE=own' "$ENV" || fail "own mode"

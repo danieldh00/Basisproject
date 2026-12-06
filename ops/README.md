@@ -48,7 +48,7 @@ eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `maste
       `network_mode: host`; het script vraagt hier zelf om), `--prod` (pas na P0.6 en een release).
 - [ ] In je bestaande tunnel: public hostname → de route die het script aan het eind toont:
       `http://dashboard-test-web:8080`, of `http://localhost:18080` met `--loopback`
-      (web luistert dan alleen op 127.0.0.1, `TUNNEL_MODE=loopback`).
+      (web luistert dan alleen op 127.0.0.1, `TUNNEL_MODE=loopback`; vereist Docker Engine 28+).
 - [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access.
 
 Nogmaals draaien met een nieuwere SHA is veilig (idempotent). Via de agent zie je de uitvoer pas aan het

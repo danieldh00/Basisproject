@@ -109,6 +109,10 @@ if [ "$BP_TUNNEL_MODE" = shared ] || [ "$BP_TUNNEL_MODE" = loopback ]; then
       # Loopback publishes a host port (127.0.0.1): an exception to "no host ports" (ADR 0005), so only on request.
       [ "$BP_TUNNEL_MODE" = loopback ] ||
         die "cloudflared-container '$cf' draait met network_mode host en kan niet aan het stacknetwerk. Draai opnieuw met --loopback (web alleen op 127.0.0.1, ADR 0005) of --own-tunnel"
+      # Before Engine 28, hosts on the same L2 segment could route to a container IP despite a 127.0.0.1 binding.
+      engine="$(docker version --format '{{.Server.Version}}' 2>/dev/null || true)"
+      [[ "$engine" =~ ^([0-9]+)\. ]] && [ "${BASH_REMATCH[1]}" -ge 28 ] ||
+        die "TUNNEL_MODE=loopback vraagt Docker Engine 28 of nieuwer (gevonden: ${engine:-onbekend}); werk Docker bij of kies --own-tunnel"
       log "bestaande cloudflared-container: $cf (network_mode host: web komt alleen op 127.0.0.1)" ;;
     container:*) die "container '$cf' deelt het netwerk van een andere container ($cf_net); kies een eigen tunnel (--own-tunnel)" ;;
     *) [ "$BP_TUNNEL_MODE" = shared ] || die "cloudflared-container '$cf' draait niet met network_mode host; laat --loopback weg"
