@@ -4,15 +4,16 @@
 #            invullen, 0002 (images, migraties, start), systemd-timer aanzetten en /up controleren.
 # Gebruik:   normaal via 0008 op de PVE-host, die de invoer hieronder via stdin meestuurt.
 #            Los op apps01: sudo BP_SHA=<sha> BP_STACKS=dashboard-test BP_TEST_DOMAIN=<hostnaam> \
-#                           BP_TEST_TUNNEL_TOKEN_FILE=<pad> bash ops/servertaken/0009-apps01-inrichten.sh
+#                           BP_TUNNEL_MODE=own BP_TEST_TUNNEL_TOKEN_FILE=<pad> bash ops/servertaken/0009-apps01-inrichten.sh
 # Invoer (omgeving, nooit argumenten, zodat tokens niet in `ps` staan):
 #   BP_SHA                       commit op master (40 tekens) waarop de stacks komen te staan
 #   BP_STACKS                    "dashboard-test" of "dashboard-test dashboard-prod"
 #   BP_TEST_DOMAIN / BP_PROD_DOMAIN                hostnaam per stack (zonder https://)
 #   BP_TUNNEL_MODE               shared (bestaande cloudflared-container, standaard), loopback (bestaande cloudflared
 #                                met network_mode host; web op 127.0.0.1, ADR 0005) of own (eigen tunnel per stack).
-#                                Draait die container met network_mode host, dan wordt het automatisch loopback:
-#                                web op 127.0.0.1:18080 (test) / 18081 (prod), route http://localhost:<poort>.
+#                                Draait die container met network_mode host, dan stopt shared met advies; loopback
+#                                (alleen op verzoek) zet web op 127.0.0.1:18080 (test) / 18081 (prod), route
+#                                http://localhost:<poort>.
 #   BP_SHARED_CLOUDFLARED        naam van die container; leeg = automatisch zoeken (precies één draaiende
 #                                container met image cloudflare/cloudflared)
 #   BP_TEST_TUNNEL_TOKEN / BP_PROD_TUNNEL_TOKEN    alleen bij own: tunneltoken per stack (of *_FILE met een pad)
