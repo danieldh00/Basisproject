@@ -182,6 +182,12 @@ final class RecordApiTest extends TestCase
         $this->getJson($this->url('/b1'))->assertJsonPath('data.change.status', 'pending');
     }
 
+    public function test_search_looks_at_values_not_field_names(): void
+    {
+        $this->getJson($this->url('?q=title'))->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson($this->url('?q=woestijn'))->assertOk()->assertJsonPath('meta.total', 1);
+    }
+
     public function test_create_and_delete(): void
     {
         $this->postJson($this->url(), ['data' => ['title' => 'Nieuw boek', 'status' => 'wish']])

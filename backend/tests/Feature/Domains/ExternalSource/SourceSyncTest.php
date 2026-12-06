@@ -11,6 +11,7 @@ use App\Domains\ExternalSource\Sync\SyncExternalSourceJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -155,6 +156,20 @@ final class SourceSyncTest extends TestCase
         $this->sync($source);
         $this->assertSame('Later toegevoegd', $this->record($source, 'books', 'b2')['data']['title']);
         $this->assertSame(1_800_000_000_000, ExternalRecord::query()->where('source_id', $source->id)->where('remote_id', 'b1')->value('remote_version'));
+    }
+
+    public function test_a_run_that_started_before_the_address_changed_brings_nothing_back(): void
+    {
+        $this->books->put('books', 'b1', ['title' => 'Dune']);
+        $loaded = $this->source($this->books, 'Boeken', 'boeken');
+        // The owner points the source elsewhere while a run that loaded the old address is still queued.
+        DB::table('external_sources')->where('id', $loaded->id)->update(['base_url' => 'https://elders.example.test']);
+
+        $this->assertNull(app(SourceSync::class)->sync($loaded));
+        $this->assertSame(0, ExternalCollection::query()->where('source_id', $loaded->id)->count());
+        $fresh = ExternalSource::findForApi($loaded->id);
+        $this->assertNull($fresh->app_name);
+        $this->assertNull($fresh->sync_attempted_at);
     }
 
     public function test_an_older_version_never_overwrites_a_newer_one(): void

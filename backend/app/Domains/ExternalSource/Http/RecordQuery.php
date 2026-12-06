@@ -30,7 +30,7 @@ final class RecordQuery
         $search = is_string($input['q'] ?? null) ? trim($input['q']) : '';
         if ($search !== '') {
             $like = '%'.addcslashes(mb_strtolower($search), '%_\\').'%';
-            $query->where(fn (Builder $q) => $q->whereRaw('lower(data::text) like ?', [$like])->orWhereRaw('lower(remote_id) like ?', [$like]));
+            $query->where(fn (Builder $q) => $q->whereRaw('exists (select 1 from jsonb_each_text(data) as field where lower(field.value) like ?)', [$like])->orWhereRaw('lower(remote_id) like ?', [$like]));
         }
 
         $filters = is_array($input['filter'] ?? null) ? $input['filter'] : [];

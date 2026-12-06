@@ -39,6 +39,10 @@ final class SourceSync
             $credentials = $this->secrets->for($source->secret_ref);
             $meta = $this->client->meta($source->base_url, $credentials, $requestId);
             $collections = $this->applyMeta($source, $meta);
+            if ($collections === null) {
+                // The address changed while this run was under way; the job queued by that change starts afresh.
+                return null;
+            }
             $error = null;
             foreach ($collections as $collection) {
                 // One broken collection does not stop the others; the first error is reported.
@@ -59,13 +63,19 @@ final class SourceSync
     }
 
     /**
-     * Stores the collections from /meta and marks the ones that disappeared. Returns the active collections.
+     * Stores the collections from /meta and marks the ones that disappeared. Returns the active collections,
+     * or null when the source's address changed after this run loaded it.
      *
-     * @return list<ExternalCollection>
+     * @return list<ExternalCollection>|null
      */
-    private function applyMeta(ExternalSource $source, ContractMeta $meta): array
+    private function applyMeta(ExternalSource $source, ContractMeta $meta): ?array
     {
-        return DB::transaction(function () use ($source, $meta): array {
+        return DB::transaction(function () use ($source, $meta): ?array {
+            // A run that loaded the source before its address changed must not bring back the old app's collections.
+            $currentUrl = DB::table('external_sources')->where('id', $source->id)->lockForUpdate()->value('base_url');
+            if ($currentUrl !== $source->base_url) {
+                return null;
+            }
             $existing = ExternalCollection::query()->select(ExternalCollection::COLUMNS)
                 ->where('source_id', $source->id)->lockForUpdate()->get()->keyBy('name');
             $active = [];
@@ -144,8 +154,8 @@ final class SourceSync
         if ($error === null) {
             $values['last_sync_at'] = CarbonImmutable::now();
         }
-        // Query builder: a sync is not an edit by the owner.
-        DB::table('external_sources')->where('id', $source->id)->update($values);
+        // Query builder: a sync is not an edit by the owner. A run for an address that has since changed reports nothing.
+        DB::table('external_sources')->where('id', $source->id)->where('base_url', $source->base_url)->update($values);
     }
 
     private function warn(ExternalSource $source, string $reason, string $requestId): void
