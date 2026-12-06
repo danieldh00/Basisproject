@@ -33,6 +33,8 @@ jobs:
         with:
           # Subscription token from `claude setup-token` (secret CLAUDE_CODE_OAUTH_TOKEN), not an API key.
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Dependabot PRs get the token from the Dependabot secret of the same name.
+          allowed_bots: 'dependabot[bot]'
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}

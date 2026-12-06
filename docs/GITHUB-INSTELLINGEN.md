@@ -9,6 +9,14 @@ Repo-instellingen kan Claude vanuit de cloudomgeving niet wijzigen. Deze lijst i
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude code review en Claude security review | Token van je Claude-abonnement: `claude setup-token` |
 | `OTHER_PROJECT_NAMES` | Check `guards`: geen namen van andere projecten in bestanden, commits en PR-teksten | Komma-gescheiden lijst. Zet dezelfde lijst als variabele in de Claude-cloudomgeving, of lokaal in `.claude/other-projects.local.txt`. Zonder secret slaagt de check met een melding. |
 
+## Dependabot-secrets (Settings → Secrets and variables → Dependabot)
+
+Dependabot-PR's zien de Actions-secrets niet, alleen deze lijst.
+
+| Secret | Waarvoor | Hoe |
+|---|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude-reviews op Dependabot-PR's | Dezelfde waarde als het Actions-secret |
+
 ## GitHub App
 
 - De Claude GitHub App moet op deze repo geïnstalleerd zijn: https://github.com/apps/claude
