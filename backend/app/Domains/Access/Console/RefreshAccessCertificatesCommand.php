@@ -5,6 +5,8 @@ namespace App\Domains\Access\Console;
 use App\Domains\Access\AccessCertificates;
 use App\Domains\Access\AccessConfig;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Runs every minute in the scheduler and once when the scheduler starts (ops/docker/app/entrypoint.sh).
@@ -30,7 +32,16 @@ final class RefreshAccessCertificatesCommand extends Command
             return self::FAILURE;
         }
 
-        $count = $certificates->refresh($teamDomain);
+        try {
+            $count = $certificates->refresh($teamDomain);
+        } catch (Throwable $e) {
+            // Logged at error level so the health check (servertaak 0006) raises an alarm long before the
+            // cached keys expire (24 h) and every request starts failing closed with 503.
+            Log::error('Access-sleutels ophalen mislukt', ['exception' => $e::class, 'message' => $e->getMessage()]);
+            $this->error('Access-sleutels ophalen mislukt: '.$e->getMessage());
+
+            return self::FAILURE;
+        }
         $this->info("{$count} Access-sleutel(s) opgeslagen.");
 
         return self::SUCCESS;

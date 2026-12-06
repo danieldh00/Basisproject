@@ -3,7 +3,9 @@
 namespace Tests\Feature\Domains\Access;
 
 use App\Domains\Access\AccessCertificates;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\PendingCommand;
 use OpenSSLAsymmetricKey;
@@ -93,6 +95,7 @@ final class RequireCloudflareAccessTest extends TestCase
         yield 'unknown key' => [[], ['kid' => 'kid-unknown']];
         yield 'alg none' => [[], ['alg' => 'none']];
         yield 'alg HS256' => [[], ['alg' => 'HS256']];
+        yield 'missing exp' => [['exp' => null], []];
     }
 
     /**
@@ -103,6 +106,24 @@ final class RequireCloudflareAccessTest extends TestCase
     public function test_invalid_tokens_are_denied(array $claims, array $header): void
     {
         $this->getJson('/api/status', ['Cf-Access-Jwt-Assertion' => $this->jwt($claims, $header)])->assertForbidden();
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function malformedTokens(): iterable
+    {
+        yield 'one part' => ['abc'];
+        yield 'two parts' => ['abc.def'];
+        yield 'four parts' => ['a.b.c.d'];
+        yield 'invalid base64' => ['!!!.@@@.###'];
+        yield 'header not json' => [rtrim(base64_encode('nope'), '=').'.e30.c2ln'];
+    }
+
+    #[DataProvider('malformedTokens')]
+    public function test_malformed_tokens_are_denied(string $token): void
+    {
+        $this->getJson('/api/status', ['Cf-Access-Jwt-Assertion' => $token])->assertForbidden();
     }
 
     public function test_tampered_payload_is_denied(): void
@@ -189,5 +210,23 @@ final class RequireCloudflareAccessTest extends TestCase
         } finally {
             $this->assertSame(['kid-1' => self::$cert], app(AccessCertificates::class)->cached());
         }
+    }
+
+    public function test_refresh_command_logs_an_error_when_cloudflare_is_unreachable(): void
+    {
+        Http::fake(['*' => Http::response('', 502)]);
+        $errors = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$errors): void {
+            if ($event->level === 'error') {
+                $errors[] = $event->message;
+            }
+        });
+
+        $command = $this->artisan('access:refresh-certs');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertFailed()->run();
+
+        $this->assertSame(['Access-sleutels ophalen mislukt'], $errors);
+        $this->assertSame(['kid-1' => self::$cert], app(AccessCertificates::class)->cached());
     }
 }
