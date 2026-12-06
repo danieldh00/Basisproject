@@ -24,16 +24,22 @@ Bijwerken na elke gemergde PR.
   wachtwoord wijzigen met HIBP), rate limits met lockout in het audit log, sessies versleuteld/Secure/strict, andere sessies
   vervallen na wachtwoordwijziging, noodrem `auth:revoke-sessions` / `auth:reset-2fa`, domein `Audit`, Nederlandse teksten,
   `docs/beveiliging/ASVS-L2.md`. Check `images` in de ruleset-JSON: **actie Daniël: ruleset opnieuw importeren**.
-- 2FA verplicht op alle API-routes, `two_factor_enabled` in `/api/me` (PR 24; voor de SPA, PR 23 van thread C).
+- 2FA verplicht op alle API-routes, `two_factor_enabled` in `/api/me` (PR 24).
+- SPA inloggen en 2FA (PR 23, ADR 0011): `/inloggen` (ontwerp A, door Claude gekozen bij afwezigheid Daniël; canvas LoginA-C),
+  `/beveiliging` (verplichte 2FA-instelling met QR en herstelcodes, wachtwoord wijzigen), uitloggen, router-guard
+  (routes standaard privé). Vervolg: verlopen sessie en 403 `two_factor_required` sturen de SPA naar inloggen/beveiliging.
 - Audit-aanvullingen (PR 25): mislukte wachtwoordbevestiging gelogd, `audit_log` append-only voor rol `app` (migratie 0006).
+- P0.8 Back-ups en bewaking (PR 22, ADR 0010): restic naar off-site repository, dagelijkse back-up, wekelijkse
+  automatische hersteltest, gezondheidscheck elke 10 min met ping-dienst per stack, `docs/INCIDENT.md`, sleutelbeleid.
+  **Actie Daniël:** afvinklijst "Back-ups en bewaking" in `ops/README.md`.
 - Mail via Microsoft Graph (PR 27, ADR 0012): mailer `graph` via de databasewachtrij, beveiligingsmail na elke wijziging
-  van inloggegevens, `mail:test`. **Actie Daniël:** app-registratie in Entra ID (ops/README.md).
+  van inloggegevens, `mail:test`. **Actie Daniël:** app-registratie in Entra ID (ops/README.md). P0 hiermee afgerond.
 
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P0.8 Beheer | A | back-ups/hersteltest/gezondheid in PR 22; daarna audit M0 |
-| SPA inloggen en 2FA | C | PR 23 |
+| M0 Audit fundament | A | na P0.8; rapport in Excel |
+| P3 Dashboard (bord per status) | C | wacht op P1 Projecten en P2 |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).
