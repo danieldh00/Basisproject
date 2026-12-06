@@ -19,7 +19,11 @@ done
 
 if [ "${1:-app}" = migrate ] && [ -n "${DB_MIGRATE_USERNAME:-}" ]; then
   export DB_USERNAME="$DB_MIGRATE_USERNAME"
-  if [ -n "${DB_MIGRATE_PASSWORD_FILE:-}" ]; then export DB_PASSWORD="$(cat "$DB_MIGRATE_PASSWORD_FILE")"; fi
+  if [ -n "${DB_MIGRATE_PASSWORD_FILE:-}" ]; then
+    [ -r "$DB_MIGRATE_PASSWORD_FILE" ] || { echo "entrypoint: DB_MIGRATE_PASSWORD_FILE=$DB_MIGRATE_PASSWORD_FILE is not readable" >&2; exit 1; }
+    DB_PASSWORD="$(cat "$DB_MIGRATE_PASSWORD_FILE")"
+    export DB_PASSWORD
+  fi
 fi
 
 # Caches are built at start because they depend on the runtime environment.
