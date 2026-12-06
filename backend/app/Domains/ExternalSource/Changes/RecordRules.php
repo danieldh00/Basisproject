@@ -136,4 +136,37 @@ final class RecordRules
             }
         };
     }
+
+    /**
+     * The body of an update: the editable fields as the mirror has them now, with the owner's changed fields over them.
+     * A change keeps only what the owner changed, so a retry after a conflict keeps the other side's newer fields.
+     *
+     * @param  array<string, mixed>  $changed
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    public function updateBody(ExternalCollection $collection, array $changed, array $current): array
+    {
+        $body = [];
+        foreach ($collection->fields() as $field) {
+            $name = $field['name'] ?? null;
+            if (is_string($name) && ($field['editable'] ?? false) === true && array_key_exists($name, $current)) {
+                $body[$name] = $current[$name];
+            }
+        }
+
+        return array_merge($body, $changed);
+    }
+
+    /**
+     * The fields of $values that differ from $current: what the owner actually changed.
+     *
+     * @param  array<string, mixed>  $values
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    public static function changed(array $values, array $current): array
+    {
+        return array_filter($values, fn (mixed $value, string $name): bool => ! array_key_exists($name, $current) || $current[$name] !== $value, ARRAY_FILTER_USE_BOTH);
+    }
 }

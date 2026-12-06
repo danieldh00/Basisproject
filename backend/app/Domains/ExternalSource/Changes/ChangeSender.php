@@ -13,6 +13,7 @@ use App\Domains\ExternalSource\Client\VersionConflict;
 use App\Domains\ExternalSource\Client\WriteRejected;
 use App\Domains\ExternalSource\ExternalChange;
 use App\Domains\ExternalSource\ExternalCollection;
+use App\Domains\ExternalSource\ExternalRecord;
 use App\Domains\ExternalSource\ExternalSource;
 use App\Domains\ExternalSource\Sync\RecordMirror;
 use Illuminate\Support\Facades\DB;
@@ -30,6 +31,7 @@ final class ChangeSender
         private readonly SourceSecrets $secrets,
         private readonly RecordMirror $mirror,
         private readonly AuditLog $audit,
+        private readonly RecordRules $rules,
     ) {}
 
     /**
@@ -87,7 +89,7 @@ final class ChangeSender
 
         return match ($change->action) {
             ChangeAction::Create => $this->client->create($source->base_url, $credentials, $change->request_id, $collection->name, $payload, $fields),
-            ChangeAction::Update => $this->client->update($source->base_url, $credentials, $change->request_id, $collection->name, (string) $change->remote_id, (int) $change->base_version, $payload, $fields),
+            ChangeAction::Update => $this->client->update($source->base_url, $credentials, $change->request_id, $collection->name, (string) $change->remote_id, (int) $change->base_version, $this->rules->updateBody($collection, $payload, $this->mirrored($collection, $change)), $fields),
             ChangeAction::Delete => $this->deleteRemote($source, $collection, $change, $credentials, $fields),
         };
     }
@@ -114,5 +116,18 @@ final class ChangeSender
             'source' => $source->name, 'collection' => $collection->name, 'action' => $change->action->value,
             'remote_id' => $change->remote_id, 'request_id' => $change->request_id, 'error' => $error?->value,
         ]);
+    }
+
+    /**
+     * The mirrored data of the record a change is about (empty if it is not mirrored).
+     *
+     * @return array<string, mixed>
+     */
+    private function mirrored(ExternalCollection $collection, ExternalChange $change): array
+    {
+        $record = ExternalRecord::query()->select(['id', 'data'])->where('collection_id', $collection->id)
+            ->where('remote_id', $change->remote_id)->first();
+
+        return $record === null ? [] : $record->data;
     }
 }

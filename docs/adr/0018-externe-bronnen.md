@@ -30,6 +30,8 @@ dat.
   per record) en door een job verstuurd met `If-Match`. Uitkomst: `done` (spiegel bijgewerkt), `conflict` (412: de spiegel
   krijgt de actuele versie, Daniël beslist opnieuw) of `failed` (met de melding van de bron). Elke stap komt in de audit
   met het request-id. Mislukken wordt opgeslagen, de job zelf faalt niet (geen vals alarm via failed_jobs).
+  Een update bewaart alleen de velden die Daniël wijzigde; bij verzenden komen die over de nieuwste spiegel, zodat
+  opnieuw proberen na een conflict geen nieuwere velden van de andere kant terugdraait.
 - **Isolatie per bron** (meerdere bronnen verwacht): eigen geheimenmap `secrets/external_sources/<geheimnaam>/` met `token`
   en optioneel `cf_access_client_id`/`cf_access_client_secret`, alleen in `queue` en bij elk verzoek gelezen; eigen job
   (uniek per bron), eigen foutstatus en eigen spiegel. Een fout in één collectie stopt de andere collecties niet, en een

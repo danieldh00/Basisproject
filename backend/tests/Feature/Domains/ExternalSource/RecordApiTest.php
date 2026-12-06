@@ -126,9 +126,10 @@ final class RecordApiTest extends TestCase
     public function test_conflict_keeps_the_change_and_mirrors_the_current_version(): void
     {
         $version = $this->version('b1');
-        $this->books->put('books', 'b1', ['title' => 'Elders gewijzigd']);
+        $this->books->put('books', 'b1', ['title' => 'Elders gewijzigd', 'pages' => 500, 'status' => 'read', 'notes' => 'Woestijn']);
 
-        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Mijn versie'], 'version' => $version])->assertAccepted();
+        // The form sends the whole record as the owner saw it; only the title was changed.
+        $this->putJson($this->url('/b1'), ['data' => ['title' => 'Mijn versie', 'pages' => 412, 'status' => 'read', 'notes' => 'Woestijn'], 'version' => $version])->assertAccepted();
 
         $this->getJson($this->url('/b1'))
             ->assertJsonPath('data.data.title', 'Elders gewijzigd')
@@ -143,7 +144,8 @@ final class RecordApiTest extends TestCase
         $changeId = $this->getJson("/api/external-sources/{$this->source->id}/changes")->assertOk()->assertJsonPath('data.0.collection', 'books')->json('data.0.id');
         $this->assertIsString($changeId);
         $this->postJson("/api/external-sources/{$this->source->id}/changes/{$changeId}/retry")->assertAccepted();
-        $this->getJson($this->url('/b1'))->assertJsonPath('data.data.title', 'Mijn versie')->assertJsonPath('data.change', null);
+        // The owner's title wins; the other side's newer page count stays.
+        $this->getJson($this->url('/b1'))->assertJsonPath('data.data.title', 'Mijn versie')->assertJsonPath('data.data.pages', 500)->assertJsonPath('data.change', null);
     }
 
     public function test_dismissing_a_conflict_keeps_the_source_version(): void

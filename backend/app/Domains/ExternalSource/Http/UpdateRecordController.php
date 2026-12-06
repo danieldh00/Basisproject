@@ -22,7 +22,8 @@ final class UpdateRecordController
         }
         /** @var array<string, mixed> $data */
         $data = $request->validated('data');
-        $values = $rules->validate($model, $data, $found->data);
+        // Validated as a whole, stored as only what changed: the sender lays it over the newest mirror (RecordRules::updateBody).
+        $values = RecordRules::changed($rules->validate($model, $data, $found->data), $found->data);
         $version = $request->validated('version');
         $change = $queue->queue($sourceModel, $model, ChangeAction::Update, $found->remote_id, $values, is_numeric($version) ? (int) $version : null, StoreSourceController::userId($request));
 
