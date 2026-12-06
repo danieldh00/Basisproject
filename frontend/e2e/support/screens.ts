@@ -1,3 +1,5 @@
+import type { Visitor } from './api-mock'
+
 /**
  * Every screen (route) of the SPA, with the view file that renders it and the API mocks it
  * needs. Layout and axe tests run per screen; add a screen here when adding a route.
@@ -7,9 +9,16 @@ export interface Screen {
   path: string
   /** View file relative to `frontend/`, used to select screens touched by a PR. */
   view: string
+  /** Who is signed in when the screen is checked (see `mockApi`); defaults to the owner. */
+  visitor?: Visitor
 }
 
-export const screens: Screen[] = [{ name: 'home', path: '/', view: 'src/views/HomeView.vue' }]
+export const screens: Screen[] = [
+  { name: 'home', path: '/', view: 'src/views/HomeView.vue' },
+  { name: 'login', path: '/inloggen', view: 'src/views/LoginView.vue', visitor: 'guest' },
+  { name: 'security', path: '/beveiliging', view: 'src/views/SecurityView.vue' },
+  { name: 'security-setup', path: '/beveiliging', view: 'src/views/SecurityView.vue', visitor: 'owner-without-2fa' },
+]
 
 /** Files outside `src/views/` that can change how every screen looks or is tested. */
 const sharedPrefixes = ['.github/workflows/e2e.yml', 'src/', 'e2e/', 'public/', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'playwright.config.ts', 'tsconfig', '.env']

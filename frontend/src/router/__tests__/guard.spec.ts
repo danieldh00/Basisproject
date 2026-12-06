@@ -1,0 +1,43 @@
+import { beforeEach, describe, expect, it } from 'vitest'
+import type { RouteLocationNormalized } from 'vue-router'
+
+import { fakeApi, owner } from '@/__tests__/fake-api'
+import { refreshSession, resetSessionForTests } from '@/session'
+
+import { authGuard } from '../guard'
+
+function route(name: string, fullPath: string, isPublic = false): RouteLocationNormalized {
+  return { name, fullPath, meta: isPublic ? { public: true } : {} } as unknown as RouteLocationNormalized
+}
+
+describe('authGuard', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
+  it('sends guests to the sign-in page with a return path', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [401, {}] }))
+    expect(await authGuard(route('home', '/?x=1'))).toEqual({ name: 'login', query: { terug: '/?x=1' } })
+  })
+
+  it('lets guests open public pages', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [401, {}] }))
+    expect(await authGuard(route('login', '/inloggen', true))).toBe(true)
+  })
+
+  it('sends a signed-in user away from the sign-in page', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    expect(await authGuard(route('login', '/inloggen', true))).toEqual({ name: 'home' })
+  })
+
+  it('forces a user without 2FA to the security page', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }))
+    expect(await authGuard(route('home', '/'))).toEqual({ name: 'security' })
+    expect(await authGuard(route('security', '/beveiliging'))).toBe(true)
+  })
+
+  it('lets a fully signed-in user through', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    expect(await authGuard(route('home', '/'))).toBe(true)
+  })
+})

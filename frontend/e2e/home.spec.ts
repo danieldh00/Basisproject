@@ -11,6 +11,8 @@ test('shows the API version when the API is reachable', async ({ page }) => {
 })
 
 test('shows a Dutch error when the API fails', async ({ page }) => {
+  await mockApi(page)
+  // Registered after mockApi, so this route wins.
   await page.route('**/api/status', (route) => route.fulfill({ status: 500, json: {} }))
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('Er ging iets mis')

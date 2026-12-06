@@ -1,14 +1,32 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
+
+import { session, signOut } from '@/session'
 
 /** Main navigation. Add an item here when a feature adds a top-level route. */
-const items = [{ label: 'Overzicht', to: { name: 'home' } }] as const
+const items = [
+  { label: 'Overzicht', to: { name: 'home' } },
+  { label: 'Beveiliging', to: { name: 'security' } },
+] as const
+
+const router = useRouter()
+
+async function onSignOut(): Promise<void> {
+  try {
+    await signOut()
+  } finally {
+    await router.replace({ name: 'login' })
+  }
+}
 </script>
 
 <template>
   <header class="app-header">
     <span class="brand">Dashboard</span>
-    <nav aria-label="Hoofdmenu">
+    <nav
+      v-if="session.user"
+      aria-label="Hoofdmenu"
+    >
       <ul>
         <li
           v-for="item in items"
@@ -20,6 +38,15 @@ const items = [{ label: 'Overzicht', to: { name: 'home' } }] as const
           >
             {{ item.label }}
           </RouterLink>
+        </li>
+        <li>
+          <button
+            class="nav-link sign-out"
+            type="button"
+            @click="onSignOut"
+          >
+            Uitloggen
+          </button>
         </li>
       </ul>
     </nav>
@@ -69,5 +96,12 @@ ul {
   background: var(--color-inverse-bg);
   color: var(--color-inverse-text);
   font-weight: 500;
+}
+
+.sign-out {
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
 }
 </style>
