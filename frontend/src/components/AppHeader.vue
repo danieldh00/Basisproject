@@ -8,6 +8,7 @@ import { session, signOut } from '@/session'
 const items = [
   { label: 'Overzicht', to: { name: 'home' } },
   { label: 'Projecten', to: { name: 'projects' } },
+  { label: 'Ideeën', to: { name: 'ideas' } },
   { label: 'Beveiliging', to: { name: 'security' } },
 ] as const
 

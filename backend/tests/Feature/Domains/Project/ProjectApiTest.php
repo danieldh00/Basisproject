@@ -31,7 +31,6 @@ final class ProjectApiTest extends TestCase
 
     public function test_create_returns_201_with_code_and_defaults(): void
     {
-        // The identity sequence is not rolled back between tests, so check the format and the step, not 0001.
         $first = $this->owner()->postJson('/api/projects', ['name' => 'Dashboard bouwen'])
             ->assertCreated()
             ->assertJsonPath('data.name', 'Dashboard bouwen')
@@ -44,12 +43,17 @@ final class ProjectApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('data.status', 'active');
 
-        $firstCode = $first->json('data.code');
-        $secondCode = $second->json('data.code');
-        $this->assertIsString($firstCode);
-        $this->assertIsString($secondCode);
-        $this->assertMatchesRegularExpression('/^PRJ-\d{4,}$/', $firstCode);
-        $this->assertSame(sprintf('PRJ-%04d', (int) substr($firstCode, 4) + 1), $secondCode);
+        // Identity sequences are not rolled back between tests, so only the format and the order are fixed.
+        $this->assertConsecutiveCodes('PRJ', $first->json('data.code'), $second->json('data.code'));
+    }
+
+    private function assertConsecutiveCodes(string $prefix, mixed $first, mixed $second): void
+    {
+        $this->assertIsString($first);
+        $this->assertIsString($second);
+        $this->assertMatchesRegularExpression("/^{$prefix}-\\d{4,}$/", $first);
+        $this->assertMatchesRegularExpression("/^{$prefix}-\\d{4,}$/", $second);
+        $this->assertSame((int) substr($first, 4) + 1, (int) substr($second, 4));
     }
 
     public function test_response_contains_only_the_chosen_fields(): void

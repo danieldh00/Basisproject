@@ -34,6 +34,19 @@ const router = createRouter({
       ],
     },
     {
+      path: '/ideeen',
+      name: 'ideas',
+      component: () => import('../views/IdeasView.vue'),
+      children: [
+        {
+          path: ':id([0-9a-f-]{36})',
+          name: 'idea',
+          component: () => import('../components/ideas/IdeaPanel.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
       path: '/inloggen',
       name: 'login',
       component: () => import('../views/LoginView.vue'),

@@ -62,6 +62,10 @@ Bijwerken na elke gemergde PR.
   prioriteitsvolgorde uit één bron (`ProjectPriority::rank()`), aparte `RestoreProjectController`, `archived` alleen 0/1,
   422-tests voor gedeeltelijke updates; paneel zonder race bij snel wisselen, live region altijd aanwezig.
   Bewust niet gedaan: unittest voor `--password-stdin` (STDIN niet te injecteren; de rooktest in `images` dekt het pad).
+- P2 Ideeën (migratie 0008, ADR 0015): API met code `IDE-0001`, status Nieuw/Uitwerken/Geparkeerd/Omgezet,
+  archiveren, en omzetten naar een project in één transactie (idee blijft gekoppeld, tweede keer is 409).
+  Scherm `/ideeen` volgens ontwerp "Ideeën A" (door Claude gekozen bij afwezigheid Daniël, canvas IdeeenA-C):
+  snel vastleggen, lijst met statusfilter, zijpaneel met omzetten, archief. Menu-item Ideeën.
 - Frontend-restpunten (PR 43): verwachte 401 herkend ongeacht querystring/slash/dot-segmenten; na een 403
   `two_factor_required` haalt de SPA de gebruiker opnieuw op (`resyncSession`, met generatieteller tegen verouderde
   antwoorden; verlopen sessie tijdens de resync gaat naar inloggen). Layoutcontrole: absolute/fixed boxen ontsnappen aan
@@ -74,6 +78,6 @@ Bijwerken na elke gemergde PR.
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P3b Startscherm: blok laatste ideeën + snelle idee-invoer | coördinator plant in | wacht op merge P2 Ideeën (PR 44) |
+| P3b Startscherm: blok laatste ideeën + snelle idee-invoer | thread startscherm | volgt na deze PR |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

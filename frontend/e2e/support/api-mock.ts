@@ -14,6 +14,21 @@ export interface MockState {
   visitor: Visitor
   /** In-memory projects behind the mocked projects API; tests read and change it. */
   projects: MockProject[]
+  /** In-memory ideas behind the mocked ideas API. */
+  ideas: MockIdea[]
+}
+
+export interface MockIdea {
+  id: string
+  code: string
+  title: string
+  description: string | null
+  status: 'new' | 'exploring' | 'parked' | 'converted'
+  project: { id: string; code: string; name: string } | null
+  converted_at: string | null
+  archived_at: string | null
+  created_at: string
+  updated_at: string
 }
 
 export interface MockProject {
@@ -56,13 +71,41 @@ export function sampleProjects(): MockProject[] {
   ]
 }
 
+/** Ideas newest first: every status, one converted (linked to PRJ-0005), one archived. */
+export function sampleIdeas(): MockIdea[] {
+  const make = (n: number, title: string, status: MockIdea['status'], extra: Partial<MockIdea> = {}): MockIdea => ({
+    id: `0193a1c2-7d4e-7f00-8d00-${String(n).padStart(12, '0')}`,
+    code: `IDE-${String(n).padStart(4, '0')}`,
+    title,
+    description: null,
+    status,
+    project: null,
+    converted_at: null,
+    archived_at: null,
+    created_at: stamp,
+    updated_at: stamp,
+    ...extra,
+  })
+  return [
+    make(5, 'Kassasysteem voor de sportclub koppelen aan iDEAL en de ledenadministratie', 'new'),
+    make(4, 'Back-up van de NAS ook naar een tweede locatie', 'exploring', { description: 'Restic naar een Storage Box.' }),
+    make(3, 'Thuisautomatisering: verwarming per kamer', 'parked'),
+    make(2, 'Statuspagina voor klantomgevingen', 'converted', {
+      project: { id: '0193a1c2-7d4e-7f00-8b00-000000000005', code: 'PRJ-0005', name: 'Website klant' },
+      converted_at: stamp,
+    }),
+    make(1, 'Oude printer verkopen', 'new', { archived_at: stamp }),
+  ]
+}
+
 /**
  * Default API answers for screens; tests override single routes where they need another state.
  * The returned state is mutable: a test (or a mocked login) can switch the visitor mid-flow.
  */
 export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<MockState> {
-  const state: MockState = { visitor, projects: sampleProjects() }
+  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas() }
   await mockProjects(page, state)
+  await mockIdeas(page, state)
   await mockDashboard(page, state)
   await page.route('**/sanctum/csrf-cookie', (route) =>
     route.fulfill({ status: 204, headers: { 'set-cookie': 'XSRF-TOKEN=e2e; Path=/; SameSite=Lax' } }),
@@ -120,6 +163,67 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
     }
     if (method === 'PATCH') Object.assign(project, request.postDataJSON() as Partial<MockProject>)
     return route.fulfill(one(project))
+  })
+}
+
+/** Mocked ideas API (ADR 0015): list, show, create, update, archive, restore and convert on `state.ideas`. */
+async function mockIdeas(page: Page, state: MockState): Promise<void> {
+  const one = (idea: MockIdea | undefined, status = 200) => (idea ? { status, json: { data: idea } } : { status: 404, json: { message: 'Not found.' } })
+  await page.route(/\/api\/ideas(\/[^/?]+)?(\/archive|\/convert)?(\?.*)?$/, async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const [, , , id, action] = url.pathname.split('/')
+    const idea = state.ideas.find((i) => i.id === id)
+    const method = request.method()
+    if (id === undefined && method === 'GET') {
+      const archived = url.searchParams.get('archived') === '1'
+      return route.fulfill({ json: { data: state.ideas.filter((i) => (i.archived_at !== null) === archived) } })
+    }
+    if (id === undefined && method === 'POST') {
+      const n = state.ideas.length + 1
+      const body = request.postDataJSON() as Partial<MockIdea>
+      const created: MockIdea = {
+        id: `0193a1c2-7d4e-7f00-8e00-${String(n).padStart(12, '0')}`,
+        code: `IDE-${String(n).padStart(4, '0')}`,
+        title: '',
+        description: null,
+        status: 'new',
+        project: null,
+        converted_at: null,
+        archived_at: null,
+        created_at: stamp,
+        updated_at: stamp,
+        ...body,
+      }
+      state.ideas.unshift(created)
+      return route.fulfill(one(created, 201))
+    }
+    if (idea === undefined) return route.fulfill(one(undefined))
+    if (action === 'archive') {
+      idea.archived_at = method === 'POST' ? stamp : null
+      return route.fulfill(one(idea))
+    }
+    if (action === 'convert') {
+      if (idea.status === 'converted') return route.fulfill({ status: 409, json: { message: 'Al omgezet.', code: 'already_converted' } })
+      const n = state.projects.length + 1
+      const project: MockProject = {
+        id: `0193a1c2-7d4e-7f00-8c00-${String(n).padStart(12, '0')}`,
+        code: `PRJ-${String(n).padStart(4, '0')}`,
+        name: idea.title,
+        description: idea.description,
+        status: 'planned',
+        priority: 'normal',
+        progress: 0,
+        archived_at: null,
+        created_at: stamp,
+        updated_at: stamp,
+      }
+      state.projects.push(project)
+      Object.assign(idea, { status: 'converted', project: { id: project.id, code: project.code, name: project.name }, converted_at: stamp })
+      return route.fulfill(one(idea, 201))
+    }
+    if (method === 'PATCH') Object.assign(idea, request.postDataJSON() as Partial<MockIdea>)
+    return route.fulfill(one(idea))
   })
 }
 
