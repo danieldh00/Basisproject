@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Smoke test of the full stack (CI job `images`, or locally): starts ops/compose.yaml with throwaway
 # secrets and checks the chain web -> app -> db, security headers, noindex and the database roles.
+# Runs with compose.loopback.yaml as well, so the only host port (TUNNEL_MODE=loopback) is tested for real.
 # Usage: ops/smoke-test.sh <app-image> <web-image>
 set -euo pipefail
 
@@ -8,14 +9,14 @@ APP_IMAGE="$1" WEB_IMAGE="$2"
 OPS="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"
 export STACK_NAME="smoke-$$" APP_IMAGE WEB_IMAGE SECRETS_DIR="$WORK/secrets"
-export APP_URL=http://localhost APP_DOMAIN=localhost
+export APP_URL=http://localhost APP_DOMAIN=localhost WEB_LOOPBACK_PORT="${WEB_LOOPBACK_PORT:-18099}"
 
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
 for s in db_superuser_password db_migrate_password db_app_password; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
 chmod 444 "$SECRETS_DIR"/*
 
-compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
+compose() { docker compose -f "$OPS/compose.yaml" -f "$OPS/compose.loopback.yaml" "$@"; }
 cleanup() {
   status=$?
   if [ $status -ne 0 ]; then compose logs --no-color --tail=80 || true; fi
@@ -37,6 +38,8 @@ out="$(get /up)" || fail "/up"
 ok "/up through Caddy and PHP-FPM"
 compose exec -T web wget -q -O /dev/null "http://$STACK_NAME-web:8080/up" || fail "tunnel alias $STACK_NAME-web"
 ok "tunnel alias $STACK_NAME-web (shared cloudflared)"
+curl -fsS -o /dev/null --max-time 10 "http://127.0.0.1:$WEB_LOOPBACK_PORT/up" || fail "loopback port $WEB_LOOPBACK_PORT from the host"
+ok "loopback port 127.0.0.1:$WEB_LOOPBACK_PORT from the host (TUNNEL_MODE=loopback)"
 grep -qi 'x-robots-tag: noindex, nofollow' <<<"$out" || fail "X-Robots-Tag noindex missing"
 grep -qi "content-security-policy: default-src 'self'" <<<"$out" || fail "CSP missing"
 grep -qi 'x-frame-options: DENY' <<<"$out" || fail "X-Frame-Options missing"

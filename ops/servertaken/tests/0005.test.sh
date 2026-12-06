@@ -68,15 +68,19 @@ grep -qx 'SHARED_CLOUDFLARED_CONTAINER=cf-b' "$ENV" || fail "named container"
 pass "several cloudflared containers need a name"
 
 echo host >"$WORK/netmode"
-run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b || fail "host network"
+if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b; then fail "host network needs --loopback"; fi
+grep -q -- '--loopback' "$WORK/out" || fail "loopback advice"; grep -qx 'TUNNEL_MODE=shared' "$ENV" || fail "env untouched"
+run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b BP_TUNNEL_MODE=loopback || fail "host network"
 grep -qx 'TUNNEL_MODE=loopback' "$ENV" || fail "loopback mode"; grep -qx 'WEB_LOOPBACK_PORT=18080' "$ENV" || fail "port"
 grep -q 'http://localhost:18080' "$WORK/out" || fail "loopback route shown"
 grep -q 'curl http://127.0.0.1:18080/up' "$WORK/calls" || fail "host check on loopback port"
-touch "$WORK/curlfail"; if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b; then fail "unpublished port"; fi
+touch "$WORK/curlfail"; if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b BP_TUNNEL_MODE=loopback; then fail "unpublished port"; fi
 grep -q 'niet bereikbaar vanaf de host' "$WORK/out" || fail "unpublished msg"; rm "$WORK/curlfail"
 echo container:abc >"$WORK/netmode"
 if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b; then fail "container netmode"; fi
-rm "$WORK/netmode"; pass "cloudflared with host networking switches to loopback; container networking is refused"
+rm "$WORK/netmode"
+if run BP_TEST_DOMAIN=dashboard.example.test BP_SHARED_CLOUDFLARED=cf-b BP_TUNNEL_MODE=loopback; then fail "loopback without host net"; fi
+pass "host-networked cloudflared needs explicit --loopback; container networking is refused"
 
 run BP_TEST_DOMAIN=dashboard.example.test BP_TUNNEL_MODE=own BP_TEST_TUNNEL_TOKEN=tok-123456 || fail "own"
 grep -qx 'TUNNEL_MODE=own' "$ENV" || fail "own mode"

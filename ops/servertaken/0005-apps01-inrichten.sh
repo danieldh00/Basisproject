@@ -9,7 +9,8 @@
 #   BP_SHA                       commit op master (40 tekens) waarop de stacks komen te staan
 #   BP_STACKS                    "dashboard-test" of "dashboard-test dashboard-prod"
 #   BP_TEST_DOMAIN / BP_PROD_DOMAIN                hostnaam per stack (zonder https://)
-#   BP_TUNNEL_MODE               shared (bestaande cloudflared-container, standaard) of own (eigen tunnel per stack).
+#   BP_TUNNEL_MODE               shared (bestaande cloudflared-container, standaard), loopback (bestaande cloudflared
+#                                met network_mode host; web op 127.0.0.1, ADR 0005) of own (eigen tunnel per stack).
 #                                Draait die container met network_mode host, dan wordt het automatisch loopback:
 #                                web op 127.0.0.1:18080 (test) / 18081 (prod), route http://localhost:<poort>.
 #   BP_SHARED_CLOUDFLARED        naam van die container; leeg = automatisch zoeken (precies één draaiende
@@ -50,12 +51,12 @@ input() {
 }
 
 BP_TUNNEL_MODE="${BP_TUNNEL_MODE:-shared}"
-[[ "$BP_TUNNEL_MODE" =~ ^(shared|own)$ ]] || die "BP_TUNNEL_MODE moet shared of own zijn"
+[[ "$BP_TUNNEL_MODE" =~ ^(shared|loopback|own)$ ]] || die "BP_TUNNEL_MODE moet shared, loopback of own zijn"
 for stack in $BP_STACKS; do
   domain="$(input "$stack" DOMAIN)"
   [[ "$domain" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ && "$domain" == *.* ]] ||
     die "hostnaam voor $stack ontbreekt of is ongeldig (alleen de naam, zonder https://)"
-  [ "$BP_TUNNEL_MODE" = shared ] || [ -n "$(input "$stack" TUNNEL_TOKEN)" ] || die "tunneltoken voor $stack ontbreekt"
+  [ "$BP_TUNNEL_MODE" != own ] || [ -n "$(input "$stack" TUNNEL_TOKEN)" ] || die "tunneltoken voor $stack ontbreekt"
 done
 
 # --- 1. Packages and Docker -------------------------------------------------------------------
@@ -90,7 +91,7 @@ else
 fi
 
 # --- 1b. Existing cloudflared container (TUNNEL_MODE=shared) ---
-if [ "$BP_TUNNEL_MODE" = shared ]; then
+if [ "$BP_TUNNEL_MODE" = shared ] || [ "$BP_TUNNEL_MODE" = loopback ]; then
   cf="${BP_SHARED_CLOUDFLARED:-}"
   if [ -z "$cf" ]; then
     cf="$(docker ps --format '{{.Names}} {{.Image}}' | awk '$2 ~ /^(docker\.io\/)?cloudflare\/cloudflared([:@]|$)/ { print $1 }')"
@@ -102,10 +103,13 @@ if [ "$BP_TUNNEL_MODE" = shared ]; then
   cf_net="$(docker container inspect --format '{{.HostConfig.NetworkMode}}' "$cf")"
   case "$cf_net" in
     host)
-      BP_TUNNEL_MODE=loopback
+      # Loopback publishes a host port (127.0.0.1): an exception to "no host ports" (ADR 0005), so only on request.
+      [ "$BP_TUNNEL_MODE" = loopback ] ||
+        die "cloudflared-container '$cf' draait met network_mode host en kan niet aan het stacknetwerk. Draai opnieuw met --loopback (web alleen op 127.0.0.1, ADR 0005) of --own-tunnel"
       log "bestaande cloudflared-container: $cf (network_mode host: web komt alleen op 127.0.0.1)" ;;
     container:*) die "container '$cf' deelt het netwerk van een andere container ($cf_net); kies een eigen tunnel (--own-tunnel)" ;;
-    *) log "bestaande cloudflared-container: $cf" ;;
+    *) [ "$BP_TUNNEL_MODE" = shared ] || die "cloudflared-container '$cf' draait niet met network_mode host; laat --loopback weg"
+       log "bestaande cloudflared-container: $cf" ;;
   esac
 fi
 loopback_port() { case "$1" in dashboard-test) echo 18080 ;; dashboard-prod) echo 18081 ;; esac; }

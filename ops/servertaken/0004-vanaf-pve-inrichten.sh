@@ -12,6 +12,8 @@
 #            --prod   ook dashboard-prod inrichten (pas na P0.6 en na een release met image :stable)
 #            --cloudflared <naam>  naam van de bestaande cloudflared-container (standaard: automatisch zoeken)
 #            --own-tunnel          eigen tunnel per stack in plaats van de bestaande container
+#            --loopback            bestaande cloudflared draait met network_mode host: web alleen op 127.0.0.1
+#                                  (uitzondering op "geen hostpoorten", ADR 0005); 0005 vraagt hier zelf om
 # Vereist:   Proxmox VE (qm), de VM draait, Debian/Ubuntu in de VM, en de QEMU guest agent in de VM
 #            (qemu-guest-agent + "QEMU Guest Agent" aan in de VM-opties) of ssh-toegang als root.
 #            Standaard gebruikt de stack je bestaande cloudflared-container in de VM (TUNNEL_MODE=shared);
@@ -36,6 +38,7 @@ while [ $# -gt 0 ]; do
     --prod) STACKS="dashboard-test dashboard-prod"; shift ;;
     --cloudflared) [ $# -ge 2 ] || die "--cloudflared vraagt een waarde"; CLOUDFLARED="$2"; shift 2 ;;
     --own-tunnel) TUNNEL_MODE="own"; shift ;;
+    --loopback) TUNNEL_MODE="loopback"; shift ;;
     -h|--help) sed -n '2,25p' "$0"; exit 0 ;;
     -*) die "onbekende optie: $1" ;;
     *) [ -z "$SHA" ] || die "onverwacht argument: $1"; SHA="$1"; shift ;;
@@ -76,12 +79,13 @@ curl -fsSL "$RAW_BASE/$SHA/ops/servertaken/0005-apps01-inrichten.sh" -o "$payloa
 grep -q '^# Servertaak 0005' "$payload_src" || die "download van 0005 ziet er niet goed uit"
 
 # --- 3. Ask the per-stack values (on PVE, token hidden) ---------------------------------------------
-if [ "$TUNNEL_MODE" = shared ]; then
+if [ "$TUNNEL_MODE" != own ]; then
   cat <<'TXT'
 
 Vooraf in Cloudflare Zero Trust (per stack):
   1. Access > Applications: self-hosted app op de hostname, policy alleen jij, 2FA bij de IdP.
-  2. Je bestaande tunnel: public hostname wordt aan het eind getoond (http://<stack>-web:8080).
+  2. Je bestaande tunnel: public hostname wordt aan het eind getoond (http://<stack>-web:8080,
+     of http://localhost:<poort> met --loopback).
      Je mag hem ook nu al toevoegen; tot de stack draait geeft hij 502.
 Tot P0.6 (eigen login + 2FA) is Cloudflare Access de enige beveiliging: zet hem aan vóór je verdergaat.
 
@@ -121,7 +125,7 @@ build_payload() {
   for stack in $STACKS; do
     local p="BP_$(printf '%s' "${stack#dashboard-}" | tr '[:lower:]' '[:upper:]')"
     printf 'export %s_DOMAIN=%q\n' "$p" "${DOMAIN[$stack]}"
-    [ "$TUNNEL_MODE" = shared ] || printf 'export %s_TUNNEL_TOKEN=%q\n' "$p" "${TOKEN[$stack]}"
+    [ "$TUNNEL_MODE" != own ] || printf 'export %s_TUNNEL_TOKEN=%q\n' "$p" "${TOKEN[$stack]}"
   done
   printf 'exec > >(tee -a "${BP_LOG_FILE:-/var/log/dashboard-inrichten.log}") 2>&1\n'
   # The task goes to a temp file (no secrets in it; those are in the environment) and runs with stdin

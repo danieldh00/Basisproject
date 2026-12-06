@@ -44,10 +44,11 @@ eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `maste
       bash 0004-vanaf-pve-inrichten.sh <sha>
       ```
       Opties: `--vm <naam|vmid>` (standaard `apps01`), `--cloudflared <container>` (standaard automatisch),
-      `--own-tunnel` (eigen tunnel per stack, vraagt het token), `--prod` (pas na P0.6 en een release).
+      `--own-tunnel` (eigen tunnel per stack, vraagt het token), `--loopback` (bestaande cloudflared met
+      `network_mode: host`; het script vraagt hier zelf om), `--prod` (pas na P0.6 en een release).
 - [ ] In je bestaande tunnel: public hostname → de route die het script aan het eind toont:
-      `http://dashboard-test-web:8080`, of `http://localhost:18080` als je cloudflared met
-      `network_mode: host` draait (dan luistert web alleen op 127.0.0.1, `TUNNEL_MODE=loopback`).
+      `http://dashboard-test-web:8080`, of `http://localhost:18080` met `--loopback`
+      (web luistert dan alleen op 127.0.0.1, `TUNNEL_MODE=loopback`).
 - [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access.
 
 Nogmaals draaien met een nieuwere SHA is veilig (idempotent). Via de agent zie je de uitvoer pas aan het

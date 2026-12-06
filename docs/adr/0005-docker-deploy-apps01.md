@@ -52,8 +52,8 @@ zelf images trekken; Claude mag geen losse servercommando's uitvoeren.
   doet dat bij elke timerrun opnieuw, zodat het ook werkt nadat de container opnieuw is aangemaakt. De public
   hostname wijst naar `http://<stack>-web:8080`, een netwerkalias die per stack uniek is. Ook nu worden er
   geen hostpoorten gepubliceerd. `TUNNEL_MODE=own` (eigen cloudflared per stack) blijft mogelijk.
-- Draait de bestaande cloudflared met `network_mode: host`, dan kan hij niet aan een stacknetwerk. In dat geval kiest 0005
-  zelf `TUNNEL_MODE=loopback`: web publiceert alleen op `127.0.0.1:18080` (test) of `18081` (prod), via
+- Draait de bestaande cloudflared met `network_mode: host`, dan kan hij niet aan een stacknetwerk. Dan stopt 0005 met
+  advies; alleen met `--loopback` (0004) of `BP_TUNNEL_MODE=loopback` volgt `TUNNEL_MODE=loopback`: web publiceert alleen op `127.0.0.1:18080` (test) of `18081` (prod), via
   `ops/compose.loopback.yaml`, en de route wordt `http://localhost:<poort>`. Dit is de enige hostpoort, en hij is
   alleen bereikbaar vanaf apps01 zelf. Docker publiceert geen poorten voor een container die alleen aan interne netwerken
   hangt. Daarom krijgt web in deze modus één extra bridgenetwerk, met masquerading uit (geen uitgaand internet), en
