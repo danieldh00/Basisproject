@@ -34,6 +34,11 @@ test.describe('layout checker', () => {
     expect((await findLayoutProblems(p)).join('\n')).toContain('target smaller than 24px')
   })
 
+  test('exempts links inside running text from the target size rule', async ({ page: p }) => {
+    await p.setContent(page('<p style="font-size:12px;line-height:16px">Lees <a href="#x">meer</a> hier.</p>'))
+    expect(await findLayoutProblems(p)).toEqual([])
+  })
+
   test('respects data-layout-ignore', async ({ page: p }) => {
     await p.setContent(page('<div data-layout-ignore style="width:3000px;height:10px;position:absolute"></div>'))
     expect((await findLayoutProblems(p)).filter((x) => !x.startsWith('page overflows'))).toEqual([])

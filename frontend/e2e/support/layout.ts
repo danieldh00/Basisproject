@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test'
  * - visible elements that stick out of the viewport horizontally,
  * - text clipped inside its own box (overflow hidden with scrollWidth > clientWidth),
  * - overlapping siblings (two visible, non-positioned children of one parent that intersect),
- * - interactive elements smaller than 24×24 px (WCAG 2.2 target size, minimum).
+ * - interactive elements smaller than 24×24 px (WCAG 2.2 target size, minimum; links in running text exempt).
  *
  * Elements can opt out with `data-layout-ignore` (e.g. intentional overlays).
  */
@@ -46,7 +46,9 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
       if (clips && el.scrollWidth > el.clientWidth + tolerance && style.textOverflow !== 'ellipsis') {
         problems.push(`clipped content: ${describe(el)}`)
       }
-      if (el.matches('a[href], button, input, select, textarea') && (rect.width < 24 || rect.height < 24)) {
+      // WCAG 2.5.8 exempts links inside running text (inline exception).
+      const inlineTextLink = el.matches('a[href]') && style.display === 'inline' && el.closest('p, li, td, dd') !== null
+      if (!inlineTextLink && el.matches('a[href], button, input, select, textarea') && (rect.width < 24 || rect.height < 24)) {
         problems.push(`target smaller than 24px: ${describe(el)} (${String(Math.round(rect.width))}×${String(Math.round(rect.height))})`)
       }
     }

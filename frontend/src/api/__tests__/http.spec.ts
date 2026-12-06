@@ -17,8 +17,11 @@ function fakeBackend(responses: Response[], initialCookies = '') {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
     calls.push({ url, init })
     if (url === '/sanctum/csrf-cookie') {
-      cookies = 'XSRF-TOKEN=fresh%3Dtoken'
-      return Promise.resolve(new Response(null, { status: 204 }))
+      // The cookie appears only once the response arrives, like in a browser.
+      return Promise.resolve().then(() => {
+        cookies = 'XSRF-TOKEN=fresh%3Dtoken'
+        return new Response(null, { status: 204 })
+      })
     }
     const next = responses.shift()
     if (next === undefined) {
@@ -44,6 +47,10 @@ const item = { id: '0193a1c2-7d4e-7f00-8a00-000000000001', name: 'Test' }
 describe('readCookie', () => {
   it('finds and decodes a cookie among others', () => {
     expect(readCookie('a=1; XSRF-TOKEN=abc%3D%3D; b=2', 'XSRF-TOKEN')).toBe('abc==')
+  })
+
+  it('returns null for a malformed percent-encoding', () => {
+    expect(readCookie('XSRF-TOKEN=bad%', 'XSRF-TOKEN')).toBeNull()
   })
 
   it('returns null when the cookie is absent', () => {
@@ -74,6 +81,15 @@ describe('api client', () => {
     expect(headersOf(calls[1])['X-XSRF-TOKEN']).toBe('fresh=token')
     expect(headersOf(calls[1])['Content-Type']).toBe('application/json')
     expect(calls[1]?.init?.body).toBe(JSON.stringify({ name: 'Test' }))
+  })
+
+  it('fetches the CSRF cookie once for concurrent mutating requests', async () => {
+    const { client, calls } = fakeBackend([new Response(null, { status: 204 }), new Response(null, { status: 204 })])
+    await Promise.all([
+      client.request('/api/items/1', { method: 'DELETE' }),
+      client.request('/api/items/2', { method: 'DELETE' }),
+    ])
+    expect(calls.filter((c) => c.url === '/sanctum/csrf-cookie')).toHaveLength(1)
   })
 
   it('reuses an existing CSRF cookie', async () => {

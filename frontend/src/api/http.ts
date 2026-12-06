@@ -44,7 +44,11 @@ export function readCookie(cookies: string, name: string): string | null {
   for (const part of cookies.split(';')) {
     const [key, ...rest] = part.trim().split('=')
     if (key === name) {
-      return decodeURIComponent(rest.join('='))
+      try {
+        return decodeURIComponent(rest.join('='))
+      } catch {
+        return null // malformed encoding: treat as absent so a fresh cookie is fetched
+      }
     }
   }
   return null
@@ -69,17 +73,27 @@ export function createApiClient(deps: ApiClientDeps = {}) {
   const fetcher = guardNetwork(deps.fetcher ?? ((input, init) => fetch(input, init)))
   const readCookies = deps.readCookies ?? (() => document.cookie)
 
-  async function ensureCsrfToken(forceRefresh: boolean): Promise<string> {
-    const existing = readCookie(readCookies(), CSRF_COOKIE)
-    if (existing !== null && !forceRefresh) {
-      return existing
-    }
+  // Concurrent requests share one in-flight cookie refresh, so Laravel does not rotate the token repeatedly.
+  let pendingRefresh: Promise<string> | null = null
+
+  async function refreshCsrfToken(): Promise<string> {
     const response = await fetcher(CSRF_ENDPOINT, { credentials: 'same-origin' })
     const token = readCookie(readCookies(), CSRF_COOKIE)
     if (!response.ok || token === null) {
       throw new ApiError('Could not obtain a CSRF token', response.status, 'De server is niet bereikbaar.')
     }
     return token
+  }
+
+  function ensureCsrfToken(forceRefresh: boolean): Promise<string> {
+    const existing = readCookie(readCookies(), CSRF_COOKIE)
+    if (existing !== null && !forceRefresh) {
+      return Promise.resolve(existing)
+    }
+    pendingRefresh ??= refreshCsrfToken().finally(() => {
+      pendingRefresh = null
+    })
+    return pendingRefresh
   }
 
   async function send(path: string, method: HttpMethod, body: unknown, signal: AbortSignal | undefined, refreshCsrf: boolean): Promise<Response> {
