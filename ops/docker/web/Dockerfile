@@ -14,7 +14,9 @@ RUN npm run build-only
 # lines once the official image ships the fixed module versions.
 FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS caddy
 ARG CADDY_VERSION=v2.11.9
-RUN xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
+# XCADDY_SETCAP=0: the builder image would add cap_net_bind_service=+ep, which cannot exec under
+# cap_drop ALL + no-new-privileges (port 8080 needs no capability).
+RUN XCADDY_SETCAP=0 xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
     --replace golang.org/x/net=golang.org/x/net@v0.62.0
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
