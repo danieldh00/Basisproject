@@ -6,7 +6,8 @@
 # Gebruik:   ops/servertaken/0002-stack-bijwerken.sh <dashboard-test|dashboard-prod> [--force]
 #            Draait ook automatisch via dashboard-update@<stack>.timer (ops/systemd/).
 # Vereist:   0001 uitgevoerd en .env ingevuld; root of lid van de docker-groep.
-# Idempotent: zonder nieuwe digest gebeurt er niets.
+# Idempotent: zonder nieuwe digest gebeurt er niets. Mislukte digests (images.failed.env) worden
+#            overgeslagen tot --force of een nieuwere image; de run faalt dan zichtbaar.
 # Let op:    migraties gaan alleen vooruit. Een teruggerolde image draait op het nieuwe schema;
 #            migraties zijn daarom altijd achterwaarts compatibel (docs/WERKWIJZE.md).
 set -euo pipefail
@@ -35,6 +36,12 @@ new_app="$(resolve "$APP_IMAGE_REPO")"
 new_web="$(resolve "$WEB_IMAGE_REPO")"
 new_env="APP_IMAGE=$new_app"$'\n'"WEB_IMAGE=$new_web"
 
+# Images that failed before are not retried every run; the unit stays failed so it is visible
+# (systemctl --failed, monitoring). Retry with --force, or wait for a newer image.
+if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.failed.env" 2>/dev/null)" ]; then
+  die "deze images zijn eerder mislukt; overgeslagen (gebruik --force om opnieuw te proberen)"
+fi
+
 if [ "$FORCE" != --force ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
   log "geen nieuwe images ($IMAGE_CHANNEL)"
   exit 0
@@ -46,11 +53,13 @@ log "nieuw: ${new_app##*@} / ${new_web##*@}"
 
 if compose --profile tunnel up -d --remove-orphans --wait --wait-timeout 240; then
   log "bijgewerkt en gezond"
+  rm -f "$STACK_DIR/images.failed.env"
   docker image prune -f --filter "until=168h" >/dev/null
   exit 0
 fi
 
 log "start mislukt; terug naar vorige images"
+printf '%s\n' "$new_env" >"$STACK_DIR/images.failed.env"
 compose logs --no-color --tail=100 || true
 if [ -s "$STACK_DIR/images.prev.env" ]; then
   cp "$STACK_DIR/images.prev.env" "$STACK_DIR/images.env"
