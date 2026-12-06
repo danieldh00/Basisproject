@@ -40,7 +40,8 @@ final class SourceSync
             $meta = $this->client->meta($source->base_url, $credentials, $requestId);
             $collections = $this->applyMeta($source, $meta);
             if ($collections === null) {
-                // The address changed while this run was under way; the job queued by that change starts afresh.
+                // The address changed while this run was under way: nothing of the old app is stored. The job queued by
+                // that change, or else the next scheduled run (within 5 minutes), syncs the new address.
                 return null;
             }
             $error = null;

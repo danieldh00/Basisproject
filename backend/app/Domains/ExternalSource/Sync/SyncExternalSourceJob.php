@@ -31,6 +31,8 @@ final class SyncExternalSourceJob implements ShouldBeUniqueUntilProcessing, Shou
 
     /**
      * The unique lock ends when the job starts; this keeps a second run of the same source from overlapping a long one.
+     * A job that finds a run under way is dropped, not released (tries = 1): the running sync or the next scheduled one
+     * (every 5 minutes) covers it, and a release would end in failed_jobs.
      *
      * @return list<object>
      */
