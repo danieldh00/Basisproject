@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useSubmit } from '@/composables/useSubmit'
 import { session, signOut } from '@/session'
@@ -9,10 +9,17 @@ const items = [
   { label: 'Overzicht', to: { name: 'home' } },
   { label: 'Projecten', to: { name: 'projects' } },
   { label: 'Ideeën', to: { name: 'ideas' } },
+  // The collection screens are no child route of the overview, so this item is also active on its sub-paths.
+  { label: 'Bronnen', to: { name: 'external-sources' }, prefix: '/bronnen/' },
   { label: 'Beveiliging', to: { name: 'security' } },
 ] as const
 
 const router = useRouter()
+const route = useRoute()
+
+function activeByPrefix(item: (typeof items)[number]): boolean {
+  return 'prefix' in item && route.path.startsWith(item.prefix)
+}
 
 const { busy, error, run } = useSubmit()
 
@@ -38,6 +45,7 @@ async function onSignOut(): Promise<void> {
           <RouterLink
             :to="item.to"
             class="nav-link"
+            :class="{ 'router-link-active': activeByPrefix(item) }"
           >
             {{ item.label }}
           </RouterLink>

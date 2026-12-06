@@ -47,6 +47,45 @@ const router = createRouter({
       ],
     },
     {
+      // External sources (ADR 0018): overview with the settings panel, then one table screen per collection.
+      path: '/bronnen',
+      name: 'external-sources',
+      component: () => import('../views/SourcesView.vue'),
+      children: [
+        {
+          path: 'nieuw',
+          name: 'external-source-new',
+          component: () => import('../components/external/SourcePanel.vue'),
+        },
+        {
+          path: ':sourceId([0-9a-f-]{36})',
+          name: 'external-source',
+          component: () => import('../components/external/SourcePanel.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
+      path: '/bronnen/:sourceId([0-9a-f-]{36})/:collection([A-Za-z][A-Za-z0-9_-]{0,63})',
+      name: 'external-collection',
+      component: () => import('../views/SourceCollectionView.vue'),
+      props: true,
+      children: [
+        {
+          path: 'nieuw',
+          name: 'external-record-new',
+          component: () => import('../components/external/RecordPanel.vue'),
+          props: true,
+        },
+        {
+          path: 'r/:recordId',
+          name: 'external-record',
+          component: () => import('../components/external/RecordPanel.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
       path: '/inloggen',
       name: 'login',
       component: () => import('../views/LoginView.vue'),

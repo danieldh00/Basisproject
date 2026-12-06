@@ -15,6 +15,8 @@ function makeRouter() {
       { path: '/', name: 'home', component: { template: '<div />' } },
       { path: '/projecten', name: 'projects', component: { template: '<div />' } },
       { path: '/ideeen', name: 'ideas', component: { template: '<div />' } },
+      { path: '/bronnen', name: 'external-sources', component: { template: '<div />' } },
+      { path: '/bronnen/:sourceId/:collection', name: 'external-collection', component: { template: '<div />' } },
       { path: '/beveiliging', name: 'security', component: { template: '<div />' } },
       { path: '/inloggen', name: 'login', component: { template: '<div />' } },
     ],
@@ -48,6 +50,15 @@ describe('AppHeader', () => {
     const active = wrapper.get('[aria-current="page"]')
     expect(active.text()).toBe('Projecten')
     expect(wrapper.text()).toContain('Uitloggen')
+  })
+
+  it('marks Bronnen active on a collection screen too', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const router = makeRouter()
+    await router.push('/bronnen/0193a1c2-7d4e-7f00-8a00-0000000000b1/books')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    const active = wrapper.findAll('.nav-link.router-link-active').map((link) => link.text())
+    expect(active).toEqual(['Bronnen'])
   })
 
   it('goes to the sign-in page after the server ended the session', async () => {
