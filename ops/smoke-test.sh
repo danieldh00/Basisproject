@@ -18,6 +18,10 @@ for s in db_superuser_password db_migrate_password db_app_password tunnel_token 
 chmod 444 "$SECRETS_DIR"/*
 
 compose() { docker compose -f "$OPS/compose.yaml" -f "$OPS/compose.loopback.yaml" "$@"; }
+# The base config (TUNNEL_MODE own/shared) must never publish a host port; only the loopback override may.
+if docker compose -f "$OPS/compose.yaml" config --format json | grep -q '"published"'; then
+  echo "SMOKE FAIL: compose.yaml publishes a host port" >&2; exit 1
+fi
 cleanup() {
   status=$?
   if [ $status -ne 0 ]; then compose logs --no-color --tail=80 || true; fi

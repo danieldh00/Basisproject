@@ -13,7 +13,7 @@
 #            --cloudflared <naam>  naam van de bestaande cloudflared-container (standaard: automatisch zoeken)
 #            --own-tunnel          eigen tunnel per stack in plaats van de bestaande container
 #            --loopback            bestaande cloudflared draait met network_mode host: web alleen op 127.0.0.1
-#                                  (uitzondering op "geen hostpoorten", ADR 0009); 0009 vraagt hier zelf om
+#                                  (uitzondering op "geen hostpoorten", ADR 0005); 0009 vraagt hier zelf om
 # Vereist:   Proxmox VE (qm), de VM draait, Debian/Ubuntu in de VM, en de QEMU guest agent in de VM
 #            (qemu-guest-agent + "QEMU Guest Agent" aan in de VM-opties) of ssh-toegang als root.
 #            Standaard gebruikt de stack je bestaande cloudflared-container in de VM (TUNNEL_MODE=shared);

@@ -10,7 +10,7 @@
 #   BP_STACKS                    "dashboard-test" of "dashboard-test dashboard-prod"
 #   BP_TEST_DOMAIN / BP_PROD_DOMAIN                hostnaam per stack (zonder https://)
 #   BP_TUNNEL_MODE               shared (bestaande cloudflared-container, standaard), loopback (bestaande cloudflared
-#                                met network_mode host; web op 127.0.0.1, ADR 0009) of own (eigen tunnel per stack).
+#                                met network_mode host; web op 127.0.0.1, ADR 0005) of own (eigen tunnel per stack).
 #                                Draait die container met network_mode host, dan wordt het automatisch loopback:
 #                                web op 127.0.0.1:18080 (test) / 18081 (prod), route http://localhost:<poort>.
 #   BP_SHARED_CLOUDFLARED        naam van die container; leeg = automatisch zoeken (precies één draaiende
@@ -103,9 +103,9 @@ if [ "$BP_TUNNEL_MODE" = shared ] || [ "$BP_TUNNEL_MODE" = loopback ]; then
   cf_net="$(docker container inspect --format '{{.HostConfig.NetworkMode}}' "$cf")"
   case "$cf_net" in
     host)
-      # Loopback publishes a host port (127.0.0.1): an exception to "no host ports" (ADR 0009), so only on request.
+      # Loopback publishes a host port (127.0.0.1): an exception to "no host ports" (ADR 0005), so only on request.
       [ "$BP_TUNNEL_MODE" = loopback ] ||
-        die "cloudflared-container '$cf' draait met network_mode host en kan niet aan het stacknetwerk. Draai opnieuw met --loopback (web alleen op 127.0.0.1, ADR 0009) of --own-tunnel"
+        die "cloudflared-container '$cf' draait met network_mode host en kan niet aan het stacknetwerk. Draai opnieuw met --loopback (web alleen op 127.0.0.1, ADR 0005) of --own-tunnel"
       log "bestaande cloudflared-container: $cf (network_mode host: web komt alleen op 127.0.0.1)" ;;
     container:*) die "container '$cf' deelt het netwerk van een andere container ($cf_net); kies een eigen tunnel (--own-tunnel)" ;;
     *) [ "$BP_TUNNEL_MODE" = shared ] || die "cloudflared-container '$cf' draait niet met network_mode host; laat --loopback weg"
