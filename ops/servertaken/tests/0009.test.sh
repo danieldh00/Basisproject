@@ -58,6 +58,10 @@ grep -q "systemctl enable --now dashboard-update@dashboard-test.timer" "$WORK/ca
 [ -f "$WORK/systemd/dashboard-update@.timer" ] || fail "units installed"
 [ ! -e "$WORK/root/dashboard-test/secrets/tunnel_token" ] || fail "no token in shared mode"
 grep -q 'http://dashboard-test-web:8080' "$WORK/out" || fail "route shown"
+grep -q 'CF_ACCESS_TEAM_DOMAIN en CF_ACCESS_AUD' "$WORK/out" || fail "access settings warning"
+printf 'CF_ACCESS_TEAM_DOMAIN=team.example.test\nCF_ACCESS_AUD=abc\n' >>"$ENV"; run BP_TEST_DOMAIN=dashboard.example.test || fail "rerun"
+! grep -q 'CF_ACCESS_TEAM_DOMAIN en CF_ACCESS_AUD' "$WORK/out" || fail "no warning when filled"
+sed -i '/^CF_ACCESS_TEAM_DOMAIN=team/d;/^CF_ACCESS_AUD=abc/d' "$ENV"
 pass "shared tunnel: .env filled, cloudflared detected (own stack cloudflared skipped), 0002 and timer run"
 
 cp "$ENV" "$WORK/env.before"; run BP_TEST_DOMAIN=dashboard.example.test || fail "second run"
