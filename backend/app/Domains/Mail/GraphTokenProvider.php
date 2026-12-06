@@ -23,6 +23,13 @@ final class GraphTokenProvider
         #[\SensitiveParameter] private readonly string $clientSecret,
     ) {}
 
+    /** Drops the cached token, e.g. after Graph rejected it (revoked or rotated secret). */
+    public function forget(): void
+    {
+        $this->token = null;
+        $this->expiresAt = 0;
+    }
+
     public function token(): string
     {
         if ($this->token !== null && time() < $this->expiresAt) {

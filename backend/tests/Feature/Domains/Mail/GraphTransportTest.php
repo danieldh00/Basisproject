@@ -59,6 +59,23 @@ final class GraphTransportTest extends TestCase
         Mail::to('eigenaar@example.test')->send(new TestMail);
     }
 
+    public function test_a_rejected_token_is_fetched_again_on_the_next_send(): void
+    {
+        Http::fake([
+            'login.microsoftonline.com/*' => Http::response(['access_token' => 'tok', 'expires_in' => 3599]),
+            'graph.microsoft.com/*' => Http::sequence()->push('', 401)->push('', 202),
+        ]);
+
+        try {
+            Mail::to('eigenaar@example.test')->send(new TestMail);
+        } catch (RuntimeException) {
+            // expected: first send is rejected
+        }
+        Mail::to('eigenaar@example.test')->send(new TestMail);
+
+        Http::assertSentCount(4);
+    }
+
     public function test_a_failed_token_request_does_not_leak_the_response_body(): void
     {
         Http::fake(['login.microsoftonline.com/*' => Http::response(['error_description' => 'client secret secret-1 is wrong'], 401)]);

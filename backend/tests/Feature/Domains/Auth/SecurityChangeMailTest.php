@@ -54,6 +54,15 @@ final class SecurityChangeMailTest extends TestCase
         Mail::assertNothingQueued();
     }
 
+    public function test_mail_shows_the_moment_of_the_change_not_of_rendering(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 6)->setTime(9, 0));
+        $mail = new SecurityChangeMail('wachtwoord gewijzigd');
+        $this->travel(3)->hours();
+
+        $this->assertStringContainsString('06-12-2026 10:00', $mail->render());
+    }
+
     public function test_mail_body_escapes_and_names_the_change(): void
     {
         $html = (new SecurityChangeMail('wachtwoord <gewijzigd>'))->render();

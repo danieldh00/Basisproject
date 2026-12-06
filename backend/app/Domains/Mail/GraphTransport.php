@@ -45,6 +45,10 @@ final class GraphTransport extends AbstractTransport
                 'saveToSentItems' => true,
             ]);
 
+        if ($response->status() === 401) {
+            $this->tokens->forget();
+        }
+
         // Graph answers 202 Accepted. Anything else fails the job, so the queue retries it.
         if ($response->status() !== 202) {
             $code = $response->json('error.code');

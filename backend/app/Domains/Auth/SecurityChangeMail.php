@@ -21,8 +21,12 @@ final class SecurityChangeMail extends Mailable implements ShouldQueue
     /** @var list<int> */
     public array $backoff = [60, 300, 900, 3600];
 
+    /** Moment of the change, fixed here: the worker may render the mail much later after retries. */
+    public readonly string $changedAt;
+
     public function __construct(public readonly string $change)
     {
+        $this->changedAt = now()->timezone('Europe/Amsterdam')->format('d-m-Y H:i');
         $this->afterCommit();
     }
 
@@ -34,7 +38,7 @@ final class SecurityChangeMail extends Mailable implements ShouldQueue
     public function content(): Content
     {
         $change = e($this->change);
-        $time = e(now()->timezone('Europe/Amsterdam')->format('d-m-Y H:i'));
+        $time = e($this->changedAt);
 
         return new Content(htmlString: <<<HTML
             <p>Op je dashboard is zojuist het volgende gewijzigd: <strong>{$change}</strong> ({$time}).</p>
