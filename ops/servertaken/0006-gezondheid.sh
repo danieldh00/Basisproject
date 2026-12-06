@@ -38,9 +38,14 @@ failed="$(systemctl list-units --failed --plain --no-legend 'dashboard-*' | awk 
 [ -z "${failed// /}" ] || problems+=("mislukte units: $failed")
 
 # Newest snapshot time (ISO 8601 sorts lexically; restic writes UTC-offset times consistently per host).
-last="$(restic snapshots --tag "$STACK" --host apps01 --json 2>/dev/null |
-  grep -Eo '"time":"[^"]+"' | cut -d'"' -f4 | sort | tail -n1)"
-if [ -z "$last" ]; then problems+=("geen back-up gevonden")
+# --no-lock: read-only, so a running prune (exclusive lock) cannot make this fail.
+if ! snapshots="$(restic snapshots --no-lock --tag "$STACK" --host apps01 --json 2>/dev/null)"; then
+  problems+=("restic-repository niet bereikbaar"); last=unreachable
+else
+  last="$(printf '%s' "$snapshots" | grep -Eo '"time":"[^"]+"' | cut -d'"' -f4 | sort | tail -n1)"
+fi
+if [ "$last" = unreachable ]; then :
+elif [ -z "$last" ]; then problems+=("geen back-up gevonden")
 else
   age_h=$(( ( $(date +%s) - $(date -d "$last" +%s) ) / 3600 ))
   [ "$age_h" -lt 36 ] || problems+=("laatste back-up is $age_h uur oud")

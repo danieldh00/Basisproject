@@ -34,9 +34,10 @@ PG_IMAGE="$(grep -Eo 'postgres:[^ ]+@sha256:[0-9a-f]{64}' "$COMPOSE_FILE" | head
 
 log "laatste snapshot terughalen"
 restic restore latest --quiet --tag "$STACK" --host apps01 --target "$WORK" >/dev/null
-DUMP="$(find "$WORK" -name app.dump -type f | head -n1)"
-[ -s "$DUMP" ] || die "app.dump ontbreekt in de snapshot"
-SNAP_DIR="$(dirname "$DUMP")"
+# Same path as the restore procedure in docs/INCIDENT.md (0004 uses a fixed staging directory).
+SNAP_DIR="$WORK$STACK_DIR/.backup-staging"
+DUMP="$SNAP_DIR/app.dump"
+[ -s "$DUMP" ] || die "app.dump ontbreekt in de snapshot ($DUMP)"
 for f in app_key db_superuser_password db_migrate_password db_app_password; do
   [ -s "$SNAP_DIR/secrets/$f" ] || die "geheim $f ontbreekt in de snapshot"
 done

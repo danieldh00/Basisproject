@@ -47,7 +47,8 @@ case "$1" in
   forget) echo "$*" >"$FAKE_STATE/forget_args" ;;
   restore)
     target=""; while [ $# -gt 0 ]; do [ "$1" = --target ] && target="$2"; shift; done
-    mkdir -p "$target/snap"; cp -a "$FAKE_STATE/snap/." "$target/snap/" ;;
+    # restic restores the full original path under --target
+    mkdir -p "$target$DASHBOARD_ROOT/dashboard-test/.backup-staging"; cp -a "$FAKE_STATE/snap/." "$target$DASHBOARD_ROOT/dashboard-test/.backup-staging/" ;;
 esac
 SH
 # Fake docker: compose exec pg_dump writes a dump; ps lists healthy containers; run/exec emulate postgres.
@@ -138,3 +139,8 @@ date -u -d '-2 days' +%Y-%m-%dT%H:%M:%SZ >"$FAKE_STATE/snap_time"  # newest is 2
 if run 0006-gezondheid.sh; then fail "old backup must fail"; fi
 grep -q 'laatste back-up is' "$WORK/out" || fail "age logged"
 rm "$FAKE_STATE/snap_time"; pass "backup older than 36 hours fails the check"
+
+touch "$FAKE_STATE/restic_down"
+if run 0006-gezondheid.sh; then fail "unreachable repo must fail"; fi
+grep -q 'niet bereikbaar' "$WORK/out" || fail "clear reason"; ! grep -q 'geen back-up gevonden' "$WORK/out" || fail "no false reason"
+rm "$FAKE_STATE/restic_down"; pass "unreachable repository is reported as such"
