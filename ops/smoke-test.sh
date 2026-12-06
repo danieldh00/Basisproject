@@ -12,7 +12,7 @@ export APP_URL=http://localhost APP_DOMAIN=localhost
 
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
-for s in db_superuser_password db_migrate_password db_app_password; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
+for s in db_superuser_password db_migrate_password db_app_password tunnel_token; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
 chmod 444 "$SECRETS_DIR"/*
 
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
@@ -54,6 +54,9 @@ psql_as() { compose exec -T db psql -v ON_ERROR_STOP=1 -qtA -U "$1" -d app -c "$
 [ "$(psql_as postgres "SELECT count(*) FROM pg_roles WHERE rolname IN ('app','app_migrate') AND (rolsuper OR rolcreaterole OR rolcreatedb)")" = 0 ] ||
   fail "app roles have elevated rights"
 psql_as app 'SELECT count(*) FROM migrations' >/dev/null || fail "app cannot read tables"
+# Default privileges must give app DML on tables that app_migrate created (sessions, cache, jobs).
+psql_as app "INSERT INTO cache (key, value, expiration) VALUES ('smoke', 'x', 0); UPDATE cache SET value = 'y' WHERE key = 'smoke'; DELETE FROM cache WHERE key = 'smoke'" >/dev/null ||
+  fail "app cannot write rows"
 if psql_as app 'CREATE TABLE smoke_should_fail (id int)' >/dev/null 2>&1; then fail "app can create tables"; fi
 if psql_as app 'DROP TABLE migrations' >/dev/null 2>&1; then fail "app can drop tables"; fi
 ok "database roles: app has DML only, nobody is superuser"

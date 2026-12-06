@@ -9,9 +9,18 @@ RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build-only
 
+# Caddy is rebuilt from source so Go dependencies can be bumped ahead of the official image
+# (Trivy gate). Keep CADDY_VERSION equal to the runtime image's version; drop the --replace
+# lines once the official image ships the fixed module versions.
+FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS caddy
+ARG CADDY_VERSION=v2.11.9
+RUN xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
+    --replace golang.org/x/net=golang.org/x/net@v0.62.0
+
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
 # Pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
 RUN apk upgrade --no-cache
+COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY ops/docker/web/Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /build/dist /srv
 # Caddy needs a writable data/config dir; run unprivileged on a high port (TLS is done by Cloudflare).

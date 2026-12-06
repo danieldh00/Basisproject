@@ -97,6 +97,7 @@ services:
       DB_MIGRATE_USERNAME: app_migrate
       DB_MIGRATE_PASSWORD_FILE: /run/secrets/db_migrate_password
     networks: [data]
+    mem_limit: 256m
     depends_on:
       db: { condition: service_healthy }
 
@@ -171,7 +172,9 @@ services:
     command: ['tunnel', '--no-autoupdate', 'run']
     environment:
       # Remote-managed tunnel: public hostname -> http://web:8080 is configured in Cloudflare Zero Trust.
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+      # Token as a secret file, so it does not show up in `docker inspect`.
+      TUNNEL_TOKEN_FILE: /run/secrets/tunnel_token
+    secrets: [tunnel_token]
     read_only: true
     cap_drop: [ALL]
     networks: [tunnel, egress]
@@ -190,6 +193,7 @@ secrets:
   db_superuser_password: { file: '${SECRETS_DIR}/db_superuser_password' }
   db_migrate_password: { file: '${SECRETS_DIR}/db_migrate_password' }
   db_app_password: { file: '${SECRETS_DIR}/db_app_password' }
+  tunnel_token: { file: '${SECRETS_DIR}/tunnel_token' }
 
 networks:
   data: { internal: true }

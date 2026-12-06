@@ -9,7 +9,7 @@
 # Idempotent: zonder nieuwe digest gebeurt er niets. Mislukte digests (images.failed.env) worden
 #            overgeslagen tot --force of een nieuwere image; de run faalt dan zichtbaar.
 # Let op:    migraties gaan alleen vooruit. Een teruggerolde image draait op het nieuwe schema;
-#            migraties zijn daarom altijd achterwaarts compatibel (docs/WERKWIJZE.md).
+#            migraties zijn daarom altijd achterwaarts compatibel (docs/WERKWIJZE.md, skill /nieuwe-migratie).
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 
@@ -26,7 +26,7 @@ APP_IMAGE_REPO="$(env_get APP_IMAGE_REPO "$STACK_DIR/.env")"
 WEB_IMAGE_REPO="$(env_get WEB_IMAGE_REPO "$STACK_DIR/.env")"
 [[ "$IMAGE_CHANNEL" =~ ^(master|stable)$ ]] || die "IMAGE_CHANNEL moet master of stable zijn"
 [ -n "$APP_IMAGE_REPO" ] && [ -n "$WEB_IMAGE_REPO" ] || die "APP_IMAGE_REPO/WEB_IMAGE_REPO ontbreken in .env"
-[ -n "$(env_get TUNNEL_TOKEN "$STACK_DIR/.env")" ] || die "TUNNEL_TOKEN ontbreekt in .env"
+[ -s "$STACK_DIR/secrets/tunnel_token" ] || die "secrets/tunnel_token ontbreekt of is leeg (ops/README.md)"
 
 resolve() {
   docker pull --quiet "$1:$IMAGE_CHANNEL" >/dev/null

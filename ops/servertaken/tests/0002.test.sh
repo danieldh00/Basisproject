@@ -7,14 +7,14 @@ WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 
 export DASHBOARD_ROOT="$WORK/root" FAKE_STATE="$WORK/state"
 STACK_DIR="$DASHBOARD_ROOT/dashboard-test"
-mkdir -p "$STACK_DIR/repo/ops" "$WORK/bin" "$FAKE_STATE"
+mkdir -p "$STACK_DIR/repo/ops" "$STACK_DIR/secrets" "$WORK/bin" "$FAKE_STATE"
+echo tok >"$STACK_DIR/secrets/tunnel_token"
 touch "$STACK_DIR/repo/ops/compose.yaml" "$STACK_DIR/images.env"
 cat >"$STACK_DIR/.env" <<'ENV'
 STACK_NAME=dashboard-test
 IMAGE_CHANNEL=master
 APP_IMAGE_REPO=ghcr.io/x/app
 WEB_IMAGE_REPO=ghcr.io/x/web
-TUNNEL_TOKEN=tok
 ROBOTS_TAG="noindex, nofollow"
 APP_URL=https://<hostnaam>
 ENV

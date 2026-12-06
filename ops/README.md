@@ -37,7 +37,9 @@ Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je 
 - [ ] GHCR-packages `basisproject-app` en `basisproject-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`),
       of `docker login ghcr.io` op de server met een token met alleen `read:packages`.
 - [ ] `sudo git clone https://github.com/danieldh00/Basisproject.git /tmp/bp && sudo git -C /tmp/bp checkout <sha> && sudo /tmp/bp/ops/servertaken/0001-stack-aanmaken.sh dashboard-test <sha>`
-- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL`, `APP_DOMAIN`, `TUNNEL_TOKEN`.
+- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL`, `APP_DOMAIN`.
+- [ ] Tunneltoken als geheim (plak het token, Enter, Ctrl-D):
+      `sudo sh -c 'umask 077; cat > /opt/dashboard/dashboard-test/secrets/tunnel_token && chmod 0444 /opt/dashboard/dashboard-test/secrets/tunnel_token'`
 - [ ] `sudo /opt/dashboard/dashboard-test/repo/ops/servertaken/0002-stack-bijwerken.sh dashboard-test`
 - [ ] Timer: `sudo cp /opt/dashboard/dashboard-test/repo/ops/systemd/dashboard-update@.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now dashboard-update@dashboard-test.timer`
 - [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access; `systemctl list-timers 'dashboard-update@*'`.

@@ -15,6 +15,8 @@ Inrichting van Claude Code: `.claude/CLAUDE.md`.
 
 - Maximaal 3 parallelle threads, elk in een eigen codegebied, ongeveer 5 PR's per thread.
 - Migraties en kernbestanden (`docs/ARCHITECTUUR.md`) hebben één eigenaar-thread tegelijk.
+- Migraties zijn achterwaarts compatibel met de vorige image (expand/contract), omdat terugrollen alleen
+  de image terugzet en niet de database. Details in de skill `/nieuwe-migratie`.
   Andere threads stemmen af voordat ze die aanraken.
 - Elk pakket is een eigen PR of een paar kleine PR's.
 
