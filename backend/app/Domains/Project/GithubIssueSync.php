@@ -38,7 +38,8 @@ final class GithubIssueSync
 
         try {
             $batch = $this->client->issues($repo, $since);
-            if (! $this->apply($project->id, $repo, $batch->issues)) {
+            $applied = $this->apply($project->id, $repo, $batch->issues);
+            if ($applied === null) {
                 // The owner linked another repository while we were fetching; its own sync is queued.
                 return null;
             }
@@ -58,6 +59,14 @@ final class GithubIssueSync
             return $e->reason;
         }
 
+        if ($applied === false) {
+            // Task limit: existing issue tasks were updated, new issues skipped. Keep the window, so they come in
+            // once there is room again.
+            $this->record($project->id, $repo, null, GithubSyncError::TaskLimit);
+
+            return GithubSyncError::TaskLimit;
+        }
+
         // A capped fetch resumes at the last change it read; the overlap re-reads a few, which is harmless.
         $this->record($project->id, $repo, $batch->complete ? $startedAt : ($batch->resumeFrom ?? $startedAt), null);
 
@@ -69,18 +78,19 @@ final class GithubIssueSync
      * UpdateProjectController takes the same lock when it changes the repository, so the two never interleave.
      *
      * @param  list<GithubIssue>  $issues
-     * @return bool false when the repository changed meanwhile (nothing written)
+     * @return bool|null true: all applied; false: new issues skipped at the task limit (existing ones updated);
+     *                   null: the repository changed meanwhile (nothing written)
      *
-     * @throws GithubSyncFailed when the project would pass the task limit
      * @throws QueryException
      */
-    private function apply(string $projectId, string $repo, array $issues): bool
+    private function apply(string $projectId, string $repo, array $issues): ?bool
     {
-        return DB::transaction(function () use ($projectId, $repo, $issues): bool {
+        return DB::transaction(function () use ($projectId, $repo, $issues): ?bool {
             $current = DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('github_repo');
             if ($current !== $repo) {
-                return false;
+                return null;
             }
+            $complete = true;
             $existing = Task::query()
                 ->select(['id', 'project_id', 'title', 'done_at', 'github_issue_number'])
                 ->where('project_id', $projectId)
@@ -95,7 +105,9 @@ final class GithubIssueSync
                 $task = $existing->get($issue->number);
                 if ($task === null) {
                     if ($count >= Task::MAX_PER_PROJECT) {
-                        throw new GithubSyncFailed(GithubSyncError::TaskLimit);
+                        $complete = false;
+
+                        continue;
                     }
                     $task = new Task;
                     $task->project_id = $projectId;
@@ -111,7 +123,7 @@ final class GithubIssueSync
                 }
             }
 
-            return true;
+            return $complete;
         });
     }
 
@@ -120,7 +132,8 @@ final class GithubIssueSync
      */
     private function record(string $projectId, string $repo, ?CarbonImmutable $syncedAt, ?GithubSyncError $error): void
     {
-        $values = ['github_sync_error' => $error?->value];
+        // Every run sets attempted_at, also a failed one, so "Nu synchroniseren" can see that it finished.
+        $values = ['github_sync_error' => $error?->value, 'github_sync_attempted_at' => CarbonImmutable::now()];
         if ($syncedAt !== null) {
             $values['github_synced_at'] = $syncedAt;
         }

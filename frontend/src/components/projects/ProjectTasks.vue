@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
 import { fetchProject, githubSyncErrorLabels, startGithubSync, type Project } from '@/api/projects'
@@ -70,6 +70,13 @@ const SYNC_POLL_MS = 2000
 const SYNC_POLL_TRIES = 15
 const syncing = ref(false)
 const syncMessage = ref<string | null>(null)
+/** Stops a running poll when the panel closes or switches project. */
+let unmounted = false
+onUnmounted(() => {
+  unmounted = true
+})
+/** A function, so the check is re-read after every await (a plain flag would look constant to the type checker). */
+const gone = (): boolean => unmounted
 
 function issueUrl(task: Task): string | null {
   const repo = props.project.github_repo
@@ -77,8 +84,8 @@ function issueUrl(task: Task): string | null {
 }
 
 /**
- * "Nu synchroniseren": the queue runs the sync, so reload the project until its sync time or error changes,
- * then reload the tasks. Stops after about 30 seconds; the scheduler syncs every 5 minutes anyway.
+ * "Nu synchroniseren": the queue runs the sync, so reload the project until its last attempt changes (set by
+ * every run, also a failed one), then reload the tasks. Stops after about 30 seconds; the scheduler syncs every 5 minutes anyway.
  */
 async function onSync(): Promise<void> {
   if (syncing.value) return
@@ -89,8 +96,10 @@ async function onSync(): Promise<void> {
     await startGithubSync(before.id)
     for (let i = 0; i < SYNC_POLL_TRIES; i++) {
       await new Promise((resolve) => setTimeout(resolve, SYNC_POLL_MS))
+      if (gone()) return
       const now = await fetchProject(before.id)
-      if (now.github_synced_at !== before.github_synced_at || now.github_sync_error !== before.github_sync_error) {
+      if (gone()) return
+      if (now.github_sync_attempted_at !== before.github_sync_attempted_at) {
         await loadTasks()
         emit('changed')
         return

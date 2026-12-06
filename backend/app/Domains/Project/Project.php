@@ -20,7 +20,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property ProjectPriority $priority
  * @property int $progress
  * @property string|null $github_repo owner/name (ADR 0017)
- * @property CarbonImmutable|null $github_synced_at
+ * @property CarbonImmutable|null $github_synced_at last successful sync (the next one asks for changes since then)
+ * @property CarbonImmutable|null $github_sync_attempted_at last run, also a failed one
  * @property GithubSyncError|null $github_sync_error
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable $created_at
@@ -34,7 +35,7 @@ final class Project extends Model
     use HasUuids;
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'number', 'name', 'description', 'status', 'priority', 'progress', 'github_repo', 'github_synced_at', 'github_sync_error', 'archived_at', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'number', 'name', 'description', 'status', 'priority', 'progress', 'github_repo', 'github_synced_at', 'github_sync_attempted_at', 'github_sync_error', 'archived_at', 'created_at', 'updated_at'];
 
     /** owner/name as GitHub allows it (also a CHECK constraint in migration 0010). */
     public const string GITHUB_REPO_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/[A-Za-z0-9._-]{1,100}$/';
@@ -53,6 +54,7 @@ final class Project extends Model
             'priority' => ProjectPriority::class,
             'progress' => 'integer',
             'github_synced_at' => 'immutable_datetime',
+            'github_sync_attempted_at' => 'immutable_datetime',
             'github_sync_error' => GithubSyncError::class,
             'archived_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

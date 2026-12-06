@@ -16,6 +16,7 @@ return new class extends Migration
         Schema::table('projects', function (Blueprint $table) {
             $table->string('github_repo', 140)->nullable();
             $table->timestampTz('github_synced_at')->nullable();
+            $table->timestampTz('github_sync_attempted_at')->nullable();
             $table->string('github_sync_error', 32)->nullable();
         });
 
@@ -27,7 +28,7 @@ return new class extends Migration
     {
         DB::statement('ALTER TABLE projects DROP CONSTRAINT IF EXISTS projects_github_repo_check');
         Schema::table('projects', function (Blueprint $table) {
-            $table->dropColumn(['github_repo', 'github_synced_at', 'github_sync_error']);
+            $table->dropColumn(['github_repo', 'github_synced_at', 'github_sync_attempted_at', 'github_sync_error']);
         });
     }
 };

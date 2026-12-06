@@ -200,18 +200,25 @@ final class GithubIssueSyncTest extends TestCase
         $this->assertSame(GithubSyncError::InvalidResponse, Project::findForApi($project->id)->github_sync_error);
     }
 
-    public function test_the_task_limit_stops_the_sync(): void
+    public function test_at_the_task_limit_existing_issues_still_follow_github(): void
     {
         $project = $this->project();
+        Http::fakeSequence(self::ISSUES_URL)
+            ->push([self::issue(1, 'Bestaand')])
+            ->push([self::issue(1, 'Bestaand', 'closed', '2026-12-06T12:00:00Z'), self::issue(2, 'Te veel')]);
+        $this->sync($project);
         $now = now();
         Task::query()->insert(array_map(fn (int $i): array => [
             'id' => sprintf('00000000-0000-4000-8000-%012d', $i), 'project_id' => $project->id, 'title' => "T{$i}",
             'position' => $i, 'created_at' => $now, 'updated_at' => $now,
-        ], range(1, Task::MAX_PER_PROJECT)));
-        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Te veel')])]);
+        ], range(1, Task::MAX_PER_PROJECT - 1)));
 
         $this->assertSame(GithubSyncError::TaskLimit, $this->sync($project));
         $this->assertSame(Task::MAX_PER_PROJECT, Task::query()->count());
+        $this->assertNotNull(Task::query()->where('github_issue_number', 1)->sole()->done_at);
+        $fresh = Project::findForApi($project->id);
+        $this->assertSame(GithubSyncError::TaskLimit, $fresh->github_sync_error);
+        $this->assertNotNull($fresh->github_sync_attempted_at);
     }
 
     public function test_the_command_queues_a_sync_per_active_project_with_a_repository(): void

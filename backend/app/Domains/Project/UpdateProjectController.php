@@ -20,6 +20,7 @@ final class UpdateProjectController
                 // Issue tasks belong to the old repository (ADR 0017); app tasks stay.
                 Task::query()->where('project_id', $model->id)->whereNotNull('github_issue_number')->delete();
                 $model->github_synced_at = null;
+                $model->github_sync_attempted_at = null;
                 $model->github_sync_error = null;
             }
             $model->save();

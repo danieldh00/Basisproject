@@ -133,7 +133,7 @@ describe('ProjectTasks', () => {
     vi.useFakeTimers()
     const linked = makeProject({ name: 'Dashboard', github_repo: 'daniel/dashboard', github_synced_at: '2026-12-06T11:00:00Z' })
     const issueTask = makeTask(1, { github_issue_number: 9 })
-    const synced = { ...linked, github_synced_at: '2026-12-06T11:05:00Z' }
+    const synced = { ...linked, github_synced_at: '2026-12-06T11:05:00Z', github_sync_attempted_at: '2026-12-06T11:05:00Z' }
     const calls = stubFetch({
       [`GET /api/projects/${linked.id}/tasks`]: [200, { data: [issueTask] }],
       [`POST /api/projects/${linked.id}/github-sync`]: [202, { data: linked }],
@@ -171,5 +171,46 @@ describe('ProjectTasks', () => {
     await wrapper.findAll('button').find((b) => b.text() === 'Nu synchroniseren')?.trigger('click')
     await flushPromises()
     expect(wrapper.get('.github [role="alert"]').text()).toContain('Synchroniseren mislukt')
+  })
+
+  it('stops waiting when a sync fails with the same error as before', async () => {
+    vi.useFakeTimers()
+    const linked = makeProject({ github_repo: 'daniel/dashboard', github_sync_error: 'no_token', github_sync_attempted_at: '2026-12-06T11:00:00Z' })
+    const calls = stubFetch({
+      [`GET /api/projects/${linked.id}/tasks`]: [200, { data: [] }],
+      [`POST /api/projects/${linked.id}/github-sync`]: [202, { data: linked }],
+      [`GET /api/projects/${linked.id}`]: [200, { data: { ...linked, github_sync_attempted_at: '2026-12-06T11:05:00Z' } }],
+    })
+    const wrapper = mount(ProjectTasks, { props: { project: linked } })
+    await flushPromises()
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Nu synchroniseren')?.trigger('click')
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+
+    expect(calls.filter((c) => c === `GET /api/projects/${linked.id}`)).toHaveLength(1)
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+    expect(wrapper.text()).not.toContain('loopt nog')
+    vi.useRealTimers()
+  })
+
+  it('stops polling when the panel closes', async () => {
+    vi.useFakeTimers()
+    const linked = makeProject({ github_repo: 'daniel/dashboard' })
+    const calls = stubFetch({
+      [`GET /api/projects/${linked.id}/tasks`]: [200, { data: [] }],
+      [`POST /api/projects/${linked.id}/github-sync`]: [202, { data: linked }],
+      [`GET /api/projects/${linked.id}`]: [200, { data: linked }],
+    })
+    const wrapper = mount(ProjectTasks, { props: { project: linked } })
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Nu synchroniseren')?.trigger('click')
+    await flushPromises()
+    wrapper.unmount()
+    await vi.advanceTimersByTimeAsync(10_000)
+
+    expect(calls.filter((c) => c === `GET /api/projects/${linked.id}`)).toHaveLength(0)
+    vi.useRealTimers()
   })
 })

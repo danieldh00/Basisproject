@@ -15,7 +15,8 @@ app-container heeft geen internet.
   Pullen vraagt alleen uitgaand verkeer naar `api.github.com`, dat de queue al heeft. Vertraging van
   maximaal 5 minuten is voor een persoonlijk dashboard prima.
 - Kolommen op `projects` (migratie 0010): `github_repo` (`eigenaar/naam`, regex in FormRequest én CHECK),
-  `github_synced_at` en `github_sync_error` (korte code; de SPA toont de Nederlandse tekst).
+  `github_synced_at` (laatste geslaagde run, basis voor `since`), `github_sync_attempted_at` (elke run, ook een
+  mislukte; daarop wacht "Nu synchroniseren") en `github_sync_error` (korte code; de SPA toont de Nederlandse tekst).
 - Code: het domein `Github` bevat alleen de API-client (`GithubIssueClient`, foutcodes) en weet niets van projecten.
   Taken en de sync (`GithubIssueSync`, job, command, endpoint) horen bij het domein `Project`, dat de client als
   service gebruikt (backend/CLAUDE.md: geen models over domeingrenzen).
@@ -24,7 +25,10 @@ app-container heeft geen internet.
   "Nu synchroniseren" (`POST /api/projects/{id}/github-sync`, 6 per minuut) zet een unieke job op de queue; de SPA
   herlaadt het project tot de synchronisatietijd of de fout verandert.
 - Eén verzoek per project per run: `GET /repos/{repo}/issues?state=all&since=<vorige run − 5 min>`, maximaal 10 pagina's
-  van 100. Pull requests (veld `pull_request`) worden overgeslagen. Elk antwoord wordt gevalideerd.
+  van 100. Pull requests (veld `pull_request`) worden overgeslagen. Elk antwoord wordt gevalideerd. Is de paginalimiet
+  bereikt, dan hervat de volgende run bij de laatst gelezen wijziging, zodat er niets stil wegvalt.
+- Op de takenlimiet (500) worden bestaande issuetaken nog wel bijgewerkt; nieuwe issues komen binnen zodra er ruimte is
+  (code `task_limit`, venster schuift niet op).
 - GitHub is de bron voor issuetaken: open issue = open taak, gesloten (ook via een PR met "closes #12") = afgerond,
   heropend = weer open, de titel volgt. In de app zijn issuetaken alleen-lezen (alleen de volgorde is van ons);
   taken die je in de app maakt, raakt de sync nooit. Er wordt niets naar GitHub geschreven.

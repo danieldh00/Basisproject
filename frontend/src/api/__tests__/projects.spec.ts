@@ -19,6 +19,7 @@ const project: Project = {
   tasks_total: 0,
   github_repo: null,
   github_synced_at: null,
+  github_sync_attempted_at: null,
   github_sync_error: null,
   archived_at: null,
   created_at: '2026-12-06T10:00:00Z',

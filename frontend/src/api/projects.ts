@@ -36,6 +36,8 @@ export const projectSchema = z.object({
   tasks_total: z.number().int().min(0),
   github_repo: z.string().regex(githubRepoPattern).nullable(),
   github_synced_at: utcTimestamp.nullable(),
+  /** Last run, also a failed one. */
+  github_sync_attempted_at: utcTimestamp.nullable(),
   github_sync_error: z.enum(githubSyncErrors).nullable(),
   archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,

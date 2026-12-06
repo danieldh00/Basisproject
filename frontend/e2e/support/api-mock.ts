@@ -58,6 +58,7 @@ export interface MockProject {
   tasks_total: number
   github_repo: string | null
   github_synced_at: string | null
+  github_sync_attempted_at: string | null
   github_sync_error: string | null
   archived_at: string | null
   created_at: string
@@ -82,6 +83,7 @@ export function sampleProjects(): MockProject[] {
     tasks_total: 0,
     github_repo: null,
     github_synced_at: null,
+    github_sync_attempted_at: null,
     github_sync_error: null,
     archived_at: null,
     created_at: stamp,
@@ -94,6 +96,7 @@ export function sampleProjects(): MockProject[] {
       description: 'Laravel-API en Vue-SPA.',
       github_repo: 'danieldh00/Basisproject',
       github_synced_at: stamp,
+      github_sync_attempted_at: stamp,
     }),
     make(2, 'Thuisnetwerk vernieuwen met VLAN\'s voor IoT en gasten', 'active', 70),
     make(3, 'Zonnepanelen monitoren', 'planned', 0, { priority: 'low' }),
@@ -222,6 +225,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         tasks_total: 0,
         github_repo: null,
         github_synced_at: null,
+    github_sync_attempted_at: null,
         github_sync_error: null,
         ...body,
       }
@@ -234,6 +238,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
       // The queue would run the sync; the mock finishes it at once.
       const answer = counted(project)
       project.github_synced_at = '2026-12-06T12:00:00.000000Z'
+      project.github_sync_attempted_at = project.github_synced_at
       return route.fulfill({ status: 202, json: { data: answer } })
     }
     if (archive !== undefined) {
@@ -302,6 +307,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         tasks_total: 0,
         github_repo: null,
         github_synced_at: null,
+    github_sync_attempted_at: null,
         github_sync_error: null,
         archived_at: null,
         created_at: stamp,
