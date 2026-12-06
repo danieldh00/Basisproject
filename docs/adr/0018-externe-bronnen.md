@@ -19,7 +19,8 @@ dat.
   wordt geweigerd met `unsupported_contract`. Een onbekend veldtype wordt getoond maar is alleen-lezen.
 - **Pull, geen webhook**: `external-sources:sync` zet elke 5 minuten per actieve bron een unieke job op de queue; de knop
   "Nu synchroniseren" doet hetzelfde voor één bron. De job leest `/meta`, daarna per collectie incrementeel vanaf de laatste
-  versie (maximaal 20 pagina's per run; de volgende run hervat). Een record met een hogere versie overschrijft nooit een
+  versie (maximaal 20 pagina's per run; de volgende run hervat). Geeft een item `changedAt` (servertijd van de bron), dan
+  volgt de cursor die en niet `version`: apparaten die offline synchroniseren kunnen een verkeerde klok hebben. Een record met een hogere versie overschrijft nooit een
   nieuwere; een tombstone markeert het record als verwijderd.
 - **Spiegel in PostgreSQL** (migratie 0011): `external_sources`, `external_collections` (meta per collectie),
   `external_records` (data als jsonb) en `external_changes` (wachtrij van schrijfacties). Het dashboard leest altijd uit de

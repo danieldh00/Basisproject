@@ -110,7 +110,7 @@ final class SourceSync
                 $result = $this->client->list($source->base_url, $credentials, $requestId, $collection->name, $fields, $since, $cursor);
                 $this->mirror->upsert($source->id, $collection->id, $result->items);
                 foreach ($result->items as $item) {
-                    $highest = max($highest ?? 0, $item->version);
+                    $highest = max($highest ?? 0, $item->cursorValue());
                 }
                 // Progress is saved per page, so a failure halfway keeps what was read.
                 $this->saveCursor($collection, $highest);

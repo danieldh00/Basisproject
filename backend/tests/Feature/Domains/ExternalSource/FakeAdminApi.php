@@ -46,9 +46,12 @@ final class FakeAdminApi
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    public function put(string $collection, string $id, array $data): array
+    public function put(string $collection, string $id, array $data, ?int $deviceTime = null): array
     {
-        $item = ['id' => $id, ...$data, 'version' => $this->tick(), 'updatedAt' => $this->clock];
+        // Like a real source with offline devices: version is the (device) updatedAt, changedAt the server time.
+        $changedAt = $this->tick();
+        $version = $deviceTime ?? $changedAt;
+        $item = ['id' => $id, ...$data, 'version' => $version, 'updatedAt' => $version, 'changedAt' => $changedAt];
         $this->items[$collection][$id] = $item;
 
         return $item;
@@ -57,7 +60,8 @@ final class FakeAdminApi
     /** Deletes an item at the source: a tombstone with a newer version. */
     public function tombstone(string $collection, string $id): void
     {
-        $this->items[$collection][$id] = ['id' => $id, 'updatedAt' => $this->tick(), 'deleted' => true];
+        $changedAt = $this->tick();
+        $this->items[$collection][$id] = ['id' => $id, 'updatedAt' => $changedAt, 'changedAt' => $changedAt, 'deleted' => true];
     }
 
     private function tick(): int
@@ -114,8 +118,10 @@ final class FakeAdminApi
         $limit = is_numeric($query['limit'] ?? null) ? (int) $query['limit'] : 500;
         $offset = is_numeric($query['cursor'] ?? null) ? (int) $query['cursor'] : 0;
 
-        $items = array_values(array_filter($this->items[$collection] ?? [], fn (array $item): bool => $since === null || $item['updatedAt'] > $since));
-        usort($items, fn (array $a, array $b): int => $a['updatedAt'] <=> $b['updatedAt']);
+        // Filter and order on the server's change time (falls back to updatedAt for hand-made items), with >= as the real source does.
+        $changed = fn (array $item): int => is_int($item['changedAt'] ?? null) ? $item['changedAt'] : (is_int($item['updatedAt'] ?? null) ? $item['updatedAt'] : 0);
+        $items = array_values(array_filter($this->items[$collection] ?? [], fn (array $item): bool => $since === null || $changed($item) >= $since));
+        usort($items, fn (array $a, array $b): int => $changed($a) <=> $changed($b));
         $page = array_slice($items, $offset, $limit);
         $next = $offset + $limit < count($items) ? (string) ($offset + $limit) : null;
 
@@ -148,7 +154,7 @@ final class FakeAdminApi
         }
         /** @var array<string, mixed> $changes */
         $changes = $request->data();
-        $data = array_diff_key($current, array_flip(['id', 'version', 'updatedAt']));
+        $data = array_diff_key($current, array_flip(['id', 'version', 'updatedAt', 'changedAt']));
 
         return Http::response($this->put($collection, $id, [...$data, ...$changes]));
     }

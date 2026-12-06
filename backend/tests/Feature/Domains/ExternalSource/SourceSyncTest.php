@@ -141,6 +141,22 @@ final class SourceSyncTest extends TestCase
         $this->assertSame(2203, ExternalCollection::findActive($source->id, 'books')->cursor_since);
     }
 
+    public function test_the_cursor_follows_the_sources_change_time_not_a_device_clock(): void
+    {
+        // A device with its clock a year ahead writes b1; its version is far in the future.
+        $this->books->put('books', 'b1', ['title' => 'Van de telefoon'], 1_800_000_000_000);
+        $source = $this->source($this->books, 'Boeken', 'boeken');
+        $this->sync($source);
+        $collection = ExternalCollection::findActive($source->id, 'books');
+        $this->assertLessThan(1_800_000_000_000, $collection->cursor_since);
+
+        // A later change at the source must still come in: since follows changedAt.
+        $this->books->put('books', 'b2', ['title' => 'Later toegevoegd']);
+        $this->sync($source);
+        $this->assertSame('Later toegevoegd', $this->record($source, 'books', 'b2')['data']['title']);
+        $this->assertSame(1_800_000_000_000, ExternalRecord::query()->where('source_id', $source->id)->where('remote_id', 'b1')->value('remote_version'));
+    }
+
     public function test_an_older_version_never_overwrites_a_newer_one(): void
     {
         $source = $this->source($this->books, 'Boeken', 'boeken');

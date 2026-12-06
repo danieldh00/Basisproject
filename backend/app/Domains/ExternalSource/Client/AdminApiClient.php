@@ -182,6 +182,7 @@ final class AdminApiClient
             // `version` is the contract's name; `updatedAt` is the same value and enough for a tombstone.
             'version' => ['required_without:updatedAt', 'integer', 'min:0'],
             'updatedAt' => ['required_without:version', 'integer', 'min:0'],
+            'changedAt' => ['sometimes', 'integer', 'min:0'],
             'deleted' => ['sometimes', 'boolean:strict'],
         ]);
         if ($validator->fails()) {
@@ -194,7 +195,9 @@ final class AdminApiClient
         $version = $item['version'] ?? $item['updatedAt'];
         assert(is_int($version) && is_string($item['id']));
 
-        return new RemoteItem($item['id'], $version, ($item['deleted'] ?? false) === true, $data);
+        $changedAt = is_int($item['changedAt'] ?? null) ? $item['changedAt'] : null;
+
+        return new RemoteItem($item['id'], $version, ($item['deleted'] ?? false) === true, $data, $changedAt);
     }
 
     /** One line, no control characters, at most 500 characters: safe to store and show as text. */
