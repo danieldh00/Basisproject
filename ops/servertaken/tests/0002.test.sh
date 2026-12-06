@@ -28,7 +28,8 @@ case "$1" in
   tag) echo "$2 $3" >>"$FAKE_STATE/tags"; exit 0 ;;
   ps) cat "$FAKE_STATE/orphan" 2>/dev/null; exit 0 ;;
   rm) echo "$*" >>"$FAKE_STATE/rms"; exit 0 ;;
-  network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) [ ! -e "$FAKE_STATE/connectfail" ] || exit 1; echo "$3 $4" >>"$FAKE_STATE/connects" ;; esac ;;
+  network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) [ ! -e "$FAKE_STATE/connectfail" ] || exit 1; echo "$3 $4" >>"$FAKE_STATE/connects" ;;
+             disconnect) echo "$3 $4" >>"$FAKE_STATE/disconnects" ;; esac ;;
   container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
   image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
   compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; if [ -e "$FAKE_STATE/failonce" ]; then rm "$FAKE_STATE/failonce"; exit 1; fi; fi; exit 0 ;;
@@ -115,10 +116,11 @@ if run --force; then fail "unknown mode"; fi; grep -q 'TUNNEL_MODE moet own, sha
 pass "unknown TUNNEL_MODE is refused"
 sed -i 's/^TUNNEL_MODE=.*/TUNNEL_MODE=loopback/' "$STACK_DIR/.env"
 if run --force; then fail "loopback without port"; fi; grep -q 'WEB_LOOPBACK_PORT' "$WORK/out" || fail "port msg"
-echo 'WEB_LOOPBACK_PORT=18080' >>"$STACK_DIR/.env"; run --force || fail "loopback"
+echo 'WEB_LOOPBACK_PORT=18080' >>"$STACK_DIR/.env"; echo "bridge dashboard-test_tunnel " >"$FAKE_STATE/cf"; run --force || fail "loopback"
+grep -qx 'dashboard-test_tunnel cloudflared' "$FAKE_STATE/disconnects" || fail "shared cloudflared detached"; rm "$FAKE_STATE/cf"
 grep -q 'compose.loopback.yaml' "$FAKE_STATE/lastup" || fail "loopback override used"
 ! grep -q 'profile tunnel' "$FAKE_STATE/lastup" || fail "no own cloudflared in loopback"
-pass "loopback mode publishes web via the loopback override"
+pass "loopback mode publishes web via the loopback override and detaches the shared cloudflared"
 sed -i '/^WEB_LOOPBACK_PORT=/d' "$STACK_DIR/.env"
 sed -i '/^TUNNEL_MODE=/d;/^SHARED_CLOUDFLARED_CONTAINER=/d' "$STACK_DIR/.env"; mv "$WORK/token.bak" "$STACK_DIR/secrets/tunnel_token"
 

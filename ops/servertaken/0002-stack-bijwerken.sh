@@ -59,6 +59,15 @@ if [ "$TUNNEL_MODE" != own ]; then
   fi
 fi
 
+# Switching from shared to own/loopback: detach the shared cloudflared again, otherwise it keeps the stack's
+# tunnel network in use (blocks recreating or removing it). Best effort: the stack works either way.
+if [ "$TUNNEL_MODE" != shared ] && [[ "$SHARED_CLOUDFLARED" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] &&
+   docker container inspect --format '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' "$SHARED_CLOUDFLARED" 2>/dev/null |
+     tr ' ' '\n' | grep -qx "${STACK}_tunnel"; then
+  docker network disconnect "${STACK}_tunnel" "$SHARED_CLOUDFLARED" >/dev/null 2>&1 &&
+    log "cloudflared-container '$SHARED_CLOUDFLARED' losgekoppeld van ${STACK}_tunnel (TUNNEL_MODE=$TUNNEL_MODE)" || true
+fi
+
 # TUNNEL_MODE=shared: keep the existing cloudflared container attached to this stack's tunnel network.
 # Runs on every timer tick, so it heals itself when that container is recreated. Returns 1 on failure
 # and lets the caller decide (a failed attachment must not skip tagging or hide a rollback message).
