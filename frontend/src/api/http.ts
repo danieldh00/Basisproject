@@ -42,8 +42,23 @@ export function readCookie(cookies: string, name: string): string | null {
   return null
 }
 
+/** Network failures (backend down, DNS, offline) become an ApiError; aborts pass through untouched. */
+function guardNetwork(rawFetch: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    try {
+      return await rawFetch(input, init)
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        throw error
+      }
+      const reason = error instanceof Error ? error.message : 'unknown error'
+      throw new ApiError(`Network error: ${reason}`, 0, 'De server is niet bereikbaar.')
+    }
+  }
+}
+
 export function createApiClient(deps: ApiClientDeps = {}) {
-  const fetcher = deps.fetcher ?? ((input, init) => fetch(input, init))
+  const fetcher = guardNetwork(deps.fetcher ?? ((input, init) => fetch(input, init)))
   const readCookies = deps.readCookies ?? (() => document.cookie)
 
   async function ensureCsrfToken(forceRefresh: boolean): Promise<string> {

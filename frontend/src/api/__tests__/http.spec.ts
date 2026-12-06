@@ -114,4 +114,26 @@ describe('api client', () => {
     const client = createApiClient({ fetcher, readCookies: () => '' })
     await expect(client.request('/api/items', { method: 'POST' })).rejects.toThrow('CSRF token')
   })
+
+  it('turns a network failure into an ApiError with a Dutch message', async () => {
+    const fetcher: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'))
+    const client = createApiClient({ fetcher, readCookies: () => '' })
+    const error: unknown = await client.request('/api/status').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).status).toBe(0)
+    expect((error as ApiError).userMessage).toBe('De server is niet bereikbaar.')
+  })
+
+  it('turns a network failure while fetching the CSRF cookie into an ApiError', async () => {
+    const fetcher: typeof fetch = () => Promise.reject(new TypeError('Failed to fetch'))
+    const client = createApiClient({ fetcher, readCookies: () => '' })
+    await expect(client.request('/api/items', { method: 'POST' })).rejects.toBeInstanceOf(ApiError)
+  })
+
+  it('lets an abort through unchanged', async () => {
+    const abort = new DOMException('Aborted', 'AbortError')
+    const fetcher: typeof fetch = () => Promise.reject(abort)
+    const client = createApiClient({ fetcher, readCookies: () => '' })
+    await expect(client.request('/api/status')).rejects.toBe(abort)
+  })
 })
