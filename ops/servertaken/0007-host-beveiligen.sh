@@ -34,6 +34,12 @@ os_id="$(. "$R/etc/os-release" && echo "${ID:-}")"
 [[ "$os_id" =~ ^(debian|ubuntu)$ ]] || die "alleen Debian of Ubuntu ondersteund (gevonden: ${os_id:-onbekend})"
 
 SSHD_DROPIN="$R/etc/ssh/sshd_config.d/10-dashboard.conf"
+# PermitRootLogin values that never allow a password; used by both apply and check.
+STRICT_ROOT_LOGIN='no|prohibit-password|without-password|forced-commands-only'
+# A run interrupted while the drop-in is moved aside must not leave passwords enabled.
+restore_dropin() { if [ -f "$SSHD_DROPIN.off" ]; then mv "$SSHD_DROPIN.off" "$SSHD_DROPIN"; fi; }
+restore_dropin
+trap restore_dropin EXIT
 UU_CONF="$R/etc/apt/apt.conf.d/52dashboard-unattended"
 AUTO_CONF="$R/etc/apt/apt.conf.d/20auto-upgrades"
 
@@ -103,7 +109,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 PermitEmptyPasswords no
 X11Forwarding no'
-  [[ "$root_login" =~ ^(no|prohibit-password|without-password|forced-commands-only)$ ]] ||
+  [[ "$root_login" =~ ^($STRICT_ROOT_LOGIN)$ ]] ||
     content+=$'\nPermitRootLogin prohibit-password'
   [[ "$max_tries" =~ ^[0-9]+$ ]] && [ "$max_tries" -le 3 ] || content+=$'\nMaxAuthTries 3'
   write_file "$SSHD_DROPIN" "$content" || rc=$?
@@ -112,8 +118,11 @@ X11Forwarding no'
       if [ "$had" = 1 ]; then mv "$SSHD_DROPIN.bak" "$SSHD_DROPIN"; else rm -f "$SSHD_DROPIN"; fi
       die "sshd-configuratie ongeldig; wijziging teruggedraaid"
     fi
-    systemctl reload ssh 2>/dev/null || systemctl reload sshd
-    log "  sshd herladen (bestaande sessies blijven open; test een nieuwe sessie vóór je uitlogt)"
+    # With socket activation (Ubuntu 24.04+) ssh.service is often inactive: every new connection reads the config.
+    if systemctl is-active --quiet ssh 2>/dev/null; then systemctl reload ssh
+    elif systemctl is-active --quiet sshd 2>/dev/null; then systemctl reload sshd
+    else log "  sshd draait via socket-activatie; nieuwe verbindingen gebruiken de nieuwe config"; fi
+    log "  bestaande sessies blijven open; test een nieuwe sessie vóór je uitlogt"
   fi
   rm -f "$SSHD_DROPIN.bak"
 }
@@ -141,7 +150,7 @@ systemctl is-enabled --quiet apt-daily-upgrade.timer 2>/dev/null ||
 sshd_effective="$(sshd -T 2>/dev/null || true)"
 grep -qx 'passwordauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert wachtwoorden")
 grep -qx 'kbdinteractiveauthentication no' <<<"$sshd_effective" || problems+=("SSH accepteert keyboard-interactive")
-grep -qxE 'permitrootlogin (no|prohibit-password|without-password)' <<<"$sshd_effective" ||
+grep -qxE "permitrootlogin ($STRICT_ROOT_LOGIN)" <<<"$sshd_effective" ||
   problems+=("root mag met wachtwoord inloggen via SSH")
 
 [ "$(timedatectl show -p NTP --value 2>/dev/null)" = yes ] || problems+=("NTP staat uit")

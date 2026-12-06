@@ -28,6 +28,7 @@ fake systemctl '
 case "$1" in
   reload) echo "$2" >>"$FAKE_STATE/reloads" ;;
   is-enabled) true ;;
+  is-active) [ ! -e "$FAKE_STATE/socket_activated" ] ;;
 esac'
 fake timedatectl '
 case "$1" in
@@ -102,5 +103,22 @@ pass "Docker updates only with the Docker repo and not with HARDEN_DOCKER_UPDATE
 printf 'udp UNCONN 0 0 0.0.0.0%%ens18:68 0.0.0.0:*\nudp UNCONN 0 0 [fe80::1%%ens18]:546 [::]:*\ntcp LISTEN 0 128 [::]:22 [::]:*\n' >"$FAKE_STATE/ss"
 run || fail "DHCP clients and link-local must not count as open ports"
 rm "$FAKE_STATE/ss"; pass "DHCP client and link-local sockets are ignored"
+
+printf "passwordauthentication yes\nkbdinteractiveauthentication yes\npermitrootlogin forced-commands-only\n" >"$FAKE_STATE/sshd_base"
+rm "$R/etc/ssh/sshd_config.d/10-dashboard.conf"
+run --apply || fail "forced-commands-only counts as strict in the check too"
+rm "$FAKE_STATE/sshd_base"; pass "forced-commands-only is strict in apply and check alike"
+
+reloads="$(wc -l <"$FAKE_STATE/reloads")"
+rm "$R/etc/ssh/sshd_config.d/10-dashboard.conf"; touch "$FAKE_STATE/socket_activated"
+run --apply || fail "socket-activated sshd must not fail the run"
+grep -q 'socket-activatie' "$WORK/out" || fail "socket activation is reported"
+[ "$(wc -l <"$FAKE_STATE/reloads")" = "$reloads" ] || fail "no reload of an inactive service"
+rm "$FAKE_STATE/socket_activated"; pass "socket-activated sshd (Ubuntu 24.04+) is not reloaded and the run completes"
+
+mv "$R/etc/ssh/sshd_config.d/10-dashboard.conf" "$R/etc/ssh/sshd_config.d/10-dashboard.conf.off"
+run || fail "an interrupted earlier run is repaired"
+[ -f "$R/etc/ssh/sshd_config.d/10-dashboard.conf" ] && [ ! -e "$R/etc/ssh/sshd_config.d/10-dashboard.conf.off" ] || fail "drop-in restored"
+pass "a drop-in left aside by an interrupted run is put back"
 
 echo "all 0007 tests passed"
