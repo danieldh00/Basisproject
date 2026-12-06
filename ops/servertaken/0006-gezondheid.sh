@@ -37,8 +37,9 @@ done < <(compose ps --all --format '{{.Name}} {{.State}} {{.Health}}')
 failed="$(systemctl list-units --failed --plain --no-legend 'dashboard-*' | awk '{print $1}' | tr '\n' ' ')"
 [ -z "${failed// /}" ] || problems+=("mislukte units: $failed")
 
-last="$(restic snapshots --tag "$STACK" --host apps01 --latest 1 --json 2>/dev/null |
-  grep -Eo '"time":"[^"]+"' | head -n1 | cut -d'"' -f4)"
+# Newest snapshot time (ISO 8601 sorts lexically; restic writes UTC-offset times consistently per host).
+last="$(restic snapshots --tag "$STACK" --host apps01 --json 2>/dev/null |
+  grep -Eo '"time":"[^"]+"' | cut -d'"' -f4 | sort | tail -n1)"
 if [ -z "$last" ]; then problems+=("geen back-up gevonden")
 else
   age_h=$(( ( $(date +%s) - $(date -d "$last" +%s) ) / 3600 ))

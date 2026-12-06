@@ -18,10 +18,12 @@ load_backup_env
 exec 9>"$STACK_DIR/.backup.lock"
 flock -n 9 || { log "andere back-up loopt al"; exit 0; }
 
-WORK="$(mktemp -d "$STACK_DIR/.backup.XXXXXX")"
+# Fixed staging path: every snapshot has the same path (restic parent detection, --latest, and the
+# restore paths in docs/INCIDENT.md). The flock above keeps runs from sharing it.
+WORK="$STACK_DIR/.backup-staging"
+rm -rf "$WORK"; mkdir -m 0700 "$WORK"
 finish() { local rc=$?; rm -rf "$WORK"; [ "$rc" = 0 ] || ping_url "${BACKUP_PING_URL:-}" /fail; }
 trap finish EXIT
-chmod 0700 "$WORK"
 
 log "database dumpen"
 compose exec -T db pg_dump -U postgres -d app --format=custom --no-owner >"$WORK/app.dump"

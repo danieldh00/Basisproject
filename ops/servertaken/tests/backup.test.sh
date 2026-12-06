@@ -42,7 +42,7 @@ cat >"$WORK/bin/restic" <<'SH'
 [ ! -e "$FAKE_STATE/restic_down" ] || exit 1
 case "$1" in
   snapshots)
-    if [ -d "$FAKE_STATE/snap" ]; then echo "[{\"time\":\"$(cat "$FAKE_STATE/snap_time" 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)\"}]"; else echo '[]'; fi ;;
+    if [ -d "$FAKE_STATE/snap" ]; then echo "[{\"time\":\"2020-01-01T00:00:00Z\"},{\"time\":\"$(cat "$FAKE_STATE/snap_time" 2>/dev/null || date -u +%Y-%m-%dT%H:%M:%SZ)\"}]"; else echo '[]'; fi ;;
   backup) rm -rf "$FAKE_STATE/snap"; mkdir -p "$FAKE_STATE/snap"; cp -a "${@: -1}/." "$FAKE_STATE/snap/"; echo "$*" >"$FAKE_STATE/backup_args" ;;
   forget) echo "$*" >"$FAKE_STATE/forget_args" ;;
   restore)
@@ -86,7 +86,8 @@ run 0004-backup.sh || fail "backup"
 grep -q -- '--tag dashboard-test' "$FAKE_STATE/backup_args" || fail "tagged"
 grep -q -- '--keep-daily 7' "$FAKE_STATE/forget_args" || fail "retention"
 [ "$(lastping)" = https://ping.example/backup ] || fail "success ping"
-[ -z "$(find "$STACK_DIR" -maxdepth 1 -name '.backup.*' -type d)" ] || fail "work dir cleaned"
+[ ! -e "$STACK_DIR/.backup-staging" ] || fail "staging dir cleaned"
+grep -q -- "$STACK_DIR/.backup-staging\$" "$FAKE_STATE/backup_args" || fail "fixed snapshot path"
 pass "backup snapshots dump, secrets and env, applies retention and pings"
 
 touch "$FAKE_STATE/emptydump"
@@ -133,7 +134,7 @@ if run 0006-gezondheid.sh; then fail "failed unit must fail"; fi
 grep -q 'mislukte units: dashboard-backup@' "$WORK/out" || fail "unit named"
 rm "$FAKE_STATE/failed_units"; pass "failed systemd unit fails the check"
 
-date -u -d '-2 days' +%Y-%m-%dT%H:%M:%SZ >"$FAKE_STATE/snap_time"
+date -u -d '-2 days' +%Y-%m-%dT%H:%M:%SZ >"$FAKE_STATE/snap_time"  # newest is 2 days old
 if run 0006-gezondheid.sh; then fail "old backup must fail"; fi
 grep -q 'laatste back-up is' "$WORK/out" || fail "age logged"
 rm "$FAKE_STATE/snap_time"; pass "backup older than 36 hours fails the check"

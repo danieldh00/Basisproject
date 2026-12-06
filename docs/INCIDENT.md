@@ -36,7 +36,7 @@ cd /opt/dashboard/<stack>
 dc() { docker compose -f repo/ops/compose.yaml --env-file .env --env-file images.env "$@"; }
 dc stop app queue scheduler web cloudflared
 # geheimen terugzetten als ze ontbreken of gelekt zijn:
-cp -a /root/herstel/*/secrets/. secrets/
+cp -a /root/herstel/opt/dashboard/<stack>/.backup-staging/secrets/. secrets/
 dc exec -T db dropdb -U postgres --if-exists app_herstel
 dc exec -T db createdb -U postgres -O app_migrate -T template0 app_herstel
 dc exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d app_herstel <<'SQL'
@@ -48,7 +48,7 @@ GRANT USAGE ON SCHEMA public TO app;
 ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app;
 ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO app;
 SQL
-dc exec -T db pg_restore -U postgres -d app_herstel --no-owner --role=app_migrate --exit-on-error < /root/herstel/*/app.dump
+dc exec -T db pg_restore -U postgres -d app_herstel --no-owner --role=app_migrate --exit-on-error < /root/herstel/opt/dashboard/<stack>/.backup-staging/app.dump
 # controleren (bijv. aantallen in users, audit_log), dan omwisselen (verbindingen zijn gestopt):
 dc exec -T db psql -U postgres -c "ALTER DATABASE app RENAME TO app_oud" -c "ALTER DATABASE app_herstel RENAME TO app"
 ops/servertaken/0002-stack-bijwerken.sh <stack> --force
