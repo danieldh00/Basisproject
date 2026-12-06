@@ -40,12 +40,14 @@ grep -qi "content-security-policy: default-src 'self'" <<<"$out" || fail "CSP mi
 grep -qi 'x-frame-options: DENY' <<<"$out" || fail "X-Frame-Options missing"
 ok "security headers and noindex"
 
-get /api/status | grep -q '"status":"ok"' || fail "/api/status"
+# Capture first, then grep: `get | grep -q` can fail under pipefail when grep exits early (SIGPIPE).
+expect() { local body; body="$(get "$1")" || fail "$3"; grep -qi -- "$2" <<<"$body" || fail "$3"; }
+expect /api/status '"status":"ok"' "/api/status"
 ok "/api/status"
-get / | grep -qi '<div id="app"' || fail "SPA index.html"
-get /some/client/route | grep -qi '<div id="app"' || fail "SPA history fallback"
+expect / '<div id="app"' "SPA index.html"
+expect /some/client/route '<div id="app"' "SPA history fallback"
 ok "SPA and history fallback"
-get /robots.txt | grep -q 'Disallow: /' || fail "robots.txt"
+expect /robots.txt 'Disallow: /' "robots.txt"
 ok "robots.txt disallows all"
 
 psql_as() { compose exec -T db psql -v ON_ERROR_STOP=1 -qtA -U "$1" -d app -c "$2"; }
