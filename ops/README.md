@@ -24,7 +24,7 @@ intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de 
 ├─ .env           stack-instellingen (0600), sjabloon: ops/stack.env.example
 ├─ images.env     vastgezette image-digests (schrijft servertaak 0002)
 ├─ images.prev.env vorige digests, voor terugrollen
-└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret (mag leeg)
+└─ secrets/       0700; bestanden 0444: app_key, db_*_password, tunnel_token, graph_client_secret en github_token (beide mogen leeg)
 ```
 
 ## Eerste installatie: in één keer vanaf de Proxmox-host (aanbevolen)
@@ -101,9 +101,28 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 - [ ] Per stack in `.env`: `MAIL_MAILER=graph`, `MAIL_FROM_ADDRESS=<afzenderpostvak>`, `GRAPH_TENANT_ID`, `GRAPH_CLIENT_ID`.
 - [ ] Clientgeheim (plakken, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/graph_client_secret && chmod 0444 /opt/dashboard/<stack>/secrets/graph_client_secret'`
-- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (herstart met de nieuwe instellingen).
+- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0002-stack-bijwerken.sh <stack> --force` (past de `.env`-wijzigingen toe),
+      daarna `sudo docker compose -p <stack> restart queue` (het entrypoint leest het geheim alleen bij de start).
 - [ ] Controle: `sudo docker compose -p <stack> exec queue php artisan mail:test <jouw adres>`; komt er niets, dan
       `sudo docker compose -p <stack> exec queue php artisan queue:failed`.
+
+## GitHub-issues als taken (P1d)
+
+De app haalt elke 5 minuten de issues op van de GitHub-repo die bij een project hoort (alleen lezen, geen webhook).
+Zolang `secrets/github_token` leeg is, staat de sync uit en toont het dashboard "geen token". Afvinklijst:
+
+- [ ] GitHub → Settings → Developer settings → Fine-grained tokens → nieuw token: alleen de repo's die je wilt koppelen,
+      rechten **Issues: Read-only** en **Metadata: Read-only** (verplicht), verder niets. Kies een vervaldatum en zet een
+      herinnering om te vernieuwen.
+- [ ] Token (plakken, Enter, Ctrl-D):
+      `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/github_token && chmod 0444 /opt/dashboard/<stack>/secrets/github_token'`
+- [ ] `sudo docker compose -p <stack> restart queue` (het entrypoint leest het token alleen bij de start; 0002 maakt
+      de container bij gelijke images niet opnieuw aan).
+
+Alleen `queue` krijgt het token (de scheduler zet alleen sync-jobs klaar); `app` heeft geen uitgaand verkeer. Het entrypoint zet
+`GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = lege waarde = sync uit).
+Let op voor de app: `app` heeft het token niet, dus de API kan de tokenstatus niet uit `config()` halen; de sync-job
+slaat die status op en de API leest hem uit de database.
 
 ## Servertaken
 
