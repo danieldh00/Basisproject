@@ -30,11 +30,16 @@ final class SourceSync
         private readonly AdminApiClient $client,
         private readonly SourceSecrets $secrets,
         private readonly RecordMirror $mirror,
+        /** Seconds a run may start new pages; with the last request (25 s at most) it stays under the job's 300 s. */
+        private readonly int $budgetSeconds = 240,
     ) {}
 
     public function sync(ExternalSource $source): ?SourceError
     {
         $requestId = (string) Str::uuid();
+        // A slow source with a backlog would outlast the job's timeout: past this moment no new page is started,
+        // the status is still recorded and the next run continues from the saved cursor.
+        $deadline = microtime(true) + $this->budgetSeconds;
         try {
             $credentials = $this->secrets->for($source->secret_ref);
             $meta = $this->client->meta($source->base_url, $credentials, $requestId);
@@ -46,8 +51,11 @@ final class SourceSync
             }
             $error = null;
             foreach ($collections as $collection) {
+                if (microtime(true) >= $deadline) {
+                    break;
+                }
                 // One broken collection does not stop the others; the first error is reported.
-                $result = $this->syncCollection($source, $collection, $credentials, $requestId);
+                $result = $this->syncCollection($source, $collection, $credentials, $requestId, $deadline);
                 $error ??= $result;
                 if (in_array($result, [SourceError::Unauthorized, SourceError::Forbidden, SourceError::RateLimited, SourceError::Unreachable], true)) {
                     break;
@@ -113,7 +121,7 @@ final class SourceSync
         });
     }
 
-    private function syncCollection(ExternalSource $source, ExternalCollection $collection, SourceCredentials $credentials, string $requestId): ?SourceError
+    private function syncCollection(ExternalSource $source, ExternalCollection $collection, SourceCredentials $credentials, string $requestId, float $deadline): ?SourceError
     {
         $fields = $collection->fieldNames();
         // One millisecond back: whether the source reads `since` as > or >=, nothing with the same timestamp is missed.
@@ -131,7 +139,7 @@ final class SourceSync
                 // Progress is saved per page, so a failure halfway keeps what was read.
                 $this->saveCursor($collection, $highest);
                 $cursor = $result->nextCursor;
-                if ($cursor === null) {
+                if ($cursor === null || microtime(true) >= $deadline) {
                     break;
                 }
             }

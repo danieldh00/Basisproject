@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Domains\ExternalSource;
 
+use App\Domains\ExternalSource\Client\AdminApiClient;
 use App\Domains\ExternalSource\Client\SourceError;
+use App\Domains\ExternalSource\Client\SourceSecrets;
 use App\Domains\ExternalSource\ExternalCollection;
 use App\Domains\ExternalSource\ExternalRecord;
 use App\Domains\ExternalSource\ExternalSource;
+use App\Domains\ExternalSource\Sync\RecordMirror;
 use App\Domains\ExternalSource\Sync\SourceSync;
 use App\Domains\ExternalSource\Sync\SyncExternalSourceJob;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -341,6 +344,21 @@ final class SourceSyncTest extends TestCase
 
             $this->assertSame(SourceError::InvalidResponse, $this->sync($source), $key);
         }
+    }
+
+    public function test_a_run_past_its_time_budget_stops_and_the_next_run_continues(): void
+    {
+        $this->books->put('books', 'b9', ['title' => 'Nieuw']);
+        $this->books->put('authors', 'a1', ['name' => 'Herbert']);
+        $source = $this->source($this->books, 'Boeken', 'boeken');
+        $outOfTime = new SourceSync(app(AdminApiClient::class), app(SourceSecrets::class), app(RecordMirror::class), budgetSeconds: 0);
+
+        $this->assertNull($outOfTime->sync(ExternalSource::findForApi($source->id)));
+        $this->assertSame(0, ExternalRecord::query()->where('source_id', $source->id)->count());
+        $this->assertNotNull(ExternalSource::findForApi($source->id)->sync_attempted_at, 'the run is still recorded');
+
+        $this->assertNull($this->sync($source));
+        $this->assertSame('Herbert', $this->record($source, 'authors', 'a1')['data']['name']);
     }
 
     public function test_invalid_items_fail_that_collection_only(): void
