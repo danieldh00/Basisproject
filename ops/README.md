@@ -37,7 +37,8 @@ Afvinklijst; voer uit in deze volgorde. `<sha>` is de commit op `master` die je 
 - [ ] GHCR-packages `basisproject-app` en `basisproject-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`),
       of `docker login ghcr.io` op de server met een token met alleen `read:packages`.
 - [ ] `sudo git clone https://github.com/danieldh00/Basisproject.git /tmp/bp && sudo git -C /tmp/bp checkout <sha> && sudo /tmp/bp/ops/servertaken/0001-stack-aanmaken.sh dashboard-test <sha>`
-- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL`, `APP_DOMAIN`.
+- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL`, `APP_DOMAIN`, en uit de Access-applicatie
+      `CF_ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) en `CF_ACCESS_AUD` (Application Audience Tag), ADR 0013.
 - [ ] Tunneltoken als geheim (plak het token, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/dashboard/dashboard-test/secrets/tunnel_token && chmod 0444 /opt/dashboard/dashboard-test/secrets/tunnel_token'`
 - [ ] `sudo /opt/dashboard/dashboard-test/repo/ops/servertaken/0002-stack-bijwerken.sh dashboard-test`
@@ -82,7 +83,7 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 | `0003-repo-bijwerken.sh <stack> <sha>` | infrawijziging (ops/) doorvoeren: repo naar nieuwe commit, dan 0002 |
 | `0004-backup.sh <stack>` | versleutelde back-up (database, geheimen, .env) naar restic; retentie 7/4/12 |
 | `0005-hersteltest.sh <stack>` | laatste back-up terugzetten in een wegwerpdatabase en controleren |
-| `0006-gezondheid.sh <stack>` | schijf, containers, mislukte units en back-upleeftijd; pingt de monitoring |
+| `0006-gezondheid.sh <stack>` | schijf, containers, mislukte units, back-upleeftijd, `failed_jobs` en foutregels in de app-logs; pingt de monitoring. `failed_jobs` loopt niet vanzelf leeg: na `queue:failed` met `queue:retry all` opnieuw proberen of met `queue:forget <id>` / `queue:flush` weggooien. Zolang de check daardoor rood staat, komt een nieuw probleem niet als nieuw alarm binnen: ruim mislukte jobs dus snel op |
 | `0007-host-beveiligen.sh [--apply]` | host (geen stack): automatische updates (ook Docker Engine), SSH alleen met sleutels, NTP; meldt poorten die naar buiten luisteren |
 
 App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
