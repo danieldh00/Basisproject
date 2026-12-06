@@ -47,6 +47,10 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
      * Positioned boxes escape such containers: a fixed box is never clipped by an ancestor, an absolute box only
      * by its containing block (nearest positioned ancestor) and the boxes above it. So a container between an
      * absolute box and its containing block does not count, and above a fixed box nothing does.
+     * Known gap: an ancestor with `transform`, `filter`, `perspective`, `contain: paint` or `will-change: transform`
+     * also becomes the containing block (and clips), which `position`/`offsetParent` do not show. Such a box
+     * (e.g. a fixed dropdown in a transformed drawer) may be reported as outside the viewport: give the overlay
+     * `data-layout-ignore` rather than widening this rule.
      */
     const inHorizontalContainer = (el: Element): boolean => {
       let skipUntil: Element | null = null
