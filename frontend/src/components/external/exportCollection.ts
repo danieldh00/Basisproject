@@ -1,11 +1,18 @@
+import { ApiError } from '@/api/errors'
 import { listRecords, type RecordQuery } from '@/api/externalSources'
 
 import { exportValue } from './fields'
 import { buildXlsx, downloadXlsx, type Cell } from './xlsx'
 
+/** Upper bound of pages per export: 100 pages of 100 records stays well below the read limit of 120 requests a minute. */
+export const MAX_EXPORT_PAGES = 100
+
 /** Fetches every page of the current view (search and deleted filter) and offers it as an .xlsx file. */
 export async function exportCollection(sourceId: string, sourceName: string, collection: string, query: RecordQuery): Promise<number> {
   const first = await listRecords(sourceId, collection, { ...query, page: 1, perPage: 100 })
+  if (first.meta.last_page > MAX_EXPORT_PAGES) {
+    throw new ApiError('export too large', 413, `Deze weergave heeft meer dan ${String(MAX_EXPORT_PAGES * 100)} records. Verfijn de zoekopdracht en exporteer opnieuw.`)
+  }
   const records = [...first.data]
   for (let page = 2; page <= first.meta.last_page; page++) {
     records.push(...(await listRecords(sourceId, collection, { ...query, page, perPage: 100 })).data)
@@ -18,7 +25,7 @@ export async function exportCollection(sourceId: string, sourceName: string, col
     record.version,
     record.deleted ? 'Ja' : 'Nee',
   ])
-  const day = new Date().toISOString().slice(0, 10)
+  const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Amsterdam' }).format(new Date())
   const safe = (text: string): string => text.replace(/[^\p{L}\p{N}_-]+/gu, '-').replace(/^-|-$/g, '') || 'export'
   downloadXlsx(`${safe(sourceName)}-${safe(first.collection.label)}-${day}.xlsx`, buildXlsx(first.collection.label, header, rows))
   return records.length

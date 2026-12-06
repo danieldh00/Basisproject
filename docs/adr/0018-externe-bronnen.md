@@ -13,7 +13,8 @@ dat.
 ## Besluit
 
 - **Eén generiek contract per bron**: een zelfbeschrijvende admin-API onder `/api/admin/v1` met `GET /meta` (collecties,
-  velden, rechten, `contractVersion`), lijsten met `since` + `cursor` inclusief tombstones, schrijven met `If-Match`
+  velden, rechten, `contractVersion`), lijsten met `since` + `cursor` inclusief tombstones, **oplopend gesorteerd op
+  `changedAt` (servertijd), of op `updatedAt` als de bron geen `changedAt` geeft** (de sync-cursor rekent daarop), schrijven met `If-Match`
   (412 bij een oudere versie, 428 zonder) en een `X-Request-Id` per schrijfactie. Schermen volgen volledig uit `/meta`.
 - **Versiebeleid**: een minor-versie voegt velden of collecties toe en blijft werken; een andere major (nu alleen 1)
   wordt geweigerd met `unsupported_contract`. Een onbekend veldtype wordt getoond maar is alleen-lezen.
