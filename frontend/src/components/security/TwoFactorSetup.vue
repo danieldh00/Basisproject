@@ -70,7 +70,6 @@ async function submitCode(): Promise<void> {
   code.value = ''
   if (!ok) return
   // 2FA is on at the server now: tell the parent right away, then fetch the codes as a separate step.
-  qr.value = null
   emit('changed')
   await loadRecoveryCodes()
 }
@@ -81,6 +80,7 @@ async function loadRecoveryCodes(): Promise<void> {
     recoveryCodes.value = await fetchRecoveryCodes()
   })
   step.value = ok ? 'codes' : 'codes-failed'
+  qr.value = null // only after leaving the scan step, so it never shows an empty image
 }
 
 /** Stops halfway through the setup. 2FA stays unconfirmed, so it does not count as enabled. */

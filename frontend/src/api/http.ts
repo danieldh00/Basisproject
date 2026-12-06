@@ -33,7 +33,7 @@ export interface NoContentRequestOptions extends BaseRequestOptions {
 
 /**
  * Why the API refused a request for session reasons:
- * - `unauthenticated`: 401 on a route other than `/api/me` and `/api/auth/*` (session expired);
+ * - `unauthenticated`: 401 outside `/api/me`, login, the 2FA challenge and logout (session expired);
  * - `two-factor-required`: 403 with code `two_factor_required` (2FA not set up yet, ADR 0009).
  */
 export type AuthFailure = 'unauthenticated' | 'two-factor-required'
@@ -87,8 +87,11 @@ export function createApiClient(deps: ApiClientDeps = {}) {
     onAuthFailure = handler
   }
 
+  /** Routes where a 401 is an expected answer (wrong password/code, already signed out), not an expired session. */
+  const expected401 = new Set(['/api/me', '/api/auth/login', '/api/auth/two-factor-challenge', '/api/auth/logout'])
+
   function authFailureOf(path: string, status: number, payload: unknown): AuthFailure | null {
-    if (status === 401 && path !== '/api/me' && !path.startsWith('/api/auth/')) {
+    if (status === 401 && !expected401.has(path)) {
       return 'unauthenticated'
     }
     if (status === 403 && typeof payload === 'object' && payload !== null && 'code' in payload && payload.code === 'two_factor_required') {

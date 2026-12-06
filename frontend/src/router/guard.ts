@@ -35,14 +35,20 @@ export async function authGuard(to: RouteLocationNormalized): Promise<true | Rou
 
 /**
  * Where to go when the API refuses a request mid-session (expired session, 2FA required).
- * Keeps the UI consistent with the server; `forget` clears the local user for an expired session.
+ * Keeps the UI consistent with the server. Returns null when the current page is already right.
  */
-export function onAuthFailure(reason: AuthFailure, current: RouteLocationNormalizedLoaded, forget: () => void): RouteLocationRaw {
+export function onAuthFailure(
+  reason: AuthFailure,
+  current: RouteLocationNormalizedLoaded,
+  session: { forget: () => void; markTwoFactorMissing: () => void },
+): RouteLocationRaw | null {
   if (reason === 'two-factor-required') {
-    return { name: 'security' }
+    session.markTwoFactorMissing()
+    return current.name === 'security' ? null : { name: 'security' }
   }
-  forget()
-  return current.name === 'login' ? { name: 'login' } : { name: 'login', query: { terug: current.fullPath } }
+  session.forget()
+  // Several parallel requests can fail; once on the login page, keep the first return path.
+  return current.name === 'login' ? null : { name: 'login', query: { terug: current.fullPath } }
 }
 
 declare module 'vue-router' {
