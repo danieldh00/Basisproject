@@ -34,7 +34,7 @@ Een fine-grained personal access token, nodig omdat een tag van de standaardtoke
 
 1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.
 2. Repository access: alleen `Basisproject`. Permissions: **Contents: Read and write**, verder niets.
-3. Vervaldatum: maximaal 1 jaar.
+3. Vervaldatum: bij voorkeur maximaal 1 jaar. De huidige token verloopt bewust niet (keuze Daniël, 2026-12-06): alleen Contents R/W op deze repo.
 4. Zet de token als repo-secret `RELEASE_TOKEN`.
 5. Leg de vervaldatum vast in `.github/release-token-expiry` (formaat `YYYY-MM-DD`, of `nooit` voor een token zonder vervaldatum) via een PR.
 

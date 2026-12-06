@@ -59,13 +59,15 @@ export function checkPush(stdin, cwd) {
     const changed = git(['diff', '--name-only', `${base}..${localSha}`], cwd).split('\n').filter(Boolean);
     const added = git(['diff', '--name-only', '--diff-filter=A', `${base}..${localSha}`], cwd).split('\n');
     const touchesApp = changed.some(isAppPath);
-    if (touchesApp && !added.some(isFragmentPath)) {
+    const hasFragment = added.some(isFragmentPath);
+    if (touchesApp && !hasFragment) {
       problems.push(
         `${remoteRef}: app-code gewijzigd zonder changelog-fragment. Voeg changes/<naam>.md toe met een bump-veld (major/minor/patch).`,
       );
     }
     const releaseCheck = join(cwd, 'scripts', 'release', 'check.mjs');
-    if (touchesApp && existsSync(releaseCheck)) {
+    // check.mjs looks at the checked-out HEAD; for another ref CI runs it. Skipped when the fragment is missing (reported above).
+    if (touchesApp && hasFragment && localSha === git(['rev-parse', 'HEAD'], cwd) && existsSync(releaseCheck)) {
       const result = spawnSync('node', [releaseCheck, base], { cwd, encoding: 'utf8' });
       if (result.status !== 0) problems.push(`version-must-increase faalt:\n${result.stdout}${result.stderr}`.trim());
     }
