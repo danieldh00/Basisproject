@@ -15,13 +15,14 @@ echo 'deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/l
 fake() { printf '#!/usr/bin/env bash\n%s\n' "$2" >"$WORK/bin/$1"; chmod +x "$WORK/bin/$1"; }
 fake id 'echo 0'
 fake apt-get 'echo "$*" >>"$FAKE_STATE/apt"'
-# sshd -T reports the drop-in's values (lowercased) or the insecure defaults.
+# sshd -T reports the drop-in's values (lowercased; first value wins) followed by the base config.
 fake sshd '
 dropin="$HARDEN_ROOT/etc/ssh/sshd_config.d/10-dashboard.conf"
 case "$1" in
   -t) [ ! -e "$FAKE_STATE/sshd_bad" ] ;;
-  -T) if [ -f "$dropin" ]; then grep -v "^#" "$dropin" | tr "[:upper:]" "[:lower:]"
-      else printf "passwordauthentication yes\nkbdinteractiveauthentication yes\npermitrootlogin yes\n"; fi ;;
+  -T) [ -f "$dropin" ] && grep -v "^#" "$dropin" | tr "[:upper:]" "[:lower:]"
+      cat "$FAKE_STATE/sshd_base" 2>/dev/null ||
+        printf "passwordauthentication yes\nkbdinteractiveauthentication yes\npermitrootlogin yes\nmaxauthtries 6\n" ;;
 esac'
 fake systemctl '
 case "$1" in
@@ -79,5 +80,27 @@ echo 'ID=alpine' >"$R/etc/os-release"
 if run; then fail "unsupported OS must fail"; fi
 grep -q 'alleen Debian of Ubuntu' "$WORK/out" || fail "os reason"
 pass "unsupported OS is refused"
+
+echo 'ID=debian' >"$R/etc/os-release"
+grep -q 'PermitRootLogin prohibit-password' "$R/etc/ssh/sshd_config.d/10-dashboard.conf" || fail "loose root login gets tightened"
+rm "$R/etc/ssh/sshd_config.d/10-dashboard.conf"
+printf "passwordauthentication yes\nkbdinteractiveauthentication yes\npermitrootlogin no\nmaxauthtries 2\n" >"$FAKE_STATE/sshd_base"
+run --apply || fail "apply on a strict base must pass"
+! grep -qE 'PermitRootLogin|MaxAuthTries' "$R/etc/ssh/sshd_config.d/10-dashboard.conf" || fail "stricter settings must not be loosened"
+run --apply || fail "second apply on a strict base"
+[ "$(wc -l <"$FAKE_STATE/reloads")" = 3 ] || fail "no flip-flop between runs"
+rm "$FAKE_STATE/sshd_base"; pass "stricter existing PermitRootLogin/MaxAuthTries are kept"
+
+HARDEN_DOCKER_UPDATES=0 run --apply || fail "apply without docker updates"
+! grep -q 'origin=Docker' "$R/etc/apt/apt.conf.d/52dashboard-unattended" || fail "HARDEN_DOCKER_UPDATES=0 must drop the Docker origin"
+mv "$R/etc/apt/sources.list.d/docker.list" "$WORK/docker.list"
+run --apply || fail "apply without docker repo"
+! grep -q 'origin=Docker' "$R/etc/apt/apt.conf.d/52dashboard-unattended" || fail "no Docker origin without the Docker repo"
+grep -q 'update' "$FAKE_STATE/apt" || fail "apt-get update before install"
+pass "Docker updates only with the Docker repo and not with HARDEN_DOCKER_UPDATES=0"
+
+printf 'udp UNCONN 0 0 0.0.0.0%%ens18:68 0.0.0.0:*\nudp UNCONN 0 0 [fe80::1%%ens18]:546 [::]:*\ntcp LISTEN 0 128 [::]:22 [::]:*\n' >"$FAKE_STATE/ss"
+run || fail "DHCP clients and link-local must not count as open ports"
+rm "$FAKE_STATE/ss"; pass "DHCP client and link-local sockets are ignored"
 
 echo "all 0007 tests passed"

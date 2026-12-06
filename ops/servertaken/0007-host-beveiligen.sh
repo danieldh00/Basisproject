@@ -37,12 +37,12 @@ SSHD_DROPIN="$R/etc/ssh/sshd_config.d/10-dashboard.conf"
 UU_CONF="$R/etc/apt/apt.conf.d/52dashboard-unattended"
 AUTO_CONF="$R/etc/apt/apt.conf.d/20auto-upgrades"
 
-# Writes a file only when the content differs; prints whether it changed.
+# Writes a file only when the content differs. Returns 0 when written, 2 when unchanged; dies on a write error.
 write_file() {
   local file="$1" content="$2"
-  if [ -f "$file" ] && [ "$(cat "$file")" = "$content" ]; then return 1; fi
-  mkdir -p "$(dirname "$file")"
-  printf '%s\n' "$content" >"$file.tmp" && chmod 0644 "$file.tmp" && mv "$file.tmp" "$file"
+  if [ -f "$file" ] && [ "$(cat "$file")" = "$content" ]; then return 2; fi
+  { mkdir -p "$(dirname "$file")" && printf '%s\n' "$content" >"$file.tmp" && chmod 0644 "$file.tmp" && mv "$file.tmp" "$file"; } ||
+    die "kon $file niet schrijven"
 }
 
 docker_from_apt_repo() {
@@ -60,7 +60,8 @@ has_ssh_key() {
 
 apply_updates() {
   log "automatische updates instellen"
-  apt-get install -y -qq unattended-upgrades >/dev/null
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq unattended-upgrades >/dev/null
   local uu='// Managed by ops/servertaken/0007. Security updates come from the distribution defaults
 // (50unattended-upgrades); this file only adds what the dashboard host needs.
 Unattended-Upgrade::Automatic-Reboot "false";
@@ -69,9 +70,14 @@ Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";'
     # Docker restarts the containers after an engine update (restart: unless-stopped brings them back).
     uu+=$'\nUnattended-Upgrade::Origins-Pattern:: "origin=Docker";'
   fi
-  write_file "$UU_CONF" "$uu" && log "  $UU_CONF bijgewerkt" || true
+  local rc=0
+  write_file "$UU_CONF" "$uu" || rc=$?
+  [ "$rc" = 0 ] && log "  $UU_CONF bijgewerkt"
+  rc=0
   write_file "$AUTO_CONF" 'APT::Periodic::Update-Package-Lists "1";
-APT::Periodic::Unattended-Upgrade "1";' && log "  $AUTO_CONF bijgewerkt" || true
+APT::Periodic::Unattended-Upgrade "1";' || rc=$?
+  [ "$rc" = 0 ] && log "  $AUTO_CONF bijgewerkt"
+  return 0
 }
 
 apply_ssh() {
@@ -83,14 +89,25 @@ apply_ssh() {
     { log "SSH overgeslagen: sshd_config leest sshd_config.d/ niet in"; return 0; }
   log "SSH alleen met sleutels"
   # sshd uses the first value it reads; 10- sorts before cloud-init's 50- file that enables passwords.
-  local had=0; [ -f "$SSHD_DROPIN" ] && had=1 && cp "$SSHD_DROPIN" "$SSHD_DROPIN.bak"
-  if write_file "$SSHD_DROPIN" '# Managed by ops/servertaken/0007.
+  local had=0 rc=0
+  [ -f "$SSHD_DROPIN" ] && had=1 && cp "$SSHD_DROPIN" "$SSHD_DROPIN.bak"
+  # Never loosen a stricter existing setting: read the effective values without our own drop-in.
+  local effective root_login max_tries
+  effective="$(if [ "$had" = 1 ]; then mv "$SSHD_DROPIN" "$SSHD_DROPIN.off"; fi
+    sshd -T 2>/dev/null || true
+    if [ "$had" = 1 ]; then mv "$SSHD_DROPIN.off" "$SSHD_DROPIN"; fi)"
+  root_login="$(awk '/^permitrootlogin /{print $2}' <<<"$effective")"
+  max_tries="$(awk '/^maxauthtries /{print $2}' <<<"$effective")"
+  local content='# Managed by ops/servertaken/0007.
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-PermitRootLogin prohibit-password
 PermitEmptyPasswords no
-MaxAuthTries 3
-X11Forwarding no'; then
+X11Forwarding no'
+  [[ "$root_login" =~ ^(no|prohibit-password|without-password|forced-commands-only)$ ]] ||
+    content+=$'\nPermitRootLogin prohibit-password'
+  [[ "$max_tries" =~ ^[0-9]+$ ]] && [ "$max_tries" -le 3 ] || content+=$'\nMaxAuthTries 3'
+  write_file "$SSHD_DROPIN" "$content" || rc=$?
+  if [ "$rc" = 0 ]; then
     if ! sshd -t; then
       if [ "$had" = 1 ]; then mv "$SSHD_DROPIN.bak" "$SSHD_DROPIN"; else rm -f "$SSHD_DROPIN"; fi
       die "sshd-configuratie ongeldig; wijziging teruggedraaid"
@@ -131,9 +148,12 @@ grep -qxE 'permitrootlogin (no|prohibit-password|without-password)' <<<"$sshd_ef
 [ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" = yes ] || problems+=("klok niet gesynchroniseerd")
 
 # Listening sockets that are not loopback-only and not SSH (Docker publishes nothing: traffic comes via the tunnel).
-open_ports="$(ss -H -tuln | awk '{print $5}' |
-  grep -vE '^(127\.[0-9.]+|\[::1\]|::1|\[::ffff:127\.[0-9.]+\]):' |
-  grep -vE ':22$' | sort -u | tr '\n' ' ')" || true
+# Left out: DHCP clients (UDP 68/546) and link-local addresses, which are not reachable from outside the segment.
+open_ports="$(ss -H -tuln | awk '{print $1, $5}' |
+  grep -vE ' (127\.[0-9.]+|\[::1\]|::1|\[::ffff:127\.[0-9.]+\])(%[^:]+)?:' |
+  grep -vE ' \[?fe80:' |
+  grep -vE '^udp .*:(68|546)$' |
+  grep -vE ':22$' | awk '{print $2}' | sort -u | tr '\n' ' ')" || true
 [ -z "${open_ports// /}" ] || problems+=("luisterende poorten naar buiten: $open_ports(sluit ze of blokkeer ze in de Proxmox-firewall)")
 
 if [ "${#problems[@]}" -eq 0 ]; then
