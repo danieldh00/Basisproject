@@ -31,6 +31,16 @@ notities, zoeken) moeten erop kunnen bouwen.
   `?status=`), bovengrens 500. Het gekoppelde project (`id`, `code`, `name`) komt mee in één extra query.
 - Afhankelijkheid gaat één kant op: het domein Idea gebruikt het Project-model, Project weet niets van ideeën.
 
+## Schermen
+
+- `/ideeen` volgt ontwerp **"Ideeën A"** (canvas, rij Ideeën; gekozen door Claude bij afwezigheid Daniël,
+  herzienbaar). Bovenaan één veld om een idee met alleen een titel vast te leggen (Enter, de focus blijft staan),
+  daaronder de lijst nieuwste eerst met statusfilter, en het zijpaneel `/ideeen/:id` zoals bij projecten
+  ("Bewerken A") voor titel, omschrijving, status, omzetten en archiveren. Archief met terugzetten en ongedaan maken.
+- Afgewezen: B (bord per status, te zwaar voor korte notities en een kolom Omgezet die alleen groeit) en
+  C (tabel met eigen pagina per idee, meer klikken en slecht op 375 px).
+- Na omzetten toont het paneel een link naar het nieuwe project; de status is dan niet meer te kiezen.
+
 ## Gevolgen
 
 - Een omgezet idee terugdraaien kan niet via de API. Dat kan bewust pas als er een echte behoefte is

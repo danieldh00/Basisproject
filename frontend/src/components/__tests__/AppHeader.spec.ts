@@ -14,6 +14,7 @@ function makeRouter() {
     routes: [
       { path: '/', name: 'home', component: { template: '<div />' } },
       { path: '/projecten', name: 'projects', component: { template: '<div />' } },
+      { path: '/ideeen', name: 'ideas', component: { template: '<div />' } },
       { path: '/beveiliging', name: 'security', component: { template: '<div />' } },
       { path: '/inloggen', name: 'login', component: { template: '<div />' } },
     ],
