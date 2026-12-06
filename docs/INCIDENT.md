@@ -35,8 +35,9 @@ restic restore <id> --target /root/herstel
 cd /opt/dashboard/<stack>
 dc() { docker compose -f repo/ops/compose.yaml --env-file .env --env-file images.env "$@"; }
 dc stop app queue scheduler web cloudflared
-# geheimen terugzetten als ze ontbreken of gelekt zijn:
-cp -a /root/herstel/opt/dashboard/<stack>/.backup-staging/secrets/. secrets/
+# app_key altijd uit de back-up: 2FA-geheimen, herstelcodes en sessies zijn ermee versleuteld.
+# De DB-wachtwoorden NIET: die horen bij het draaiende cluster (zie "Nieuwe host" hieronder).
+install -m 0444 /root/herstel/opt/dashboard/<stack>/.backup-staging/secrets/app_key secrets/app_key
 dc exec -T db dropdb -U postgres --if-exists app_herstel
 dc exec -T db createdb -U postgres -O app_migrate -T template0 app_herstel
 dc exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d app_herstel <<'SQL'
@@ -54,6 +55,15 @@ dc exec -T db pg_restore -U postgres -d app_herstel --no-owner --role=app_migrat
 dc exec -T db psql -U postgres -c "ALTER DATABASE app RENAME TO app_oud" -c "ALTER DATABASE app_herstel RENAME TO app"
 ops/servertaken/0002-stack-bijwerken.sh <stack> --force
 ```
+
+**Nieuwe host (apps01 helemaal weg).** De DB-wachtwoorden worden alleen gezet als het datavolume voor het eerst
+wordt aangemaakt. Zet daarom de hele map `secrets/` uit de back-up terug **vóór** de eerste `up` van de stack:
+0001 draaien, dan `cp -a /root/herstel/opt/dashboard/<stack>/.backup-staging/secrets/. secrets/` (0001 overschrijft
+bestaande geheimen niet), pas daarna 0002, en dan de stappen hierboven vanaf `dropdb`. Draait `db` al met nieuwe
+wachtwoorden, zet dan alleen `app_key` terug (zoals hierboven).
+
+Een **gelekt** geheim zet je nooit terug uit een back-up (daar staat dezelfde waarde in): roteren volgens
+`docs/beveiliging/SLEUTELBELEID.md`.
 
 Na herstel: `/up` controleren, inloggen, `app_oud` pas na een week verwijderen, logboek bijwerken.
 Dezelfde rollen- en restorestappen test servertaak 0005 elke week.
