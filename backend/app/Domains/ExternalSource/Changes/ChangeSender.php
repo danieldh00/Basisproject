@@ -142,7 +142,9 @@ final class ChangeSender
         try {
             $this->mirror->upsert($source->id, $collection->id, [$item]);
         } catch (QueryException $e) {
-            if (! str_starts_with((string) $e->getCode(), '22')) {
+            // 22xxx: a value PostgreSQL refuses; 23503: the collection went with an address change during the call.
+            $state = (string) $e->getCode();
+            if (! str_starts_with($state, '22') && $state !== '23503') {
                 throw $e;
             }
             Log::warning('External source answer not mirrored', ['source' => $source->name, 'reason' => $e->getMessage(), 'request_id' => $change->request_id]);

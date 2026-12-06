@@ -257,6 +257,7 @@ final class RecordApiTest extends TestCase
             'too long' => [['title' => str_repeat('a', 81)], 'data.title'],
             'below min' => [['title' => 'x', 'pages' => 0], 'data.pages'],
             'not an integer' => [['title' => 'x', 'pages' => 'veel'], 'data.pages'],
+            'a number as text' => [['title' => 'x', 'pages' => '12'], 'data.pages'],
             'not an option' => [['title' => 'x', 'status' => 'kwijt'], 'data.status'],
             'not a boolean' => [['title' => 'x', 'finished' => 'ja'], 'data.finished'],
             'unknown field' => [['title' => 'x', 'onbekend' => 1], 'data'],

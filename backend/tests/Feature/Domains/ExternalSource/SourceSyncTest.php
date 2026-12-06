@@ -315,6 +315,15 @@ final class SourceSyncTest extends TestCase
         $this->assertSame('Herbert', $this->record($source, 'authors', 'a1')['data']['name']);
     }
 
+    public function test_a_version_sent_as_text_is_a_contract_error(): void
+    {
+        $this->books->items['books']['b1'] = ['id' => 'b1', 'title' => 'Dune', 'version' => '123', 'changedAt' => 5];
+        $source = $this->source($this->books, 'Boeken', 'boeken');
+
+        $this->assertSame(SourceError::InvalidResponse, $this->sync($source));
+        $this->assertSame(0, ExternalRecord::query()->where('source_id', $source->id)->count());
+    }
+
     public function test_invalid_items_fail_that_collection_only(): void
     {
         $this->books->items['books']['b1'] = ['id' => 'b1', 'title' => 'Zonder versie'];

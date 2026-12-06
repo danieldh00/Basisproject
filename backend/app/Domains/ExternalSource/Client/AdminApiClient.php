@@ -192,10 +192,12 @@ final class AdminApiClient
         if (strlen((string) json_encode($data)) > self::MAX_ITEM_BYTES) {
             throw new SourceRequestFailed(SourceError::InvalidResponse, 'item: too large');
         }
+        // Strict: a number sent as text is a contract error, not something to juggle (the cursor depends on it).
         $version = $item['version'] ?? $item['updatedAt'];
-        assert(is_int($version) && is_string($item['id']));
-
-        $changedAt = is_int($item['changedAt'] ?? null) ? $item['changedAt'] : null;
+        $changedAt = $item['changedAt'] ?? null;
+        if (! is_int($version) || ! is_string($item['id']) || ($changedAt !== null && ! is_int($changedAt))) {
+            throw new SourceRequestFailed(SourceError::InvalidResponse, 'item: version, updatedAt or changedAt is not a number');
+        }
 
         return new RemoteItem($item['id'], $version, ($item['deleted'] ?? false) === true, $data, $changedAt);
     }

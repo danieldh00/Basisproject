@@ -90,21 +90,23 @@ final class RecordRules
                 array_push($rules, 'string', 'max:'.($maxLength ?? 100000));
                 break;
             case FieldType::Number:
-                $rules[] = 'numeric';
+                // Strict: "5" as text is not a number here (the source would get a string).
+                array_push($rules, $this->strict(fn (mixed $value): bool => is_int($value) || is_float($value)), 'numeric');
                 break;
             case FieldType::Integer:
-                $rules[] = 'integer';
+                array_push($rules, $this->strict(is_int(...)), 'integer');
                 break;
             case FieldType::Boolean:
                 $rules[] = 'boolean:strict';
                 break;
             case FieldType::Datetime:
             case FieldType::Duration:
-                array_push($rules, 'integer', 'min:0');
+                array_push($rules, $this->strict(is_int(...)), 'integer', 'min:0');
                 break;
             case FieldType::Enum:
                 $options = is_array($field['options'] ?? null) ? $field['options'] : [];
-                $rules[] = Rule::in(array_map(fn (mixed $option): mixed => is_array($option) ? ($option['value'] ?? null) : null, $options));
+                $values = array_map(fn (mixed $option): mixed => is_array($option) ? ($option['value'] ?? null) : null, $options);
+                $rules[] = $this->strict(fn (mixed $value): bool => in_array($value, $values, true));
                 break;
             case FieldType::Reference:
                 array_push($rules, 'string', 'max:200');
@@ -189,5 +191,19 @@ final class RecordRules
         }
 
         return $normal;
+    }
+
+    /**
+     * A rule that fails unless $test holds for the value as sent (no type juggling).
+     *
+     * @param  Closure(mixed): bool  $test
+     */
+    private function strict(Closure $test): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail) use ($test): void {
+            if ($value !== null && ! $test($value)) {
+                $fail(__('validation.in', ['attribute' => $attribute]));
+            }
+        };
     }
 }

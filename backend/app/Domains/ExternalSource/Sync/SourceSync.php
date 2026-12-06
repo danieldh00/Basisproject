@@ -49,7 +49,7 @@ final class SourceSync
                 // One broken collection does not stop the others; the first error is reported.
                 $result = $this->syncCollection($source, $collection, $credentials, $requestId);
                 $error ??= $result;
-                if ($result === SourceError::Unauthorized || $result === SourceError::Unreachable) {
+                if (in_array($result, [SourceError::Unauthorized, SourceError::Forbidden, SourceError::RateLimited, SourceError::Unreachable], true)) {
                     break;
                 }
             }
