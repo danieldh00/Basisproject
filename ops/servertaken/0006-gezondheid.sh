@@ -34,9 +34,28 @@ while read -r name state code health; do
     continue ;;
   esac
   [ "$state" = running ] || { problems+=("container $name: $state"); continue; }
-  [[ "$health" =~ ^(healthy|)$ ]] || problems+=("container $name: $health")
+  # `starting` right after a (re)start or deploy is fine; a container that hangs turns `unhealthy`.
+  [[ "$health" =~ ^(healthy|starting|)$ ]] || problems+=("container $name: $health")
 done < <(compose ps --all --format '{{.Name}} {{.State}} {{.ExitCode}} {{.Health}}')
 [ "$(compose ps --services --status running | wc -l)" -gt 0 ] || problems+=("geen draaiende containers")
+
+# Failed queue jobs (e.g. a security mail that never left) and errors in the app logs (audit M0-04).
+if failed_jobs="$(compose exec -T db psql -U postgres -d app -tAc 'SELECT count(*) FROM failed_jobs' 2>/dev/null)"; then
+  [ "${failed_jobs//[[:space:]]/}" = 0 ] || problems+=("$failed_jobs mislukte job(s) in failed_jobs (queue:failed; daarna queue:retry all of queue:flush)")
+else
+  problems+=("failed_jobs niet leesbaar")
+fi
+# Laravel's stderr channel writes "[time] production.ERROR: …" (Monolog LineFormatter; a JSON formatter via
+# LOG_STDERR_FORMATTER would make this count 0). The timer runs every 10 minutes with up to 30 s random delay,
+# so the window is 11 minutes: overlap may count a line twice, but no line falls between two runs.
+# PHP-FPM's own lines ("[date] ERROR: …", "child … exited on signal") are deliberately not counted: no dot before
+# the level. A crashing FPM shows up as an unhealthy app container instead.
+if [[ ! "${CHECK_MAX_ERRORS:-0}" =~ ^[0-9]+$ ]]; then problems+=("CHECK_MAX_ERRORS ongeldig: ${CHECK_MAX_ERRORS}")
+elif ! app_logs="$(compose logs --no-color --since 11m app queue scheduler 2>/dev/null)"; then problems+=("app-logs niet leesbaar")
+else
+  errors="$(printf '%s\n' "$app_logs" | grep -cE '\.(ERROR|CRITICAL|ALERT|EMERGENCY):')" || true
+  [ "${errors:-0}" -le "${CHECK_MAX_ERRORS:-0}" ] || problems+=("$errors foutregel(s) in de app-logs van de laatste 11 minuten")
+fi
 
 # Only this stack's units; the health checks themselves are left out (the ping service already reports
 # them), otherwise two stacks would keep each other in a failed state forever.
