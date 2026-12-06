@@ -36,10 +36,18 @@ export function columnName(index: number): string {
   return name
 }
 
+/** Excel refuses (or "repairs") a file with a cell longer than this. */
+export const MAX_CELL_CHARS = 32767
+
+/** Text for a cell, cut to Excel's limit with an ellipsis; counted in UTF-16 units, as Excel does. */
+export function cellText(value: string): string {
+  return value.length <= MAX_CELL_CHARS ? value : `${value.slice(0, MAX_CELL_CHARS - 1)}…`
+}
+
 function cell(value: Cell, ref: string, style: number): string {
   if (value === null || value === '') return ''
   if (typeof value === 'number' && Number.isFinite(value)) return `<c r="${ref}" s="${String(style)}"><v>${String(value)}</v></c>`
-  return `<c r="${ref}" s="${String(style)}" t="inlineStr"><is><t xml:space="preserve">${xml(String(value))}</t></is></c>`
+  return `<c r="${ref}" s="${String(style)}" t="inlineStr"><is><t xml:space="preserve">${xml(cellText(String(value)))}</t></is></c>`
 }
 
 function sheetXml(header: readonly string[], rows: readonly (readonly Cell[])[]): string {

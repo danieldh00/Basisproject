@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildXlsx, columnName, crc32, sheetName, zip } from '../xlsx'
+import { MAX_CELL_CHARS, buildXlsx, cellText, columnName, crc32, sheetName, zip } from '../xlsx'
 
 const text = (bytes: Uint8Array): string => new TextDecoder().decode(bytes)
 
@@ -37,5 +37,13 @@ describe('xlsx writer', () => {
     expect(output).toContain('t="inlineStr"><is><t xml:space="preserve">=1+1</t>')
     expect(output).not.toContain('<f>')
     expect(output).toContain('<c r="A1" s="1" t="inlineStr">')
+  })
+
+  it('cuts text to the Excel cell limit', () => {
+    expect(cellText('kort')).toBe('kort')
+    const long = cellText('x'.repeat(MAX_CELL_CHARS + 10))
+    expect(long).toHaveLength(MAX_CELL_CHARS)
+    expect(long.endsWith('…')).toBe(true)
+    expect(cellText('x'.repeat(MAX_CELL_CHARS))).toHaveLength(MAX_CELL_CHARS)
   })
 })
