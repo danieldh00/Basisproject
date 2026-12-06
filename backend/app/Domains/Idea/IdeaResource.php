@@ -25,10 +25,17 @@ final class IdeaResource
      */
     public static function collection(iterable $ideas): array
     {
-        $ideas = [...$ideas];
-        $projects = ProjectLinks::summaries(array_values(array_filter(array_map(fn (Idea $idea): ?string => $idea->project_id, $ideas))));
+        $list = [];
+        $projectIds = [];
+        foreach ($ideas as $idea) {
+            $list[] = $idea;
+            if ($idea->project_id !== null) {
+                $projectIds[] = $idea->project_id;
+            }
+        }
+        $projects = ProjectLinks::summaries($projectIds);
 
-        return array_map(fn (Idea $idea): array => self::shape($idea, $projects), $ideas);
+        return array_map(fn (Idea $idea): array => self::shape($idea, $projects), $list);
     }
 
     /**
