@@ -35,4 +35,7 @@ staan en los in te trekken zijn. Er komt geen multitenancy: het blijft één das
 
 - Code mag niet meer aannemen dat de ingelogde gebruiker de eigenaar is: gebruik `isOwner()` of de projectrechten.
 - Lijsten van projecten gaan via `Project::visibleTo`.
+- De broker `invites` deelt de tabel `password_reset_tokens` (één token per e-mailadres) met de standaardbroker. Dat kan
+  nu, want wachtwoordherstel van Fortify staat uit. Gaat dat ooit aan, dan eerst een eigen tabel voor uitnodigingen,
+  anders overschrijven resetmail en uitnodiging elkaar en werkt een resettoken als uitnodiging.
 - Cloudflare Access verdwijnt voor het dashboard (aparte PR, eigen ADR); dan zijn wachtwoord + TOTP de enige poort.

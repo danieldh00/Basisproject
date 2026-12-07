@@ -42,6 +42,8 @@ final class FortifyServiceProvider extends ServiceProvider
             if (! is_string($email) || ! is_string($password)) {
                 return null;
             }
+            // Full row on purpose (exception to "no SELECT *"): this model becomes the signed-in user for the session,
+            // the 2FA challenge and the login events, as in Fortify's own lookup.
             $user = User::query()->where('email', Str::lower($email))->first();
             if ($user === null || ! Hash::check($password, $user->password) || $user->blocked_at !== null) {
                 return null;

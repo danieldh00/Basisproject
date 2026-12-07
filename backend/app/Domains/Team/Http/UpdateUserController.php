@@ -22,7 +22,11 @@ final class UpdateUserController
 
         DB::transaction(function () use ($request, $member, $members, $audit, $owner): void {
             if ($request->has('name')) {
-                $member->forceFill(['name' => trim($request->string('name')->value())])->save();
+                $name = trim($request->string('name')->value());
+                if ($name !== $member->name) {
+                    $member->forceFill(['name' => $name])->save();
+                    $audit->record('team.user_renamed', $owner->id, ['member' => $member->id]);
+                }
             }
             if ($request->has('role')) {
                 $role = UserRole::from($request->string('role')->value());
