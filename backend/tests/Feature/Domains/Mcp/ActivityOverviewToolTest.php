@@ -146,6 +146,21 @@ final class ActivityOverviewToolTest extends TestCase
             ->assertStructuredContentCount(ActivityOverviewTool::IDEAS_LIMIT, 'new_ideas');
     }
 
+    public function test_keeps_converted_ideas_in_the_new_ideas(): void
+    {
+        $idea = Idea::query()->create(['title' => 'Werd een project']);
+        $project = $this->project('Uit idee');
+        DB::table('ideas')->where('id', $idea->id)
+            ->update(['status' => 'converted', 'project_id' => $project->id, 'converted_at' => CarbonImmutable::now('UTC')]);
+
+        DashboardServer::actingAs($this->owner)->tool(ActivityOverviewTool::class, [])->assertOk()
+            ->assertStructuredContentPaths([
+                'totals.new_ideas' => 1,
+                'new_ideas.0.title' => 'Werd een project',
+                'new_ideas.0.status' => 'converted',
+            ]);
+    }
+
     public function test_uses_a_fixed_number_of_queries_without_select_star(): void
     {
         $now = CarbonImmutable::now('UTC');
