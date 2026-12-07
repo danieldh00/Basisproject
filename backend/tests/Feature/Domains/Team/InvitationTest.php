@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\Team;
 
+use App\Domains\Team\AccountActions;
 use App\Domains\Team\Invitations;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,6 +80,17 @@ final class InvitationTest extends TestCase
         $member->forceFill(['blocked_at' => now()])->save();
 
         $this->postJson('/api/invitations/accept', $this->body($token))->assertUnprocessable();
+    }
+
+    public function test_blocking_voids_an_open_invitation(): void
+    {
+        [$member, $token] = $this->invite();
+        $owner = User::factory()->create();
+        $actions = app(AccountActions::class);
+        $actions->block($member, $owner);
+        $actions->unblock($member->refresh(), $owner);
+
+        $this->postJson('/api/invitations/accept', $this->body($token))->assertUnprocessable()->assertJsonValidationErrors('token');
     }
 
     public function test_password_rules_apply(): void

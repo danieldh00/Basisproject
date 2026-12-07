@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditLog;
 use App\Domains\Mcp\OAuthGrants;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 
 /**
  * What the owner can do to a member's account (ADR 0026). Every action ends all sessions and MCP tokens of that
@@ -22,6 +23,8 @@ final class AccountActions
     {
         DB::transaction(function () use ($member, $owner): void {
             $member->forceFill(['blocked_at' => now(), 'remember_token' => null])->save();
+            // An open invitation must not work again after unblocking; the owner sends a new link.
+            Password::broker('invites')->deleteToken($member);
             $counts = $this->signOutEverywhere($member);
             $this->audit->record('team.user_blocked', $owner->id, ['member' => $member->id] + $counts);
         });
