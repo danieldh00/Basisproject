@@ -1,11 +1,12 @@
 # backend/CLAUDE.md
 
-Laravel 13 als pure JSON-API. Geen Blade, geen webroutes. Alles onder `/api`, plus `/sanctum/csrf-cookie` en `/up`.
+Laravel 13 als pure JSON-API. Geen Blade, geen webroutes. Alles onder `/api`, plus `/sanctum/csrf-cookie`, `/up` en de MCP-koppeling (`/mcp`, `/oauth/*`, `/.well-known/oauth-*`, ADR 0019).
 
 ## Structuur
 
 - `app/Domains/<Onderwerp>/` per domein:
   - `<onderwerp>-routes.php` met de routes (automatisch geladen door `routes/api.php`)
+  - `routes/root.php` alleen voor routes buiten `/api` (nu alleen `Mcp`), geladen door `bootstrap/app.php`
   - controllers, FormRequests, models, services en policies van dat domein, elk in een klein bestand
 - `app/Models/User.php` blijft op de standaardplek (Laravel-auth verwacht hem daar).
 - Een domein gebruikt een ander domein alleen via een expliciete service, niet via diens models.

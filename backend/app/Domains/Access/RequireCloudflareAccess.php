@@ -11,12 +11,28 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Defense in depth behind Cloudflare Access (ADR 0013): every request must carry a valid Access JWT for
- * this application. Only /up is exempt (container healthchecks call it directly). Off only when both settings
+ * this application. Exempt: /up (container healthchecks call it directly) and the machine endpoints of the MCP
+ * connector that claude.ai's servers call without a browser (ADR 0019); those carry their own OAuth and rate limits. Off only when both settings
  * are empty; a half or malformed configuration fails closed, so a typo cannot silently switch the check off.
  * Off in production is logged as an error (at most every 10 minutes), so health check 0006 raises an alarm.
  */
 final class RequireCloudflareAccess
 {
+    /**
+     * Paths reachable without an Access JWT. Keep in sync with the Access bypass application (ops/README.md).
+     * /oauth/authorize is deliberately absent: the owner's browser goes through Access, login and 2FA there.
+     */
+    public const array EXEMPT = [
+        'up',
+        'mcp',
+        'oauth/token',
+        'oauth/register',
+        '.well-known/oauth-protected-resource',
+        '.well-known/oauth-protected-resource/*',
+        '.well-known/oauth-authorization-server',
+        '.well-known/oauth-authorization-server/*',
+    ];
+
     public function __construct(
         private readonly AccessJwtVerifier $verifier,
         private readonly AccessCertificates $certificates,
@@ -29,7 +45,7 @@ final class RequireCloudflareAccess
     {
         $teamDomain = config()->string('access.team_domain');
         $audience = config()->string('access.aud');
-        if ($request->is('up')) {
+        if ($request->is(...self::EXEMPT)) {
             return $next($request);
         }
         if ($teamDomain === '' && $audience === '') {

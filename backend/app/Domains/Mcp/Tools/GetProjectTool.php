@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Domains\Mcp\Tools;
+
+use App\Domains\Mcp\McpInput;
+use App\Domains\Project\ProjectWork;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\Server\Attributes\Description;
+use Laravel\Mcp\Server\Attributes\Name;
+use Laravel\Mcp\Server\Tool;
+use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
+
+#[IsReadOnly]
+#[Name('get-project')]
+#[Description('Eén project met beschrijving, voortgang en alle taken (id, titel, afgerond, GitHub-issuenummer). Project op code (PRJ-0003) of id.')]
+final class GetProjectTool extends Tool
+{
+    public function handle(Request $request, ProjectWork $work): Response
+    {
+        $input = $request->validate(['project' => ['required', 'string', 'max:64']]);
+        $project = $work->find(McpInput::string($input, 'project') ?? '');
+
+        return $project === null ? Response::error(__('mcp.project_not_found')) : Response::json(['project' => $project]);
+    }
+
+    /**
+     * @return array<string, Type>
+     */
+    public function schema(JsonSchema $schema): array
+    {
+        return [
+            'project' => $schema->string()->description('Projectcode (PRJ-0003) of id')->required(),
+        ];
+    }
+}

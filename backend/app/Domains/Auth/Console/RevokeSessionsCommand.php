@@ -3,21 +3,23 @@
 namespace App\Domains\Auth\Console;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Mcp\OAuthGrants;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Emergency brake: signs the owner out everywhere by deleting all sessions and rotating the remember token.
+ * Emergency brake: signs the owner out everywhere by deleting all sessions and rotating the remember token,
+ * and revokes the MCP connector tokens (ADR 0019).
  */
 final class RevokeSessionsCommand extends Command
 {
     protected $signature = 'auth:revoke-sessions {email : E-mail address of the account}';
 
-    protected $description = 'Noodrem: beëindig alle sessies van een account';
+    protected $description = 'Noodrem: beëindig alle sessies en koppelingen van een account';
 
-    public function handle(AuditLog $audit): int
+    public function handle(AuditLog $audit, OAuthGrants $grants): int
     {
         // Deleting rows only ends sessions with the database driver; anything else would report a false success.
         if (config('session.driver') !== 'database') {
@@ -35,9 +37,10 @@ final class RevokeSessionsCommand extends Command
 
         $deleted = DB::table('sessions')->where('user_id', $user->id)->delete();
         $user->forceFill(['remember_token' => null])->save();
-        $audit->record('auth.sessions_revoked', $user->id, ['sessions' => $deleted, 'via' => 'cli']);
+        $tokens = $grants->revokeAll($user->id);
+        $audit->record('auth.sessions_revoked', $user->id, ['sessions' => $deleted, 'oauth_tokens' => $tokens, 'via' => 'cli']);
 
-        $this->info("{$deleted} sessie(s) beëindigd.");
+        $this->info("{$deleted} sessie(s) beëindigd, {$tokens} koppeltoken(s) ingetrokken.");
 
         return self::SUCCESS;
     }

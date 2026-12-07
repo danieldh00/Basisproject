@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { api, type AuthFailure } from '@/api/http'
+import { authorizeTarget } from '@/api/oauth'
 import { forgetUser, markTwoFactorMissing, resyncSession } from '@/session'
 
 import ProjectsView from '../views/ProjectsView.vue'
@@ -95,6 +96,26 @@ const router = createRouter({
       path: '/beveiliging',
       name: 'security',
       component: () => import('../views/SecurityView.vue'),
+    },
+    {
+      // MCP connector (ADR 0019): /oauth/authorize sends a visitor without a session here. The global guard has
+      // already signed the owner in (with 2FA); now reopen the authorize URL as a real page load, so the session
+      // cookie (SameSite=Strict) goes along. Anything but that one path goes home.
+      path: '/koppelen/start',
+      name: 'connect-start',
+      component: { render: () => null },
+      beforeEnter: (to) => {
+        const target = authorizeTarget(to.query.terug)
+        if (target === null) return { name: 'home' }
+        window.location.assign(target)
+        return false
+      },
+    },
+    {
+      // Consent screen; Passport redirects here once the request is valid and the owner is signed in.
+      path: '/koppelen',
+      name: 'connect',
+      component: () => import('../views/ConnectView.vue'),
     },
   ],
 })

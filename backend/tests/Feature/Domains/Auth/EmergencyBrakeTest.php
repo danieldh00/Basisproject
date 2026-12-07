@@ -11,6 +11,7 @@ use Tests\TestCase;
 
 final class EmergencyBrakeTest extends TestCase
 {
+    use ConnectorTokenFixture;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -26,12 +27,14 @@ final class EmergencyBrakeTest extends TestCase
         $this->insertSession('s1', $user->id);
         $this->insertSession('s2', $user->id);
         $this->insertSession('other', null);
+        $token = $this->createConnectorToken($user->id);
 
         $this->assertSame(0, Artisan::call('auth:revoke-sessions', ['email' => 'Eigenaar@Example.com']));
 
         $this->assertSame(0, DB::table('sessions')->where('user_id', $user->id)->count());
         $this->assertSame(1, DB::table('sessions')->count());
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.sessions_revoked')->exists());
+        $this->assertConnectorTokenRevoked($token);
     }
 
     public function test_reset_2fa_clears_the_secret_and_sessions(): void
@@ -39,6 +42,7 @@ final class EmergencyBrakeTest extends TestCase
         $user = User::factory()->create(['email' => 'eigenaar@example.com']);
         $user->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
         $this->insertSession('s1', $user->id);
+        $token = $this->createConnectorToken($user->id);
 
         $this->assertSame(0, Artisan::call('auth:reset-2fa', ['email' => 'eigenaar@example.com']));
 
@@ -47,6 +51,7 @@ final class EmergencyBrakeTest extends TestCase
         $this->assertNull($fresh?->two_factor_confirmed_at);
         $this->assertSame(0, DB::table('sessions')->count());
         $this->assertTrue(AuditEntry::query()->where('event', '2fa.reset')->exists());
+        $this->assertConnectorTokenRevoked($token);
     }
 
     public function test_unknown_account_fails(): void

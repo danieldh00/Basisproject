@@ -1,0 +1,147 @@
+<?php
+
+namespace App\Domains\Project;
+
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Project and task operations for other domains (the MCP connector, P5) and the task controllers.
+ * Other domains use this service, never the Project or Task models (docs/ARCHITECTUUR.md).
+ * A project can be referred to by its id or by its code (PRJ-0003); both resolve the same project.
+ */
+final class ProjectWork
+{
+    /** A chat client asks for small lists; the board in the SPA has its own (larger) limit. */
+    public const int LIST_LIMIT = 100;
+
+    /**
+     * Non-archived projects in board order, optionally one status.
+     *
+     * @return list<array<string, mixed>> the ProjectResource shape
+     */
+    public function list(?ProjectStatus $status): array
+    {
+        $projects = Project::inBoardOrder(Project::queryForApi())
+            ->whereNull('archived_at')
+            ->when($status !== null, fn ($query) => $query->where('status', $status))
+            ->limit(self::LIST_LIMIT)
+            ->get();
+
+        return array_values($projects->map(ProjectResource::make(...))->all());
+    }
+
+    /**
+     * One project (archived included) with its tasks in list order, or null when unknown.
+     *
+     * @return array<string, mixed>|null the ProjectResource shape plus `tasks`
+     */
+    public function find(string $reference): ?array
+    {
+        $id = self::resolve($reference);
+        if ($id === null) {
+            return null;
+        }
+
+        $tasks = Task::forProject($id)->limit(Task::MAX_PER_PROJECT)->get();
+
+        return [...ProjectResource::make(Project::findForApi($id)), 'tasks' => array_values($tasks->map(TaskResource::make(...))->all())];
+    }
+
+    /**
+     * Adds a task at the end of the project's list. Throws ValidationException at the task limit.
+     *
+     * @return array{id: string, title: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     */
+    public function addTask(string $projectId, string $title): array
+    {
+        // Same project-row lock as GithubIssueSync::apply(), so the limit and positions stay consistent.
+        $taskId = DB::transaction(function () use ($projectId, $title): string {
+            DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
+            if (Task::query()->where('project_id', $projectId)->count() >= Task::MAX_PER_PROJECT) {
+                throw ValidationException::withMessages(['title' => __('tasks.limit', ['max' => Task::MAX_PER_PROJECT])]);
+            }
+
+            $task = new Task(['title' => $title]);
+            $task->project_id = $projectId;
+            $task->position = Task::nextPosition($projectId);
+            $task->save();
+
+            return $task->id;
+        });
+
+        return TaskResource::make(Task::findForApi($projectId, $taskId));
+    }
+
+    /**
+     * Marks a task done or open. GitHub issue tasks are refused (ValidationException): GitHub is their source.
+     *
+     * @return array{id: string, title: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     */
+    public function setTaskDone(string $projectId, string $taskId, bool $done): array
+    {
+        $task = Task::findForApi($projectId, $taskId);
+        self::refuseGithubTask($task, 'done');
+        self::applyDone($task, $done);
+        $task->save();
+
+        return TaskResource::make($task);
+    }
+
+    /**
+     * Changes the status, the manual progress and/or the description; null leaves a field as it is.
+     * The GitHub repository and the name stay with the SPA.
+     *
+     * @return array<string, mixed> the ProjectResource shape
+     */
+    public function update(string $projectId, ?ProjectStatus $status, ?int $progress, ?string $description): array
+    {
+        $project = Project::findForApi($projectId);
+        if ($status !== null) {
+            $project->status = $status;
+        }
+        if ($progress !== null) {
+            $project->progress = $progress;
+        }
+        if ($description !== null) {
+            $project->description = $description === '' ? null : $description;
+        }
+        $project->save();
+
+        return ProjectResource::make($project);
+    }
+
+    /** The id of a project for an id or a code (PRJ-0003, case-insensitive), or null when unknown. */
+    public static function resolve(string $reference): ?string
+    {
+        $reference = trim($reference);
+        if (preg_match('/^PRJ-(\d{1,9})$/i', $reference, $match) === 1) {
+            $id = Project::query()->where('number', (int) $match[1])->value('id');
+        } elseif (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $reference) === 1) {
+            $id = Project::query()->whereKey(strtolower($reference))->value('id');
+        } else {
+            return null;
+        }
+
+        return is_string($id) ? $id : null;
+    }
+
+    /** GitHub is the source of an issue task's title and state (ADR 0017); only its place in the list is ours. */
+    public static function refuseGithubTask(Task $task, string $field): void
+    {
+        if ($task->github_issue_number !== null) {
+            throw ValidationException::withMessages([$field => __('tasks.github_managed', ['number' => $task->github_issue_number])]);
+        }
+    }
+
+    /** Sets done_at; marking a done task done again keeps the original time. */
+    public static function applyDone(Task $task, bool $done): void
+    {
+        if ($done && $task->done_at === null) {
+            $task->done_at = CarbonImmutable::now();
+        } elseif (! $done) {
+            $task->done_at = null;
+        }
+    }
+}

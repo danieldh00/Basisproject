@@ -7,11 +7,13 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\PendingCommand;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Domains\Mcp\PassportTestKeys;
 use Tests\TestCase;
 
 final class RequireCloudflareAccessTest extends TestCase
 {
     use AccessTestKeys;
+    use PassportTestKeys;
 
     protected function setUp(): void
     {
@@ -32,6 +34,20 @@ final class RequireCloudflareAccessTest extends TestCase
     public function test_up_stays_reachable_for_container_healthchecks(): void
     {
         $this->get('/up')->assertOk();
+    }
+
+    public function test_mcp_machine_endpoints_bypass_access_but_authorize_does_not(): void
+    {
+        // claude.ai's servers have no Access session; these carry their own OAuth (ADR 0019).
+        $this->setUpPassportKeys();
+        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'ping'])->assertUnauthorized();
+        $this->getJson('/.well-known/oauth-authorization-server')->assertOk();
+        $this->getJson('/.well-known/oauth-protected-resource/mcp')->assertOk();
+        $this->postJson('/oauth/token', [])->assertStatus(400);
+        $this->postJson('/oauth/register', [])->assertStatus(400);
+        // The owner's browser: still behind Access.
+        $this->get('/oauth/authorize')->assertForbidden()->assertJson(['code' => 'access_denied']);
+        $this->getJson('/api/oauth/pending')->assertForbidden();
     }
 
     /**

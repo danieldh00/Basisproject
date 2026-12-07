@@ -28,18 +28,11 @@ git -C "$REPO_DIR" fetch --quiet origin
 git -C "$REPO_DIR" -c advice.detachedHead=false checkout --quiet "$SHA"
 log "repo op $(git -C "$REPO_DIR" rev-parse --short HEAD)"
 
-secret() {
-  local file="$STACK_DIR/secrets/$1"
-  if [ -s "$file" ]; then log "geheim $1 bestaat al"; return; fi
-  ( umask 077; eval "$2" >"$file" )
-  # 0444 inside a 0700 directory: unreadable for other host users, readable for the container user.
-  chmod 0444 "$file"
-  log "geheim $1 aangemaakt"
-}
 secret app_key 'printf "base64:%s" "$(openssl rand -base64 32)"'
 secret db_superuser_password 'openssl rand -hex 24'
 secret db_migrate_password 'openssl rand -hex 24'
 secret db_app_password 'openssl rand -hex 24'
+secret oauth_private_key "$OAUTH_KEY_CMD"
 optional_secret graph_client_secret
 optional_secret github_token
 optional_secret_dir external_sources

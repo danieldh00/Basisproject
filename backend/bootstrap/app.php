@@ -10,12 +10,21 @@ use Illuminate\Http\Request;
 /*
  * The backend is a pure JSON API for the Vue SPA in ../frontend (ADR 0002).
  * There are no web routes: the SPA is served by the web container, which proxies /api and /sanctum here.
+ * Exception: the MCP connector's OAuth and /mcp routes live at the root (app/Domains/<Onderwerp>/routes/root.php).
  */
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Routes outside /api (the MCP connector, ADR 0019): each domain's routes/root.php, without a middleware group.
+        then: function (): void {
+            $rootRoutes = glob(__DIR__.'/../app/Domains/*/routes/root.php') ?: [];
+            sort($rootRoutes);
+            foreach ($rootRoutes as $rootRoute) {
+                require $rootRoute;
+            }
+        },
     )
     // Every domain's Console folder, so a new domain with commands needs no edit here.
     ->withCommands(glob(__DIR__.'/../app/Domains/*/Console', GLOB_ONLYDIR) ?: [])

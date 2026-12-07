@@ -26,7 +26,8 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		# form-action: the consent form on /koppelen answers with a redirect back to Claude (ADR 0019).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://claude.ai https://claude.com; frame-ancestors 'none'"
 		# Until go-live: no indexing (docs/GO-LIVE.md). Set ROBOTS_TAG=all on production at go-live.
 		X-Robots-Tag "{$ROBOTS_TAG:noindex, nofollow}"
 		-Server
@@ -46,7 +47,8 @@
 "
 	}
 
-	@backend path /api /api/* /sanctum/* /up
+	# /mcp, /oauth/* and the OAuth metadata: the MCP connector (ADR 0019).
+	@backend path /api /api/* /sanctum/* /up /mcp /oauth/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/* /.well-known/oauth-authorization-server /.well-known/oauth-authorization-server/*
 	handle @backend {
 		reverse_proxy app:9000 {
 			# Laravel trusts only its direct peer (Caddy) and reads the client from X-Forwarded-For.
