@@ -14,9 +14,6 @@ final class DummyHash
 {
     public static function value(): string
     {
-        $hash = Cache::rememberForever('auth:dummy-hash', static fn (): string => Hash::make(Str::random(40)));
-        assert(is_string($hash));
-
-        return $hash;
+        return Cache::rememberForever('auth:dummy-hash', static fn (): string => Hash::make(Str::random(40)));
     }
 }
