@@ -24,6 +24,8 @@ final class CredentialsApiTest extends TestCase
     {
         parent::setUp();
         $this->setUpSources();
+        // Like the SPA: a stateful Sanctum request has a session, which the password confirmation needs.
+        $this->withHeaders(['Referer' => 'http://localhost/', 'Origin' => 'http://localhost']);
     }
 
     private function confirmedOwner(): User
@@ -146,7 +148,7 @@ final class CredentialsApiTest extends TestCase
             'missing token' => [[], 'token'],
             'short token' => [['token' => 'kort'], 'token'],
             'token with space' => [['token' => 'twee woorden token 1234'], 'token'],
-            'token with newline' => [['token' => "regel-een-0123456789\nregel-twee"], 'token'],
+            'token with newline' => [['token' => str_repeat('a', 20)."\n".str_repeat('b', 4)], 'token'],
             'access id without secret' => [['token' => 'goed-token-0123456789', 'access_client_id' => 'abc'], 'access_client_secret'],
             'access secret without id' => [['token' => 'goed-token-0123456789', 'access_client_secret' => 'abc'], 'access_client_id'],
         ];
