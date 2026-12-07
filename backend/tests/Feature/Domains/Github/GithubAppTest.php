@@ -99,8 +99,10 @@ final class GithubAppTest extends TestCase
     public function test_guests_get_401_and_users_without_2fa_get_403(): void
     {
         $this->getJson('/api/github/app')->assertUnauthorized();
+        $this->postJson('/api/github/app/permissions')->assertUnauthorized();
         $this->actingAs(User::factory()->create());
         $this->getJson('/api/github/app')->assertForbidden();
+        $this->postJson('/api/github/app/permissions')->assertForbidden();
     }
 
     public function test_status_without_app(): void
