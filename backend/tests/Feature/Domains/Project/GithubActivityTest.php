@@ -378,6 +378,7 @@ final class GithubActivityTest extends TestCase
         $this->getJson('/api/projects/activity')->assertUnauthorized();
         $this->getJson("/api/projects/{$project->id}/activity")->assertUnauthorized();
         $this->actingAs(User::factory()->create())->getJson('/api/projects/activity')->assertForbidden();
+        $this->getJson("/api/projects/{$project->id}/activity")->assertForbidden();
     }
 
     public function test_sync_now_also_queues_an_activity_fetch(): void

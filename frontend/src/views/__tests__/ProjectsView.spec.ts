@@ -182,6 +182,20 @@ describe('ProjectsView', () => {
     expect(second.wrapper.get('.archive [role="alert"]').text()).toContain('Er ging iets mis')
   })
 
+  it('drops the card badges when the repository is unlinked', async () => {
+    const project = makeProject({ name: 'Dashboard', github_repo: 'daniel/dashboard' })
+    const { wrapper } = await mountAt(`/projecten/${project.id}`, {
+      'GET /api/projects': [200, { data: [project] }],
+      'GET /api/projects/activity': [200, { data: [{ ...summary, project_id: project.id }] }],
+      [`GET /api/projects/${project.id}/activity`]: [200, { data: null }],
+      [`PATCH /api/projects/${project.id}`]: [200, { data: { ...project, github_repo: null } }],
+    })
+    expect(wrapper.get('.project-card').text()).toContain('CI faalt')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.project-card').text()).not.toContain('CI faalt')
+  })
+
   it('keeps an edited archived project off the board', async () => {
     const archived = makeProject({ name: 'Oud', archived_at: '2026-12-06T10:00:00Z' })
     const { wrapper } = await mountAt(`/projecten/${archived.id}`, {

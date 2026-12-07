@@ -47,6 +47,13 @@ async function onSaved(project: Project): Promise<void> {
   lastArchived.value = null
   // An archived project opened via a direct link can be edited, but it does not belong on the board.
   if (project.archived_at === null) projects.value = upsertProject(projects.value ?? [], project)
+  // Another or no repository: the card must not keep the badges of the previous one.
+  const shown = activity.value.get(project.id)
+  if (shown !== undefined && shown.github_repo !== project.github_repo) {
+    const next = new Map(activity.value)
+    next.delete(project.id)
+    activity.value = next
+  }
   if (route.name === 'project-new') await router.replace({ name: 'project', params: { id: project.id } })
 }
 
