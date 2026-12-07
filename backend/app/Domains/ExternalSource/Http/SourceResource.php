@@ -5,6 +5,7 @@ namespace App\Domains\ExternalSource\Http;
 use App\Domains\ExternalSource\Changes\ChangeStatus;
 use App\Domains\ExternalSource\ExternalCollection;
 use App\Domains\ExternalSource\ExternalSource;
+use App\Domains\ExternalSource\ExternalSourceCredential;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -27,8 +28,10 @@ final class SourceResource
             ->whereIn('source_id', $ids)->where('deleted', false)->groupBy('collection_id')->pluck('total', 'collection_id');
         $changes = DB::table('external_changes')->select('source_id', 'status', DB::raw('count(*) as total'))
             ->whereIn('source_id', $ids)->whereIn('status', ChangeStatus::open())->groupBy('source_id', 'status')->get();
+        $credentials = ExternalSourceCredential::query()->select(ExternalSourceCredential::STATUS_COLUMNS)
+            ->whereIn('source_id', $ids)->get()->keyBy('source_id');
 
-        return array_values($sources->map(function (ExternalSource $source) use ($collections, $counts, $changes): array {
+        return array_values($sources->map(function (ExternalSource $source) use ($collections, $counts, $changes, $credentials): array {
             $open = ['pending' => 0, 'conflict' => 0, 'failed' => 0];
             foreach ($changes->where('source_id', $source->id) as $row) {
                 $status = is_string($row->status ?? null) ? $row->status : '';
@@ -43,6 +46,7 @@ final class SourceResource
                     $collection, is_numeric($counts->get($collection->id)) ? (int) $counts->get($collection->id) : 0,
                 ))->values()->all(),
                 'open_changes' => $open,
+                'credentials' => self::credentials($credentials->get($source->id)),
             ];
         })->all());
     }
@@ -53,6 +57,26 @@ final class SourceResource
     public static function make(ExternalSource $source): array
     {
         return self::collection(collect([$source]))[0];
+    }
+
+    /**
+     * Whether a token is set in the app, its last four characters and when it was set. Never the secret itself;
+     * the Access client id is encrypted too, so only its presence is read (raw, without decrypting).
+     *
+     * @return array{stored: bool, hint: string|null, access: bool, updated_at: string|null}
+     */
+    private static function credentials(?ExternalSourceCredential $credential): array
+    {
+        if ($credential === null) {
+            return ['stored' => false, 'hint' => null, 'access' => false, 'updated_at' => null];
+        }
+
+        return [
+            'stored' => true,
+            'hint' => $credential->token_hint,
+            'access' => $credential->getRawOriginal('access_client_id') !== null,
+            'updated_at' => $credential->updated_at->utc()->toIso8601ZuluString(),
+        ];
     }
 
     /**

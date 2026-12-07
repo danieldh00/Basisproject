@@ -24,6 +24,7 @@ export function makeSource(overrides: Partial<ExternalSource> = {}): ExternalSou
       { name: 'authors', label: 'Auteurs', writable: false, creatable: false, deletable: false, count: 1, synced_at: at },
     ],
     open_changes: { pending: 0, conflict: 0, failed: 0 },
+    credentials: { stored: false, hint: null, access: false, updated_at: null },
     ...overrides,
   }
 }

@@ -2,22 +2,40 @@
 
 namespace App\Domains\ExternalSource\Client;
 
+use App\Domains\ExternalSource\ExternalSource;
+use App\Domains\ExternalSource\ExternalSourceCredential;
+
 /**
- * Reads the secrets of one source from <secrets_dir>/<secret_ref>/ (ADR 0018): `token` (required),
- * `cf_access_client_id` and `cf_access_client_secret` (optional). One folder per source, so a missing or broken
- * secret only affects that source. Read on every use: a new token works without restarting the queue.
+ * Finds the secrets of one source (ADR 0020): first the token set in the app (encrypted in the database), else the
+ * file fallback <secrets_dir>/<secret_ref>/ from ADR 0018 (`token`, optional `cf_access_client_id` and
+ * `cf_access_client_secret`). Read on every use: a new token works without restarting the queue.
  */
 final class SourceSecrets
 {
     public const string REF_PATTERN = '/^[a-z0-9][a-z0-9-]{0,39}$/';
 
     /**
-     * @throws SourceRequestFailed no_secret when the folder or the token is missing
+     * @throws SourceRequestFailed no_secret when neither the app nor the file has a token
      */
-    public function for(string $secretRef): SourceCredentials
+    public function for(ExternalSource $source): SourceCredentials
     {
-        if (preg_match(self::REF_PATTERN, $secretRef) !== 1) {
-            throw new SourceRequestFailed(SourceError::NoSecret, 'invalid reference');
+        $stored = ExternalSourceCredential::query()
+            ->select(['id', 'token', 'access_client_id', 'access_client_secret'])
+            ->where('source_id', $source->id)->first();
+        if ($stored !== null) {
+            return new SourceCredentials($stored->token, $stored->access_client_id, $stored->access_client_secret);
+        }
+
+        return $this->fromFile($source->secret_ref);
+    }
+
+    /**
+     * @throws SourceRequestFailed
+     */
+    private function fromFile(?string $secretRef): SourceCredentials
+    {
+        if ($secretRef === null || preg_match(self::REF_PATTERN, $secretRef) !== 1) {
+            throw new SourceRequestFailed(SourceError::NoSecret, 'no token in the app and no file reference');
         }
         $dir = rtrim(config()->string('services.external_sources.secrets_dir'), '/').'/'.$secretRef;
         $token = $this->read($dir.'/token');

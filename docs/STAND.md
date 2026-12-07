@@ -93,6 +93,12 @@ Bijwerken na elke gemergde PR.
   en Excel-export (eigen .xlsx-schrijver, geen dependency). **Actie Daniël:** per bron een geheimenmap op de server
   (afvinklijst in `ops/README.md`).
 
+- Koppelingstokens in de app (migratie 0013, ADR 0020): token (en Cloudflare Access-servicetoken) van een externe bron
+  in het zijpaneel van de bron invullen, vervangen, testen en verwijderen, na wachtwoordbevestiging. Versleuteld in
+  `external_source_credentials`, nooit terug naar de browser, auditlog zonder waarde; opslaan start een synchronisatie
+  als test. Het geheim-bestand blijft terugval; `secret_ref` is niet meer verplicht. Volgt: GitHub-koppeling als GitHub
+  App (repo's kiezen op GitHub, project per repo).
+
 ## Volgende
 
 | Pakket | Thread | Stand |

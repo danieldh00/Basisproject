@@ -41,7 +41,7 @@ final class SourceSync
         // the status is still recorded and the next run continues from the saved cursor.
         $deadline = microtime(true) + $this->budgetSeconds;
         try {
-            $credentials = $this->secrets->for($source->secret_ref);
+            $credentials = $this->secrets->for($source);
             $meta = $this->client->meta($source->base_url, $credentials, $requestId);
             $collections = $this->applyMeta($source, $meta);
             if ($collections === null) {

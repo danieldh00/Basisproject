@@ -18,9 +18,10 @@ import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
 import ChangeBadge from './ChangeBadge.vue'
+import SourceAccess from './SourceAccess.vue'
 
 /**
- * Side panel to add or edit a source (address, secret name on the server, on/off) and to handle its
+ * Side panel to add or edit a source (address, on/off), set its token (SourceAccess) and handle its
  * open changes, also ones without a record (a failed create). Without `sourceId` it adds a new source.
  */
 const props = defineProps<{ sourceId?: string; sources: readonly ExternalSource[] | null }>()
@@ -83,7 +84,7 @@ watch(() => source.value?.updated_at, fill)
 
 async function onSubmit(): Promise<void> {
   notice.value = null
-  const input = { name: form.name.trim(), base_url: form.base_url.trim(), secret_ref: form.secret_ref.trim(), enabled: form.enabled }
+  const input = { name: form.name.trim(), base_url: form.base_url.trim(), secret_ref: form.secret_ref.trim() || null, enabled: form.enabled }
   const current = source.value
   const saved = await saving.attempt(() => (current === null ? createSource(input) : updateSource(current.id, input)))
   if (saved === null) return
@@ -203,32 +204,37 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
             {{ saving.fieldError('base_url') }}
           </p>
         </div>
-        <div class="form">
-          <label for="bron-geheim">Geheimnaam op de server</label>
-          <input
-            id="bron-geheim"
-            v-model="form.secret_ref"
-            class="input"
-            type="text"
-            required
-            maxlength="40"
-            autocomplete="off"
-            :aria-invalid="saving.fieldError('secret_ref') ? 'true' : undefined"
-            aria-describedby="bron-geheim-hint bron-geheim-error"
-          >
-          <p
-            id="bron-geheim-hint"
-            class="hint"
-          >
-            Kleine letters, cijfers en streepjes. Het token staat in secrets/external_sources/{naam}/token (zie ops/README).
-          </p>
-          <p
-            id="bron-geheim-error"
-            class="field-error"
-          >
-            {{ saving.fieldError('secret_ref') }}
-          </p>
-        </div>
+        <details
+          class="fallback"
+          :open="form.secret_ref !== ''"
+        >
+          <summary>Terugval: geheim-bestand op de server</summary>
+          <div class="form">
+            <label for="bron-geheim">Geheimnaam op de server (optioneel)</label>
+            <input
+              id="bron-geheim"
+              v-model="form.secret_ref"
+              class="input"
+              type="text"
+              maxlength="40"
+              autocomplete="off"
+              :aria-invalid="saving.fieldError('secret_ref') ? 'true' : undefined"
+              aria-describedby="bron-geheim-hint bron-geheim-error"
+            >
+            <p
+              id="bron-geheim-hint"
+              class="hint"
+            >
+              Alleen nodig als het token als bestand op de server staat (secrets/external_sources/{naam}/token). Een token bij Toegang gaat voor.
+            </p>
+            <p
+              id="bron-geheim-error"
+              class="field-error"
+            >
+              {{ saving.fieldError('secret_ref') }}
+            </p>
+          </div>
+        </details>
         <label class="toggle">
           <input
             v-model="form.enabled"
@@ -259,6 +265,18 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
           </button>
         </div>
       </form>
+      <p
+        v-if="isNew"
+        class="hint"
+      >
+        Na het toevoegen vul je hier het token van de bron in.
+      </p>
+
+      <SourceAccess
+        v-if="source"
+        :source="source"
+        @saved="emit('saved', $event)"
+      />
 
       <section
         v-if="source"
@@ -444,6 +462,18 @@ h3 {
 .field-error:empty,
 .hint:empty {
   display: none;
+}
+
+.fallback summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.fallback[open] summary {
+  margin-bottom: 8px;
 }
 
 .toggle {

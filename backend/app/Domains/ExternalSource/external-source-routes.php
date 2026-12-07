@@ -1,5 +1,6 @@
 <?php
 
+use App\Domains\ExternalSource\Http\DestroyCredentialsController;
 use App\Domains\ExternalSource\Http\DestroyRecordController;
 use App\Domains\ExternalSource\Http\DestroySourceController;
 use App\Domains\ExternalSource\Http\DismissChangeController;
@@ -10,6 +11,7 @@ use App\Domains\ExternalSource\Http\RetryChangeController;
 use App\Domains\ExternalSource\Http\ShowRecordController;
 use App\Domains\ExternalSource\Http\ShowSourceController;
 use App\Domains\ExternalSource\Http\StartSourceSyncController;
+use App\Domains\ExternalSource\Http\StoreCredentialsController;
 use App\Domains\ExternalSource\Http\StoreRecordController;
 use App\Domains\ExternalSource\Http\StoreSourceController;
 use App\Domains\ExternalSource\Http\UpdateRecordController;
@@ -43,6 +45,12 @@ Route::middleware(['auth:sanctum'])->prefix('external-sources')->name('external-
             ->whereUuid('source')->where(['collection' => $collection, 'record' => $record])->name('records.destroy');
         Route::post('/{source}/changes/{change}/retry', RetryChangeController::class)->whereUuid(['source', 'change'])->name('changes.retry');
         Route::delete('/{source}/changes/{change}', DismissChangeController::class)->whereUuid(['source', 'change'])->name('changes.dismiss');
+    });
+
+    // Token of a source (ADR 0020): only after a recent password confirmation, like the 2FA settings.
+    Route::middleware(['password.confirm', 'throttle:10,1,external-credentials'])->group(function (): void {
+        Route::put('/{source}/credentials', StoreCredentialsController::class)->whereUuid('source')->name('credentials.store');
+        Route::delete('/{source}/credentials', DestroyCredentialsController::class)->whereUuid('source')->name('credentials.destroy');
     });
 
     // A sync costs requests at the source; the scheduler already syncs every 5 minutes.

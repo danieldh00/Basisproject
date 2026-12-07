@@ -78,7 +78,7 @@ describe('external sources api', () => {
     const client = fakeApi({ 'GET /api/external-sources': [200, { data: [{ id: 'x' }] }] })
     await expect(listSources(client)).rejects.toBeInstanceOf(ApiContractError)
     expect(sourceErrorLabel(null)).toBeNull()
-    expect(sourceErrorLabel('no_secret')).toContain('Geen geheim')
+    expect(sourceErrorLabel('no_secret')).toContain('geen token')
     expect(sourceErrorLabel('nieuw')).toBe('Fout bij de bron (nieuw).')
   })
 })

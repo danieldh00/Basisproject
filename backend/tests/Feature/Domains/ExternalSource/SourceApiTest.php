@@ -55,7 +55,7 @@ final class SourceApiTest extends TestCase
             ->assertJsonPath('data.0.open_changes.pending', 0)
             ->json('data.0');
         $this->assertIsArray($data);
-        $this->assertSame(['id', 'name', 'base_url', 'secret_ref', 'enabled', 'contract_version', 'app_name', 'app_version', 'last_sync_at', 'sync_attempted_at', 'sync_error', 'created_at', 'updated_at', 'collections', 'open_changes'], array_keys($data));
+        $this->assertSame(['id', 'name', 'base_url', 'secret_ref', 'enabled', 'contract_version', 'app_name', 'app_version', 'last_sync_at', 'sync_attempted_at', 'sync_error', 'created_at', 'updated_at', 'collections', 'open_changes', 'credentials'], array_keys($data));
         $this->assertDatabaseHas('audit_log', ['event' => 'external_source.created']);
     }
 

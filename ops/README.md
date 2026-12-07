@@ -124,20 +124,19 @@ Alleen `queue` krijgt het token (de scheduler zet alleen sync-jobs klaar); `app`
 Let op voor de app: `app` heeft het token niet, dus de API kan de tokenstatus niet uit `config()` halen; de sync-job
 slaat die status op en de API leest hem uit de database.
 
-## Externe bronnen (ADR 0018)
+## Externe bronnen (ADR 0018, 0020)
 
-Elke externe bron heeft een eigen geheimenmap `secrets/external_sources/<geheimnaam>/` (de geheimnaam vul je in bij de
-bron in het dashboard). Alleen `queue` krijgt de map (alleen-lezen) en leest de bestanden bij elk verzoek; een herstart is
-niet nodig. Ontbreekt de map of het token, dan staat alleen die bron op "geen geheim"; andere bronnen lopen door.
-Afvinklijst per bron:
+Het token van een bron stel je in het dashboard in: Bronnen → Instellen → Toegang (na bevestiging met je wachtwoord).
+Het staat versleuteld in de database; opslaan start meteen een synchronisatie als test. Geen servercommando of herstart.
 
-- [ ] Map: `sudo install -d -m 0755 /opt/dashboard/<stack>/secrets/external_sources/<geheimnaam>`
-- [ ] Token van de bron (plakken, Enter, Ctrl-D):
-      `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/external_sources/<geheimnaam>/token && chmod 0444 /opt/dashboard/<stack>/secrets/external_sources/<geheimnaam>/token'`
-- [ ] Staat de bron achter Cloudflare Access: maak een service token (Zero Trust → Access → Service auth) en zet het in
-      dezelfde map als `cf_access_client_id` en `cf_access_client_secret` (zelfde commando, andere bestandsnaam).
-      Beide bestanden of geen van beide.
-- [ ] In het dashboard: Bronnen → Nieuwe bron, met het adres (https) en de geheimnaam. De eerste synchronisatie start vanzelf.
+- [ ] Bronnen → Nieuwe bron, met het adres (https).
+- [ ] Toegang: token van de bron plakken en opslaan.
+- [ ] Staat de bron achter Cloudflare Access: maak een service token (Zero Trust → Access → Service auth) en vul client-id
+      en client-secret in bij "Cloudflare Access".
+
+Terugval (oude werkwijze, blijft werken): zonder token in de app leest `queue` de map
+`secrets/external_sources/<geheimnaam>/` (`token`, optioneel `cf_access_client_id` en `cf_access_client_secret`), met de
+geheimnaam die bij de bron is ingevuld. Een token in de app gaat voor het bestand.
 
 ## Servertaken
 
