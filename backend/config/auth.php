@@ -105,7 +105,9 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
-        // Invitations of new members (ADR 0026): same hashed-token table, valid for 48 hours.
+        // Invitations of new members (ADR 0026): same hashed-token table, valid for 48 hours. Pitfall: the table holds
+        // one row per e-mail, shared with the users broker. Before Fortify's resetPasswords is turned on, give
+        // invitations their own table, else a reset token also accepts an invitation and the two overwrite each other.
         'invites' => [
             'provider' => 'users',
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),

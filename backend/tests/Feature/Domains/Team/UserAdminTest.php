@@ -8,6 +8,7 @@ use App\Domains\Project\ProjectMembers;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Domains\Auth\ConnectorTokenFixture;
 use Tests\TestCase;
 
 /**
@@ -15,6 +16,7 @@ use Tests\TestCase;
  */
 final class UserAdminTest extends TestCase
 {
+    use ConnectorTokenFixture;
     use RefreshDatabase;
 
     private User $owner;
@@ -101,13 +103,25 @@ final class UserAdminTest extends TestCase
         $this->assertSame($second->id, $entry->context['added'] ?? null);
     }
 
+    public function test_removing_a_project_takes_effect_at_once(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
+
+        $this->confirmed()->patchJson("/api/users/{$member->id}", ['project_ids' => []])->assertOk();
+
+        $this->actingAs($member)->getJson("/api/projects/{$this->project->id}/tasks")->assertNotFound();
+    }
+
     public function test_blocking_ends_sessions_and_sign_in(): void
     {
         $member = User::factory()->member()->withTwoFactor()->create(['email' => 'lid@example.com']);
         DB::table('sessions')->insert(['id' => 'sess-1', 'user_id' => $member->id, 'payload' => '', 'last_activity' => time()]);
+        $token = $this->createConnectorToken($member->id);
 
         $this->confirmed()->postJson("/api/users/{$member->id}/block")->assertOk()->assertJsonPath('data.blocked_at', fn ($value) => is_string($value));
         $this->assertSame(0, DB::table('sessions')->where('user_id', $member->id)->count());
+        $this->assertConnectorTokenRevoked($token);
 
         $this->app['auth']->forgetGuards();
         $this->postJson('/api/auth/login', ['email' => 'lid@example.com', 'password' => 'password'])->assertUnprocessable();

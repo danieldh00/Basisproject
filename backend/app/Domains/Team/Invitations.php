@@ -4,6 +4,7 @@ namespace App\Domains\Team;
 
 use App\Models\User;
 use Illuminate\Auth\Passwords\PasswordBroker;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 
 /**
@@ -38,11 +39,14 @@ final class Invitations
             return null;
         }
 
-        $user->forceFill(['password' => $password, 'remember_token' => null])->save();
-        $broker->deleteToken($user);
-        // A new password ends every other session and AI connection, as a password change does (ADR 0009/0019):
-        // an invitation is also how a forgotten password is reset, so a leaked account must not stay signed in.
-        $this->accounts->signOutEverywhere($user);
+        // One transaction: a new password never goes live while old sessions or AI connections survive.
+        DB::transaction(function () use ($user, $broker, $password): void {
+            $user->forceFill(['password' => $password, 'remember_token' => null])->save();
+            $broker->deleteToken($user);
+            // A new password ends every other session and AI connection, as a password change does (ADR 0009/0019):
+            // an invitation is also how a forgotten password is reset, so a leaked account must not stay signed in.
+            $this->accounts->signOutEverywhere($user);
+        });
 
         return $user;
     }
