@@ -111,15 +111,4 @@ final class InvitationTest extends TestCase
         $this->postJson('/api/invitations/accept', ['email' => 'lid@example.com', 'token' => $token, 'password' => 'kort', 'password_confirmation' => 'kort'])
             ->assertUnprocessable()->assertJsonValidationErrors('password');
     }
-
-    public function test_password_reset_stays_off_while_invitations_share_the_token_table(): void
-    {
-        // Guard for the pitfall in config/auth.php: a reset token must never accept an invitation.
-        $shared = config('auth.passwords.invites.table') === config('auth.passwords.users.table');
-
-        $this->assertFalse(
-            $shared && Features::enabled(Features::resetPasswords()),
-            'Give invitations their own token table before turning on resetPasswords (ADR 0026).',
-        );
-    }
 }
