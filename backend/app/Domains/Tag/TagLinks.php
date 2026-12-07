@@ -142,7 +142,7 @@ final class TagLinks
                 }
                 if (count($tagIds) < count($names)) {
                     // Never store a smaller set than asked for; the transaction rolls back.
-                    throw new ConflictHttpException('Tags changed concurrently; try again.');
+                    throw new ConflictHttpException(__('tags.changed_concurrently'));
                 }
             }
 
