@@ -43,6 +43,16 @@ describe('ProjectActivity', () => {
     expect(wrapper.emitted('loaded')).toBeUndefined()
   })
 
+  it('shows only the error when the first fetch failed', async () => {
+    stubFetch({ [`GET ${url}`]: [200, { data: { ...full, error: 'unreachable', fetched_at: null, ci_state: null, release_tag: null, commits: [], pulls: [] } }] })
+    const wrapper = mountPanel()
+    await flushPromises()
+    expect(wrapper.find('.form-error').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Nog niet opgehaald')
+    expect(wrapper.text()).not.toContain('Geen release')
+    expect(wrapper.text()).not.toContain('Geen commits')
+  })
+
   it('marks parts without permission and points to Koppelingen', async () => {
     stubFetch({ [`GET ${url}`]: [200, { data: { ...full, unavailable: ['ci', 'pulls'], ci_state: null, open_pulls: null, pulls: [] } }] })
     const wrapper = mountPanel()

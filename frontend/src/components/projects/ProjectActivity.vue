@@ -59,12 +59,17 @@ onMounted(async () => {
     >
       {{ loadError }}
     </p>
-    <p
-      v-else-if="activity === null"
-      class="hint"
-    >
-      Nog niet opgehaald. Dat gebeurt binnen 10 minuten, of meteen met "Nu synchroniseren".
-    </p>
+    <template v-else-if="activity === null || activity.fetched_at === null">
+      <p
+        v-if="activity?.error"
+        class="form-error"
+      >
+        {{ githubSyncErrorLabels[activity.error] }}
+      </p>
+      <p class="hint">
+        Nog niet opgehaald. Dat gebeurt binnen 10 minuten, of meteen met "Nu synchroniseren".
+      </p>
+    </template>
     <template v-else>
       <p
         v-if="activity.error"
