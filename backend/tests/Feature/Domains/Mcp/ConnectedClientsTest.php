@@ -81,7 +81,7 @@ final class ConnectedClientsTest extends TestCase
             ->assertJsonPath('data.0.name', 'Claude')
             ->assertJsonPath('data.0.redirect_host', 'claude.ai')
             ->assertJsonPath('data.0.connected_at', '2026-12-01T10:00:00Z')
-            ->assertJsonPath('data.0.last_used_at', '2026-12-06T09:00:00Z');
+            ->assertJsonPath('data.0.last_token_at', '2026-12-06T09:00:00Z');
     }
 
     public function test_revoking_ends_every_grant_of_that_client_and_is_audited(): void

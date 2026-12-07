@@ -13,9 +13,11 @@ use Illuminate\Support\Facades\DB;
 final class ConnectedClients
 {
     /**
-     * One row per connected client, most recently used first. One query, no N+1.
+     * One row per connected client, most recently renewed first. One query, no N+1. `connected_at` is the first
+     * token ever issued to this client for the user (also before an earlier revoke), `last_token_at` the latest one:
+     * a token is issued at connecting and at every refresh, not on every call, so it is no "last used".
      *
-     * @return list<array{id: string, name: string, redirect_host: string|null, connected_at: string, last_used_at: string}>
+     * @return list<array{id: string, name: string, redirect_host: string|null, connected_at: string, last_token_at: string}>
      */
     public function list(string $userId): array
     {
@@ -28,18 +30,18 @@ final class ConnectedClients
             ->havingRaw('bool_or('.self::ACTIVE_TOKEN.')', [$now, $now])
             ->orderByRaw('max(t.created_at) desc')
             ->select(['c.id', 'c.name', 'c.redirect_uris'])
-            ->selectRaw('min(t.created_at) as connected_at, max(t.created_at) as last_used_at')
+            ->selectRaw('min(t.created_at) as connected_at, max(t.created_at) as last_token_at')
             ->get();
 
         $clients = [];
         foreach ($rows as $row) {
-            /** @var object{id: string, name: string, redirect_uris: string, connected_at: string, last_used_at: string} $row */
+            /** @var object{id: string, name: string, redirect_uris: string, connected_at: string, last_token_at: string} $row */
             $clients[] = [
                 'id' => $row->id,
                 'name' => $row->name,
                 'redirect_host' => self::redirectHost($row->redirect_uris),
                 'connected_at' => CarbonImmutable::parse($row->connected_at)->utc()->toIso8601ZuluString(),
-                'last_used_at' => CarbonImmutable::parse($row->last_used_at)->utc()->toIso8601ZuluString(),
+                'last_token_at' => CarbonImmutable::parse($row->last_token_at)->utc()->toIso8601ZuluString(),
             ];
         }
 

@@ -12,7 +12,7 @@ export const connectedClientSchema = z.object({
   name: z.string().max(255),
   redirect_host: z.string().max(255).nullable(),
   connected_at: z.iso.datetime(),
-  last_used_at: z.iso.datetime(),
+  last_token_at: z.iso.datetime(),
 })
 export type ConnectedClient = z.infer<typeof connectedClientSchema>
 

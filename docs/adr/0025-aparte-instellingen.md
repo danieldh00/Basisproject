@@ -16,7 +16,8 @@ Er komen meer koppelingen en instellingen bij (AI-koppeling, tags).
 - Onderdelen nu: Koppelingen (`/instellingen/koppelingen`), Bronnen (`/instellingen/bronnen`, bron toevoegen,
   instellen en token), AI-koppeling (`/instellingen/ai-koppeling`), Account en beveiliging (`/instellingen/beveiliging`).
 - **AI-koppeling** (aanvulling op ADR 0019): `GET /api/mcp/clients` toont de OAuth-clients (zoals de Claude-connector)
-  die nog een geldig access- of refreshtoken van de eigenaar hebben, met eerste koppeling en laatste token-uitgifte;
+  die nog een geldig access- of refreshtoken van de eigenaar hebben, met de eerste koppeling en de laatste token-uitgifte
+  ("laatst vernieuwd"; per aanroep bijhouden doet Passport niet);
   `DELETE /api/mcp/clients/{id}` trekt alle tokens en wachtende codes van die client in (wachtwoordbevestiging,
   auditregel `mcp.client_revoked`). De clientregistratie blijft staan; opnieuw koppelen vraagt een nieuwe toestemming.
   Geen migratie: alleen de tabellen van Passport. Een nieuw onderdeel = een child-route

@@ -5,7 +5,7 @@ import { stubFetch, type Routes } from '@/__tests__/fake-api'
 
 import McpClientsView from '../McpClientsView.vue'
 
-const claude = { id: '0193a1c2-7d4e-7f00-8f00-000000000001', name: 'Claude', redirect_host: 'claude.ai', connected_at: '2026-12-07T11:00:00Z', last_used_at: '2026-12-07T15:00:00Z' }
+const claude = { id: '0193a1c2-7d4e-7f00-8f00-000000000001', name: 'Claude', redirect_host: 'claude.ai', connected_at: '2026-12-07T11:00:00Z', last_token_at: '2026-12-07T15:00:00Z' }
 const other = { ...claude, id: '0193a1c2-7d4e-7f00-8f00-000000000002', name: 'Andere app', redirect_host: null }
 const revokeUrl = `DELETE /api/mcp/clients/${claude.id}`
 
