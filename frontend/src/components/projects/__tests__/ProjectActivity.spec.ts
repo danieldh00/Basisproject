@@ -11,8 +11,8 @@ import ProjectActivity from '../ProjectActivity.vue'
 const projectId = summary.project_id
 const url = `/api/projects/${projectId}/activity`
 
-function mountPanel(syncRequestedAt: string | null = null) {
-  return mount(ProjectActivity, { props: { projectId, syncRequestedAt }, global: { stubs: { RouterLink: RouterLinkStub } } })
+function mountPanel(issueSyncAt: string | null = null) {
+  return mount(ProjectActivity, { props: { projectId, issueSyncAt }, global: { stubs: { RouterLink: RouterLinkStub } } })
 }
 
 describe('ProjectActivity', () => {

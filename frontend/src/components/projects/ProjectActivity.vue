@@ -14,7 +14,7 @@ import CiBadge from './CiBadge.vue'
  * commits and open pull requests. Read-only; the queue refreshes it every 10 minutes and on "Nu synchroniseren".
  * A part without permission says so and points to Koppelingen, where the owner accepts the missing permission.
  */
-const props = defineProps<{ projectId: string; syncRequestedAt?: string | null }>()
+const props = defineProps<{ projectId: string; issueSyncAt?: string | null }>()
 const emit = defineEmits<{ loaded: [activity: ProjectActivity] }>()
 
 const activity = ref<ProjectActivity | null>(null)
@@ -28,14 +28,16 @@ function unavailable(part: ProjectActivity['unavailable'][number]): boolean {
 }
 
 // After "Nu synchroniseren" the fetch runs in its own queue job: poll briefly until it has run.
+// `issueSyncAt` is the last run of the issue sync, an approximation of that click: a scheduled issue sync
+// (every 5 minutes) can also trigger a short poll that finds nothing new. Harmless: at most 10 GETs in 20 s.
 const POLL_MS = 2000
 const POLL_TRIES = 10
 const RECENT_MS = 60_000
 let pollTimer: ReturnType<typeof setTimeout> | undefined
 
 function waitingForSync(current: ProjectActivity | null): boolean {
-  if (!props.syncRequestedAt) return false
-  const requested = Date.parse(props.syncRequestedAt)
+  if (!props.issueSyncAt) return false
+  const requested = Date.parse(props.issueSyncAt)
   if (Number.isNaN(requested) || Date.now() - requested > RECENT_MS) return false
   // The activity job is queued in the same request as the issue sync; allow for the order of the two jobs.
   return current?.attempted_at == null || Date.parse(current.attempted_at) < requested - RECENT_MS / 2
