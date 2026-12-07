@@ -27,6 +27,8 @@ describe('settings routes', () => {
     ['/koppelingen/github/aangemaakt?code=abc&state=xyz', '/instellingen/koppelingen/github/aangemaakt?code=abc&state=xyz'],
     ['/koppelingen/github/geinstalleerd?installation_id=42&setup_action=install&state=xyz', '/instellingen/koppelingen/github/geinstalleerd?installation_id=42&setup_action=install&state=xyz'],
     ['/beveiliging', '/instellingen/beveiliging'],
+    ['/tags', '/instellingen/tags'],
+    ['/tags/0193a1c2-7d4e-7f00-8f00-000000000001', '/instellingen/tags/0193a1c2-7d4e-7f00-8f00-000000000001'],
     ['/bronnen/nieuw', '/instellingen/bronnen/nieuw'],
     ['/bronnen/0193a1c2-7d4e-7f00-8a00-0000000000b1', '/instellingen/bronnen/0193a1c2-7d4e-7f00-8a00-0000000000b1'],
   ])('sends the old address %s to %s', async (from, to) => {

@@ -123,6 +123,9 @@ Bijwerken na elke gemergde PR.
   10 minuten in de queue; onderdeel zonder recht = "geen toegang". De app vraagt nu ook Contents, Pull requests en
   Actions (lezen); Koppelingen → GitHub toont ontbrekende rechten met knoppen naar GitHub en "Opnieuw controleren".
   **Actie Daniël:** de nieuwe rechten accepteren via Koppelingen → GitHub.
+- Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
+  Tags, AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
+  blijven werken via redirects.
 
 - Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
   AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen

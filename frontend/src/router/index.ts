@@ -54,19 +54,6 @@ const router = createRouter({
       component: () => import('../views/SearchView.vue'),
     },
     {
-      path: '/tags',
-      name: 'tags',
-      component: () => import('../views/TagsView.vue'),
-      children: [
-        {
-          path: ':id([0-9a-f-]{36})',
-          name: 'tag',
-          component: () => import('../components/tags/TagPanel.vue'),
-          props: true,
-        },
-      ],
-    },
-    {
       // External sources (ADR 0018), daily use: the data per source; setting them up lives under Instellingen.
       path: '/bronnen',
       name: 'external-sources',
@@ -156,6 +143,20 @@ const router = createRouter({
           ],
         },
         {
+          // Tag management (ADR 0024), part of Instellingen since ADR 0025.
+          path: 'tags',
+          name: 'tags',
+          component: () => import('../views/TagsView.vue'),
+          children: [
+            {
+              path: ':id([0-9a-f-]{36})',
+              name: 'tag',
+              component: () => import('../components/tags/TagPanel.vue'),
+              props: true,
+            },
+          ],
+        },
+        {
           path: 'ai-koppeling',
           name: 'mcp-clients',
           component: () => import('../views/McpClientsView.vue'),
@@ -193,6 +194,7 @@ const router = createRouter({
     },
     { path: '/bronnen/nieuw', redirect: { name: 'external-source-new' } },
     { path: '/bronnen/:sourceId([0-9a-f-]{36})', redirect: (to) => ({ name: 'external-source', params: to.params, query: to.query, hash: to.hash }) },
+    { path: '/tags/:rest(.*)*', redirect: (to) => ({ path: `/instellingen${to.path}`, query: to.query, hash: to.hash }) },
     { path: '/beveiliging', redirect: (to) => ({ path: '/instellingen/beveiliging', query: to.query, hash: to.hash }) },
     {
       // MCP connector (ADR 0019): /oauth/authorize sends a visitor without a session here. The global guard has

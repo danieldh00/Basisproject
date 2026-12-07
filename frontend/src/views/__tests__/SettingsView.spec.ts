@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { fakeApi, owner } from '@/__tests__/fake-api'
@@ -18,6 +18,7 @@ async function mountAt(path: string) {
         children: [
           { path: 'koppelingen', name: 'koppelingen', component: part('Koppelingen'), children: [{ path: 'github', name: 'github-koppeling', component: part('GitHub') }] },
           { path: 'bronnen', name: 'external-sources-manage', component: part('Bronnen') },
+          { path: 'tags', name: 'tags', component: part('Tags') },
           { path: 'ai-koppeling', name: 'mcp-clients', component: part('AI-koppeling') },
           { path: 'gebruikers', name: 'users', component: part('Gebruikers') },
           { path: 'beveiliging', name: 'security', component: part('Beveiliging') },
@@ -32,10 +33,14 @@ async function mountAt(path: string) {
 }
 
 describe('SettingsView', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
   it('shows a labelled side menu with every part and the chosen part next to it', async () => {
     const wrapper = await mountAt('/instellingen/bronnen')
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Instellingen')
-    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'AI-koppeling', 'Gebruikers', 'Account en beveiliging'])
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'Tags', 'AI-koppeling', 'Gebruikers', 'Account en beveiliging'])
     expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Bronnen')
     expect(wrapper.get('.settings-content h1').text()).toBe('Bronnen')
   })
@@ -44,12 +49,17 @@ describe('SettingsView', () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'member' }] }))
     const wrapper = await mountAt('/instellingen/beveiliging')
     expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Account en beveiliging'])
-    resetSessionForTests()
   })
 
   it('keeps a part marked on its sub-pages', async () => {
     const wrapper = await mountAt('/instellingen/koppelingen/github')
     expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Koppelingen')
     expect(wrapper.findAll('[aria-current="page"]')).toHaveLength(1)
+  })
+
+  it('shows only Account en beveiliging while 2FA is not set up yet', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }))
+    const wrapper = await mountAt('/instellingen/beveiliging')
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Account en beveiliging'])
   })
 })
