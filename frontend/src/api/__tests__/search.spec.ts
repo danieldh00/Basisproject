@@ -35,6 +35,7 @@ describe('search api', () => {
   it('only searches with two characters or a tag', () => {
     expect(isSearchable({ q: 'a' })).toBe(false)
     expect(isSearchable({ q: ' ab ' })).toBe(true)
+    expect(isSearchable({ q: '\u{1F600}' })).toBe(false)
     expect(isSearchable({ q: '', tags: ['hobby'] })).toBe(true)
   })
 })

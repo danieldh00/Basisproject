@@ -66,7 +66,7 @@ const answerSchema = z.object({ data: searchResultSchema }).transform((answer) =
 export function search(query: SearchQuery, client: ApiClient = api, signal?: AbortSignal): Promise<SearchResult> {
   const params = new URLSearchParams()
   // A term that is too short is left out (the API refuses it); with tags the search goes on without it.
-  if (query.q.trim().length >= minSearchLength) params.set('q', query.q.trim())
+  if (codePoints(query.q.trim()) >= minSearchLength) params.set('q', query.q.trim())
   appendTags(params, query.tags)
   for (const kind of query.kinds ?? []) params.append('types[]', kind)
   if (query.archived) params.set('archived', '1')
@@ -74,7 +74,12 @@ export function search(query: SearchQuery, client: ApiClient = api, signal?: Abo
   return client.request(`/api/search?${params.toString()}`, { schema: answerSchema, signal })
 }
 
+
+/** Counts code points, like PHP's mb_strlen behind the API's min:2 (an emoji is one, not two UTF-16 units). */
+function codePoints(text: string): number {
+  return Array.from(text).length
+}
 /** Whether a query is worth sending: a long enough term or at least one tag. */
 export function isSearchable(query: Pick<SearchQuery, 'q' | 'tags'>): boolean {
-  return query.q.trim().length >= minSearchLength || (query.tags?.length ?? 0) > 0
+  return codePoints(query.q.trim()) >= minSearchLength || (query.tags?.length ?? 0) > 0
 }
