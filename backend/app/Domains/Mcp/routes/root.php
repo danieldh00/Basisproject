@@ -21,10 +21,10 @@ use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\DenyAuthorizationController;
 use Laravel\Passport\Http\Middleware\CheckToken;
 
-Mcp::web('/mcp', DashboardServer::class)->middleware([
+Mcp::web('/mcp', DashboardServer::class)->name('mcp')->middleware([
     'auth:api',
     CheckToken::using(Registrar::OAUTH_SCOPE),
-    // Owner-only until the tools check project rights per user (ADR 0026).
+    // Members and builders pass (route name `mcp`); each tool decides by role and filters per project (ADR 0028).
     RestrictMembers::class,
     RequireConfirmedTwoFactor::class,
     'throttle:mcp',

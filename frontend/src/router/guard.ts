@@ -4,8 +4,11 @@ import type { AuthFailure } from '@/api/http'
 
 import { refreshSession, session } from '@/session'
 
+/** Approving an MCP connection for their own account (ADR 0028): every role may. */
+const CONNECT_ROUTES: ReadonlySet<string> = new Set(['connect', 'connect-start'])
+
 /** Pages a member may open (ADR 0026); the backend refuses everything else for them anyway. */
-const MEMBER_ROUTES: ReadonlySet<string> = new Set(['projects', 'project', 'security'])
+const MEMBER_ROUTES: ReadonlySet<string> = new Set(['projects', 'project', 'security', ...CONNECT_ROUTES])
 
 /**
  * Navigation guard (ADR 0011):
@@ -43,7 +46,7 @@ export async function authGuard(to: RouteLocationNormalized): Promise<true | Rou
     return { name: 'projects' }
   }
   // A builder works through MCP only; in the SPA it just manages its own account (ADR 0026).
-  if (user.role === 'builder' && to.name !== 'security') {
+  if (user.role === 'builder' && to.name !== 'security' && !CONNECT_ROUTES.has(String(to.name))) {
     return { name: 'security' }
   }
   return true

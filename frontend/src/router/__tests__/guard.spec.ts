@@ -45,12 +45,15 @@ describe('authGuard', () => {
     expect(await authGuard(route('users', '/instellingen/gebruikers'))).toEqual({ name: 'projects' })
     expect(await authGuard(route('project', '/projecten/x'))).toBe(true)
     expect(await authGuard(route('security', '/instellingen/beveiliging'))).toBe(true)
+    expect(await authGuard(route('connect', '/koppelen'))).toBe(true)
   })
 
   it('keeps a builder on its own account only', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'builder' }] }))
     expect(await authGuard(route('projects', '/projecten'))).toEqual({ name: 'security' })
     expect(await authGuard(route('security', '/instellingen/beveiliging'))).toBe(true)
+    expect(await authGuard(route('connect', '/koppelen'))).toBe(true)
+    expect(await authGuard(route('connect-start', '/koppelen/start'))).toBe(true)
   })
 
   it('sends a signed-in user away from the sign-in page', async () => {

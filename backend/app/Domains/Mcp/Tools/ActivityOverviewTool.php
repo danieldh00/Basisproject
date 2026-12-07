@@ -4,6 +4,7 @@ namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Idea\IdeaOverview;
 use App\Domains\Mcp\McpInput;
+use App\Domains\Mcp\McpRoles;
 use App\Domains\Project\ProjectActivity;
 use App\Domains\Project\ProjectOverview;
 use Carbon\CarbonImmutable;
@@ -33,6 +34,12 @@ final class ActivityOverviewTool extends Tool
 
     /** New ideas in the overview; enough for a quarter of capturing ideas. */
     public const int IDEAS_LIMIT = 50;
+
+    /** Owner only: members and builders get the report tools (ADR 0028). */
+    public function shouldRegister(): bool
+    {
+        return McpRoles::owner();
+    }
 
     public function handle(Request $request, ProjectActivity $activity, ProjectOverview $projects, IdeaOverview $ideas): ResponseFactory
     {

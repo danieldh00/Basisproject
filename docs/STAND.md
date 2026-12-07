@@ -127,12 +127,17 @@ Bijwerken na elke gemergde PR.
   Tags, AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
   blijven werken via redirects.
 - Gebruikers en rechten per project (migratie 0017, ADR 0026): rollen eigenaar, lid en bouwer, tabel `project_members`,
-  deny-by-default-middleware `RestrictMembers` (ook op `/mcp`, voorlopig alleen eigenaar). Instellingen → Gebruikers:
+  deny-by-default-middleware `RestrictMembers` (ook op `/mcp`). Instellingen → Gebruikers:
   toevoegen met eenmalige uitnodigingslink (48 uur), projecten kiezen, blokkeren, 2FA resetten. Volgt: Access-schakelaar,
   meldingen met bouwertools via MCP.
 - Access-schakelaar (migratie 0018, ADR 0027): Cloudflare Access-controle aan/uit onder Account en beveiliging, opslag in
   `app_settings`, weer aanzetten alleen via Access. **Actie Daniël:** eerst in de app uitzetten, dan de Access-app in
   Cloudflare weghalen.
+- Meldingen via MCP (migratie 0019, ADR 0028): bugs en wensen per project (code TAK-0001) met reacties, statussen
+  akkoord → in bouw → PR open → klaar/afgewezen, schermafbeeldingen en mockup-opties (A, B, C), opnieuw opgeslagen met gd.
+  Tools per rol: lid `create-request`, `list-open-requests`, `get-request`, `comment-request`; bouwer de leestools plus
+  `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
+  Volgt: scherm Meldingen (optie C, inbox met gesprek).
 
 ## Volgende
 

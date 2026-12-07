@@ -4,13 +4,14 @@
 # Base images pinned by digest (refresh via Dependabot or by hand in a PR).
 
 FROM php:8.5-fpm-alpine@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda803f5b36019802e0 AS base
-# OPcache is built into PHP 8.5; only the other extensions are compiled here.
+# OPcache is built into PHP 8.5; only the other extensions are compiled here. gd re-encodes uploaded screenshots (ADR 0028).
 # apk upgrade: pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
 RUN set -eux; \
     apk upgrade --no-cache; \
-    apk add --no-cache icu-libs libpq; \
-    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev linux-headers; \
-    docker-php-ext-install -j"$(nproc)" intl pcntl pdo_pgsql; \
+    apk add --no-cache icu-libs libpq libpng libjpeg-turbo libwebp; \
+    apk add --no-cache --virtual .build-deps $PHPIZE_DEPS icu-dev postgresql-dev linux-headers libpng-dev libjpeg-turbo-dev libwebp-dev; \
+    docker-php-ext-configure gd --with-jpeg --with-webp; \
+    docker-php-ext-install -j"$(nproc)" intl pcntl pdo_pgsql gd; \
     apk del .build-deps; \
     rm -rf /tmp/* /usr/src/php*
 WORKDIR /var/www/html

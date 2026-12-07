@@ -4,7 +4,6 @@ namespace Tests\Feature\Domains\Mcp;
 
 use App\Domains\Mcp\OAuthGrants;
 use App\Domains\Project\Project;
-use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
@@ -153,15 +152,40 @@ final class McpOAuthTest extends TestCase
         $this->rpc($token, 'ping')->assertForbidden()->assertJsonPath('code', 'two_factor_required');
     }
 
-    public function test_member_cannot_use_mcp_or_approve_a_connection_yet(): void
+    public function test_member_connects_but_only_gets_the_report_tools(): void
     {
-        $user = User::factory()->withTwoFactor()->create();
-        $token = $this->connect($user);
-        $user->forceFill(['role' => UserRole::Member])->save();
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $token = $this->connect($member);
 
-        $this->rpc($token, 'ping')->assertForbidden()->assertJsonPath('code', 'owner_only');
-        $this->actingAs($user, 'web');
-        $this->post('/oauth/authorize', ['auth_token' => 'x'])->assertForbidden()->assertJsonPath('code', 'owner_only');
+        $tools = $this->rpc($token, 'tools/list')->assertOk()->json('result.tools');
+        $this->assertIsArray($tools);
+        $names = array_column($tools, 'name');
+        sort($names);
+        $this->assertSame(['comment-request', 'create-request', 'get-request', 'list-open-requests'], $names);
+        // An owner tool is not even callable.
+        $this->rpc($token, 'tools/call', ['name' => 'list-projects', 'arguments' => (object) []])
+            ->assertOk()->assertJsonPath('error.code', -32602);
+    }
+
+    public function test_builder_gets_only_the_builder_tools(): void
+    {
+        $builder = User::factory()->builder()->withTwoFactor()->create();
+        $token = $this->connect($builder);
+
+        $tools = $this->rpc($token, 'tools/list')->assertOk()->json('result.tools');
+        $this->assertIsArray($tools);
+        $names = array_column($tools, 'name');
+        sort($names);
+        $this->assertSame(['add-attachment', 'comment-request', 'get-request', 'link-pr', 'list-open-requests', 'set-request-status'], $names);
+    }
+
+    public function test_blocked_member_cannot_use_mcp(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $token = $this->connect($member);
+        $member->forceFill(['blocked_at' => now()])->save();
+
+        $this->rpc($token, 'ping')->assertUnauthorized()->assertJsonPath('code', 'blocked');
     }
 
     public function test_guest_on_authorize_is_sent_to_the_spa_sign_in(): void

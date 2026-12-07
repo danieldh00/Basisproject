@@ -1,0 +1,221 @@
+<?php
+
+namespace Tests\Feature\Domains\Report;
+
+use App\Domains\Mcp\DashboardServer;
+use App\Domains\Mcp\Tools\ListProjectsTool;
+use App\Domains\Mcp\Tools\Reports\AddAttachmentTool;
+use App\Domains\Mcp\Tools\Reports\CommentRequestTool;
+use App\Domains\Mcp\Tools\Reports\CreateRequestTool;
+use App\Domains\Mcp\Tools\Reports\GetRequestTool;
+use App\Domains\Mcp\Tools\Reports\LinkPrTool;
+use App\Domains\Mcp\Tools\Reports\ListOpenRequestsTool;
+use App\Domains\Mcp\Tools\Reports\SetRequestStatusTool;
+use App\Domains\Project\Project;
+use App\Domains\Project\ProjectMembers;
+use App\Domains\Report\Report;
+use App\Domains\Report\ReportAttachment;
+use App\Domains\Report\ReportStatus;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Reports over MCP (ADR 0028): a member files and answers, a builder picks up, links a PR and closes, the owner
+ * reopens. Every user only sees the reports of their own projects.
+ */
+final class ReportToolsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private User $member;
+
+    private User $builder;
+
+    private Project $shared;
+
+    private Project $other;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->owner = User::factory()->withTwoFactor()->create();
+        $this->member = User::factory()->member()->withTwoFactor()->create(['email' => 'compagnon@example.com']);
+        $this->builder = User::factory()->builder()->withTwoFactor()->create(['email' => 'bouwer@example.com']);
+        $this->shared = Project::findForApi(Project::query()->create(['name' => 'Gedeeld', 'status' => 'active'])->id);
+        $this->other = Project::findForApi(Project::query()->create(['name' => 'Privé', 'status' => 'active'])->id);
+        app(ProjectMembers::class)->sync($this->member->id, [$this->shared->id]);
+        app(ProjectMembers::class)->sync($this->builder->id, [$this->shared->id]);
+    }
+
+    /** A small PNG, as base64; with $secret appended after the image data (as a hidden payload would be). */
+    private function png(string $secret = ''): string
+    {
+        $image = imagecreatetruecolor(20, 10);
+        imagefill($image, 0, 0, (int) imagecolorallocate($image, 20, 140, 200));
+        ob_start();
+        imagepng($image);
+
+        return base64_encode((string) ob_get_clean().$secret);
+    }
+
+    /** Files a report as the member and returns it. */
+    private function report(string $title = 'Knop werkt niet'): Report
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->shared->code, 'type' => 'bug', 'title' => $title,
+            'description' => 'Na opslaan gebeurt er niets.', 'priority' => 'hoog', 'device' => 'telefoon',
+        ])->assertOk()->assertHasNoErrors();
+
+        return Report::query()->select(Report::COLUMNS)->where('title', $title)->firstOrFail();
+    }
+
+    public function test_tools_per_role(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(SetRequestStatusTool::class, [])->assertNotRegistered();
+        DashboardServer::actingAs($this->member)->tool(ListProjectsTool::class, [])->assertNotRegistered();
+        DashboardServer::actingAs($this->builder)->tool(CreateRequestTool::class, [])->assertNotRegistered();
+        DashboardServer::actingAs($this->builder)->tool(ListProjectsTool::class, [])->assertNotRegistered();
+        DashboardServer::actingAs($this->owner)->tools()->assertRegistered([
+            ListOpenRequestsTool::class, GetRequestTool::class, CreateRequestTool::class, CommentRequestTool::class,
+            SetRequestStatusTool::class, LinkPrTool::class, AddAttachmentTool::class,
+        ]);
+    }
+
+    public function test_member_files_a_report_that_starts_accepted_with_a_clean_screenshot(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->shared->code, 'type' => 'wens', 'title' => 'Donkere modus',
+            'description' => 'Graag een donkere modus.', 'screenshots' => [$this->png('VERBORGEN-LADING')],
+        ])->assertOk()->assertSee('akkoord');
+
+        $report = Report::query()->select(Report::COLUMNS)->firstOrFail();
+        $this->assertMatchesRegularExpression('/^TAK-\d{4,}$/', $report->code);
+        $this->assertSame(ReportStatus::Accepted, $report->status);
+        $this->assertSame('wish', $report->type);
+        $this->assertSame($this->member->id, $report->reporter_id);
+        $stored = (string) ReportAttachment::query()->value('content');
+        $this->assertStringNotContainsString('VERBORGEN-LADING', (string) base64_decode($stored, true));
+        $this->assertDatabaseHas('audit_log', ['event' => 'mcp.report_created', 'user_id' => $this->member->id]);
+    }
+
+    public function test_member_cannot_file_for_an_unshared_project_and_only_sees_shared_reports(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->other->code, 'type' => 'bug', 'title' => 'x', 'description' => 'y',
+        ])->assertHasErrors(['niet met je gedeeld']);
+
+        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, [
+            'project' => $this->other->code, 'type' => 'bug', 'title' => 'Geheime melding', 'description' => 'y',
+        ])->assertHasNoErrors();
+        $this->report('Zichtbare melding');
+
+        DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, [])
+            ->assertSee('Zichtbare melding')->assertDontSee('Geheime melding');
+        $secret = Report::query()->select(Report::COLUMNS)->where('title', 'Geheime melding')->firstOrFail();
+        DashboardServer::actingAs($this->builder)->tool(GetRequestTool::class, ['request' => $secret->code])->assertHasErrors(['niet gevonden']);
+        DashboardServer::actingAs($this->builder)->tool(CommentRequestTool::class, ['request' => $secret->code, 'comment' => 'x'])->assertHasErrors(['niet gevonden']);
+        DashboardServer::actingAs($this->owner)->tool(ListOpenRequestsTool::class, [])->assertSee(['Zichtbare melding', 'Geheime melding']);
+    }
+
+    public function test_html_or_garbage_instead_of_an_image_is_refused(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->shared->code, 'type' => 'bug', 'title' => 'x', 'description' => 'y',
+            'screenshots' => [base64_encode('<html><script>alert(1)</script></html>')],
+        ])->assertHasErrors(['Alleen png, jpg of webp']);
+        $this->assertSame(0, Report::query()->count());
+    }
+
+    public function test_building_is_atomic_and_only_from_accepted(): void
+    {
+        $report = $this->report();
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])
+            ->assertHasNoErrors()->assertSee('in bouw');
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in_bouw'])
+            ->assertHasErrors(['Al opgepakt']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
+            ->assertHasErrors(['vanzelf']);
+        $this->assertDatabaseHas('audit_log', ['event' => 'mcp.report_status_changed', 'user_id' => $this->builder->id]);
+    }
+
+    public function test_pr_link_then_done_needs_a_version_and_only_the_owner_reopens(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'PR open'])
+            ->assertHasErrors(['link-pr']);
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => 'https://example.com/pull/1'])
+            ->assertHasErrors(['PR-nummer']);
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => 'https://github.com/eigenaar/repo/pull/42'])
+            ->assertHasNoErrors()->assertSee('PR open');
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'pr_number' => 42, 'status' => 'pr_open']);
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'klaar'])
+            ->assertHasErrors(['versienummer']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'klaar', 'version' => '1.52.3'])
+            ->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'afgewezen', 'reason' => 'x'])
+            ->assertHasErrors(['afgesloten']);
+        DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, [])->assertDontSee('Knop werkt niet');
+
+        DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted', 'version' => null]);
+    }
+
+    public function test_rejecting_needs_a_reason(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'afgewezen'])
+            ->assertHasErrors(['reden']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'afgewezen', 'reason' => 'Dubbel met TAK-0002'])
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'rejected', 'rejection_reason' => 'Dubbel met TAK-0002']);
+    }
+
+    public function test_an_answer_of_the_reporter_ends_the_question(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Welke browser?'])
+            ->assertSee('vraag open');
+        DashboardServer::actingAs($this->member)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Safari op iPhone.'])
+            ->assertSee('akkoord');
+
+        DashboardServer::actingAs($this->builder)->tool(GetRequestTool::class, ['request' => $report->code])
+            ->assertSee(['Welke browser?', 'Safari op iPhone.', 'vraag open → akkoord']);
+    }
+
+    public function test_options_get_letters_and_put_the_report_on_question(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, [
+            'request' => $report->code, 'title' => 'Knop rechts', 'image' => $this->png(), 'artifact_url' => 'https://evil.example/x',
+        ])->assertHasErrors(['claude.ai']);
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, [
+            'request' => $report->code, 'title' => 'Knop rechts', 'image' => $this->png(), 'artifact_url' => 'https://claude.ai/artifact/abc123',
+        ])->assertHasNoErrors()->assertSee('"option":"A"');
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, [
+            'request' => $report->code, 'title' => 'Knop onder', 'image' => $this->png(),
+        ])->assertHasNoErrors()->assertSee('"option":"B"');
+
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question']);
+        DashboardServer::actingAs($this->member)->tool(GetRequestTool::class, ['request' => $report->code])
+            ->assertSee(['Optie A:', 'Optie B:', 'Knop onder']);
+    }
+
+    public function test_since_only_returns_reports_changed_afterwards(): void
+    {
+        $this->report('Oud');
+        $this->travel(2)->hours();
+        $cutoff = now()->subHour()->toIso8601String();
+        $this->report('Nieuw');
+
+        DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, ['since' => $cutoff])
+            ->assertSee('Nieuw')->assertDontSee('"Oud"');
+        DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, ['status' => 'onbekend'])->assertHasErrors(['Onbekende status']);
+    }
+}

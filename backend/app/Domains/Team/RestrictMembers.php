@@ -18,11 +18,24 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class RestrictMembers
 {
+    /**
+     * The MCP connector (ADR 0028): approving a connection for their own account, and /mcp itself. Each tool checks the
+     * role and the projects of the user; the owner-only tools are not even listed for them.
+     */
+    public const array CONNECTOR = [
+        'mcp',
+        'oauth.pending',
+        'passport.authorizations.authorize',
+        'passport.authorizations.approve',
+        'passport.authorizations.deny',
+    ];
+
     /** Route names a builder may call in the SPA: only its own account. Its work goes through MCP. */
     public const array BUILDER_ALLOWED = [
         'account.me',
         'status',
         'invitations.accept',
+        ...self::CONNECTOR,
     ];
 
     /** Route names a member may call. Keep this list short: everything else stays the owner's. */
@@ -34,6 +47,7 @@ final class RestrictMembers
         'tasks.index',
         'tasks.store',
         'invitations.accept',
+        ...self::CONNECTOR,
     ];
 
     public function __construct(private readonly ProjectMembers $members) {}

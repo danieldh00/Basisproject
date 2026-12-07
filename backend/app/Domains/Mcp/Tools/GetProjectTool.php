@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\McpInput;
+use App\Domains\Mcp\McpRoles;
 use App\Domains\Project\ProjectWork;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -18,6 +19,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Eén project met beschrijving, voortgang en alle taken (id, titel, afgerond, GitHub-issuenummer). Project op code (PRJ-0003) of id.')]
 final class GetProjectTool extends Tool
 {
+    /** Owner only: members and builders get the report tools (ADR 0028). */
+    public function shouldRegister(): bool
+    {
+        return McpRoles::owner();
+    }
+
     public function handle(Request $request, ProjectWork $work): Response
     {
         $input = $request->validate(['project' => ['required', 'string', 'max:64']]);

@@ -4,6 +4,7 @@ namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpInput;
+use App\Domains\Mcp\McpRoles;
 use App\Domains\Project\ProjectWork;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -20,6 +21,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Vinkt een taak af (done=true) of zet hem weer open (done=false). Taken met een GitHub-issuenummer kunnen alleen op GitHub.')]
 final class SetTaskDoneTool extends Tool
 {
+    /** Owner only: members and builders get the report tools (ADR 0028). */
+    public function shouldRegister(): bool
+    {
+        return McpRoles::owner();
+    }
+
     public function handle(Request $request, ProjectWork $work, McpAudit $audit): Response
     {
         $input = $request->validate([
