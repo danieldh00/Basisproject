@@ -68,8 +68,10 @@ final class GithubActivityFetch
         $pulls = $this->part('pulls', $unavailable, fn () => $this->client->openPulls($token, $repo));
         $ci = $this->part('ci', $unavailable, fn () => $this->client->ciState($token, $repo, $branch));
         $release = $this->part('release', $unavailable, fn () => $this->client->latestRelease($token, $repo));
+        // A refused compare only hides the "+ N"; the release itself is known, so it is not marked unavailable.
+        $ignored = [];
         $ahead = $release === null ? null
-            : $this->part('release', $unavailable, fn () => $this->client->commitsAhead($token, $repo, $release['tag'], $branch));
+            : $this->part('compare', $ignored, fn () => $this->client->commitsAhead($token, $repo, $release['tag'], $branch));
 
         return [
             'default_branch' => $branch,

@@ -175,6 +175,17 @@ final class GithubActivityTest extends TestCase
         $this->assertSame([], ProjectGithubActivity::query()->sole()->unavailable);
     }
 
+    public function test_a_refused_compare_keeps_the_release_visible(): void
+    {
+        $this->fakeGithub(overrides: [self::API.'/compare/*' => [['message' => 'Resource not accessible by integration'], 403]]);
+        $this->assertNull($this->fetch($this->project()));
+
+        $activity = ProjectGithubActivity::query()->sole();
+        $this->assertSame([], $activity->unavailable);
+        $this->assertSame('v0.3.0', $activity->release_tag);
+        $this->assertNull($activity->commits_since_release);
+    }
+
     public function test_without_release_there_is_no_version_and_no_compare(): void
     {
         $this->fakeGithub(overrides: [self::API.'/releases/latest' => [['message' => 'Not Found'], 404]]);
