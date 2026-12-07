@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Schema;
  * More than one user (ADR 0026). Every existing account becomes the owner; new accounts are members who only see the
  * projects in project_members. blocked_at locks an
  * account without deleting it, so the audit log keeps pointing at it. Expand only: the previous release ignores the new
- * columns and table.
+ * columns and table. Security: that previous release has no RestrictMembers and no blocked check, so it would treat every
+ * member and builder as the owner. Never roll the code back past this release while such accounts exist (ADR 0026).
  */
 return new class extends Migration
 {

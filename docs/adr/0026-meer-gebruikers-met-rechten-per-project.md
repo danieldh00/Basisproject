@@ -38,4 +38,9 @@ staan en los in te trekken zijn. Er komt geen multitenancy: het blijft één das
 - De broker `invites` deelt de tabel `password_reset_tokens` (één token per e-mailadres) met de standaardbroker. Dat kan
   nu, want wachtwoordherstel van Fortify staat uit. Gaat dat ooit aan, dan eerst een eigen tabel voor uitnodigingen,
   anders overschrijven resetmail en uitnodiging elkaar en werkt een resettoken als uitnodiging.
+- Terugrollen voorbij deze release mag niet zolang er leden of bouwers bestaan. De oude code kent geen `RestrictMembers`
+  en geen blokkadecontrole bij inloggen: elk lid- of bouweraccount (ook een geblokkeerd) zou dan alle eigenaarsrechten
+  krijgen. Het schema blijft bij een rollback staan, dus dat gat ontstaat meteen. Bij een fout in deze of een latere
+  release herstellen we vooruit (nieuwe release). Moet het toch terug, dan eerst alle niet-eigenaars uit de tabel `users`
+  verwijderen (servertaak, met back-up vooraf); blokkeren of sessies intrekken is niet genoeg.
 - Cloudflare Access verdwijnt voor het dashboard (aparte PR, eigen ADR); dan zijn wachtwoord + TOTP de enige poort.
