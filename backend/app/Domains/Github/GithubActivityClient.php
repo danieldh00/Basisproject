@@ -117,9 +117,10 @@ final class GithubActivityClient
 
     /**
      * The combined state of the workflow runs on the newest commit of $branch that has runs:
-     * failure when one failed, pending while one runs, success when all passed (skipped/neutral/cancelled count as passed: a cancelled run was
-     * stopped or superseded, it says nothing about the code),
-     * none without runs. The URL points at the failed run, else the newest.
+     * failure when one failed (conclusion failure, timed_out, startup_failure or anything unknown), pending while one runs or
+     * waits for approval (action_required), success when all passed (skipped/neutral/cancelled/stale count as passed: such a
+     * run was stopped or superseded, it says nothing about the code), none without runs or with only cancelled/stale runs.
+     * The URL points at the failed run, else the newest.
      *
      * @return array{state: string, url: string|null, at: string|null}
      *
@@ -151,19 +152,21 @@ final class GithubActivityClient
         $at = '';
         $cancelled = 0;
         foreach ($latest as $run) {
-            if (self::text($run, 'status') === 'completed' && self::optional($run, 'conclusion') === 'cancelled') {
+            $conclusion = self::optional($run, 'conclusion');
+            $completed = self::text($run, 'status') === 'completed';
+            if ($completed && in_array($conclusion, ['cancelled', 'stale'], true)) {
                 $cancelled++;
             }
-            if (self::text($run, 'status') !== 'completed') {
+            if (! $completed || $conclusion === 'action_required') {
                 $state = $state === 'failure' ? 'failure' : 'pending';
-            } elseif (! in_array(self::optional($run, 'conclusion'), ['success', 'skipped', 'neutral', 'cancelled'], true)) {
+            } elseif (! in_array($conclusion, ['success', 'skipped', 'neutral', 'cancelled', 'stale'], true)) {
                 $state = 'failure';
                 $url = self::text($run, 'html_url');
             }
             $at = max($at, self::time(self::text($run, 'updated_at')));
         }
 
-        // Only cancelled runs say nothing about the code: show no state rather than green.
+        // Only cancelled or stale runs say nothing about the code: show no state rather than green.
         if ($cancelled === count($latest)) {
             $state = 'none';
         }

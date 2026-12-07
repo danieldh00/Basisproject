@@ -154,6 +154,14 @@ final class GithubActivityTest extends TestCase
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'cancelled', 5), self::workflowRun(self::SHA_NEW, 'completed', 'cancelled', 6)]);
         $this->fetch($project);
         $this->assertSame('none', ProjectGithubActivity::query()->value('ci_state'));
+
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'action_required', 6), self::workflowRun(self::SHA_NEW, 'completed', 'success', 7)]);
+        $this->fetch($project);
+        $this->assertSame('pending', ProjectGithubActivity::query()->value('ci_state'));
+
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'stale', 8), self::workflowRun(self::SHA_NEW, 'completed', 'timed_out', 9)]);
+        $this->fetch($project);
+        $this->assertSame('failure', ProjectGithubActivity::query()->value('ci_state'));
     }
 
     public function test_an_empty_repository_has_no_commits_instead_of_an_error(): void
