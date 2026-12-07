@@ -24,6 +24,9 @@ final class McpInput
     {
         $value = $input[$key] ?? null;
 
-        return is_int($value) || (is_string($value) && ctype_digit($value)) ? (int) $value : null;
+        // JSON may carry a whole number as 50.0; the `integer` rule accepts that, so read it as 50 too.
+        $whole = is_float($value) && floor($value) === $value;
+
+        return is_int($value) || $whole || (is_string($value) && ctype_digit($value)) ? (int) $value : null;
     }
 }

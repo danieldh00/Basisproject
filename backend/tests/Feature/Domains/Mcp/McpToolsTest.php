@@ -141,6 +141,10 @@ final class McpToolsTest extends TestCase
 
         DashboardServer::actingAs($this->owner)->tool(UpdateProjectTool::class, ['project' => $project->code])->assertHasErrors([__('mcp.nothing_to_change')]);
         DashboardServer::actingAs($this->owner)->tool(UpdateProjectTool::class, ['project' => $project->code, 'progress' => 101])->assertHasErrors();
+
+        // A whole number sent as 50.0 (valid JSON for an integer) is stored, not silently dropped.
+        DashboardServer::actingAs($this->owner)->tool(UpdateProjectTool::class, ['project' => $project->code, 'progress' => 50.0])->assertOk();
+        $this->assertSame(50, Project::findForApi($project->id)->progress);
     }
 
     public function test_create_and_list_ideas(): void
