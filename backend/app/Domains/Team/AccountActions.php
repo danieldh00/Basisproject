@@ -5,6 +5,7 @@ namespace App\Domains\Team;
 use App\Domains\Audit\AuditLog;
 use App\Domains\Mcp\OAuthGrants;
 use App\Models\User;
+use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
 
@@ -24,7 +25,9 @@ final class AccountActions
         DB::transaction(function () use ($member, $owner): void {
             $member->forceFill(['blocked_at' => now(), 'remember_token' => null])->save();
             // An open invitation must not work again after unblocking; the owner sends a new link.
-            Password::broker('invites')->deleteToken($member);
+            $invites = Password::broker('invites');
+            assert($invites instanceof PasswordBroker);
+            $invites->deleteToken($member);
             $counts = $this->signOutEverywhere($member);
             $this->audit->record('team.user_blocked', $owner->id, ['member' => $member->id] + $counts);
         });
