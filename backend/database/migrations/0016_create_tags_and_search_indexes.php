@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Tags on projects and ideas, and trigram indexes for the global search (ADR 0024).
- * A tag is a lower-case name with a colour from a fixed set; the link tables cascade when a tag goes, so
+ * A tag is a lower-case name (lower-cased by the app; no lower() check here, since its Unicode rules can
+ * differ from PHP's) with a colour from a fixed set; the link tables cascade when a tag goes, so
  * deleting a tag never touches a project or idea. pg_trgm is a trusted extension (PostgreSQL 13+), so the
  * migration role, which owns the database, may create it without superuser rights.
  */
@@ -24,7 +25,7 @@ return new class extends Migration
             $table->timestampsTz();
         });
         // The TagName and TagColor classes in app/Domains/Tag are the source; these keep raw SQL honest too.
-        DB::statement("ALTER TABLE tags ADD CONSTRAINT tags_name_check CHECK (name = lower(name) AND char_length(name) BETWEEN 1 AND 30 AND name !~ '[[:space:],#]')");
+        DB::statement("ALTER TABLE tags ADD CONSTRAINT tags_name_check CHECK (char_length(name) BETWEEN 1 AND 30 AND name !~ '[[:space:],#]')");
         DB::statement("ALTER TABLE tags ADD CONSTRAINT tags_color_check CHECK (color IN ('gray', 'orange', 'blue', 'green', 'purple', 'red'))");
 
         Schema::create('project_tag', function (Blueprint $table) {
