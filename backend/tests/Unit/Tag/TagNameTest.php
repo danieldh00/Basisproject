@@ -19,5 +19,6 @@ class TagNameTest extends TestCase
     public function test_hash_spaces_and_case_are_normalized(): void
     {
         $this->assertSame('home-assistant', TagName::normalize('  #Home   Assistant '));
+        $this->assertSame('werk', TagName::normalize("\u{00A0}#werk\u{00A0}"));
     }
 }

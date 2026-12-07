@@ -23,9 +23,15 @@ final class TagName
     public static function normalize(string $name): string
     {
         $composed = \Normalizer::normalize($name, \Normalizer::FORM_C);
-        $name = ltrim(trim(is_string($composed) ? $composed : $name), '#');
+        $name = ltrim(self::trimUnicode(is_string($composed) ? $composed : $name), '#');
 
-        return mb_strtolower((string) preg_replace('/\s+/u', '-', trim($name)));
+        return mb_strtolower((string) preg_replace('/\s+/u', '-', self::trimUnicode($name)));
+    }
+
+    /** Like trim(), but also for Unicode whitespace such as a no-break space (as JavaScript's trim() does). */
+    private static function trimUnicode(string $text): string
+    {
+        return (string) preg_replace('/^\s+|\s+$/u', '', $text);
     }
 
     /**
