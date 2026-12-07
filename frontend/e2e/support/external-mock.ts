@@ -54,7 +54,7 @@ function collections(state: ExternalState) {
 }
 
 function sources(state: ExternalState) {
-  const base = { contract_version: '1.0.0', enabled: true, last_sync_at: at, sync_attempted_at: at, sync_error: null, created_at: at, updated_at: at, open_changes: { pending: 0, conflict: 0, failed: 0 } }
+  const base = { contract_version: '1.0.0', enabled: true, last_sync_at: at, sync_attempted_at: at, sync_error: null, created_at: at, updated_at: at, open_changes: { pending: 0, conflict: 0, failed: 0 }, credentials: { stored: true, hint: 'abcd', access: false, updated_at: at } }
   return [
     { ...base, id: bookSourceId, name: 'Boekenkast', base_url: 'https://boeken.example.test', secret_ref: 'boekenkast', app_name: 'Boekenapp', app_version: '2.1', collections: collections(state) },
     { ...base, id: noteSourceId, name: 'Notities', base_url: 'https://notities.example.test', secret_ref: 'notities', app_name: null, app_version: null, last_sync_at: null, sync_error: 'unreachable', collections: [] },

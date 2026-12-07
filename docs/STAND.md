@@ -100,6 +100,12 @@ Bijwerken na elke gemergde PR.
   tokensleutel bij de eerste start zelf aan in het storage-volume (geen host-geheim, geen servertaak). Diensten `ProjectWork` en `IdeaCapture` gedeeld met de SPA.
   **Actie Daniël:** Bypass in Cloudflare Access en de connector in claude.ai (`ops/README.md`, "MCP-koppeling").
 
+- Koppelingstokens in de app (migratie 0013, ADR 0020): token (en Cloudflare Access-servicetoken) van een externe bron
+  in het zijpaneel van de bron invullen, vervangen, testen en verwijderen, na wachtwoordbevestiging. Versleuteld in
+  `external_source_credentials`, nooit terug naar de browser, auditlog zonder waarde; opslaan start een synchronisatie
+  als test. Het geheim-bestand blijft terugval; `secret_ref` is niet meer verplicht. Volgt: GitHub-koppeling als GitHub
+  App (repo's kiezen op GitHub, project per repo).
+
 ## Volgende
 
 | Pakket | Thread | Stand |

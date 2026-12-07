@@ -9,12 +9,12 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Another app whose data the dashboard mirrors and edits through its admin API (ADR 0018). Each source has its own
- * secrets folder, sync job, status and mirror, so one failing source never affects another.
+ * token (set in the app, ADR 0020, or a fallback secrets folder), sync job, status and mirror, so one failing source never affects another.
  *
  * @property string $id
  * @property string $name
  * @property string $base_url
- * @property string $secret_ref folder under the queue's secrets directory
+ * @property string|null $secret_ref fallback folder under the queue's secrets directory (ADR 0018); null when the token is set in the app
  * @property bool $enabled
  * @property string|null $contract_version
  * @property string|null $app_name

@@ -85,7 +85,7 @@ final class ChangeSender
      */
     private function call(ExternalSource $source, ExternalCollection $collection, ExternalChange $change): ?RemoteItem
     {
-        $credentials = $this->secrets->for($source->secret_ref);
+        $credentials = $this->secrets->for($source);
         $fields = $collection->fieldNames();
         $payload = $change->payload ?? [];
 

@@ -24,7 +24,7 @@ export type SourceErrorCode = (typeof sourceErrors)[number]
 
 /** Dutch texts for the error codes the backend stores (sync errors and failed changes). */
 export const sourceErrorLabels: Record<SourceErrorCode, string> = {
-  no_secret: 'Geen geheim gevonden op de server voor deze bron.',
+  no_secret: 'Er is nog geen token ingesteld voor deze bron.',
   unauthorized: 'De bron weigert het token (401).',
   forbidden: 'De bron of Cloudflare Access weigert de toegang (403).',
   not_found: 'De bron heeft geen admin-API op dit adres.',
@@ -75,13 +75,21 @@ export const collectionSchema = collectionSummarySchema.extend({
   fields: z.array(fieldSchema),
 })
 
+/** Token status (ADR 0020): never the token itself, only whether it is set and its last four characters. */
+const credentialsSchema = z.object({
+  stored: z.boolean(),
+  hint: z.string().max(4).nullable(),
+  access: z.boolean(),
+  updated_at: utcTimestamp.nullable(),
+})
+
 const openChangesSchema = z.object({ pending: z.number().int(), conflict: z.number().int(), failed: z.number().int() })
 
 export const sourceSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1).max(80),
   base_url: z.string().max(300),
-  secret_ref: z.string().max(40),
+  secret_ref: z.string().max(40).nullable(),
   enabled: z.boolean(),
   contract_version: z.string().nullable(),
   app_name: z.string().nullable(),
@@ -93,6 +101,7 @@ export const sourceSchema = z.object({
   updated_at: utcTimestamp,
   collections: z.array(collectionSummarySchema),
   open_changes: openChangesSchema,
+  credentials: credentialsSchema,
 })
 
 export const changeStatuses = ['pending', 'done', 'conflict', 'failed'] as const
@@ -121,6 +130,7 @@ export const recordSchema = z.object({
 })
 
 export type ExternalSource = z.infer<typeof sourceSchema>
+export type SourceCredentialsStatus = z.infer<typeof credentialsSchema>
 export type CollectionSummary = z.infer<typeof collectionSummarySchema>
 export type ExternalCollection = z.infer<typeof collectionSchema>
 export type ExternalField = z.infer<typeof fieldSchema>
@@ -148,8 +158,15 @@ const oneRecord = z.object({ data: recordSchema }).transform((answer) => answer.
 export interface SourceInput {
   name: string
   base_url: string
-  secret_ref: string
+  secret_ref?: string | null
   enabled?: boolean
+}
+
+/** What the side panel sends to set a token; the Access fields both or neither. */
+export interface CredentialsInput {
+  token: string
+  access_client_id?: string | null
+  access_client_secret?: string | null
 }
 
 export interface RecordQuery {
@@ -183,6 +200,15 @@ export function updateSource(id: string, input: Partial<SourceInput>, client: Ap
 
 export function deleteSource(id: string, client: ApiClient = api): Promise<void> {
   return client.request(base(id), { method: 'DELETE' })
+}
+
+/** Sets or replaces the token. Answers 423 when the password has not been confirmed recently. */
+export function setSourceCredentials(id: string, input: CredentialsInput, client: ApiClient = api): Promise<ExternalSource> {
+  return client.request(`${base(id)}/credentials`, { method: 'PUT', body: input, schema: oneSource })
+}
+
+export function deleteSourceCredentials(id: string, client: ApiClient = api): Promise<ExternalSource> {
+  return client.request(`${base(id)}/credentials`, { method: 'DELETE', schema: oneSource })
 }
 
 export function startSourceSync(id: string, client: ApiClient = api): Promise<ExternalSource> {

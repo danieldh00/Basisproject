@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Adds a source and queues its first sync. The secrets are placed on the server separately (servertaak, ADR 0018).
+ * Adds a source and queues its first sync. The token is set afterwards in the side panel (ADR 0020).
  */
 final class StoreSourceController
 {

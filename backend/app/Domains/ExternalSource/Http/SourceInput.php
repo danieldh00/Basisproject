@@ -21,7 +21,7 @@ final class SourceInput
         return [
             'name' => [$required, 'string', 'max:80', Rule::unique('external_sources', 'name')->ignore($ignoreId)],
             'base_url' => [$required, 'string', 'max:300', self::baseUrl()],
-            'secret_ref' => [$required, 'string', 'regex:'.SourceSecrets::REF_PATTERN, Rule::unique('external_sources', 'secret_ref')->ignore($ignoreId)],
+            'secret_ref' => ['sometimes', 'nullable', 'string', 'regex:'.SourceSecrets::REF_PATTERN, Rule::unique('external_sources', 'secret_ref')->ignore($ignoreId)],
             'enabled' => ['sometimes', 'boolean'],
         ];
     }
