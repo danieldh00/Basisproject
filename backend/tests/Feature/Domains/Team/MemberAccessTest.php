@@ -51,6 +51,7 @@ final class MemberAccessTest extends TestCase
         $this->getJson("/api/projects/{$this->shared->id}")->assertOk();
         $this->getJson("/api/projects/{$this->shared->id}/tasks")->assertOk();
         $this->postJson("/api/projects/{$this->shared->id}/tasks", ['title' => 'Knop werkt niet'])->assertCreated();
+        $this->assertDatabaseHas('audit_log', ['event' => 'tasks.created_by_member', 'user_id' => $this->member->id]);
 
         $this->getJson("/api/projects/{$this->other->id}")->assertNotFound();
         $this->getJson("/api/projects/{$this->other->id}/tasks")->assertNotFound();

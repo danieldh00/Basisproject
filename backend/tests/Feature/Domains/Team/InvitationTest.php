@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Laravel\Fortify\Features;
 use Tests\TestCase;
 
 /**
@@ -91,6 +92,16 @@ final class InvitationTest extends TestCase
         $actions->unblock($member->refresh(), $owner);
 
         $this->postJson('/api/invitations/accept', $this->body($token))->assertUnprocessable()->assertJsonValidationErrors('token');
+    }
+
+    /** Guard for config/auth.php: invitations share the reset-token table, which is only safe while reset is off. */
+    public function test_password_reset_stays_off_while_invitations_share_its_token_table(): void
+    {
+        if (config('auth.passwords.invites.table') === config('auth.passwords.users.table')) {
+            $this->assertFalse(Features::enabled(Features::resetPasswords()), 'Geef uitnodigingen eerst een eigen tokentabel.');
+        } else {
+            $this->addToAssertionCount(1);
+        }
     }
 
     public function test_password_rules_apply(): void
