@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import AccessCheck from '@/components/security/AccessCheck.vue'
 import PasswordChange from '@/components/security/PasswordChange.vue'
 import TwoFactorSetup from '@/components/security/TwoFactorSetup.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { refreshSession, session } from '@/session'
 
-/** Account security: mandatory two-factor authentication and password change. */
+/** Account security: mandatory two-factor authentication, password change and (owner) the Access switch. */
 const twoFactorEnabled = computed(() => session.user?.two_factor_enabled === true)
+const isOwner = computed(() => session.user?.role === 'owner')
 const { error, run } = useSubmit()
 
 /** After a 2FA change the session must reflect it, otherwise the guard keeps the owner here. */
@@ -33,6 +35,7 @@ async function onChanged(): Promise<void> {
       @changed="onChanged"
     />
     <PasswordChange v-if="twoFactorEnabled" />
+    <AccessCheck v-if="twoFactorEnabled && isOwner" />
   </div>
 </template>
 

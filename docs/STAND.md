@@ -130,6 +130,9 @@ Bijwerken na elke gemergde PR.
   deny-by-default-middleware `RestrictMembers` (ook op `/mcp`, voorlopig alleen eigenaar). Instellingen → Gebruikers:
   toevoegen met eenmalige uitnodigingslink (48 uur), projecten kiezen, blokkeren, 2FA resetten. Volgt: Access-schakelaar,
   meldingen met bouwertools via MCP.
+- Access-schakelaar (migratie 0018, ADR 0027): Cloudflare Access-controle aan/uit onder Account en beveiliging, opslag in
+  `app_settings`, weer aanzetten alleen via Access. **Actie Daniël:** eerst in de app uitzetten, dan de Access-app in
+  Cloudflare weghalen.
 
 ## Volgende
 
