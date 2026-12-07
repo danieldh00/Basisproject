@@ -6,6 +6,8 @@ use App\Domains\Github\GithubActivityClient;
 use App\Domains\Github\GithubSyncError;
 use App\Domains\Github\GithubSyncFailed;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -103,12 +105,26 @@ final class GithubActivityFetch
         }
     }
 
-    /** Saves the row, unless the project meanwhile links another repository (then its own fetch is queued). */
+    /**
+     * Saves the row, unless the project meanwhile links another repository (then its own fetch is queued). When a
+     * parallel fetch inserted the first row in the meantime, its fresh data stands and this run writes nothing.
+     */
     private function save(ProjectActivity $activity, string $projectId, string $repo): void
     {
         $current = Project::query()->whereKey($projectId)->value('github_repo');
-        if ($current === $repo) {
+        if ($current !== $repo) {
+            return;
+        }
+        if ($activity->exists) {
             $activity->save();
+
+            return;
+        }
+        try {
+            // Own savepoint, so a failed insert does not abort a surrounding transaction.
+            DB::transaction(fn () => $activity->save());
+        } catch (UniqueConstraintViolationException) {
+            // A parallel fetch of the same repository was first.
         }
     }
 }

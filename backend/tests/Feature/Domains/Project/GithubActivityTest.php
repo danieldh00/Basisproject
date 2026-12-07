@@ -225,6 +225,18 @@ final class GithubActivityTest extends TestCase
         $this->assertSame(0, ProjectActivity::query()->count());
     }
 
+    public function test_a_parallel_fetch_that_inserted_first_wins_without_an_exception(): void
+    {
+        $project = $this->project();
+        $this->fakeGithub(overrides: [self::API => function () use ($project) {
+            ProjectActivity::query()->forceCreate(['project_id' => $project->id, 'github_repo' => 'daniel/dashboard', 'unavailable' => []]);
+
+            return [['default_branch' => 'master'], 200];
+        }]);
+        $this->assertNull($this->fetch($project));
+        $this->assertSame(1, ProjectActivity::query()->count());
+    }
+
     public function test_the_command_queues_a_fetch_per_active_project_with_a_repository(): void
     {
         $with = $this->project();
