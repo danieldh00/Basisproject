@@ -150,8 +150,11 @@ final class ConnectedClientsTest extends TestCase
 
     public function test_guest_and_owner_without_two_factor_are_refused(): void
     {
+        $id = (string) Str::uuid();
         $this->getJson('/api/mcp/clients')->assertUnauthorized();
+        $this->deleteJson("/api/mcp/clients/{$id}")->assertUnauthorized();
         $this->actingAs(User::factory()->create());
         $this->getJson('/api/mcp/clients')->assertForbidden();
+        $this->deleteJson("/api/mcp/clients/{$id}")->assertForbidden();
     }
 }
