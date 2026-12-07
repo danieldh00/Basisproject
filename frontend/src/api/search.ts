@@ -74,11 +74,11 @@ export function search(query: SearchQuery, client: ApiClient = api, signal?: Abo
   return client.request(`/api/search?${params.toString()}`, { schema: answerSchema, signal })
 }
 
-
 /** Counts code points, like PHP's mb_strlen behind the API's min:2 (an emoji is one, not two UTF-16 units). */
 function codePoints(text: string): number {
   return Array.from(text).length
 }
+
 /** Whether a query is worth sending: a long enough term or at least one tag. */
 export function isSearchable(query: Pick<SearchQuery, 'q' | 'tags'>): boolean {
   return codePoints(query.q.trim()) >= minSearchLength || (query.tags?.length ?? 0) > 0
