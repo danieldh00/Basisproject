@@ -38,7 +38,8 @@ export async function findLayoutProblems(page: Page): Promise<string[]> {
       const rect = el.getBoundingClientRect()
       return style.display !== 'none' && style.visibility !== 'hidden' && rect.width > 0 && rect.height > 0
     }
-    const ignored = (el: Element): boolean => el.closest('[data-layout-ignore]') !== null
+    // Screen-reader-only text (`.visually-hidden`) is clipped to 1px on purpose.
+    const ignored = (el: Element): boolean => el.closest('[data-layout-ignore], .visually-hidden') !== null
     const clipsX = (node: Element): boolean => ['hidden', 'clip'].includes(getComputedStyle(node).overflowX)
     /**
      * Whether an ancestor (below body) legitimately takes over the horizontal check: an opted-in scroller, or a

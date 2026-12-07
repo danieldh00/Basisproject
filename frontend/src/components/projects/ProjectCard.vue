@@ -3,6 +3,7 @@ import { RouterLink } from 'vue-router'
 
 import type { ActivitySummary } from '@/api/activity'
 import { projectPriorityLabels, type Project } from '@/api/projects'
+import TagList from '@/components/tags/TagList.vue'
 
 import ActivityBadges from './ActivityBadges.vue'
 
@@ -25,6 +26,7 @@ defineProps<{ project: Project; selected: boolean; activity?: ActivitySummary | 
       >{{ projectPriorityLabels[project.priority] }}</span>
     </span>
     <span class="name">{{ project.name }}</span>
+    <TagList :tags="project.tags" />
     <ActivityBadges
       v-if="activity"
       :activity="activity"

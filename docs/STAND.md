@@ -115,6 +115,9 @@ Bijwerken na elke gemergde PR.
   antwoord. Een artifact op claude.ai roept hem live aan via de bestaande connector; voorbeeld: weekoverzicht in
   Daniëls claude.ai-account. Dienst `ProjectActivity` (domein Project) en `IdeaOverview::createdSince`.
 
+- Zoeken en tags (migratie 0016, ADR 0024): zoekveld in de kopbalk (sneltoets `/`) over projecten, taken en ideeën
+  met PostgreSQL-trigrammen (tikfouten, codes als `PRJ-0003`), pagina `/zoeken` met archief en tagfilter. Tags op
+  projecten en ideeën (typen in het zijpaneel), filter op bord en ideeënlijst, beheren op `/tags`. MCP-tool `search`.
 - GitHub-activiteit per project (migratie 0015, ADR 0022, ontwerp B): badges op de kaart (CI, open PR's, live versie =
   laatste release + commits erna) en blok "Activiteit op GitHub" in het zijpaneel (5 commits, open PR's). Ophalen elke
   10 minuten in de queue; onderdeel zonder recht = "geen toegang". De app vraagt nu ook Contents, Pull requests en
@@ -124,7 +127,7 @@ Bijwerken na elke gemergde PR.
 - Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
   AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
   blijven werken via redirects.
-- Gebruikers en rechten per project (migratie 0016, ADR 0026): rollen eigenaar, lid en bouwer, tabel `project_members`,
+- Gebruikers en rechten per project (migratie 0017, ADR 0026): rollen eigenaar, lid en bouwer, tabel `project_members`,
   deny-by-default-middleware `RestrictMembers` (ook op `/mcp`, voorlopig alleen eigenaar). Instellingen → Gebruikers:
   toevoegen met eenmalige uitnodigingslink (48 uur), projecten kiezen, blokkeren, 2FA resetten. Volgt: Access-schakelaar,
   meldingen met bouwertools via MCP.

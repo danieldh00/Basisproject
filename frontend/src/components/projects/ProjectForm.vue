@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 import {
   createProject,
@@ -12,7 +12,9 @@ import {
   type Project,
   type ProjectInput,
 } from '@/api/projects'
+import TagInput from '@/components/tags/TagInput.vue'
 import { useSubmit } from '@/composables/useSubmit'
+import { useTags } from '@/composables/useTags'
 
 /** Create or edit form. Limits mirror the backend FormRequests; the server stays the authority (422). */
 const props = defineProps<{ project: Project | null }>()
@@ -26,10 +28,16 @@ const form = reactive<Required<Omit<ProjectInput, 'github_repo'>> & { github_rep
   // The hand-set value, also while tasks drive progress, so it survives until the tasks are gone.
   progress: props.project?.manual_progress ?? 0,
   github_repo: props.project?.github_repo ?? '',
+  tags: props.project?.tags.map((tag) => tag.name) ?? [],
 })
 const { attempt, busy, error, fieldError } = useSubmit()
+/** Exposed by TagInput: adds the text still in the field, false when it is not a valid tag. */
+const tagInput = ref<{ add: () => boolean } | null>(null)
+const { refresh: refreshTags } = useTags()
 
 async function onSubmit(): Promise<void> {
+  // A tag still in the field counts; an invalid one stops the save with its message.
+  if (tagInput.value?.add() === false) return
   const { progress, ...rest } = form
   const input: ProjectInput = {
     ...rest,
@@ -41,7 +49,10 @@ async function onSubmit(): Promise<void> {
   }
   const existing = props.project
   const saved = await attempt(() => (existing === null ? createProject(input) : updateProject(existing.id, input)))
-  if (saved !== null) emit('saved', saved)
+  if (saved !== null) {
+    emit('saved', saved)
+    void refreshTags()
+  }
 }
 </script>
 
@@ -126,6 +137,16 @@ async function onSubmit(): Promise<void> {
           </option>
         </select>
       </div>
+    </div>
+
+    <div class="form">
+      <label for="project-tags">Tags <span class="optional">(optioneel)</span></label>
+      <TagInput
+        ref="tagInput"
+        v-model="form.tags"
+        input-id="project-tags"
+        :error="fieldError('tags')"
+      />
     </div>
 
     <div class="form">

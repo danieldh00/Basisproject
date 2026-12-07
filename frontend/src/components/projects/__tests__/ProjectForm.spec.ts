@@ -17,7 +17,7 @@ describe('ProjectForm', () => {
     stubFetch({ 'POST /api/projects': [201, { data: created }] })
     const fetcher = globalThis.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      bodies.push(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body)
+      if (typeof init?.body === 'string') bodies.push(JSON.parse(init.body))
       return fetcher(input, init)
     })
     const wrapper = mount(ProjectForm, { props: { project: null } })
@@ -27,7 +27,7 @@ describe('ProjectForm', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(bodies).toEqual([{ name: 'Back-up', description: null, status: 'planned', priority: 'normal', progress: 0, github_repo: null }])
+    expect(bodies).toEqual([{ name: 'Back-up', description: null, status: 'planned', priority: 'normal', progress: 0, github_repo: null, tags: [] }])
     expect(wrapper.emitted('saved')).toEqual([[created]])
   })
 
@@ -50,7 +50,7 @@ describe('ProjectForm', () => {
     stubFetch({ [`PATCH /api/projects/${project.id}`]: [200, { data: project }] })
     const fetcher = globalThis.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      bodies.push(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body)
+      if (typeof init?.body === 'string') bodies.push(JSON.parse(init.body))
       return fetcher(input, init)
     })
     const wrapper = mount(ProjectForm, { props: { project } })
@@ -69,7 +69,7 @@ describe('ProjectForm', () => {
     stubFetch({ [`PATCH /api/projects/${project.id}`]: [200, { data: { ...project, github_repo: 'daniel/dashboard' } }] })
     const fetcher = globalThis.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      bodies.push(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body)
+      if (typeof init?.body === 'string') bodies.push(JSON.parse(init.body))
       return fetcher(input, init)
     })
     const wrapper = mount(ProjectForm, { props: { project } })

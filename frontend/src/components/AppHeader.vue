@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { computed } from 'vue'
 
@@ -52,6 +53,7 @@ async function onSignOut(): Promise<void> {
 <template>
   <header class="app-header">
     <span class="brand">Dashboard</span>
+    <SearchBox v-if="session.user && !isMember && !isBuilder" />
     <nav
       v-if="session.user"
       aria-label="Hoofdmenu"

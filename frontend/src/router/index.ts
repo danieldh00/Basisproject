@@ -48,6 +48,25 @@ const router = createRouter({
       ],
     },
     {
+      // Full results of the header search (ADR 0024).
+      path: '/zoeken',
+      name: 'search',
+      component: () => import('../views/SearchView.vue'),
+    },
+    {
+      path: '/tags',
+      name: 'tags',
+      component: () => import('../views/TagsView.vue'),
+      children: [
+        {
+          path: ':id([0-9a-f-]{36})',
+          name: 'tag',
+          component: () => import('../components/tags/TagPanel.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
       // External sources (ADR 0018), daily use: the data per source; setting them up lives under Instellingen.
       path: '/bronnen',
       name: 'external-sources',

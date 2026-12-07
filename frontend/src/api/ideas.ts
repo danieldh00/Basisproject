@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { api, type ApiClient } from './http'
+import { appendTags, tagSchema } from './tags'
 
 /**
  * Client for the ideas API (P2, ADR 0015). Every answer is validated against the backend contract.
@@ -27,6 +28,8 @@ export const ideaSchema = z.object({
       name: z.string().min(1).max(200),
     })
     .nullable(),
+  /** By name (ADR 0024). */
+  tags: z.array(tagSchema),
   converted_at: utcTimestamp.nullable(),
   archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,
@@ -42,6 +45,8 @@ export interface IdeaInput {
   title: string
   description?: string | null
   status?: SettableIdeaStatus
+  /** The full new set of tag names; unknown names become new tags. */
+  tags?: string[]
 }
 
 const oneSchema = z.object({ data: ideaSchema }).transform((answer) => answer.data)
@@ -55,10 +60,11 @@ export const ideaStatusLabels: Record<IdeaStatus, string> = {
   converted: 'Omgezet',
 }
 
-export function listIdeas(filter: { status?: IdeaStatus; archived?: boolean } = {}, client: ApiClient = api): Promise<Idea[]> {
+export function listIdeas(filter: { status?: IdeaStatus; archived?: boolean; tags?: readonly string[] } = {}, client: ApiClient = api): Promise<Idea[]> {
   const query = new URLSearchParams()
   if (filter.status) query.set('status', filter.status)
   if (filter.archived) query.set('archived', '1')
+  appendTags(query, filter.tags)
   const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return client.request(`/api/ideas${suffix}`, { schema: listSchema })
 }
