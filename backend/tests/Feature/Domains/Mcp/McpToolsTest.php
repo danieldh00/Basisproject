@@ -181,6 +181,10 @@ final class McpToolsTest extends TestCase
 
         DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => '   '])->assertHasErrors();
         DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => ' a '])->assertHasErrors();
+
+        $this->actingAs($this->owner)->patchJson("/api/projects/{$this->project('Boodschappen')->id}", ['tags' => ['hobby']])->assertOk();
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'x', 'tags' => ['hobby']])
+            ->assertOk()->assertSee('Boodschappen')->assertDontSee('Looptracker');
     }
 
     public function test_search_accepts_archived_as_any_boolean_value(): void

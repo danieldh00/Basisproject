@@ -31,8 +31,12 @@ final class SearchTool extends Tool
         ]);
         $term = trim(McpInput::string($input, 'query') ?? '');
         $tagNames = TagName::fromValidated($input['tags'] ?? []) ?? [];
-        if (mb_strlen($term) < 2 && $tagNames === []) {
-            return Response::error(__('mcp.search_needs_term'));
+        if (mb_strlen($term) < 2) {
+            if ($tagNames === []) {
+                return Response::error(__('mcp.search_needs_term'));
+            }
+            // Same as the SPA: a term that is too short is left out next to tags.
+            $term = '';
         }
 
         return Response::json($search->search($term, GlobalSearch::KINDS, $tagNames, filter_var($input['archived'] ?? false, FILTER_VALIDATE_BOOLEAN), GlobalSearch::DEFAULT_LIMIT));
