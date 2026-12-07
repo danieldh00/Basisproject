@@ -73,7 +73,26 @@ final class MemberAccessTest extends TestCase
      */
     public function test_every_other_api_route_is_owner_only(): void
     {
-        $this->actingAs($this->member);
+        $this->assertOnlyAllowedRoutes($this->member, RestrictMembers::ALLOWED);
+    }
+
+    public function test_every_api_route_outside_the_builder_list_is_owner_only(): void
+    {
+        $builder = User::factory()->builder()->withTwoFactor()->create(['email' => 'bouwer@example.com']);
+        app(ProjectMembers::class)->sync($builder->id, [$this->shared->id]);
+
+        $this->assertOnlyAllowedRoutes($builder, RestrictMembers::BUILDER_ALLOWED);
+    }
+
+    /**
+     * Walks every API route as this account: a route outside the list answers 403, also routes added by later pull
+     * requests. An allowed route with a {project} parameter answers 404 for a project that is not shared.
+     *
+     * @param  list<string>  $allowed
+     */
+    private function assertOnlyAllowedRoutes(User $user, array $allowed): void
+    {
+        $this->actingAs($user);
         $checked = 0;
         foreach (RouteFacade::getRoutes()->getRoutes() as $route) {
             if (! str_starts_with($route->uri(), 'api/') || ! in_array('api', $route->gatherMiddleware(), true)) {
@@ -84,7 +103,7 @@ final class MemberAccessTest extends TestCase
             $response = $this->json($method, '/'.$uri);
             $name = (string) $route->getName();
 
-            if (in_array($name, RestrictMembers::ALLOWED, true)) {
+            if (in_array($name, $allowed, true)) {
                 if (in_array('project', $route->parameterNames(), true)) {
                     $this->assertSame(404, $response->status(), "{$method} {$uri} moet 404 geven voor een niet-gedeeld project");
                 }
