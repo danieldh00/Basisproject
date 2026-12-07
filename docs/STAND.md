@@ -110,11 +110,15 @@ Bijwerken na elke gemergde PR.
   komt niet terug). Installatietokens via JWT in de queue, geheimen versleuteld in `github_apps`. CSP `form-action`
   staat github.com toe. Het token-bestand blijft terugval.
 
+- P5 deel 2, live artifacts (geen migratie, ADR 0022): leestool `activity-overview` (laatste N dagen: per project
+  afgeronde en nieuwe taken, laatste activiteit, stilstand na 14 dagen, nieuwe ideeën, totalen) met gestructureerd
+  antwoord. Een artifact op claude.ai roept hem live aan via de bestaande connector; voorbeeld: weekoverzicht in
+  Daniëls claude.ai-account. Dienst `ProjectActivity` (domein Project) en `IdeaOverview::createdSince`.
+
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
-| P5 deel 2: live artifacts | volgens pakketplan | coördinator plant in |
 | P4 en verder | volgens pakketplan | coördinator plant in |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

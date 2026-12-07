@@ -37,7 +37,7 @@ clientregistratie (RFC 7591), met metadata volgens RFC 9728 en RFC 8414.
   storage-volume (`storage/oauth/private.key`, 0600, nooit overschreven). Het entrypoint zet hem om naar
   `PASSPORT_PRIVATE_KEY`; de publieke sleutel wordt in `config/passport.php` afgeleid. Een sleutel via
   `PASSPORT_PRIVATE_KEY(_FILE)` gaat voor. Zie "Wijziging 2026-12-07".
-- **Tools met smalle scope.** Lezen: `list-projects`, `get-project`, `list-ideas`. Schrijven: `add-task`,
+- **Tools met smalle scope.** Lezen: `list-projects`, `get-project`, `list-ideas` (en sinds ADR 0022 `activity-overview`). Schrijven: `add-task`,
   `set-task-done`, `update-project` (status, voortgang, beschrijving) en `create-idea`. Geen verwijderen,
   archiveren of omzetten. Taken uit GitHub-issues blijven alleen-lezen. Elke schrijfactie komt in het auditlog als
   `mcp.<actie>`, met de OAuth-client. Limiet: 60 aanroepen per minuut. Het domein `Mcp` gebruikt de services
