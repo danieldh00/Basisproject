@@ -6,6 +6,9 @@ use App\Domains\Access\AccessSwitch;
 use App\Domains\Audit\AuditEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -81,5 +84,32 @@ final class AccessSwitchTest extends TestCase
     public function test_invalid_value_is_refused(): void
     {
         $this->confirmed()->putJson('/api/access', ['enabled' => 'misschien'], $this->viaAccess())->assertUnprocessable()->assertJsonValidationErrors('enabled');
+    }
+
+    public function test_guest_gets_401(): void
+    {
+        $this->getJson('/api/access', $this->viaAccess())->assertUnauthorized();
+        $this->putJson('/api/access', ['enabled' => false], $this->viaAccess())->assertUnauthorized();
+    }
+
+    public function test_builder_cannot_reach_the_switch(): void
+    {
+        $builder = User::factory()->builder()->withTwoFactor()->create();
+
+        $this->actingAs($builder)->getJson('/api/access', $this->viaAccess())->assertForbidden()->assertJsonPath('code', 'owner_only');
+    }
+
+    public function test_unreadable_stored_value_keeps_the_check_on(): void
+    {
+        DB::table('app_settings')->insert([
+            'id' => (string) Str::uuid7(),
+            'key' => 'cloudflare_access',
+            'value' => json_encode(['enabled' => 'nee']),
+            'updated_at' => now(),
+        ]);
+        Cache::flush();
+
+        $this->assertTrue(app(AccessSwitch::class)->enabled());
+        $this->getJson('/api/status')->assertForbidden();
     }
 }
