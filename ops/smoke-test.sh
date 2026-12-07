@@ -67,7 +67,7 @@ ok "robots.txt disallows all"
 expect /.well-known/oauth-protected-resource/mcp '"authorization_servers"' "OAuth protected-resource metadata"
 expect /.well-known/oauth-authorization-server '"registration_endpoint"' "OAuth authorization-server metadata"
 # POST (GET answers 405 by design). wget exits non-zero on a 401, so read the status line from its output instead.
-mcp="$(compose exec -T web wget -S -qO- --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:8080/mcp 2>&1 || true)"
+mcp="$(compose exec -T web wget -S -qO- --header='Content-Type: application/json' --header='Accept: application/json, text/event-stream' --post-data='{"jsonrpc":"2.0","id":1,"method":"ping"}' http://127.0.0.1:8080/mcp 2>&1 || true)"
 grep -q 'HTTP/1.1 401' <<<"$mcp" || fail "POST /mcp without a token must answer 401"
 ok "MCP connector: OAuth metadata and 401 on /mcp"
 
