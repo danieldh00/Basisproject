@@ -202,6 +202,14 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
       },
     }),
   )
+  // AI-koppeling (ADR 0025): one connected client; revoking it succeeds.
+  await page.route(/\/api\/mcp\/clients(\/[^/?]+)?$/, (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({
+          json: { data: [{ id: '0193a1c2-7d4e-7f00-8f00-000000000001', name: 'Claude', redirect_host: 'claude.ai', connected_at: '2026-12-07T11:00:00Z', last_used_at: '2026-12-07T15:00:00Z' }] },
+        }),
+  )
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
   await page.route('**/api/oauth/pending', (route) =>
     route.fulfill({

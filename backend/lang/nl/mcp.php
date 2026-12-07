@@ -6,4 +6,5 @@ return [
     'nothing_to_change' => 'Geef minstens één van status, progress of description mee.',
     'authorize_failed' => 'Inloggen voor de koppeling lukte niet. Open het dashboard, log in en probeer het opnieuw vanuit Claude.',
     'no_pending' => 'Er wacht geen koppelverzoek. Start het koppelen opnieuw vanuit Claude.',
+    'client_not_found' => 'Deze AI-koppeling bestaat niet (meer) of is al ingetrokken.',
 ];

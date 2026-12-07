@@ -130,6 +130,11 @@ const router = createRouter({
           ],
         },
         {
+          path: 'ai-koppeling',
+          name: 'mcp-clients',
+          component: () => import('../views/McpClientsView.vue'),
+        },
+        {
           path: 'beveiliging',
           name: 'security',
           component: () => import('../views/SecurityView.vue'),

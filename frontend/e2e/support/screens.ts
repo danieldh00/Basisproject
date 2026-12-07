@@ -31,6 +31,7 @@ export const screens: Screen[] = [
   { name: 'source-record-readonly', path: '/bronnen/0193a1c2-7d4e-7f00-8e00-000000000001/authors/r/a1', view: 'src/views/SourceCollectionView.vue' },
   { name: 'koppelingen', path: '/instellingen/koppelingen', view: 'src/views/KoppelingenView.vue' },
   { name: 'koppeling-github', path: '/instellingen/koppelingen/github', view: 'src/views/KoppelingenView.vue' },
+  { name: 'mcp-clients', path: '/instellingen/ai-koppeling', view: 'src/views/McpClientsView.vue' },
   { name: 'login', path: '/inloggen', view: 'src/views/LoginView.vue', visitor: 'guest' },
   { name: 'security', path: '/instellingen/beveiliging', view: 'src/views/SecurityView.vue' },
   { name: 'security-setup', path: '/instellingen/beveiliging', view: 'src/views/SecurityView.vue', visitor: 'owner-without-2fa' },

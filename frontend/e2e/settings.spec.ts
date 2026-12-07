@@ -29,3 +29,12 @@ test('Bronnen in the main menu shows the data and links to the settings', async 
   await page.getByRole('link', { name: 'Bronnen beheren' }).click()
   await expect(page).toHaveURL(/\/instellingen\/bronnen$/)
 })
+
+test('revokes an AI app under AI-koppeling', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/instellingen/ai-koppeling')
+  await expect(page.getByRole('heading', { level: 2, name: 'Claude' })).toBeVisible()
+  await page.getByRole('button', { name: 'Toegang van Claude intrekken' }).click()
+  await page.getByRole('button', { name: 'Toegang intrekken' }).click()
+  await expect(page.getByText('Er is nu geen AI-app gekoppeld.')).toBeVisible()
+})

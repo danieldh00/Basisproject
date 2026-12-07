@@ -14,7 +14,12 @@ Er komen meer koppelingen en instellingen bij (AI-koppeling, tags).
 - Eén sectie **Instellingen** onder `/instellingen`, met links een eigen zijmenu (op een smal scherm een rij knoppen
   boven de inhoud) en rechts het gekozen onderdeel met dezelfde opbouw als de rest: lijst + zijpaneel.
 - Onderdelen nu: Koppelingen (`/instellingen/koppelingen`), Bronnen (`/instellingen/bronnen`, bron toevoegen,
-  instellen en token), Account en beveiliging (`/instellingen/beveiliging`). Een nieuw onderdeel = een child-route
+  instellen en token), AI-koppeling (`/instellingen/ai-koppeling`), Account en beveiliging (`/instellingen/beveiliging`).
+- **AI-koppeling** (aanvulling op ADR 0019): `GET /api/mcp/clients` toont de OAuth-clients (zoals de Claude-connector)
+  die nog een geldig access- of refreshtoken van de eigenaar hebben, met eerste koppeling en laatste token-uitgifte;
+  `DELETE /api/mcp/clients/{id}` trekt alle tokens en wachtende codes van die client in (wachtwoordbevestiging,
+  auditregel `mcp.client_revoked`). De clientregistratie blijft staan; opnieuw koppelen vraagt een nieuwe toestemming.
+  Geen migratie: alleen de tabellen van Passport. Een nieuw onderdeel = een child-route
   van `/instellingen` en een regel in `SettingsView.vue`.
 - Hoofdmenu: Overzicht, Projecten, Ideeën, Bronnen, Instellingen. **Bronnen** in het hoofdmenu toont alleen de
   gegevens (kaarten met collecties, de tabelschermen blijven op `/bronnen/<bron>/<collectie>`), met een knop naar
