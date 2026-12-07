@@ -32,6 +32,8 @@ async function revoke(id: string): Promise<void> {
     try {
       await revokeConnectedClient(id)
     } catch (e) {
+      // Already revoked elsewhere (another tab): the outcome the owner wanted, so drop the card.
+      if (e instanceof ApiError && e.status === 404) return
       // A 423 means the password confirmation expired: ask for it, then try again.
       if (!(e instanceof ApiError && e.status === 423)) throw e
       outcome.expired = true

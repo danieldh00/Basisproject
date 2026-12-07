@@ -52,6 +52,15 @@ describe('McpClientsView', () => {
     expect(wrapper.findAll('.card-item').map((card) => card.get('h2').text())).toEqual(['Andere app'])
   })
 
+  it('drops the card when the app was already revoked elsewhere', async () => {
+    const { wrapper } = await mountWith({ 'GET /api/mcp/clients': [200, { data: [claude] }], [revokeUrl]: [404, { message: 'Weg.' }] })
+    await wrapper.get('[aria-label="Toegang van Claude intrekken"]').trigger('click')
+    await button(wrapper, 'Toegang intrekken')?.trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Er is nu geen AI-app gekoppeld.')
+  })
+
   it('asks for the password when the confirmation expired and then revokes', async () => {
     let attempts = 0
     const calls = stubFetch({ 'GET /api/mcp/clients': [200, { data: [claude] }], 'POST /api/auth/user/confirm-password': [201] })

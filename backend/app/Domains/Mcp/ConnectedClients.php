@@ -52,16 +52,20 @@ final class ConnectedClients
      * Ends every grant of one client for the user: access and refresh tokens revoked, pending codes removed. The
      * client registration itself stays, so connecting again later only needs a new consent.
      *
-     * @return string|null the client's name, or null when the user has no grant for this client
+     * @return string|null the client's name, or null when the user has no working grant for this client
      */
     public function revoke(string $userId, string $clientId): ?string
     {
         return DB::transaction(function () use ($userId, $clientId): ?string {
             $name = DB::table('oauth_clients')->where('id', $clientId)->value('name');
-            $tokens = DB::table('oauth_access_tokens')->select('id')->where('user_id', $userId)->where('client_id', $clientId);
-            if (! is_string($name) || ! $tokens->exists()) {
+            $now = CarbonImmutable::now();
+            $active = DB::table('oauth_access_tokens as t')->where('t.user_id', $userId)->where('t.client_id', $clientId)
+                ->whereRaw('('.self::ACTIVE_TOKEN.')', [$now, $now]);
+            // Only a grant that still works counts: revoking twice is a 404, not a second audit entry.
+            if (! is_string($name) || ! $active->exists()) {
                 return null;
             }
+            $tokens = DB::table('oauth_access_tokens')->select('id')->where('user_id', $userId)->where('client_id', $clientId);
             DB::table('oauth_refresh_tokens')->whereIn('access_token_id', $tokens)->update(['revoked' => true]);
             DB::table('oauth_access_tokens')->where('user_id', $userId)->where('client_id', $clientId)
                 ->where('revoked', false)->update(['revoked' => true, 'updated_at' => now()]);

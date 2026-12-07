@@ -101,6 +101,10 @@ final class ConnectedClientsTest extends TestCase
         $this->assertFalse((bool) DB::table('oauth_access_tokens')->where('id', $other)->value('revoked'));
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.client_revoked', 'user_id' => $owner->id]);
         $this->getJson('/api/mcp/clients')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $kept);
+
+        // Revoking again finds no working grant: 404 and no second audit entry.
+        $this->deleteJson("/api/mcp/clients/{$claude}")->assertNotFound();
+        $this->assertSame(1, DB::table('audit_log')->where('event', 'mcp.client_revoked')->count());
     }
 
     public function test_revoking_needs_a_recent_password_confirmation(): void
