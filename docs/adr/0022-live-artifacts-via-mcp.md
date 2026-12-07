@@ -30,6 +30,7 @@ Onderzocht (2026-12-07):
   dus na het koppelen van een repo tellen alle bestaande issues één periode als nieuw. Bewust zo gelaten: het is
   eenmalig en het issue-aanmaakmoment wordt niet opgeslagen. De lijst nieuwe ideeën stopt bij 50; het aantal is exact.
 - **Stilstand**: een actief project zonder wijziging aan project of taken in 14 dagen (`ProjectActivity::STALL_DAYS`).
+  Taken worden hard verwijderd (ADR 0016): alleen taken opruimen telt dus niet als activiteit.
 - **Modulegrens**: de tool gebruikt de nieuwe dienst `ProjectActivity` (domein Project) en
   `IdeaOverview::createdSince` (domein Idea), nooit hun models. Vast aantal queries (zes: vier op projecten en
   taken, twee op ideeën), geen `SELECT *`.

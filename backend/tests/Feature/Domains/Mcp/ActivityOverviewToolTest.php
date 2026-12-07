@@ -90,6 +90,19 @@ final class ActivityOverviewToolTest extends TestCase
         ]);
     }
 
+    public function test_a_recent_task_change_keeps_an_old_project_out_of_stalled(): void
+    {
+        $now = CarbonImmutable::now('UTC');
+        $project = $this->project('Oud maar levend', 'active', $now->subDays(30));
+        $this->task($project, 'Net gewijzigd', $now->subDays(40), $now->subDays(2));
+
+        DashboardServer::actingAs($this->owner)->tool(ActivityOverviewTool::class, [])->assertOk()
+            ->assertStructuredContentPaths([
+                'projects.0.stalled' => false,
+                'projects.0.last_activity_at' => $now->subDays(2)->utc()->toIso8601ZuluString(),
+            ]);
+    }
+
     public function test_a_longer_period_includes_older_work(): void
     {
         $now = CarbonImmutable::now('UTC');
