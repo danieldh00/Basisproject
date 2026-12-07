@@ -182,4 +182,17 @@ final class McpToolsTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => '   '])->assertHasErrors();
         DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => ' a '])->assertHasErrors();
     }
+
+    public function test_search_accepts_archived_as_any_boolean_value(): void
+    {
+        $project = $this->project('Looptracker');
+        DB::table('projects')->where('id', $project->id)->update(['archived_at' => now()]);
+
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'loop'])
+            ->assertOk()->assertDontSee('Looptracker');
+        foreach ([true, 1, '1'] as $archived) {
+            DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'loop', 'archived' => $archived])
+                ->assertOk()->assertSee('Looptracker');
+        }
+    }
 }

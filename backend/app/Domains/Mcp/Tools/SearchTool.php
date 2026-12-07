@@ -35,7 +35,7 @@ final class SearchTool extends Tool
             return Response::error(__('mcp.search_needs_term'));
         }
 
-        return Response::json($search->search($term, GlobalSearch::KINDS, $tagNames, ($input['archived'] ?? false) === true, GlobalSearch::DEFAULT_LIMIT));
+        return Response::json($search->search($term, GlobalSearch::KINDS, $tagNames, filter_var($input['archived'] ?? false, FILTER_VALIDATE_BOOLEAN), GlobalSearch::DEFAULT_LIMIT));
     }
 
     /**
