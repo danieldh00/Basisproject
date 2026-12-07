@@ -1,6 +1,9 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { fakeApi, owner } from '@/__tests__/fake-api'
+import { refreshSession, resetSessionForTests } from '@/session'
 
 import SettingsView from '../SettingsView.vue'
 
@@ -29,6 +32,10 @@ async function mountAt(path: string) {
 }
 
 describe('SettingsView', () => {
+  beforeEach(() => {
+    resetSessionForTests()
+  })
+
   it('shows a labelled side menu with every part and the chosen part next to it', async () => {
     const wrapper = await mountAt('/instellingen/bronnen')
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Instellingen')
@@ -41,5 +48,11 @@ describe('SettingsView', () => {
     const wrapper = await mountAt('/instellingen/koppelingen/github')
     expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Koppelingen')
     expect(wrapper.findAll('[aria-current="page"]')).toHaveLength(1)
+  })
+
+  it('shows only Account en beveiliging while 2FA is not set up yet', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }))
+    const wrapper = await mountAt('/instellingen/beveiliging')
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Account en beveiliging'])
   })
 })

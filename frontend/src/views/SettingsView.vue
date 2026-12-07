@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
+import { session } from '@/session'
 
 /**
  * Instellingen (ADR 0025): everything that is set up once lives here, apart from the daily screens.
@@ -13,6 +15,9 @@ const parts = [
   { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' } },
   { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' } },
 ] as const
+
+// Without 2FA the guard only allows Account en beveiliging, so the other parts would just bounce back.
+const visibleParts = computed(() => (session.user?.two_factor_enabled === false ? parts.filter((part) => part.to.name === 'security') : parts))
 </script>
 
 <template>
@@ -26,7 +31,7 @@ const parts = [
       </p>
       <ul>
         <li
-          v-for="part in parts"
+          v-for="part in visibleParts"
           :key="part.label"
         >
           <!-- The parts are nested routes, so RouterLink marks a part active on its sub-pages too. On those it also
