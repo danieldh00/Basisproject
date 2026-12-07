@@ -5,6 +5,7 @@ namespace App\Domains\Tag;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
 /**
  * The service other domains use for tags (docs/ARCHITECTUUR.md: no direct use of the Tag model across
@@ -135,7 +136,7 @@ final class TagLinks
                 }
                 if (count($tagIds) < count($names)) {
                     // Never store a smaller set than asked for; the transaction rolls back.
-                    throw new \RuntimeException('Tags changed concurrently; try again.');
+                    throw new ConflictHttpException('Tags changed concurrently; try again.');
                 }
             }
 
