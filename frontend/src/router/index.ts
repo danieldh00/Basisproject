@@ -80,6 +80,13 @@ const router = createRouter({
       ],
     },
     {
+      // An invited member chooses a password (ADR 0026); the link holds a one-time token.
+      path: '/uitnodiging',
+      name: 'invitation',
+      component: () => import('../views/InvitationView.vue'),
+      meta: { public: true },
+    },
+    {
       path: '/inloggen',
       name: 'login',
       component: () => import('../views/LoginView.vue'),
@@ -153,6 +160,25 @@ const router = createRouter({
           path: 'ai-koppeling',
           name: 'mcp-clients',
           component: () => import('../views/McpClientsView.vue'),
+        },
+        {
+          // Accounts and their projects (ADR 0026), owner only.
+          path: 'gebruikers',
+          name: 'users',
+          component: () => import('../views/UsersView.vue'),
+          children: [
+            {
+              path: 'nieuw',
+              name: 'user-new',
+              component: () => import('../components/users/UserPanel.vue'),
+            },
+            {
+              path: ':userId([0-9a-f-]{36})',
+              name: 'user',
+              component: () => import('../components/users/UserPanel.vue'),
+              props: true,
+            },
+          ],
         },
         {
           path: 'beveiliging',

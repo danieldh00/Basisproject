@@ -3,6 +3,7 @@
 namespace App\Domains\Project;
 
 use App\Domains\Tag\TagName;
+use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -28,5 +29,13 @@ final class ListProjectsRequest extends FormRequest
             'tags' => ['sometimes', 'array', 'list', 'max:'.TagName::MAX_PER_ITEM],
             'tags.*' => ['required', ...TagName::rules()],
         ];
+    }
+
+    /** The member whose projects to list, or null for the owner (sees all, ADR 0026). */
+    public function memberId(): ?string
+    {
+        $user = $this->user();
+
+        return $user instanceof User && ! $user->isOwner() ? $user->id : null;
     }
 }

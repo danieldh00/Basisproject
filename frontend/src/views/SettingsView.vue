@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
-import { session } from '@/session'
+import { isBuilder, isMember, session } from '@/session'
 
 /**
  * Instellingen (ADR 0025): everything that is set up once lives here, apart from the daily screens.
@@ -13,11 +13,14 @@ const parts = [
   { label: 'Bronnen', hint: 'Andere apps en hun tokens', to: { name: 'external-sources-manage' } },
   { label: 'Tags', hint: 'Namen en kleuren', to: { name: 'tags' } },
   { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' } },
+  { label: 'Gebruikers', hint: 'Wie welke projecten ziet', to: { name: 'users' } },
   { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' } },
 ] as const
 
 // Without 2FA the guard only allows Account en beveiliging, so the other parts would just bounce back.
-const visibleParts = computed(() => (session.user?.two_factor_enabled === false ? parts.filter((part) => part.to.name === 'security') : parts))
+// A member or builder only has their own account here (ADR 0026).
+const onlyAccount = computed(() => session.user?.two_factor_enabled === false || isMember.value || isBuilder.value)
+const visibleParts = computed(() => (onlyAccount.value ? parts.filter((part) => part.to.name === 'security') : parts))
 </script>
 
 <template>

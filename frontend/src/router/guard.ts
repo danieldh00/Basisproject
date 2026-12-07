@@ -4,11 +4,15 @@ import type { AuthFailure } from '@/api/http'
 
 import { refreshSession, session } from '@/session'
 
+/** Pages a member may open (ADR 0026); the backend refuses everything else for them anyway. */
+const MEMBER_ROUTES: ReadonlySet<string> = new Set(['projects', 'project', 'security'])
+
 /**
  * Navigation guard (ADR 0011):
  * - routes are private unless `meta.public`; guests go to the sign-in page with a return path;
  * - a signed-in user without confirmed 2FA can only reach the security page (2FA is mandatory);
- * - a signed-in user who opens the sign-in page goes home.
+ * - a signed-in user who opens the sign-in page goes home;
+ * - a member only reaches the project pages and their own security page (ADR 0026).
  * The backend enforces the same rules; this guard only keeps the UI consistent.
  */
 export async function authGuard(to: RouteLocationNormalized): Promise<true | RouteLocationRaw> {
@@ -24,10 +28,22 @@ export async function authGuard(to: RouteLocationNormalized): Promise<true | Rou
   if (user === null) {
     return to.meta.public === true ? true : { name: 'login', query: { terug: to.fullPath } }
   }
+  // An invitation link also works while someone is signed in (a member with a new link, the owner testing it);
+  // accepting it signs every session out (ADR 0026).
+  if (to.name === 'invitation') {
+    return true
+  }
   if (to.meta.public === true) {
     return { name: 'home' }
   }
   if (!user.two_factor_enabled && to.name !== 'security') {
+    return { name: 'security' }
+  }
+  if (user.role === 'member' && !MEMBER_ROUTES.has(String(to.name))) {
+    return { name: 'projects' }
+  }
+  // A builder works through MCP only; in the SPA it just manages its own account (ADR 0026).
+  if (user.role === 'builder' && to.name !== 'security') {
     return { name: 'security' }
   }
   return true

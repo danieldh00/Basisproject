@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { resetTagsForTest } from '@/composables/useTags'
-import { stubFetch, type Routes } from '@/__tests__/fake-api'
+import { fakeApi, owner, stubFetch, type Routes } from '@/__tests__/fake-api'
 import { summary } from '@/api/__tests__/activity-fixture'
 import ProjectPanel from '@/components/projects/ProjectPanel.vue'
 import { makeProject } from '@/components/projects/__tests__/project-fixture'
+import { refreshSession, resetSessionForTests } from '@/session'
 
 import ProjectsView from '../ProjectsView.vue'
 
@@ -47,7 +48,19 @@ describe('ProjectsView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
     resetTagsForTest()
+    resetSessionForTests()
     document.body.innerHTML = ''
+  })
+
+  it('does not show a member the GitHub activity, which is for the owner only', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'member' }] }))
+    const project = makeProject({ name: 'Dashboard', github_repo: 'daniel/dashboard' })
+    const { calls, wrapper } = await mountAt(`/projecten/${project.id}`, {
+      'GET /api/projects': [200, { data: [project] }],
+    })
+    expect(wrapper.get('#paneel-titel').text()).toBe(project.code)
+    expect(calls).not.toContain(`GET /api/projects/${project.id}/activity`)
+    expect(calls).not.toContain('GET /api/projects/activity')
   })
 
   it('shows the board, and an empty state with a link to create one', async () => {

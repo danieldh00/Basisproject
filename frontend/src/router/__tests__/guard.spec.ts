@@ -38,9 +38,29 @@ describe('authGuard', () => {
     expect(await authGuard(route('login', '/inloggen', true))).toBe(true)
   })
 
+  it('keeps a member on the project pages and their own account', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'member' }] }))
+    expect(await authGuard(route('home', '/'))).toEqual({ name: 'projects' })
+    expect(await authGuard(route('ideas', '/ideeen'))).toEqual({ name: 'projects' })
+    expect(await authGuard(route('users', '/instellingen/gebruikers'))).toEqual({ name: 'projects' })
+    expect(await authGuard(route('project', '/projecten/x'))).toBe(true)
+    expect(await authGuard(route('security', '/instellingen/beveiliging'))).toBe(true)
+  })
+
+  it('keeps a builder on its own account only', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'builder' }] }))
+    expect(await authGuard(route('projects', '/projecten'))).toEqual({ name: 'security' })
+    expect(await authGuard(route('security', '/instellingen/beveiliging'))).toBe(true)
+  })
+
   it('sends a signed-in user away from the sign-in page', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     expect(await authGuard(route('login', '/inloggen', true))).toEqual({ name: 'home' })
+  })
+
+  it('opens an invitation link also for a signed-in member', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'member' }] }))
+    expect(await authGuard(route('invitation', '/uitnodiging', true))).toBe(true)
   })
 
   it('forces a user without 2FA to the security page', async () => {

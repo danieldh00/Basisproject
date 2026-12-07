@@ -6,6 +6,7 @@ export const owner = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
   name: 'Eigenaar',
   email: 'eigenaar@example.com',
+  role: 'owner' as const,
   two_factor_enabled: true,
 }
 
@@ -249,6 +250,18 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
       : route.fulfill({
           json: { data: [{ id: '0193a1c2-7d4e-7f00-8f00-000000000001', name: 'Claude', redirect_host: 'claude.ai', connected_at: '2026-12-07T11:00:00Z', last_token_at: '2026-12-07T15:00:00Z' }] },
         }),
+  )
+  // Gebruikers (ADR 0026): the owner, a member with one project and a builder that is blocked.
+  await page.route(/\/api\/users(\/[^/?]+)?$/, (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { ...owner, blocked_at: null, project_ids: [], created_at: '2026-12-01T10:00:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000002', name: 'Compagnon', email: 'lid@example.com', role: 'member', two_factor_enabled: true, blocked_at: null, project_ids: [state.projects[0]?.id ?? '0193a1c2-7d4e-7f00-8b00-000000000001'], created_at: '2026-12-07T19:00:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000003', name: 'Bouwer', email: 'bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: '2026-12-07T20:00:00Z', project_ids: [], created_at: '2026-12-07T19:30:00Z' },
+        ],
+      },
+    }),
   )
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
   await page.route('**/api/oauth/pending', (route) =>

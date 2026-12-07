@@ -1,0 +1,165 @@
+<?php
+
+namespace Tests\Feature\Domains\Team;
+
+use App\Domains\Audit\AuditEntry;
+use App\Domains\Project\Project;
+use App\Domains\Project\ProjectMembers;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Feature\Domains\Auth\ConnectorTokenFixture;
+use Tests\TestCase;
+
+/**
+ * The owner manages member accounts (ADR 0026).
+ */
+final class UserAdminTest extends TestCase
+{
+    use ConnectorTokenFixture;
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private Project $project;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->owner = User::factory()->withTwoFactor()->create(['name' => 'Eigenaar']);
+        $this->project = Project::query()->create(['name' => 'Project', 'status' => 'active']);
+        // As the SPA: Sanctum only starts a session (needed by password.confirm) for a stateful origin.
+        $this->withHeaders(['Referer' => 'http://localhost/', 'Origin' => 'http://localhost']);
+        $this->actingAs($this->owner);
+    }
+
+    private function confirmed(): self
+    {
+        return $this->withSession(['auth.password_confirmed_at' => time()]);
+    }
+
+    public function test_guests_get_401_on_every_user_route(): void
+    {
+        $member = User::factory()->member()->create();
+        $this->app['auth']->forgetGuards();
+
+        $this->getJson('/api/users')->assertUnauthorized();
+        $this->postJson('/api/users', [])->assertUnauthorized();
+        $this->patchJson("/api/users/{$member->id}", [])->assertUnauthorized();
+        $this->postJson("/api/users/{$member->id}/invitation")->assertUnauthorized();
+        $this->postJson("/api/users/{$member->id}/block")->assertUnauthorized();
+        $this->deleteJson("/api/users/{$member->id}/block")->assertUnauthorized();
+        $this->deleteJson("/api/users/{$member->id}/two-factor")->assertUnauthorized();
+    }
+
+    public function test_creating_a_member_needs_a_password_confirmation(): void
+    {
+        $this->postJson('/api/users', ['name' => 'Compagnon', 'email' => 'c@example.com', 'role' => 'member', 'project_ids' => []])->assertStatus(423);
+    }
+
+    public function test_owner_creates_a_member_with_projects_and_an_invitation_link(): void
+    {
+        $response = $this->confirmed()->postJson('/api/users', [
+            'name' => 'Compagnon', 'email' => ' C@Example.com ', 'role' => 'member', 'project_ids' => [$this->project->id],
+        ])->assertCreated()
+            ->assertJsonPath('data.email', 'c@example.com')
+            ->assertJsonPath('data.role', 'member')
+            ->assertJsonPath('data.two_factor_enabled', false)
+            ->assertJsonPath('data.project_ids', [$this->project->id]);
+
+        $link = $response->json('invitation_url');
+        $this->assertIsString($link);
+        $this->assertStringContainsString('/uitnodiging#', $link);
+        $this->assertSame(1, DB::table('password_reset_tokens')->where('email', 'c@example.com')->count());
+        $this->assertTrue(AuditEntry::query()->where('event', 'team.user_created')->where('user_id', $this->owner->id)->exists());
+        $this->assertArrayNotHasKey('password', (array) $response->json('data'));
+    }
+
+    public function test_email_must_be_unique_and_projects_must_exist(): void
+    {
+        $this->confirmed()->postJson('/api/users', ['name' => 'X', 'email' => $this->owner->email, 'role' => 'owner', 'project_ids' => ['00000000-0000-4000-8000-000000000000']])
+            ->assertUnprocessable()->assertJsonValidationErrors(['email', 'role', 'project_ids.0']);
+    }
+
+    public function test_owner_creates_a_builder_and_can_change_the_role(): void
+    {
+        $id = $this->confirmed()->postJson('/api/users', [
+            'name' => 'Bouwer', 'email' => 'bouwer@example.com', 'role' => 'builder', 'project_ids' => [$this->project->id],
+        ])->assertCreated()->assertJsonPath('data.role', 'builder')->json('data.id');
+        $this->assertIsString($id);
+
+        $this->confirmed()->patchJson("/api/users/{$id}", ['role' => 'member'])->assertOk()->assertJsonPath('data.role', 'member');
+        $this->assertTrue(AuditEntry::query()->where('event', 'team.role_changed')->exists());
+        $this->confirmed()->patchJson("/api/users/{$id}", ['role' => 'owner'])->assertUnprocessable()->assertJsonValidationErrors('role');
+    }
+
+    public function test_list_shows_owner_first_with_projects_per_member(): void
+    {
+        $member = User::factory()->member()->create(['name' => 'Aad']);
+        app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
+
+        $this->getJson('/api/users')->assertOk()
+            ->assertJsonPath('data.0.id', $this->owner->id)
+            ->assertJsonPath('data.0.role', 'owner')
+            ->assertJsonPath('data.1.project_ids', [$this->project->id]);
+    }
+
+    public function test_changing_projects_is_audited(): void
+    {
+        $member = User::factory()->member()->create();
+        $second = Project::query()->create(['name' => 'Tweede', 'status' => 'active']);
+        app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
+
+        $this->confirmed()->patchJson("/api/users/{$member->id}", ['project_ids' => [$second->id], 'name' => 'Nieuwe naam'])->assertOk()
+            ->assertJsonPath('data.name', 'Nieuwe naam')
+            ->assertJsonPath('data.project_ids', [$second->id]);
+        $entry = AuditEntry::query()->where('event', 'team.projects_changed')->firstOrFail();
+        $this->assertSame($second->id, $entry->context['added'] ?? null);
+    }
+
+    public function test_removing_a_project_takes_effect_at_once(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
+
+        $this->confirmed()->patchJson("/api/users/{$member->id}", ['project_ids' => []])->assertOk();
+
+        $this->actingAs($member)->getJson("/api/projects/{$this->project->id}/tasks")->assertNotFound();
+    }
+
+    public function test_blocking_ends_sessions_and_sign_in(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create(['email' => 'lid@example.com']);
+        DB::table('sessions')->insert(['id' => 'sess-1', 'user_id' => $member->id, 'payload' => '', 'last_activity' => time()]);
+        $token = $this->createConnectorToken($member->id);
+
+        $this->confirmed()->postJson("/api/users/{$member->id}/block")->assertOk()->assertJsonPath('data.blocked_at', fn ($value) => is_string($value));
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $member->id)->count());
+        $this->assertConnectorTokenRevoked($token);
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/login', ['email' => 'lid@example.com', 'password' => 'password'])->assertUnprocessable();
+    }
+
+    public function test_unblocking_restores_the_account(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create(['blocked_at' => now()]);
+
+        $this->confirmed()->deleteJson("/api/users/{$member->id}/block")->assertOk()->assertJsonPath('data.blocked_at', null);
+        $this->assertTrue(AuditEntry::query()->where('event', 'team.user_unblocked')->exists());
+    }
+
+    public function test_reset_two_factor_and_new_invitation(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+
+        $this->confirmed()->deleteJson("/api/users/{$member->id}/two-factor")->assertOk()->assertJsonPath('data.two_factor_enabled', false);
+        $this->confirmed()->postJson("/api/users/{$member->id}/invitation")->assertOk()->assertJsonStructure(['invitation_url']);
+    }
+
+    public function test_owner_account_is_not_a_target(): void
+    {
+        $this->confirmed()->postJson("/api/users/{$this->owner->id}/block")->assertNotFound();
+        $this->confirmed()->patchJson("/api/users/{$this->owner->id}", ['name' => 'x'])->assertNotFound();
+    }
+}

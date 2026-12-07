@@ -7,7 +7,8 @@ import type { Task } from '@/api/tasks'
  * One task row: checkbox, title, issue link and delete. Issue tasks follow GitHub (ADR 0017), so they have
  * no delete button and their checkbox is disabled; `describedBy` points to the explanation below the list.
  */
-const props = defineProps<{ task: Task; repo: string | null; busy: boolean; describedBy: string }>()
+/** `readonly`: a member may add tasks but not tick off or delete them (ADR 0026). */
+const props = defineProps<{ task: Task; repo: string | null; busy: boolean; describedBy: string; readonly?: boolean }>()
 defineEmits<{ toggle: []; remove: [] }>()
 
 const fromGithub = computed(() => props.task.github_issue_number !== null)
@@ -25,7 +26,7 @@ const issueUrl = computed(() =>
       type="checkbox"
       class="check"
       :checked="task.done"
-      :disabled="busy || fromGithub"
+      :disabled="busy || fromGithub || readonly"
       :aria-describedby="fromGithub ? describedBy : undefined"
       @change="$emit('toggle')"
     >
@@ -46,7 +47,7 @@ const issueUrl = computed(() =>
       class="issue"
     >#{{ task.github_issue_number }}</span>
     <button
-      v-if="!fromGithub"
+      v-if="!fromGithub && !readonly"
       type="button"
       class="remove"
       :aria-label="`Taak verwijderen: ${task.title}`"

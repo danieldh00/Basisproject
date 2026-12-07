@@ -11,7 +11,7 @@ use Illuminate\Http\JsonResponse;
  */
 final class ListProjectsController
 {
-    /** One owner; a hard cap keeps the query bounded until there is paging (search: GET /api/search). Also the activity list's cap. */
+    /** A personal dashboard with few projects; a hard cap keeps the query bounded until there is paging (search: GET /api/search). Also the activity list's cap. */
     public const int LIMIT = 500;
 
     public function __invoke(ListProjectsRequest $request): JsonResponse
@@ -20,7 +20,7 @@ final class ListProjectsController
         $status = $request->validated('status');
         $tags = TagName::fromValidated($request->validated('tags')) ?? [];
 
-        $projects = Project::inBoardOrder(Project::queryForApi())
+        $projects = Project::inBoardOrder(Project::visibleTo(Project::queryForApi(), $request->memberId()))
             ->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->when(is_string($status), fn ($q) => $q->where('status', $status))
             ->when($tags !== [], fn ($q) => $q->whereIn('id', TagLinks::projectIdsWithAll($tags)))

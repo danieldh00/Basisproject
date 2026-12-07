@@ -6,6 +6,7 @@ import { listActivity, type ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { listProjects, restoreProject, type Project } from '@/api/projects'
 import { withAllTags } from '@/api/tags'
+import { isMember } from '@/session'
 import ArchivedProjects from '@/components/projects/ArchivedProjects.vue'
 import { removeProject, upsertProject } from '@/components/projects/board'
 import ProjectBoard from '@/components/projects/ProjectBoard.vue'
@@ -37,10 +38,13 @@ const visible = computed(() => withAllTags(projects.value ?? [], tagFilter.value
 
 onMounted(async () => {
   // In parallel with the projects; the badges are extra, so a failure here never blocks the board.
-  listActivity()
-    // Keep what the panel already loaded: it can arrive first on a direct link and is never older.
-    .then((map) => (activity.value = new Map([...map, ...activity.value])))
-    .catch(() => undefined)
+  // GitHub activity is for the owner only (ADR 0026): a member would only get a 403.
+  if (!isMember.value) {
+    listActivity()
+      // Keep what the panel already loaded: it can arrive first on a direct link and is never older.
+      .then((map) => (activity.value = new Map([...map, ...activity.value])))
+      .catch(() => undefined)
+  }
   try {
     projects.value = await listProjects()
   } catch (e) {
@@ -95,7 +99,10 @@ async function onUndo(): Promise<void> {
 <template>
   <div class="head">
     <h1>Mijn projecten</h1>
-    <div class="head-actions">
+    <div
+      v-if="!isMember"
+      class="head-actions"
+    >
       <button
         type="button"
         class="btn btn-secondary"
@@ -167,6 +174,7 @@ async function onUndo(): Promise<void> {
             :items="projects"
           />
           <RouterLink
+            v-if="!isMember"
             :to="{ name: 'tags' }"
             class="manage-tags"
           >
