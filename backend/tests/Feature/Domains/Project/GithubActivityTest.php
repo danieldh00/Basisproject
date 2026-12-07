@@ -358,6 +358,10 @@ final class GithubActivityTest extends TestCase
         $this->getJson("/api/projects/{$empty->id}/activity")->assertOk()->assertExactJson(['data' => null]);
         $this->getJson('/api/projects/00000000-0000-4000-8000-000000000000/activity')->assertNotFound();
         $this->getJson('/api/projects/geen-uuid/activity')->assertNotFound();
+
+        // An archived project keeps its row but leaves the board.
+        Project::query()->whereKey($project->id)->update(['archived_at' => now()]);
+        $this->getJson('/api/projects/activity')->assertOk()->assertJsonCount(0, 'data');
     }
 
     public function test_api_hides_data_of_a_previous_repository(): void
