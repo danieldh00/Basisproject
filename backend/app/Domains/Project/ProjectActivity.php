@@ -6,7 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Read-only activity per project over a period (P5 part 2, ADR 0022): what was finished, what was added and
+ * Read-only activity per project over a period (P5 part 2, ADR 0023): what was finished, what was added and
  * which active projects have stood still. Other domains (the MCP activity overview) use this service, never
  * the models. Fixed number of queries, whatever the number of projects (no N+1). Archived projects are left out.
  */

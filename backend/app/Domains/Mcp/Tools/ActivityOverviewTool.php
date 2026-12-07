@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
- * Activity over the last N days in one call (P5 part 2, ADR 0022): built for live artifacts (a weekly overview
+ * Activity over the last N days in one call (P5 part 2, ADR 0023): built for live artifacts (a weekly overview
  * that reads the dashboard on every open) and for Claude summarising the week. Read-only, structured content,
  * so a page gets the object as payload without parsing text.
  */

@@ -1,4 +1,4 @@
-# ADR 0022: Live artifacts via de MCP-koppeling
+# ADR 0023: Live artifacts via de MCP-koppeling
 
 - Status: geaccepteerd (uitwerking door Claude, opdracht Daniël 2026-12-07 "bouwen maar")
 - Datum: 2026-12-07
