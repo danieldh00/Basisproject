@@ -139,7 +139,10 @@ final class GithubActivityClient
             'conclusion' => ['nullable', 'string', 'max:30'],
             'html_url' => ['required', 'string', 'max:500', 'starts_with:https://github.com/'],
             'updated_at' => ['required', 'date'],
+            'event' => ['nullable', 'string', 'max:50'],
         ], 'run'), $runs);
+        // The branch filter matches head_branch, so a pull request from a fork whose branch has the same name slips in.
+        $runs = array_values(array_filter($runs, fn (array $run): bool => ! in_array(self::optional($run, 'event'), ['pull_request', 'pull_request_target'], true)));
         if ($runs === []) {
             return ['state' => 'none', 'url' => null, 'at' => null];
         }

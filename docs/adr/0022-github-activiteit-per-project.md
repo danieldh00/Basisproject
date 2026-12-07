@@ -15,7 +15,7 @@ verkeer, en de andere apps op de server zijn vanuit het dashboard niet bereikbaa
   haalt `FetchGithubActivityJob` per gekoppeld project op: standaardbranch, 5 laatste commits, open PR's (aantal + 5),
   CI-status, laatste release en het aantal commits na die release. Ongeveer zes verzoeken per project per ronde, ruim
   binnen de limiet van 5000 per uur. Eén rij per project in `project_github_activity` (migratie 0015).
-- **CI-status** uit de Actions-runs op de standaardbranch, alleen de runs van de nieuwste commit: mislukt gaat voor
+- **CI-status** uit de Actions-runs op de standaardbranch, alleen de runs van de nieuwste commit (zonder pull-request-runs uit forks met dezelfde branchnaam): mislukt gaat voor
   bezig, bezig gaat voor geslaagd; overgeslagen, neutraal, geannuleerd en stale tellen als geslaagd, wachten op goedkeuring (action_required) als bezig; geen runs of alleen runs die niet echt draaiden (geannuleerd, stale, overgeslagen, neutraal) = geen
   status. Een lege repository (GitHub antwoordt 409 op de commits) heeft geen commits, geen fout.
 - **Live versie** = de laatste GitHub Release plus het aantal commits erna (bijv. `v1.2.0 + 3`). Dat is wat GitHub
