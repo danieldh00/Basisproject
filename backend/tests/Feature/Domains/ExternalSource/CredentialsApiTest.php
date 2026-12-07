@@ -132,6 +132,18 @@ final class CredentialsApiTest extends TestCase
         $this->assertDatabaseHas('audit_log', ['event' => 'external_source.credentials_set']);
     }
 
+    public function test_undecryptable_app_token_shows_as_no_secret(): void
+    {
+        $source = $this->source($this->books, 'Boeken', 'boeken', false);
+        $this->confirmedOwner();
+        $this->putJson($this->url($source), ['token' => $this->books->token])->assertOk();
+        // As after an APP_KEY change without APP_PREVIOUS_KEYS: the stored ciphertext no longer decrypts.
+        DB::table('external_source_credentials')->where('source_id', $source->id)->update(['token' => 'onleesbaar']);
+
+        $this->postJson("/api/external-sources/{$source->id}/sync")->assertStatus(202);
+        $this->assertSame(SourceError::NoSecret, ExternalSource::findForApi($source->id)->sync_error);
+    }
+
     public function test_token_without_file_reference_and_without_app_token_is_no_secret(): void
     {
         $this->owner();
