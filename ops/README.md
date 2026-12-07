@@ -139,6 +139,23 @@ Afvinklijst per bron:
       Beide bestanden of geen van beide.
 - [ ] In het dashboard: Bronnen → Nieuwe bron, met het adres (https) en de geheimnaam. De eerste synchronisatie start vanzelf.
 
+## MCP-koppeling (ADR 0019)
+
+Claude (claude.ai) praat via `/mcp` met het dashboard. De machinepaden staan buiten Cloudflare Access; toestemming geven
+blijft achter Access, je eigen login en 2FA. Het geheim `secrets/oauth_private_key` maakt servertaak 0002 zelf aan.
+Afvinklijst per stack:
+
+- [ ] Servertaak 0003 (repo bijwerken), zodat 0002 de nieuwe compose-instellingen en het geheim meeneemt.
+- [ ] Zero Trust → Access → Applications → Add → Self-hosted, naam bijv. "Dashboard MCP". Voeg dezelfde hostname toe
+      met elk van deze paden: `mcp`, `oauth/token`, `oauth/register`, `.well-known/oauth-protected-resource*` en
+      `.well-known/oauth-authorization-server*`. Policy: actie **Bypass**, include **Everyone**. Een specifieker pad wint van de
+      bestaande applicatie op de hostname; verder blijft alles achter Access.
+- [ ] Controle: `https://<host>/.well-known/oauth-authorization-server` geeft JSON zonder Access-login, en
+      `https://<host>/oauth/authorize` en `https://<host>/` vragen nog wel om de Access-login.
+- [ ] claude.ai → Settings → Connectors → Add custom connector: naam "Dashboard", URL `https://<host>/mcp`, geen
+      client-id of -secret invullen. Klik Connect, log in (Access, wachtwoord, 2FA) en kies Toestaan.
+- [ ] Intrekken: wachtwoord wijzigen in het dashboard, of de noodrem `auth:revoke-sessions` (trekt ook alle koppeltokens in).
+
 ## Servertaken
 
 | Taak | Doel |

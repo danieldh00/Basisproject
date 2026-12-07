@@ -93,10 +93,18 @@ Bijwerken na elke gemergde PR.
   en Excel-export (eigen .xlsx-schrijver, geen dependency). **Actie Daniël:** per bron een geheimenmap op de server
   (afvinklijst in `ops/README.md`).
 
+- P5 MCP-koppeling, deel 1 (migratie 0012, ADR 0019): `/mcp` met zeven tools (lezen: projecten, één project met taken,
+  ideeën; schrijven: taak toevoegen/afvinken, project bijwerken, idee vastleggen), elke schrijfactie in het auditlog.
+  De app is OAuth-server (Passport via `laravel/mcp`, dynamische registratie alleen voor claude.ai/claude.com).
+  Toestemmingsscherm `/koppelen` achter Access, login en 2FA. Alleen de machinepaden staan buiten Access. Nieuw geheim
+  `oauth_private_key` (0001/0002 maken het aan). Diensten `ProjectWork` en `IdeaCapture` gedeeld met de SPA.
+  **Actie Daniël:** servertaak 0003, Bypass in Cloudflare Access en de connector in claude.ai (`ops/README.md`, "MCP-koppeling").
+
 ## Volgende
 
 | Pakket | Thread | Stand |
 |---|---|---|
+| P5 deel 2: live artifacts | volgens pakketplan | coördinator plant in |
 | P4 en verder | volgens pakketplan | coördinator plant in |
 
 P0 staat volledig vóór de eerste feature (P1 Projecten).

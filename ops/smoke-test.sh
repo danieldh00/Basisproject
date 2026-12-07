@@ -16,6 +16,7 @@ export APP_URL=http://localhost APP_DOMAIN=localhost WEB_LOOPBACK_PORT="${WEB_LO
 mkdir -m 700 "$SECRETS_DIR"
 printf 'base64:%s' "$(head -c 32 /dev/urandom | base64)" >"$SECRETS_DIR/app_key"
 for s in db_superuser_password db_migrate_password db_app_password tunnel_token graph_client_secret github_token; do head -c 24 /dev/urandom | base64 | tr -d '/+=' >"$SECRETS_DIR/$s"; done
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null >"$SECRETS_DIR/oauth_private_key"
 chmod 444 "$SECRETS_DIR"/*
 # External sources (ADR 0018): an empty folder = no sources; the queue must start with it.
 mkdir -m 755 "$SECRETS_DIR/external_sources"
@@ -62,6 +63,12 @@ expect /some/client/route '<div id="app"' "SPA history fallback"
 ok "SPA and history fallback"
 expect /robots.txt 'Disallow: /' "robots.txt"
 ok "robots.txt disallows all"
+# MCP connector (ADR 0019): metadata reachable through Caddy, /mcp refuses without a token.
+expect /.well-known/oauth-protected-resource/mcp '"authorization_servers"' "OAuth protected-resource metadata"
+expect /.well-known/oauth-authorization-server '"registration_endpoint"' "OAuth authorization-server metadata"
+# wget exits non-zero on a 401, so read the status line from its output instead of its exit code.
+mcp="$(get /mcp || true)"; grep -q 'HTTP/1.1 401' <<<"$mcp" || fail "/mcp without a token must answer 401"
+ok "MCP connector: OAuth metadata and 401 on /mcp"
 
 psql_as() { compose exec -T db psql -v ON_ERROR_STOP=1 -qtA -U "$1" -d app -c "$2"; }
 [ "$(psql_as postgres "SELECT count(*) FROM pg_roles WHERE rolname IN ('app','app_migrate') AND (rolsuper OR rolcreaterole OR rolcreatedb)")" = 0 ] ||

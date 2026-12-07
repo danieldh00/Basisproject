@@ -14,10 +14,14 @@ final class DatabaseConventionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    /** Laravel's own framework tables, which keep Laravel's column types. */
+    /**
+     * Laravel's own framework tables, which keep Laravel's column types. The Passport token tables (ADR 0019)
+     * use Passport's random 80-character token identifiers as key; their user and client columns are uuid.
+     */
     private const FRAMEWORK_TABLES = [
         'migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs',
         'password_reset_tokens', 'sessions',
+        'oauth_auth_codes', 'oauth_access_tokens', 'oauth_refresh_tokens',
     ];
 
     public function test_tests_run_on_postgresql(): void

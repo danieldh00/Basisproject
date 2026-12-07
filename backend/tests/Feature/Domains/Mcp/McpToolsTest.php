@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature\Domains\Mcp;
+
+use App\Domains\Idea\Idea;
+use App\Domains\Mcp\DashboardServer;
+use App\Domains\Mcp\Tools\AddTaskTool;
+use App\Domains\Mcp\Tools\CreateIdeaTool;
+use App\Domains\Mcp\Tools\GetProjectTool;
+use App\Domains\Mcp\Tools\ListIdeasTool;
+use App\Domains\Mcp\Tools\ListProjectsTool;
+use App\Domains\Mcp\Tools\SetTaskDoneTool;
+use App\Domains\Mcp\Tools\UpdateProjectTool;
+use App\Domains\Project\Project;
+use App\Domains\Project\Task;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class McpToolsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->owner = User::factory()->withTwoFactor()->create();
+    }
+
+    private function project(string $name = 'Dashboard', string $status = 'active'): Project
+    {
+        return Project::findForApi(Project::query()->create(['name' => $name, 'status' => $status])->id);
+    }
+
+    private function task(Project $project, string $title, ?int $issue = null): Task
+    {
+        $task = new Task(['title' => $title]);
+        $task->project_id = $project->id;
+        $task->position = Task::nextPosition($project->id);
+        $task->github_issue_number = $issue;
+        $task->save();
+
+        return $task;
+    }
+
+    public function test_all_tools_are_registered(): void
+    {
+        DashboardServer::actingAs($this->owner)->tools()->assertRegistered([
+            ListProjectsTool::class, GetProjectTool::class, ListIdeasTool::class, AddTaskTool::class,
+            SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class,
+        ]);
+    }
+
+    public function test_list_projects_filters_by_status_and_skips_archived(): void
+    {
+        $this->project('Actief project');
+        $this->project('Gepland project', 'planned');
+        $archived = $this->project('Oud project');
+        $archived->archived_at = now()->toImmutable();
+        $archived->save();
+
+        DashboardServer::actingAs($this->owner)->tool(ListProjectsTool::class, ['status' => 'active'])
+            ->assertOk()->assertSee('Actief project')->assertDontSee(['Gepland project', 'Oud project']);
+        DashboardServer::actingAs($this->owner)->tool(ListProjectsTool::class, ['status' => 'onbekend'])->assertHasErrors();
+    }
+
+    public function test_get_project_by_code_returns_tasks(): void
+    {
+        $project = $this->project();
+        $this->task($project, 'Eerste taak');
+
+        DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => strtolower($project->code)])
+            ->assertOk()->assertSee(['Dashboard', 'Eerste taak', $project->code]);
+        DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => 'PRJ-9999'])
+            ->assertHasErrors([__('mcp.project_not_found')]);
+        DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => 'geen id'])->assertHasErrors();
+    }
+
+    public function test_add_task_appends_and_is_audited(): void
+    {
+        $project = $this->project();
+        $this->task($project, 'Bestaand');
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->id, 'title' => '  Nieuwe taak  '])
+            ->assertOk()->assertSee('Nieuwe taak');
+
+        $task = Task::query()->where('title', 'Nieuwe taak')->firstOrFail();
+        $this->assertSame(1, $task->position);
+        $this->assertDatabaseHas('audit_log', ['event' => 'mcp.task_added', 'user_id' => $this->owner->id]);
+    }
+
+    public function test_set_task_done_marks_and_reopens(): void
+    {
+        $project = $this->project();
+        $task = $this->task($project, 'Afvinken');
+
+        DashboardServer::actingAs($this->owner)->tool(SetTaskDoneTool::class, ['project' => $project->code, 'task' => $task->id, 'done' => true])->assertOk();
+        $this->assertNotNull($task->refresh()->done_at);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskDoneTool::class, ['project' => $project->code, 'task' => $task->id, 'done' => false])->assertOk();
+        $this->assertNull($task->refresh()->done_at);
+        $this->assertSame(2, DB::table('audit_log')->where('event', 'mcp.task_done_set')->count());
+    }
+
+    public function test_github_issue_tasks_stay_read_only(): void
+    {
+        $project = $this->project();
+        $task = $this->task($project, 'Issue', 12);
+
+        DashboardServer::actingAs($this->owner)->tool(SetTaskDoneTool::class, ['project' => $project->code, 'task' => $task->id, 'done' => true])
+            ->assertHasErrors(['#12']);
+        $this->assertNull($task->refresh()->done_at);
+        $this->assertDatabaseMissing('audit_log', ['event' => 'mcp.task_done_set']);
+    }
+
+    public function test_task_of_another_project_is_not_found(): void
+    {
+        $task = $this->task($this->project('Ander'), 'Van een ander project');
+
+        DashboardServer::actingAs($this->owner)->tool(SetTaskDoneTool::class, ['project' => $this->project()->code, 'task' => $task->id, 'done' => true])
+            ->assertHasErrors([__('mcp.task_not_found')]);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskDoneTool::class, ['project' => $this->project()->code, 'task' => 'geen-uuid', 'done' => true])
+            ->assertHasErrors();
+    }
+
+    public function test_update_project_changes_only_given_fields(): void
+    {
+        $project = $this->project();
+        $project->description = 'Oud';
+        $project->save();
+
+        DashboardServer::actingAs($this->owner)->tool(UpdateProjectTool::class, ['project' => $project->code, 'status' => 'on_hold', 'progress' => 40])->assertOk();
+        $fresh = Project::findForApi($project->id);
+        $this->assertSame('on_hold', $fresh->status->value);
+        $this->assertSame(40, $fresh->progress);
+        $this->assertSame('Oud', $fresh->description);
+        $this->assertDatabaseHas('audit_log', ['event' => 'mcp.project_updated']);
+
+        DashboardServer::actingAs($this->owner)->tool(UpdateProjectTool::class, ['project' => $project->code])->assertHasErrors([__('mcp.nothing_to_change')]);
+        DashboardServer::actingAs($this->owner)->tool(UpdateProjectTool::class, ['project' => $project->code, 'progress' => 101])->assertHasErrors();
+    }
+
+    public function test_create_and_list_ideas(): void
+    {
+        DashboardServer::actingAs($this->owner)->tool(CreateIdeaTool::class, ['title' => 'Slimme import', 'description' => 'Uit Excel'])->assertOk()->assertSee('IDE-');
+        $this->assertSame('Slimme import', Idea::query()->value('title'));
+        $this->assertDatabaseHas('audit_log', ['event' => 'mcp.idea_created']);
+
+        DashboardServer::actingAs($this->owner)->tool(ListIdeasTool::class)->assertOk()->assertSee('Slimme import');
+        DashboardServer::actingAs($this->owner)->tool(CreateIdeaTool::class, ['title' => Str::repeat('x', 201)])->assertHasErrors();
+    }
+}

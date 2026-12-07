@@ -18,6 +18,19 @@ use_stack() {
 
 require_cmd() { for c in "$@"; do command -v "$c" >/dev/null 2>&1 || die "'$c' ontbreekt"; done; }
 
+# Creates a secret with the output of a command when missing or empty. Never overwrites an existing value.
+secret() {
+  local file="$STACK_DIR/secrets/$1"
+  if [ -s "$file" ]; then log "geheim $1 bestaat al"; return; fi
+  ( umask 077; eval "$2" >"$file" )
+  # 0444 inside a 0700 directory: unreadable for other host users, readable for the container user.
+  chmod 0444 "$file"
+  log "geheim $1 aangemaakt"
+}
+
+# RSA key for the MCP connector's OAuth tokens (ADR 0019).
+OAUTH_KEY_CMD='openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 2>/dev/null'
+
 # Creates an empty secret file when missing (compose requires the file; empty = feature off). Never overwrites.
 optional_secret() {
   local file="$STACK_DIR/secrets/$1"

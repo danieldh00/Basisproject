@@ -6,7 +6,7 @@ Zie ook `CLAUDE.md` (harde regels) en `docs/adr/` (besluiten).
 
 ```
 Browser ─ Cloudflare (Access + Tunnel) ─ apps01 (Docker)
-                                           ├─ web: SPA (frontend/dist) + proxy /api, /sanctum
+                                           ├─ web: SPA (frontend/dist) + proxy /api, /sanctum, /mcp, /oauth
                                            ├─ app: Laravel (PHP-FPM)
                                            ├─ queue + scheduler
                                            └─ db: PostgreSQL (eigen rol, geen superuser)
@@ -18,7 +18,8 @@ productie volgt releases), images uit GHCR, updates via servertaken en een syste
 ## Modulegrenzen
 
 - Backend: één map per domein in `backend/app/Domains/<Onderwerp>/`. Routes per domein in
-  `<onderwerp>-routes.php`. `routes/api.php` laadt ze alleen.
+  `<onderwerp>-routes.php`. `routes/api.php` laadt ze alleen. Routes buiten `/api` (alleen `Mcp`: `/mcp`, `/oauth/*`,
+  `/.well-known/oauth-*`, ADR 0019) staan in `<Domein>/routes/root.php`; `bootstrap/app.php` laadt die.
 - Een domein dat gegevens van een ander domein nodig heeft (bijv. `Dashboard`), gebruikt diens
   overzichtsservice (`ProjectOverview`), nooit diens models. Die service levert alleen leesbare,
   expliciet gekozen velden en houdt de queries in het eigen domein.
@@ -29,7 +30,7 @@ productie volgt releases), images uit GHCR, updates via servertaken en een syste
 
 Alleen wijzigen na afstemming, één thread tegelijk:
 
-- `backend/bootstrap/app.php`, `backend/routes/api.php`, `backend/config/*`
+- `backend/bootstrap/app.php`, `backend/bootstrap/providers.php`, `backend/routes/api.php`, `backend/config/*`
 - `backend/database/migrations/*`, `backend/database/laatste-migratie.txt`
 - `frontend/vite.config.ts`, `frontend/src/main.ts`, `frontend/src/router/index.ts`
 - `.github/workflows/*`, `CLAUDE.md`
