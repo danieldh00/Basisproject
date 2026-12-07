@@ -39,7 +39,8 @@ final class Invitations
         // Only the columns needed here: the broker's own lookup would load the whole row, 2FA secrets included.
         $user = User::query()->select(['id', 'email', 'role', 'blocked_at'])->where('email', mb_strtolower($email))->first();
         if ($user === null || $user->isOwner() || $user->blocked_at !== null) {
-            // Same work as a token check, so the response time does not tell whether the address has a member account.
+            // Same work as a token check for an unknown address. A member without an open invitation still answers
+            // a little faster (no token row to check); the rate limit of 10 per minute keeps that impractical to use.
             Hash::check($token, DummyHash::value());
 
             return null;
