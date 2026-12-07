@@ -116,25 +116,28 @@ final class GithubActivityFetch
     }
 
     /**
-     * Saves the row, unless the project meanwhile links another repository (then its own fetch is queued). When a
-     * parallel fetch inserted the first row in the meantime, its fresh data stands and this run writes nothing.
+     * Saves the row, unless the project meanwhile links another repository (then its own fetch is queued). The project
+     * row stays locked until the save, so a repository change cannot slip in between check and write. When a parallel
+     * fetch inserted the first row in the meantime, its fresh data stands and this run writes nothing.
      */
     private function save(ProjectGithubActivity $activity, string $projectId, string $repo): void
     {
-        $current = Project::query()->whereKey($projectId)->value('github_repo');
-        if ($current !== $repo) {
-            return;
-        }
-        if ($activity->exists) {
-            $activity->save();
+        DB::transaction(function () use ($activity, $projectId, $repo): void {
+            $current = Project::query()->whereKey($projectId)->lockForUpdate()->value('github_repo');
+            if ($current !== $repo) {
+                return;
+            }
+            if ($activity->exists) {
+                $activity->save();
 
-            return;
-        }
-        try {
-            // Own savepoint, so a failed insert does not abort a surrounding transaction.
-            DB::transaction(fn () => $activity->save());
-        } catch (UniqueConstraintViolationException) {
-            // A parallel fetch of the same repository was first.
-        }
+                return;
+            }
+            try {
+                // Own savepoint, so a failed insert leaves the surrounding transaction usable.
+                DB::transaction(fn () => $activity->save());
+            } catch (UniqueConstraintViolationException) {
+                // A parallel fetch of the same repository was first.
+            }
+        });
     }
 }
