@@ -390,6 +390,14 @@ h2 {
   font-weight: 400;
 }
 
+.choice input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
 .hint,
 .status {
   margin: 0;
