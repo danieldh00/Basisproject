@@ -43,6 +43,9 @@ final class RestrictMembers
      */
     public function handle(Request $request, Closure $next): Response
     {
+        // Assumption: user() reads the session via the default guard (web, started by statefulApi before this runs).
+        // A guest passes here and auth:sanctum stops them. A future route with another guard (bearer tokens) must
+        // run this middleware after its own auth, or a member would pass as a "guest".
         $user = $request->user();
         if (! $user instanceof User) {
             return $next($request);
