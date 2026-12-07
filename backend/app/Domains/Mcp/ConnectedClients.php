@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\DB;
  */
 final class ConnectedClients
 {
+    public function __construct(private readonly OAuthGrants $grants) {}
+
     /**
      * One row per connected client, most recently renewed first. One query, no N+1. `connected_at` is the first
      * token ever issued to this client for the user (also before an earlier revoke), `last_token_at` the latest one:
@@ -49,8 +51,8 @@ final class ConnectedClients
     }
 
     /**
-     * Ends every grant of one client for the user: access and refresh tokens revoked, pending codes removed. The
-     * client registration itself stays, so connecting again later only needs a new consent.
+     * Ends every grant of one client for the user (via OAuthGrants). The client registration itself stays, so
+     * connecting again later only needs a new consent.
      *
      * @return string|null the client's name, or null when the user has no working grant for this client
      */
@@ -65,11 +67,7 @@ final class ConnectedClients
             if (! is_string($name) || ! $active->exists()) {
                 return null;
             }
-            $tokens = DB::table('oauth_access_tokens')->select('id')->where('user_id', $userId)->where('client_id', $clientId);
-            DB::table('oauth_refresh_tokens')->whereIn('access_token_id', $tokens)->update(['revoked' => true]);
-            DB::table('oauth_access_tokens')->where('user_id', $userId)->where('client_id', $clientId)
-                ->where('revoked', false)->update(['revoked' => true, 'updated_at' => now()]);
-            DB::table('oauth_auth_codes')->where('user_id', $userId)->where('client_id', $clientId)->delete();
+            $this->grants->revokeClient($userId, $clientId);
 
             return $name;
         });
