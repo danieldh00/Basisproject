@@ -92,12 +92,14 @@ final class ConnectedClientsTest extends TestCase
         $token = $this->token($owner->id, $claude, '2026-12-06T09:00:00Z');
         $other = $this->token($owner->id, $kept, '2026-12-06T09:00:00Z');
         DB::table('oauth_auth_codes')->insert(['id' => Str::random(80), 'user_id' => $owner->id, 'client_id' => $claude, 'revoked' => false, 'expires_at' => now()->addMinutes(5)]);
+        DB::table('oauth_auth_codes')->insert(['id' => Str::random(80), 'user_id' => $owner->id, 'client_id' => $kept, 'revoked' => false, 'expires_at' => now()->addMinutes(5)]);
 
         $this->deleteJson("/api/mcp/clients/{$claude}")->assertNoContent();
 
         $this->assertTrue((bool) DB::table('oauth_access_tokens')->where('id', $token)->value('revoked'));
         $this->assertTrue((bool) DB::table('oauth_refresh_tokens')->where('access_token_id', $token)->value('revoked'));
         $this->assertSame(0, DB::table('oauth_auth_codes')->where('client_id', $claude)->count());
+        $this->assertSame(1, DB::table('oauth_auth_codes')->where('client_id', $kept)->count());
         $this->assertFalse((bool) DB::table('oauth_access_tokens')->where('id', $other)->value('revoked'));
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.client_revoked', 'user_id' => $owner->id]);
         $this->getJson('/api/mcp/clients')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $kept);
