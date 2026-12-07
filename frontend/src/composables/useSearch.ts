@@ -21,6 +21,7 @@ export function useSearch(query: Ref<SearchQuery>) {
     clearTimeout(timer)
     controller?.abort()
     controller = null
+    busy.value = false
   }
 
   async function run(current: SearchQuery): Promise<void> {
