@@ -38,6 +38,20 @@ final class UserAdminTest extends TestCase
         return $this->withSession(['auth.password_confirmed_at' => time()]);
     }
 
+    public function test_guests_get_401_on_every_user_route(): void
+    {
+        $member = User::factory()->member()->create();
+        $this->app['auth']->forgetGuards();
+
+        $this->getJson('/api/users')->assertUnauthorized();
+        $this->postJson('/api/users', [])->assertUnauthorized();
+        $this->patchJson("/api/users/{$member->id}", [])->assertUnauthorized();
+        $this->postJson("/api/users/{$member->id}/invitation")->assertUnauthorized();
+        $this->postJson("/api/users/{$member->id}/block")->assertUnauthorized();
+        $this->deleteJson("/api/users/{$member->id}/block")->assertUnauthorized();
+        $this->deleteJson("/api/users/{$member->id}/two-factor")->assertUnauthorized();
+    }
+
     public function test_creating_a_member_needs_a_password_confirmation(): void
     {
         $this->postJson('/api/users', ['name' => 'Compagnon', 'email' => 'c@example.com', 'role' => 'member', 'project_ids' => []])->assertStatus(423);
