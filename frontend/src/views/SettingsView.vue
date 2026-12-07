@@ -1,0 +1,141 @@
+<script setup lang="ts">
+import { RouterLink, RouterView, useRoute } from 'vue-router'
+
+/**
+ * Instellingen (ADR 0025): everything that is set up once lives here, apart from the daily screens.
+ * A side menu on the left (a row of buttons on a narrow screen), the chosen part on the right with its own
+ * list and side panel. Add a part here and as a child route of `/instellingen`.
+ */
+const parts = [
+  { label: 'Koppelingen', hint: 'GitHub', to: { name: 'koppelingen' }, prefix: '/instellingen/koppelingen' },
+  { label: 'Bronnen', hint: 'Andere apps en hun tokens', to: { name: 'external-sources-manage' }, prefix: '/instellingen/bronnen' },
+  { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' }, prefix: '/instellingen/beveiliging' },
+] as const
+
+const route = useRoute()
+
+function isActive(part: (typeof parts)[number]): boolean {
+  return route.path === part.prefix || route.path.startsWith(`${part.prefix}/`)
+}
+</script>
+
+<template>
+  <div class="settings">
+    <nav
+      class="settings-nav"
+      aria-label="Instellingen"
+    >
+      <p class="eyebrow">
+        Instellingen
+      </p>
+      <ul>
+        <li
+          v-for="part in parts"
+          :key="part.label"
+        >
+          <RouterLink
+            :to="part.to"
+            class="part"
+            :class="{ active: isActive(part) }"
+            :aria-current="isActive(part) ? 'page' : undefined"
+          >
+            <span class="label">{{ part.label }}</span>
+            <span class="hint">{{ part.hint }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+    </nav>
+    <div class="settings-content">
+      <RouterView />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px 28px;
+}
+
+.settings-nav {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.part {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: var(--target-min);
+  padding: 6px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.part:hover {
+  background: var(--color-column);
+}
+
+.part.active {
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+}
+
+.label {
+  font-weight: 500;
+}
+
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+.part.active .hint {
+  color: var(--color-inverse-text);
+}
+
+.settings-content {
+  flex: 999 1 560px;
+  min-width: 0;
+}
+
+/* Narrow screen: the parts as a wrapping row of buttons above the content, without the explanation. */
+@media (width < 1024px) {
+  .hint {
+    display: none;
+  }
+}
+
+@media (width >= 1024px) {
+  .settings-nav {
+    flex: 0 0 220px;
+    position: sticky;
+    top: 16px;
+  }
+
+  ul {
+    flex-direction: column;
+  }
+}
+</style>

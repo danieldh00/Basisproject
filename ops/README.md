@@ -109,7 +109,7 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 ## GitHub-issues als taken (P1d, ADR 0021)
 
 De app haalt elke 5 minuten de issues op van de GitHub-repo die bij een project hoort (alleen lezen, geen webhook).
-GitHub koppel je in het dashboard: **Koppelingen → GitHub → GitHub-app aanmaken** (na bevestiging met je wachtwoord),
+GitHub koppel je in het dashboard: **Instellingen → Koppelingen → GitHub → GitHub-app aanmaken** (na bevestiging met je wachtwoord),
 op GitHub de app aanmaken en de repo's kiezen. Gekozen repo's worden vanzelf projecten. Geen servercommando of herstart.
 
 Voorwaarde: `APP_URL` in `.env` is het adres waarop je het dashboard opent (GitHub stuurt je daarheen terug).
@@ -120,10 +120,10 @@ entrypoint zet `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = geen t
 
 ## Externe bronnen (ADR 0018, 0020)
 
-Het token van een bron stel je in het dashboard in: Bronnen → Instellen → Toegang (na bevestiging met je wachtwoord).
+Het token van een bron stel je in het dashboard in: Instellingen → Bronnen → Instellen → Toegang (na bevestiging met je wachtwoord).
 Het staat versleuteld in de database; opslaan start meteen een synchronisatie als test. Geen servercommando of herstart.
 
-- [ ] Bronnen → Nieuwe bron, met het adres (https).
+- [ ] Instellingen → Bronnen → Nieuwe bron, met het adres (https).
 - [ ] Toegang: token van de bron plakken en opslaan.
 - [ ] Staat de bron achter Cloudflare Access: maak een service token (Zero Trust → Access → Service auth) en vul client-id
       en client-secret in bij "Cloudflare Access".

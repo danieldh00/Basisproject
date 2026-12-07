@@ -101,7 +101,7 @@ async function onDelete(): Promise<void> {
   const ok = await removing.run(() => deleteSource(current.id))
   if (!ok) return
   emit('deleted', current.id)
-  await router.push({ name: 'external-sources' })
+  await router.push({ name: 'external-sources-manage' })
 }
 
 async function onRetry(change: ExternalChange): Promise<void> {
@@ -131,7 +131,7 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
         {{ isNew ? 'Nieuwe bron' : `${source?.name ?? 'Bron'} instellen` }}
       </h2>
       <RouterLink
-        :to="{ name: 'external-sources' }"
+        :to="{ name: 'external-sources-manage' }"
         class="close"
         aria-label="Paneel sluiten"
       >

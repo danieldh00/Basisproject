@@ -115,6 +115,10 @@ Bijwerken na elke gemergde PR.
   antwoord. Een artifact op claude.ai roept hem live aan via de bestaande connector; voorbeeld: weekoverzicht in
   Daniëls claude.ai-account. Dienst `ProjectActivity` (domein Project) en `IdeaOverview::createdSince`.
 
+- Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
+  Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
+  blijven werken via redirects.
+
 ## Volgende
 
 | Pakket | Thread | Stand |

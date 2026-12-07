@@ -10,7 +10,7 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 - `src/api/http.ts`: gedeelde client (`api.request(pad, { method, body, schema })`). Regelt Sanctum-CSRF
   (`XSRF-TOKEN` → `X-XSRF-TOKEN`, één retry bij 419) en same-origin cookies. Nooit zelf `fetch` aanroepen.
   Een 401 (zie hieronder) of een 403 `two_factor_required` meldt de client aan de handler uit
-  `src/router/index.ts` (sessie wissen en naar `/inloggen`, of naar `/beveiliging` en de gebruiker op de achtergrond
+  `src/router/index.ts` (sessie wissen en naar `/inloggen`, of naar `/instellingen/beveiliging` en de gebruiker op de achtergrond
   opnieuw ophalen met `resyncSession()`); de fout gaat daarna gewoon door.
   Een 401 is verwacht (geen sessieverloop) bij `/api/me`, inloggen, de 2FA-uitdaging en uitloggen.
 - `src/api/errors.ts`: `ApiError` (met Nederlandse `userMessage`), `ApiValidationError` (422, `fieldErrors`)
@@ -18,9 +18,11 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 - `src/session.ts`: ingelogde gebruiker (`session.user`), `refreshSession()`, `resyncSession()` (achtergrond-herlaad na een
   403, negeert antwoorden van vóór een uitlog), `signOut()`, `safeRedirect()`.
 - `src/router/guard.ts`: routes zijn standaard privé; publiek met `meta: { public: true }`. Zonder 2FA
-  kan de eigenaar alleen naar `/beveiliging` (ADR 0011).
+  kan de eigenaar alleen naar `/instellingen/beveiliging` (ADR 0011).
 - `src/composables/useSubmit.ts`: formulierverzending met `busy`, `error` en `fieldError(veld)` uit 422.
 - `src/views/`: schermen (één per route). `src/components/`: herbruikbare onderdelen.
+- Instellingen (ADR 0025): alles wat je één keer instelt is een child-route van `/instellingen` met een regel in
+  `SettingsView.vue` (zijmenu); niet in het hoofdmenu (`AppHeader.vue`).
 - Tests naast de code in `__tests__/`. `src/__tests__/fake-api.ts`: `fakeApi(routes)` voor een eigen
   client, `stubFetch(routes)` voor componenten die de gedeelde `api` gebruiken.
 

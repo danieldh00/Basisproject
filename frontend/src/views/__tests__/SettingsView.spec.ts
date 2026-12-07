@@ -1,0 +1,43 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import SettingsView from '../SettingsView.vue'
+
+async function mountAt(path: string) {
+  const part = (text: string) => ({ template: `<h1>${text}</h1>` })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      {
+        path: '/instellingen',
+        component: SettingsView,
+        children: [
+          { path: 'koppelingen', name: 'koppelingen', component: part('Koppelingen'), children: [{ path: 'github', name: 'github-koppeling', component: part('GitHub') }] },
+          { path: 'bronnen', name: 'external-sources-manage', component: part('Bronnen') },
+          { path: 'beveiliging', name: 'security', component: part('Beveiliging') },
+        ],
+      },
+    ],
+  })
+  await router.push(path)
+  const wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] } })
+  await flushPromises()
+  return wrapper
+}
+
+describe('SettingsView', () => {
+  it('shows a labelled side menu with every part and the chosen part next to it', async () => {
+    const wrapper = await mountAt('/instellingen/bronnen')
+    expect(wrapper.get('nav').attributes('aria-label')).toBe('Instellingen')
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'Account en beveiliging'])
+    expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Bronnen')
+    expect(wrapper.get('.settings-content h1').text()).toBe('Bronnen')
+  })
+
+  it('keeps a part marked on its sub-pages', async () => {
+    const wrapper = await mountAt('/instellingen/koppelingen/github')
+    expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Koppelingen')
+    expect(wrapper.findAll('[aria-current="page"]')).toHaveLength(1)
+  })
+})

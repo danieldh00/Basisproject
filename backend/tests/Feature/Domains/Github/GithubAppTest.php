@@ -123,7 +123,7 @@ final class GithubAppTest extends TestCase
         $this->assertIsArray($manifest);
         $this->assertSame(['issues' => 'read', 'metadata' => 'read'], $manifest['default_permissions']);
         $this->assertFalse($manifest['public']);
-        $this->assertSame(rtrim(config()->string('app.url'), '/').'/koppelingen/github/aangemaakt', $manifest['redirect_url']);
+        $this->assertSame(rtrim(config()->string('app.url'), '/').'/instellingen/koppelingen/github/aangemaakt', $manifest['redirect_url']);
     }
 
     public function test_created_refuses_a_foreign_state_and_stores_the_app_encrypted(): void
