@@ -2,6 +2,7 @@
 
 namespace App\Domains\Mcp;
 
+use App\Domains\Mcp\Tools\ActivityOverviewTool;
 use App\Domains\Mcp\Tools\AddTaskTool;
 use App\Domains\Mcp\Tools\CreateIdeaTool;
 use App\Domains\Mcp\Tools\GetProjectTool;
@@ -20,10 +21,11 @@ use Laravel\Mcp\Server\Attributes\Version;
  * tasks stay read-only. Every write is in the audit log.
  */
 #[Name('Dashboard')]
-#[Version('1.0.0')]
+#[Version('1.1.0')]
 #[Instructions(<<<'MD'
     Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
     Gebruik list-projects of get-project om de actuele stand te lezen vóór je iets wijzigt.
+    Voor een week- of periodeoverzicht (ook in een live artifact): activity-overview, één aanroep met alles.
     Schrijven kan alleen met add-task, set-task-done, update-project en create-idea; verwijderen en archiveren gaan via het dashboard zelf.
     Taken met een GitHub-issuenummer volgen GitHub en zijn hier alleen-lezen.
     MD)]
@@ -34,6 +36,7 @@ final class DashboardServer extends Server
         ListProjectsTool::class,
         GetProjectTool::class,
         ListIdeasTool::class,
+        ActivityOverviewTool::class,
         AddTaskTool::class,
         SetTaskDoneTool::class,
         UpdateProjectTool::class,
