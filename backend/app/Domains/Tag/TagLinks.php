@@ -133,6 +133,10 @@ final class TagLinks
                     ], $names));
                     $tagIds = array_values(array_map(fn (mixed $id): string => is_string($id) ? $id : '', DB::table('tags')->whereIn('name', $names)->sharedLock()->pluck('id')->all()));
                 }
+                if (count($tagIds) < count($names)) {
+                    // Never store a smaller set than asked for; the transaction rolls back.
+                    throw new \RuntimeException('Tags changed concurrently; try again.');
+                }
             }
 
             $removed = DB::table($table)->where($key, $itemId)
