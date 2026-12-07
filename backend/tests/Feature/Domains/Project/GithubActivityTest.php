@@ -155,6 +155,10 @@ final class GithubActivityTest extends TestCase
         $this->fetch($project);
         $this->assertSame('none', ProjectGithubActivity::query()->value('ci_state'));
 
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'skipped', 4), self::workflowRun(self::SHA_NEW, 'completed', 'neutral', 5)]);
+        $this->fetch($project);
+        $this->assertSame('none', ProjectGithubActivity::query()->value('ci_state'));
+
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'action_required', 6), self::workflowRun(self::SHA_NEW, 'completed', 'success', 7)]);
         $this->fetch($project);
         $this->assertSame('pending', ProjectGithubActivity::query()->value('ci_state'));

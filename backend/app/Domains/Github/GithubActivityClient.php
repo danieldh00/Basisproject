@@ -119,7 +119,7 @@ final class GithubActivityClient
      * The combined state of the workflow runs on the newest commit of $branch that has runs:
      * failure when one failed (conclusion failure, timed_out, startup_failure or anything unknown), pending while one runs or
      * waits for approval (action_required), success when all passed (skipped/neutral/cancelled/stale count as passed: such a
-     * run was stopped or superseded, it says nothing about the code), none without runs or with only cancelled/stale runs.
+     * run was stopped or superseded, it says nothing about the code), none without runs or when none of them really ran (only cancelled/stale/skipped/neutral).
      * The URL points at the failed run, else the newest.
      *
      * @return array{state: string, url: string|null, at: string|null}
@@ -150,12 +150,12 @@ final class GithubActivityClient
         $state = 'success';
         $url = self::text($runs[0], 'html_url');
         $at = '';
-        $cancelled = 0;
+        $silent = 0;
         foreach ($latest as $run) {
             $conclusion = self::optional($run, 'conclusion');
             $completed = self::text($run, 'status') === 'completed';
-            if ($completed && in_array($conclusion, ['cancelled', 'stale'], true)) {
-                $cancelled++;
+            if ($completed && in_array($conclusion, ['cancelled', 'stale', 'skipped', 'neutral'], true)) {
+                $silent++;
             }
             if (! $completed || $conclusion === 'action_required') {
                 $state = $state === 'failure' ? 'failure' : 'pending';
@@ -166,8 +166,8 @@ final class GithubActivityClient
             $at = max($at, self::time(self::text($run, 'updated_at')));
         }
 
-        // Only cancelled or stale runs say nothing about the code: show no state rather than green.
-        if ($cancelled === count($latest)) {
+        // Runs that did not really run say nothing about the code: show no state rather than green.
+        if ($silent === count($latest)) {
             $state = 'none';
         }
 
