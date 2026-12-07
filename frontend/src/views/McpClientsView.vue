@@ -114,7 +114,7 @@ async function onPasswordConfirmed(id: string): Promise<void> {
         <template v-if="item.redirect_host !== null">
           Via {{ item.redirect_host }} ·
         </template>
-        eerst gekoppeld {{ formatDateTime(item.connected_at) }} · laatst vernieuwd {{ formatDateTime(item.last_token_at) }}
+        voor het eerst gekoppeld {{ formatDateTime(item.connected_at) }} · laatst vernieuwd {{ formatDateTime(item.last_token_at) }}
       </p>
       <div
         v-if="confirming === item.id"

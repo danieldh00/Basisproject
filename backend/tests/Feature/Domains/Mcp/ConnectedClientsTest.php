@@ -107,6 +107,22 @@ final class ConnectedClientsTest extends TestCase
         $this->assertSame(1, DB::table('audit_log')->where('event', 'mcp.client_revoked')->count());
     }
 
+    public function test_client_with_only_a_valid_refresh_token_is_listed_and_revocable(): void
+    {
+        $owner = $this->owner();
+        $claude = $this->client('Claude');
+        $token = $this->token($owner->id, $claude, '2026-12-06T09:00:00Z', accessActive: false);
+
+        $this->getJson('/api/mcp/clients')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $claude);
+
+        $this->deleteJson("/api/mcp/clients/{$claude}")->assertNoContent();
+
+        $this->assertTrue((bool) DB::table('oauth_refresh_tokens')->where('access_token_id', $token)->value('revoked'));
+        $this->getJson('/api/mcp/clients')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_revoking_needs_a_recent_password_confirmation(): void
     {
         $owner = $this->owner(confirmed: false);
