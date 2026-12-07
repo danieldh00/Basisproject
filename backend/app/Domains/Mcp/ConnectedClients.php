@@ -59,7 +59,7 @@ final class ConnectedClients
     public function revoke(string $userId, string $clientId): ?string
     {
         return DB::transaction(function () use ($userId, $clientId): ?string {
-            $name = DB::table('oauth_clients')->where('id', $clientId)->value('name');
+            $name = DB::table('oauth_clients')->where('id', $clientId)->where('revoked', false)->value('name');
             $now = CarbonImmutable::now();
             $active = DB::table('oauth_access_tokens as t')->where('t.user_id', $userId)->where('t.client_id', $clientId)
                 ->whereRaw('('.self::ACTIVE_TOKEN.')', [$now, $now]);
