@@ -13,7 +13,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('app_settings', function (Blueprint $table) {
-            $table->string('key', 64)->primary();
+            $table->uuid('id')->primary();
+            $table->string('key', 64)->unique();
             $table->jsonb('value');
             $table->foreignUuid('updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestampTz('updated_at');

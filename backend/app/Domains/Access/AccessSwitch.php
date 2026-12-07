@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use Throwable;
 
 /**
@@ -47,7 +48,7 @@ final class AccessSwitch
     public function set(bool $enabled, string $userId): void
     {
         DB::table('app_settings')->upsert(
-            [['key' => self::KEY, 'value' => json_encode(['enabled' => $enabled]), 'updated_by' => $userId, 'updated_at' => now()]],
+            [['id' => (string) Str::uuid7(), 'key' => self::KEY, 'value' => json_encode(['enabled' => $enabled]), 'updated_by' => $userId, 'updated_at' => now()]],
             ['key'],
             ['value', 'updated_by', 'updated_at'],
         );
