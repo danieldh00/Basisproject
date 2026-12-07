@@ -125,10 +125,11 @@ final class TagLinks
             if ($names !== []) {
                 $now = now();
                 // A concurrent request may create the same tag: the unique name makes the second insert a no-op.
+                // FOR SHARE keeps a concurrent delete of these tags waiting until the links are in.
                 DB::table('tags')->insertOrIgnore(array_map(fn (string $name): array => [
                     'id' => (string) Str::uuid7(), 'name' => $name, 'color' => TagColor::Gray->value, 'created_at' => $now, 'updated_at' => $now,
                 ], $names));
-                $tagIds = array_values(array_map(fn (mixed $id): string => is_string($id) ? $id : '', DB::table('tags')->whereIn('name', $names)->pluck('id')->all()));
+                $tagIds = array_values(array_map(fn (mixed $id): string => is_string($id) ? $id : '', DB::table('tags')->whereIn('name', $names)->sharedLock()->pluck('id')->all()));
             }
 
             $removed = DB::table($table)->where($key, $itemId)

@@ -31,6 +31,7 @@ describe('tags api', () => {
   it('normalizes names like the backend', () => {
     expect(normalizeTagName('  #Home   Assistant ')).toBe('home-assistant')
     expect(normalizeTagName('Ideeën')).toBe('ideeën')
+    expect(normalizeTagName('cafe\u0301')).toBe('caf\u00e9')
     expect(tagNamePattern.test(normalizeTagName('#werk'))).toBe(true)
     expect(tagNamePattern.test('-werk')).toBe(false)
     expect(tagNamePattern.test('werk,thuis')).toBe(false)

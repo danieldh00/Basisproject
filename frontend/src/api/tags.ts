@@ -38,9 +38,9 @@ export const tagColorLabels: Record<TagColor, string> = {
   red: 'Rood',
 }
 
-/** The backend's normalisation: trim, drop a leading #, lower case, whitespace to one hyphen. */
+/** The backend's normalisation: NFC, trim, drop a leading #, lower case, whitespace to one hyphen. */
 export function normalizeTagName(input: string): string {
-  return input.trim().replace(/^#+/, '').trim().replace(/\s+/gu, '-').toLowerCase()
+  return input.normalize('NFC').trim().replace(/^#+/, '').trim().replace(/\s+/gu, '-').toLowerCase()
 }
 
 const oneSchema = z.object({ data: tagUsageSchema }).transform((answer) => answer.data)
