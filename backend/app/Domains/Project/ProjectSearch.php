@@ -76,7 +76,8 @@ final class ProjectSearch
         $rows = $query->orderByDesc('updated_at')->limit($limit + 1)->get();
         $summaries = ProjectLinks::summaries(array_map(fn (Task $task): string => $task->project_id, array_values($rows->all())));
 
-        return array_values($rows->map(fn (Task $task): array => [
+        // Projects are archived, not deleted, but skip a task whose project is gone rather than fail.
+        return array_values($rows->filter(fn (Task $task): bool => isset($summaries[$task->project_id]))->map(fn (Task $task): array => [
             'id' => $task->id,
             'title' => $task->title,
             'done' => $task->done_at !== null,
