@@ -12,7 +12,8 @@ use Throwable;
 /**
  * The owner's switch for the Cloudflare Access check (ADR 0027), stored in app_settings so it can be changed in the
  * app instead of on the server. Default and on any doubt (no row, unreadable value, database error): on. The middleware
- * runs on every request, so the value is cached briefly; a change clears the cache.
+ * runs on every request, so the value is cached for 30 seconds; a change clears the cache. With a cache per container,
+ * another container sees a change at most 30 seconds later.
  */
 final class AccessSwitch
 {
@@ -45,6 +46,10 @@ final class AccessSwitch
         return ['enabled' => $this->enabled(), 'updated_at' => $updatedAt];
     }
 
+    /**
+     * Stores the switch. Call inside the transaction that also writes the audit line; clearing the cache afterwards
+     * is best effort (forget()), so a cache outage never leaves the log and the stored value apart.
+     */
     public function set(bool $enabled, string $userId): void
     {
         DB::table('app_settings')->upsert(
@@ -52,7 +57,16 @@ final class AccessSwitch
             ['key'],
             ['value', 'updated_by', 'updated_at'],
         );
-        Cache::forget(self::CACHE_KEY);
+    }
+
+    /** Clears the cached value; logs instead of failing, the cache expires within 30 seconds anyway. */
+    public function forget(): void
+    {
+        try {
+            Cache::forget(self::CACHE_KEY);
+        } catch (Throwable $error) {
+            Log::warning('Cache van de Access-schakelaar niet gewist', ['error' => $error::class]);
+        }
     }
 
     private function read(): bool

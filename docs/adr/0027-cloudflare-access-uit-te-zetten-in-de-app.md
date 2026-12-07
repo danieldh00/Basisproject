@@ -30,3 +30,8 @@ de controle aan staat, dan geeft elk verzoek 403 en komt niemand er meer in, ook
   inloggen (per account+IP en per IP) en op 2FA, blokkeren per gebruiker. Aanvullende verharding van de inlog is vervolgwerk.
 - De MCP-machinepaden stonden al buiten Access (ADR 0019); daar verandert niets.
 - De Access-env (`CF_ACCESS_*`) mag blijven staan; met de schakelaar uit wordt hij niet gebruikt.
+- **Geen rollback voorbij deze release** zodra de Access-app in Cloudflare weg is: een oudere release kent `app_settings`
+  niet en zet de controle weer aan, dus elk verzoek krijgt 403. Noodroute: deze release (of nieuwer) terugzetten, of de
+  `CF_ACCESS_*`-env leegmaken via een servertaak.
+- De schakelaar staat 30 seconden in de cache. Bij een cache per container ziet een andere container de wijziging dus
+  hooguit 30 seconden later.

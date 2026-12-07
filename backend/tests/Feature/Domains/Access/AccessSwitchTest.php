@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -65,6 +66,7 @@ final class AccessSwitchTest extends TestCase
     public function test_switching_on_again_requires_coming_through_access(): void
     {
         app(AccessSwitch::class)->set(false, $this->owner->id);
+        app(AccessSwitch::class)->forget();
 
         $this->confirmed()->putJson('/api/access', ['enabled' => true])->assertUnprocessable()->assertJsonValidationErrors('enabled');
         $this->assertFalse(app(AccessSwitch::class)->enabled());
@@ -107,6 +109,15 @@ final class AccessSwitchTest extends TestCase
             'value' => json_encode(['enabled' => 'nee']),
             'updated_at' => now(),
         ]);
+        Cache::flush();
+
+        $this->assertTrue(app(AccessSwitch::class)->enabled());
+        $this->getJson('/api/status')->assertForbidden();
+    }
+
+    public function test_database_error_keeps_the_check_on(): void
+    {
+        Schema::drop('app_settings');
         Cache::flush();
 
         $this->assertTrue(app(AccessSwitch::class)->enabled());

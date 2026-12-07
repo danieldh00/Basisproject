@@ -9,6 +9,7 @@ use App\Domains\Audit\AuditLog;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -37,8 +38,11 @@ final class AccessSwitchController
             throw ValidationException::withMessages(['enabled' => __('access.cannot_enable')]);
         }
 
-        $this->switch->set($enabled, $owner->id);
-        $audit->record($enabled ? 'access.check_enabled' : 'access.check_disabled', $owner->id, []);
+        DB::transaction(function () use ($enabled, $owner, $audit): void {
+            $this->switch->set($enabled, $owner->id);
+            $audit->record($enabled ? 'access.check_enabled' : 'access.check_disabled', $owner->id, []);
+        });
+        $this->switch->forget();
 
         return new JsonResponse(['data' => $this->payload($request, $access)]);
     }
