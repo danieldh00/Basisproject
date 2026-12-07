@@ -72,6 +72,6 @@ final class GithubHttp
             $status === 404 || $status === 410 => GithubSyncError::NotFound,
             $status >= 500 => GithubSyncError::Unreachable,
             default => GithubSyncError::InvalidResponse,
-        }, "HTTP {$status}");
+        }, "HTTP {$status}", $status);
     }
 }

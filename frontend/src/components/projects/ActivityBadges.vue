@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { liveVersion, type ActivitySummary } from '@/api/activity'
+import { liveVersion, openPullsText, type ActivitySummary } from '@/api/activity'
 
 import CiBadge from './CiBadge.vue'
 
@@ -12,7 +12,7 @@ const version = computed(() => liveVersion(props.activity))
 const pulls = computed(() => {
   const count = props.activity.open_pulls
   if (count === null || count === 0) return null
-  return count === 1 ? '1 open PR' : `${String(count)} open PR's`
+  return count === 1 ? '1 open PR' : `${openPullsText(count)} open PR's`
 })
 </script>
 

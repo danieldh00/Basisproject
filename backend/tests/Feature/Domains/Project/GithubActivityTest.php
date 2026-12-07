@@ -162,6 +162,14 @@ final class GithubActivityTest extends TestCase
         $this->assertSame('v0.3.0', $activity->release_tag);
     }
 
+    public function test_an_invalid_token_fails_the_run_instead_of_marking_parts_unavailable(): void
+    {
+        $this->fakeGithub(overrides: [self::API.'/pulls*' => [['message' => 'Bad credentials'], 401]]);
+        Log::shouldReceive('warning')->once();
+        $this->assertSame(GithubSyncError::Unauthorized, $this->fetch($this->project()));
+        $this->assertSame([], ProjectActivity::query()->sole()->unavailable);
+    }
+
     public function test_without_release_there_is_no_version_and_no_compare(): void
     {
         $this->fakeGithub(overrides: [self::API.'/releases/latest' => [['message' => 'Not Found'], 404]]);

@@ -90,3 +90,11 @@ export function liveVersion(activity: Pick<ActivitySummary, 'release_tag' | 'com
   const ahead = activity.commits_since_release ?? 0
   return ahead > 0 ? `${activity.release_tag} + ${String(ahead)}` : activity.release_tag
 }
+
+/** The backend reads at most this many open pull requests per project (one page). */
+export const OPEN_PULLS_LIMIT = 100
+
+/** Open pull requests as text; a full page means there may be more ("100+"). */
+export function openPullsText(count: number): string {
+  return count >= OPEN_PULLS_LIMIT ? `${String(OPEN_PULLS_LIMIT)}+` : String(count)
+}

@@ -66,4 +66,18 @@ describe('GithubPermissions', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('GitHub geeft deze rechten nog niet')
   })
+
+  it('stays neutral when the queue recorded no new check in time', async () => {
+    vi.useFakeTimers()
+    stubFetch({
+      'POST /api/github/app/permissions': [202, { data: status({}) }],
+      'GET /api/github/app': [200, { data: status({}) }],
+    })
+    const wrapper = mount(GithubPermissions, { props: { installation } })
+    await wrapper.find('button').trigger('click')
+    await vi.advanceTimersByTimeAsync(30_000)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Nog geen nieuwe controle ontvangen')
+    expect(wrapper.text()).not.toContain('GitHub geeft deze rechten nog niet')
+  })
 })

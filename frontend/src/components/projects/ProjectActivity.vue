@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { fetchActivity, liveVersion, type ProjectActivity } from '@/api/activity'
+import { fetchActivity, liveVersion, openPullsText, type ProjectActivity } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { githubSyncErrorLabels } from '@/api/projects'
 import { formatDateTime } from '@/format'
@@ -136,7 +136,7 @@ onMounted(async () => {
       </div>
 
       <div>
-        <h4>Open pull requests<template v-if="activity.open_pulls !== null"> · {{ activity.open_pulls }}</template></h4>
+        <h4>Open pull requests<template v-if="activity.open_pulls !== null"> · {{ openPullsText(activity.open_pulls) }}</template></h4>
         <p
           v-if="unavailable('pulls')"
           class="hint"

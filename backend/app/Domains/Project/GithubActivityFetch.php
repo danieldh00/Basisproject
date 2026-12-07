@@ -81,7 +81,8 @@ final class GithubActivityFetch
     }
 
     /**
-     * Runs one part; a refused permission (403) marks it unavailable and gives null.
+     * Runs one part; a refused permission (403) marks it unavailable and gives null. A 401 (token no longer valid) is
+     * not a missing permission and fails the run.
      *
      * @template T
      *
@@ -96,7 +97,7 @@ final class GithubActivityFetch
         try {
             return $read();
         } catch (GithubSyncFailed $e) {
-            if ($e->reason !== GithubSyncError::Unauthorized) {
+            if ($e->reason !== GithubSyncError::Unauthorized || $e->status !== 403) {
                 throw $e;
             }
             $unavailable[] = $name;

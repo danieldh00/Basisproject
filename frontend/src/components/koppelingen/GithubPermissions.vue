@@ -17,6 +17,8 @@ const POLL_TRIES = 15
 
 const check = useSubmit()
 const stillMissing = ref(false)
+/** The queue did not record a new check in time (job failed or still waiting): nothing is known about GitHub. */
+const noAnswer = ref(false)
 const missing = computed(() => props.installation.missing_permissions)
 
 let unmounted = false
@@ -29,6 +31,7 @@ const gone = (): boolean => unmounted
 /** Queues the check, then follows the status until the queue recorded the permissions (about 30 s at most). */
 async function recheck(): Promise<void> {
   stillMissing.value = false
+  noAnswer.value = false
   const before = props.installation.permissions_checked_at
   await check.attempt(async () => {
     await refreshGithubPermissions()
@@ -43,7 +46,7 @@ async function recheck(): Promise<void> {
         return
       }
     }
-    stillMissing.value = true
+    noAnswer.value = true
   })
 }
 </script>
@@ -82,6 +85,12 @@ async function recheck(): Promise<void> {
       class="hint"
     >
       GitHub geeft deze rechten nog niet. Controleer of je ze bij de installatie hebt geaccepteerd.
+    </p>
+    <p
+      v-if="noAnswer && !check.busy.value"
+      class="hint"
+    >
+      Nog geen nieuwe controle ontvangen. Probeer het over een minuut opnieuw.
     </p>
     <p
       v-if="check.error.value"

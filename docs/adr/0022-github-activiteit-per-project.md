@@ -37,3 +37,4 @@ verkeer, en de andere apps op de server zijn vanuit het dashboard niet bereikbaa
 - Daniël moet de nieuwe rechten één keer accepteren op GitHub (via Koppelingen); tot dan tonen kaarten alleen wat wel
   mag.
 - De gegevens lopen hooguit 10 minuten achter.
+- Open PR's worden tot 100 geteld (één pagina); meer toont het scherm als "100+".

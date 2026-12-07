@@ -87,4 +87,9 @@ describe('ActivityBadges', () => {
     const wrapper = mount(ActivityBadges, { props: { activity: { ...base, ci_state: 'none', open_pulls: 1, release_tag: null } } })
     expect(wrapper.text()).toBe('1 open PR')
   })
+
+  it('shows a full page of pull requests as 100+', () => {
+    const wrapper = mount(ActivityBadges, { props: { activity: { ...base, open_pulls: 100 } } })
+    expect(wrapper.text()).toContain("100+ open PR's")
+  })
 })
