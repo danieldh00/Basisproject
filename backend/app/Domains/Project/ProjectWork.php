@@ -4,6 +4,7 @@ namespace App\Domains\Project;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -47,6 +48,41 @@ final class ProjectWork
         $tasks = Task::forProject($id)->limit(Task::MAX_PER_PROJECT)->get();
 
         return [...ProjectResource::make(Project::findForApi($id)), 'tasks' => array_values($tasks->map(TaskResource::make(...))->all())];
+    }
+
+    /**
+     * Creates a project, the same way as the SPA (POST /api/projects). With a GitHub repository the issue sync and
+     * the activity fetch start right away. `number` (the PRJ code) is filled by the database.
+     *
+     * @param  array<string, mixed>  $attributes  validated with createRules()
+     * @return array<string, mixed> the ProjectResource shape
+     */
+    public function create(array $attributes): array
+    {
+        $project = Project::query()->create($attributes);
+        if ($project->github_repo !== null) {
+            SyncGithubIssuesJob::dispatch($project->id);
+            FetchGithubActivityJob::dispatch($project->id);
+        }
+
+        return ProjectResource::make(Project::findForApi($project->id));
+    }
+
+    /**
+     * The rules for a new project, shared by the SPA (StoreProjectRequest) and the MCP tool create-project.
+     *
+     * @return array<string, mixed>
+     */
+    public static function createRules(): array
+    {
+        return [
+            'name' => ['required', 'string', 'max:200'],
+            'description' => ['nullable', 'string', 'max:10000'],
+            'status' => ['sometimes', Rule::enum(ProjectStatus::class)],
+            'priority' => ['sometimes', Rule::enum(ProjectPriority::class)],
+            'progress' => ['sometimes', 'integer', 'between:0,100'],
+            'github_repo' => ['nullable', 'string', 'max:140', 'regex:'.Project::GITHUB_REPO_PATTERN, 'not_regex:/\/\.\.?$/'],
+        ];
     }
 
     /**

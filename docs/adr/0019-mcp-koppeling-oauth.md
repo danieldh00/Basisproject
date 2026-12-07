@@ -38,7 +38,7 @@ clientregistratie (RFC 7591), met metadata volgens RFC 9728 en RFC 8414.
   `PASSPORT_PRIVATE_KEY`; de publieke sleutel wordt in `config/passport.php` afgeleid. Een sleutel via
   `PASSPORT_PRIVATE_KEY(_FILE)` gaat voor. Zie "Wijziging 2026-12-07".
 - **Tools met smalle scope.** Lezen: `list-projects`, `get-project`, `list-ideas` (en sinds ADR 0023 `activity-overview`). Schrijven: `add-task`,
-  `set-task-done`, `update-project` (status, voortgang, beschrijving) en `create-idea`. Geen verwijderen,
+  `set-task-done`, `create-project` (sinds 2026-12-07, zie onder), `update-project` (status, voortgang, beschrijving) en `create-idea`. Geen verwijderen,
   archiveren of omzetten. Taken uit GitHub-issues blijven alleen-lezen. Elke schrijfactie komt in het auditlog als
   `mcp.<actie>`, met de OAuth-client. Limiet: 60 aanroepen per minuut. Het domein `Mcp` gebruikt de services
   `ProjectWork` en `IdeaCapture`, nooit models van een ander domein. De controllers van de SPA gebruiken dezelfde services.
@@ -74,3 +74,13 @@ dat op zonder handwerk.
 - Back-up: het storage-volume valt buiten de back-up. Raakt de sleutel kwijt, dan maakt de app een nieuwe en moet de
   connector één keer opnieuw koppelen. Geen gegevensverlies.
 - Roteren: `storage/oauth/private.key` verwijderen en `app` herstarten (alle koppelingen opnieuw).
+
+## Wijziging 2026-12-07: projecten aanmaken
+
+Daniël wil elke taak die hij vraagt als taak in het dashboard laten bijhouden, ook onder een project dat nog niet
+bestaat. Daarom kan Claude nu ook een project aanmaken met `create-project`.
+
+- Zelfde regels en gevolgen als de SPA: `ProjectWork::create` en `ProjectWork::createRules` worden door
+  `StoreProjectController` en de tool gedeeld (met `github_repo` starten de issuesync en het ophalen van activiteit).
+- Alleen de eigenaar: de tool is voor andere accounts verborgen (`shouldRegister`) en weigert ze ook bij aanroepen.
+- Audit `mcp.project_created`. Verwijderen en archiveren blijven alleen in het dashboard.

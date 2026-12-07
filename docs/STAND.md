@@ -120,6 +120,8 @@ Bijwerken na elke gemergde PR.
   10 minuten in de queue; onderdeel zonder recht = "geen toegang". De app vraagt nu ook Contents, Pull requests en
   Actions (lezen); Koppelingen → GitHub toont ontbrekende rechten met knoppen naar GitHub en "Opnieuw controleren".
   **Actie Daniël:** de nieuwe rechten accepteren via Koppelingen → GitHub.
+- MCP-tool `create-project` (geen migratie, aanvulling ADR 0019): de eigenaar kan via Claude een project aanmaken,
+  met dezelfde regels als de SPA (`ProjectWork::create`). Audit `mcp.project_created`.
 
 ## Volgende
 
