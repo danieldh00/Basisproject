@@ -16,10 +16,14 @@ final class TagName
     /** After normalize(): a letter or digit, then letters, digits and hyphens. */
     public const string PATTERN = '/^[\p{L}\p{N}][\p{L}\p{N}-]{0,29}$/u';
 
-    /** Trims, drops leading #, lower-cases and turns runs of whitespace into one hyphen. */
+    /**
+     * Composes characters (NFC, so a decomposed "é" is one letter), trims, drops leading #, lower-cases and
+     * turns runs of whitespace into one hyphen.
+     */
     public static function normalize(string $name): string
     {
-        $name = ltrim(trim($name), '#');
+        $composed = \Normalizer::normalize($name, \Normalizer::FORM_C);
+        $name = ltrim(trim(is_string($composed) ? $composed : $name), '#');
 
         return mb_strtolower((string) preg_replace('/\s+/u', '-', trim($name)));
     }
