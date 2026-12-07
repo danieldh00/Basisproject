@@ -16,12 +16,15 @@ projecten en ideeën te groeperen (filteren op het bord en in de lijst). De MCP-
   `%`, `_` en `\` letterlijk) of als een woord er sterk op lijkt (`<%`, word similarity), zodat een tikfout nog vindt.
   Volgorde: begint met de term, bevat de term, daarna gelijkenis. Een code (`PRJ-0003`, `prj3`, `IDE-7`) zoekt op nummer
   en staat bovenaan. Full-text search (`tsvector`) bewust niet: korte titels, gemengd Nederlands/Engels en
-  half getypte woorden werken met trigrammen beter, zonder taalconfiguratie.
+  half getypte woorden werken met trigrammen beter, zonder taalconfiguratie. Een trigramindex helpt `ILIKE` pas vanaf
+  3 tekens; een term van 2 tekens leest de tabellen helemaal. Met de huidige aantallen is dat geen probleem; wordt het
+  traag, dan het minimum naar 3 tekens zetten.
 - **Eén endpoint `GET /api/search`** (`q` minimaal 2 tekens of minstens één tag, `tags[]`, `types[]`, `archived`,
   `limit` tot 50; let op: `archived=1` betekent hier "archief meenemen", bij `/api/projects` en `/api/ideas` "alleen het archief"). Antwoord per soort `{ items, more }`. Elk domein zoekt in zijn eigen dienst (`ProjectSearch`,
   `IdeaSearch`); het domein `Search` voegt samen. Taken worden gevonden binnen de projecten die het filter toelaat,
   met hun project erbij. Vaste aantallen queries, ongeacht het aantal treffers.
-- **Tags** in tabel `tags` (naam uniek, kleine letters, letters/cijfers/streepjes, hooguit 30 tekens; kleur uit een
+- **Tags** in tabel `tags` (naam uniek, kleine letters, letters/cijfers/streepjes, hooguit 30 tekens; na NFC, dus samengestelde tekens
+  zonder voorgecomponeerde vorm (combining marks) worden bewust geweigerd, wat voor Nederlands en Engels niet uitmaakt; kleur uit een
   vaste lijst van zes) met koppeltabellen `project_tag` en `idea_tag`. Een tag ontstaat door hem bij een project of
   idee te typen (veld `tags` bij aanmaken en bijwerken, hooguit 10, vervangt de lijst). Beheren via `/api/tags`:
   lijst met gebruik, hernoemen, kleur wijzigen, verwijderen (de koppelingen vervallen, projecten en ideeën blijven).
