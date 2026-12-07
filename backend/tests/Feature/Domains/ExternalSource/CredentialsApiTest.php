@@ -118,6 +118,20 @@ final class CredentialsApiTest extends TestCase
         $this->assertSame('abc.access', $last->header('CF-Access-Client-Id')[0] ?? null);
     }
 
+    public function test_replacing_without_access_clears_the_old_access_token(): void
+    {
+        $source = $this->source($this->books, 'Boeken', 'boeken', false);
+        $this->confirmedOwner();
+        $this->putJson($this->url($source), ['token' => $this->books->token, 'access_client_id' => 'abc.access', 'access_client_secret' => 'geheim-access-1234'])->assertOk();
+
+        $this->putJson($this->url($source), ['token' => $this->books->token])->assertOk()->assertJsonPath('data.credentials.access', false);
+        $row = DB::table('external_source_credentials')->where('source_id', $source->id)->first(['access_client_id', 'access_client_secret']);
+        $this->assertNotNull($row);
+        $this->assertNull($row->access_client_id);
+        $this->assertNull($row->access_client_secret);
+        $this->assertDatabaseHas('audit_log', ['event' => 'external_source.credentials_set']);
+    }
+
     public function test_token_without_file_reference_and_without_app_token_is_no_secret(): void
     {
         $this->owner();

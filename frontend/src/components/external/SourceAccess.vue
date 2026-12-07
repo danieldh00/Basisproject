@@ -91,6 +91,8 @@ function needsPassword(error: unknown): boolean {
 
 async function save(): Promise<void> {
   const sourceId = props.source.id
+  // The run queued by the save may already be done in its answer: compare with the state from before.
+  const attemptedBefore = props.source.sync_attempted_at
   const input = {
     token: form.token.trim(),
     access_client_id: form.access_client_id.trim() || null,
@@ -115,7 +117,7 @@ async function save(): Promise<void> {
   reset()
   emit('saved', saved)
   notice.value = 'Token opgeslagen. De verbinding wordt getest…'
-  await followSync(saved)
+  await followSync(saved, attemptedBefore)
 }
 
 async function remove(): Promise<void> {
@@ -151,8 +153,9 @@ async function onRemove(): Promise<void> {
 
 async function onTest(): Promise<void> {
   testResult.value = null
+  const attemptedBefore = props.source.sync_attempted_at
   const started = await testing.attempt(() => startSourceSync(props.source.id))
-  if (started !== null) await followSync(started)
+  if (started !== null) await followSync(started, attemptedBefore)
 }
 
 function stopPolling(): void {
@@ -160,29 +163,32 @@ function stopPolling(): void {
   pollTimer = null
 }
 
-/** Reloads the source until its sync_attempted_at moves past `before`, then shows the outcome. */
-async function followSync(before: ExternalSource): Promise<void> {
+/** Whether `current` shows a sync run newer than `attemptedBefore`; then the outcome is shown. */
+function showOutcome(current: ExternalSource, attemptedBefore: string | null): boolean {
+  if (current.sync_attempted_at === null || current.sync_attempted_at === attemptedBefore) return false
+  emit('saved', current)
+  notice.value = null
+  testResult.value = current.sync_error === null
+    ? { ok: true, text: `Verbinding werkt${current.app_name ? ` (${current.app_name} ${current.app_version ?? ''})`.trimEnd() : ''}.` }
+    : { ok: false, text: sourceErrorLabel(current.sync_error) ?? 'De verbinding werkt niet.' }
+  return true
+}
+
+/** Reloads the source until its sync_attempted_at moves past `attemptedBefore`, then shows the outcome. */
+async function followSync(latest: ExternalSource, attemptedBefore: string | null): Promise<void> {
   stopPolling()
   testResult.value = { ok: true, text: 'Verbinding testen…' }
-  const sourceId = before.id
+  if (showOutcome(latest, attemptedBefore)) return
+  const sourceId = latest.id
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
     await new Promise<void>((resolve) => {
       pollTimer = setTimeout(resolve, POLL_INTERVAL_MS)
     })
     if (props.source.id !== sourceId) return
-    let current: ExternalSource
     try {
-      current = await fetchSource(sourceId)
+      if (showOutcome(await fetchSource(sourceId), attemptedBefore)) return
     } catch {
-      continue
-    }
-    if (current.sync_attempted_at !== null && current.sync_attempted_at !== before.sync_attempted_at) {
-      emit('saved', current)
-      notice.value = null
-      testResult.value = current.sync_error === null
-        ? { ok: true, text: `Verbinding werkt${current.app_name ? ` (${current.app_name} ${current.app_version ?? ''})`.trimEnd() : ''}.` }
-        : { ok: false, text: sourceErrorLabel(current.sync_error) ?? 'De verbinding werkt niet.' }
-      return
+      // A failed reload is retried on the next round.
     }
   }
   notice.value = null
