@@ -243,4 +243,10 @@ final class SearchApiTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson('/api/search?q=ab')->assertUnauthorized();
     }
+
+    public function test_owner_without_2fa_gets_403(): void
+    {
+        $this->actingAs(User::factory()->create())->getJson('/api/search?q=ab')
+            ->assertForbidden()->assertJsonPath('code', 'two_factor_required');
+    }
 }

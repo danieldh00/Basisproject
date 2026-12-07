@@ -206,6 +206,14 @@ final class TagApiTest extends TestCase
         $this->deleteJson('/api/tags/'.Str::uuid())->assertUnauthorized();
     }
 
+    public function test_owner_without_2fa_gets_403(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $this->getJson('/api/tags')->assertForbidden()->assertJsonPath('code', 'two_factor_required');
+        $this->patchJson('/api/tags/'.Str::uuid(), ['color' => 'red'])->assertForbidden()->assertJsonPath('code', 'two_factor_required');
+        $this->deleteJson('/api/tags/'.Str::uuid())->assertForbidden()->assertJsonPath('code', 'two_factor_required');
+    }
+
     public function test_project_list_loads_tags_without_n_plus_one(): void
     {
         $this->owner();
