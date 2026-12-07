@@ -58,6 +58,11 @@ describe('authGuard', () => {
     expect(await authGuard(route('login', '/inloggen', true))).toEqual({ name: 'home' })
   })
 
+  it('opens an invitation link also for a signed-in member', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'member' }] }))
+    expect(await authGuard(route('invitation', '/uitnodiging', true))).toBe(true)
+  })
+
   it('forces a user without 2FA to the security page', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }))
     expect(await authGuard(route('home', '/'))).toEqual({ name: 'security' })

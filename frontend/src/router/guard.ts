@@ -28,6 +28,11 @@ export async function authGuard(to: RouteLocationNormalized): Promise<true | Rou
   if (user === null) {
     return to.meta.public === true ? true : { name: 'login', query: { terug: to.fullPath } }
   }
+  // An invitation link also works while someone is signed in (a member with a new link, the owner testing it);
+  // accepting it signs every session out (ADR 0026).
+  if (to.name === 'invitation') {
+    return true
+  }
   if (to.meta.public === true) {
     return { name: 'home' }
   }
