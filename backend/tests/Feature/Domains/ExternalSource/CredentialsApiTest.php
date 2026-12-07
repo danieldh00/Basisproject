@@ -4,9 +4,11 @@ namespace Tests\Feature\Domains\ExternalSource;
 
 use App\Domains\ExternalSource\Client\SourceError;
 use App\Domains\ExternalSource\ExternalSource;
+use App\Domains\ExternalSource\Sync\SyncExternalSourceJob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -91,6 +93,19 @@ final class CredentialsApiTest extends TestCase
         $audit = DB::table('audit_log')->where('event', 'external_source.credentials_set')->value('context');
         $this->assertIsString($audit);
         $this->assertStringNotContainsString($this->books->token, $audit);
+    }
+
+    public function test_disabled_source_queues_no_sync_on_save_or_delete(): void
+    {
+        $source = $this->source($this->books, 'Boeken', 'boeken', false);
+        $source->forceFill(['enabled' => false])->save();
+        $this->confirmedOwner();
+        Queue::fake();
+
+        $this->putJson($this->url($source), ['token' => $this->books->token])->assertOk()->assertJsonPath('data.credentials.stored', true);
+        $this->deleteJson($this->url($source))->assertOk()->assertJsonPath('data.credentials.stored', false);
+
+        Queue::assertNotPushed(SyncExternalSourceJob::class);
     }
 
     public function test_app_token_wins_over_the_file_and_delete_falls_back_to_the_file(): void
