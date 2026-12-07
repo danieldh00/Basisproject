@@ -36,7 +36,7 @@ final class GithubActivityFetch
         $activity->attempted_at = CarbonImmutable::now();
 
         try {
-            $this->read($activity, $repo);
+            $activity->forceFill($this->read($repo));
             $activity->error = null;
             $activity->fetched_at = $activity->attempted_at;
         } catch (GithubSyncFailed $e) {
@@ -50,34 +50,41 @@ final class GithubActivityFetch
         return $activity->error;
     }
 
-    /** @throws GithubSyncFailed */
-    private function read(ProjectGithubActivity $activity, string $repo): void
+    /**
+     * Reads every part first; the caller applies the result only when the whole run succeeded, so a failure halfway
+     * never stores half a run.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws GithubSyncFailed
+     */
+    private function read(string $repo): array
     {
         $token = $this->client->token();
         $branch = $this->client->defaultBranch($token, $repo);
-        $activity->default_branch = $branch;
         $unavailable = [];
 
         $commits = $this->part('commits', $unavailable, fn () => $this->client->commits($token, $repo, $branch));
-        $activity->commits = $commits;
-
         $pulls = $this->part('pulls', $unavailable, fn () => $this->client->openPulls($token, $repo));
-        $activity->open_pulls = $pulls['count'] ?? null;
-        $activity->pulls = $pulls['items'] ?? null;
-
         $ci = $this->part('ci', $unavailable, fn () => $this->client->ciState($token, $repo, $branch));
-        $activity->ci_state = $ci['state'] ?? null;
-        $activity->ci_url = $ci['url'] ?? null;
-        $activity->ci_at = isset($ci['at']) ? CarbonImmutable::parse($ci['at']) : null;
-
         $release = $this->part('release', $unavailable, fn () => $this->client->latestRelease($token, $repo));
-        $activity->release_tag = $release['tag'] ?? null;
-        $activity->release_url = $release['url'] ?? null;
-        $activity->release_at = isset($release['at']) ? CarbonImmutable::parse($release['at']) : null;
-        $activity->commits_since_release = $release === null ? null
+        $ahead = $release === null ? null
             : $this->part('release', $unavailable, fn () => $this->client->commitsAhead($token, $repo, $release['tag'], $branch));
 
-        $activity->unavailable = array_values(array_unique($unavailable));
+        return [
+            'default_branch' => $branch,
+            'commits' => $commits,
+            'open_pulls' => $pulls['count'] ?? null,
+            'pulls' => $pulls['items'] ?? null,
+            'ci_state' => $ci['state'] ?? null,
+            'ci_url' => $ci['url'] ?? null,
+            'ci_at' => isset($ci['at']) ? CarbonImmutable::parse($ci['at']) : null,
+            'release_tag' => $release['tag'] ?? null,
+            'release_url' => $release['url'] ?? null,
+            'release_at' => isset($release['at']) ? CarbonImmutable::parse($release['at']) : null,
+            'commits_since_release' => $ahead,
+            'unavailable' => array_values(array_unique($unavailable)),
+        ];
     }
 
     /**

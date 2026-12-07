@@ -203,6 +203,24 @@ final class GithubActivityTest extends TestCase
         $this->assertTrue($activity->attempted_at?->isAfter($activity->fetched_at) || $activity->attempted_at?->eq($activity->fetched_at));
     }
 
+    public function test_a_failure_halfway_stores_nothing_of_that_run(): void
+    {
+        $this->fakeGithub(overrides: [self::API.'/commits*' => [['message' => 'Resource not accessible by integration'], 403]]);
+        $project = $this->project();
+        $this->fetch($project);
+        $this->assertSame(['commits'], ProjectGithubActivity::query()->sole()->unavailable);
+
+        // Commits are allowed now, but CI fails with a server error: the old row stays as it was.
+        $this->fakeGithub(overrides: [self::API.'/actions/runs*' => [['message' => 'boom'], 500]]);
+        Log::shouldReceive('warning')->once();
+        $this->assertSame(GithubSyncError::Unreachable, $this->fetch($project));
+
+        $activity = ProjectGithubActivity::query()->sole();
+        $this->assertSame(['commits'], $activity->unavailable);
+        $this->assertNull($activity->commits);
+        $this->assertSame(GithubSyncError::Unreachable, $activity->error);
+    }
+
     public function test_an_invalid_answer_is_an_error_not_an_exception(): void
     {
         $this->fakeGithub(overrides: [self::API.'/commits*' => [[['sha' => 'niet-geldig']], 200]]);
