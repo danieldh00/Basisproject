@@ -42,22 +42,24 @@ final class TagLinks
 
     /**
      * Replaces the tags of a project with these (normalized) names; unknown names become new grey tags.
+     * Returns whether a link was added or removed.
      *
      * @param  list<string>  $names
      */
-    public static function setForProject(string $projectId, array $names): void
+    public static function setForProject(string $projectId, array $names): bool
     {
-        self::setForItem('project', $projectId, $names);
+        return self::setForItem('project', $projectId, $names);
     }
 
     /**
      * Replaces the tags of an idea with these (normalized) names; unknown names become new grey tags.
+     * Returns whether a link was added or removed.
      *
      * @param  list<string>  $names
      */
-    public static function setForIdea(string $ideaId, array $names): void
+    public static function setForIdea(string $ideaId, array $names): bool
     {
-        self::setForItem('idea', $ideaId, $names);
+        return self::setForItem('idea', $ideaId, $names);
     }
 
     /**
@@ -113,12 +115,12 @@ final class TagLinks
      * @param  'project'|'idea'  $kind
      * @param  list<string>  $names
      */
-    private static function setForItem(string $kind, string $itemId, array $names): void
+    private static function setForItem(string $kind, string $itemId, array $names): bool
     {
         ['table' => $table, 'key' => $key] = self::LINKS[$kind];
         $names = array_values(array_unique($names));
 
-        DB::transaction(function () use ($table, $key, $itemId, $names): void {
+        return DB::transaction(function () use ($table, $key, $itemId, $names): bool {
             $tagIds = [];
             if ($names !== []) {
                 $now = now();
@@ -129,10 +131,12 @@ final class TagLinks
                 $tagIds = array_values(array_map(fn (mixed $id): string => is_string($id) ? $id : '', DB::table('tags')->whereIn('name', $names)->pluck('id')->all()));
             }
 
-            DB::table($table)->where($key, $itemId)
+            $removed = DB::table($table)->where($key, $itemId)
                 ->when($tagIds !== [], fn ($query) => $query->whereNotIn('tag_id', $tagIds))
                 ->delete();
-            DB::table($table)->insertOrIgnore(array_map(fn (string $tagId): array => [$key => $itemId, 'tag_id' => $tagId], $tagIds));
+            $added = DB::table($table)->insertOrIgnore(array_map(fn (string $tagId): array => [$key => $itemId, 'tag_id' => $tagId], $tagIds));
+
+            return $removed > 0 || $added > 0;
         });
     }
 

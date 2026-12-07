@@ -24,8 +24,9 @@ final class UpdateIdeaController
         unset($data['tags']);
         DB::transaction(function () use ($model, $data, $tags): void {
             $model->fill($data)->save();
-            if ($tags !== null) {
-                TagLinks::setForIdea($model->id, $tags);
+            // A change of tags alone is a change too: it moves the item up in "most recently changed".
+            if ($tags !== null && TagLinks::setForIdea($model->id, $tags) && ! $model->wasChanged()) {
+                $model->touch();
             }
         });
 

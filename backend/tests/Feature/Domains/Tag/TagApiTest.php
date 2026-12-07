@@ -82,6 +82,23 @@ final class TagApiTest extends TestCase
         $this->assertSame(3, DB::table('tags')->count());
     }
 
+    public function test_a_change_of_tags_alone_counts_as_a_change(): void
+    {
+        $project = $this->projectId();
+        $idea = $this->ideaId();
+        $this->travel(1)->hours();
+
+        $this->owner()->patchJson("/api/projects/{$project}", ['tags' => ['werk']])->assertOk();
+        $this->patchJson("/api/ideas/{$idea}", ['tags' => ['werk']])->assertOk();
+        $this->assertTrue(Project::query()->findOrFail($project)->updated_at->isSameMinute(now()));
+        $this->assertTrue(Idea::query()->findOrFail($idea)->updated_at->isSameMinute(now()));
+
+        // The same tags again change nothing.
+        $this->travel(1)->hours();
+        $this->patchJson("/api/projects/{$project}", ['tags' => ['werk']])->assertOk();
+        $this->assertFalse(Project::query()->findOrFail($project)->updated_at->isSameMinute(now()));
+    }
+
     public function test_create_project_and_idea_with_tags(): void
     {
         $this->owner()->postJson('/api/projects', ['name' => 'Hardlopen', 'tags' => ['hobby']])

@@ -32,8 +32,9 @@ final class UpdateProjectController
                 $model->github_sync_error = null;
             }
             $model->save();
-            if ($tags !== null) {
-                TagLinks::setForProject($model->id, $tags);
+            // A change of tags alone is a change too: it moves the item up in "most recently changed".
+            if ($tags !== null && TagLinks::setForProject($model->id, $tags) && ! $model->wasChanged()) {
+                $model->touch();
             }
         });
 
