@@ -202,6 +202,8 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   await mockProjects(page, state)
   await mockTags(page, state)
   await mockSearch(page, state)
+  // Registered after the projects mock, so these routes win for /api/projects/activity and …/:id/activity.
+  await mockActivity(page, state)
   await mockIdeas(page, state)
   await mockTasks(page, state)
   await mockDashboard(page, state)
@@ -225,7 +227,15 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
       json: {
         data: {
           app: { name: 'Dashboard a1b2c3', slug: 'dashboard-a1b2c3', owner: 'eigenaar', html_url: 'https://github.com/apps/dashboard-a1b2c3', settings_url: 'https://github.com/settings/apps/dashboard-a1b2c3', created_at: '2026-12-07T10:00:00Z' },
-          installation: { account: 'eigenaar', url: 'https://github.com/settings/installations/42', installed_at: '2026-12-07T10:05:00Z' },
+          installation: {
+            account: 'eigenaar',
+            url: 'https://github.com/settings/installations/42',
+            installed_at: '2026-12-07T10:05:00Z',
+            permissions_checked_at: '2026-12-07T10:06:00Z',
+            // One missing permission, so the koppeling screen shows the "accept on GitHub" steps (ADR 0022).
+            missing_permissions: [{ name: 'actions', purpose: 'CI-status' }],
+            permissions_url: 'https://github.com/settings/apps/dashboard-a1b2c3/permissions',
+          },
           pending: null,
           error: null,
         },
@@ -247,6 +257,48 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     }),
   )
   return state
+}
+
+/**
+ * Mocked GitHub activity (ADR 0022) for every project with a repository: a failing CI run, open pull requests, a
+ * release with commits after it and long commit messages, the content with the most to lay out.
+ */
+async function mockActivity(page: Page, state: MockState): Promise<void> {
+  const stamp = '2026-12-07T10:00:00Z'
+  const sha = 'a'.repeat(40)
+  const full = (project: MockProject) => ({
+    project_id: project.id,
+    github_repo: project.github_repo,
+    ci_state: 'failure',
+    open_pulls: 3,
+    release_tag: 'v0.12.0',
+    commits_since_release: 4,
+    unavailable: [],
+    error: null,
+    fetched_at: stamp,
+    default_branch: 'master',
+    ci_url: 'https://github.com/danieldh00/Basisproject/actions/runs/1',
+    ci_at: stamp,
+    pulls: [
+      { number: 58, title: 'GitHub-activiteit en live versie per project op de kaart en in het zijpaneel', draft: true, author: 'danieldh00', at: stamp, url: 'https://github.com/danieldh00/Basisproject/pull/58' },
+      { number: 57, title: 'Zoeken over projecten, taken en ideeën', draft: false, author: 'danieldh00', at: stamp, url: 'https://github.com/danieldh00/Basisproject/pull/57' },
+    ],
+    commits: [
+      { sha, message: 'Een heel lange commitboodschap die op een smal scherm netjes moet afbreken zonder het paneel op te rekken', author: 'danieldh00', at: stamp, url: `https://github.com/danieldh00/Basisproject/commit/${sha}` },
+      { sha: 'b'.repeat(40), message: 'Afhankelijkheden bijgewerkt', author: null, at: stamp, url: `https://github.com/danieldh00/Basisproject/commit/${'b'.repeat(40)}` },
+    ],
+    release_url: 'https://github.com/danieldh00/Basisproject/releases/tag/v0.12.0',
+    release_at: stamp,
+    attempted_at: stamp,
+  })
+  const linked = () => state.projects.filter((p) => p.github_repo !== null && p.archived_at === null)
+  await page.route(/\/api\/projects\/activity$/, (route) => route.fulfill({ json: { data: linked().map(full) } }))
+  await page.route(/\/api\/projects\/[^/]+\/activity$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split('/')[3]
+    const project = state.projects.find((p) => p.id === id)
+    if (project === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
+    return route.fulfill({ json: { data: project.github_repo === null ? null : full(project) } })
+  })
 }
 
 /** Mocked projects API (ADR 0014): list, show, create, update, archive and restore on `state.projects`. */

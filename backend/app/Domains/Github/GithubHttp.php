@@ -65,13 +65,16 @@ final class GithubHttp
             return;
         }
         $status = $response->status();
-        $rateLimited = $status === 429 || ($status === 403 && ($response->header('x-ratelimit-remaining') === '0' || $response->header('retry-after') !== ''));
+        $message = $response->json('message');
+        // A secondary rate limit can come as a 403 without the usual headers; GitHub then says so in the message.
+        $secondary = is_string($message) && stripos($message, 'rate limit') !== false;
+        $rateLimited = $status === 429 || ($status === 403 && ($response->header('x-ratelimit-remaining') === '0' || $response->header('retry-after') !== '' || $secondary));
         throw new GithubSyncFailed(match (true) {
             $rateLimited => GithubSyncError::RateLimited,
             $status === 401 || $status === 403 => GithubSyncError::Unauthorized,
             $status === 404 || $status === 410 => GithubSyncError::NotFound,
             $status >= 500 => GithubSyncError::Unreachable,
             default => GithubSyncError::InvalidResponse,
-        }, "HTTP {$status}");
+        }, "HTTP {$status}", $status);
     }
 }

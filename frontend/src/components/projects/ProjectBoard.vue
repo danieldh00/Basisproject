@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
+import type { ActivitySummary } from '@/api/activity'
 import { projectStatusLabels, type Project } from '@/api/projects'
 
 import { groupByStatus } from './board'
 import ProjectCard from './ProjectCard.vue'
 
 /** Design C "Bord per status": one column per status. On a phone the columns scroll sideways. */
-const props = defineProps<{ projects: readonly Project[]; selectedId: string | null }>()
+const props = defineProps<{
+  projects: readonly Project[]
+  selectedId: string | null
+  /** GitHub activity per project id (ADR 0022); projects without one show no badges. */
+  activity?: ReadonlyMap<string, ActivitySummary>
+}>()
 
 const columns = computed(() => groupByStatus(props.projects))
 </script>
@@ -41,6 +47,7 @@ const columns = computed(() => groupByStatus(props.projects))
           <ProjectCard
             :project="project"
             :selected="project.id === selectedId"
+            :activity="activity?.get(project.id) ?? null"
           />
         </li>
       </ul>

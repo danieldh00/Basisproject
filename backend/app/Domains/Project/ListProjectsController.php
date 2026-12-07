@@ -11,8 +11,8 @@ use Illuminate\Http\JsonResponse;
  */
 final class ListProjectsController
 {
-    /** One owner; a hard cap keeps the query bounded until there is paging (search: GET /api/search). */
-    private const int LIMIT = 500;
+    /** One owner; a hard cap keeps the query bounded until there is paging (search: GET /api/search). Also the activity list's cap. */
+    public const int LIMIT = 500;
 
     public function __invoke(ListProjectsRequest $request): JsonResponse
     {

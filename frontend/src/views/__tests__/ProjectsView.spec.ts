@@ -4,6 +4,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { resetTagsForTest } from '@/composables/useTags'
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
+import { summary } from '@/api/__tests__/activity-fixture'
 import ProjectPanel from '@/components/projects/ProjectPanel.vue'
 import { makeProject } from '@/components/projects/__tests__/project-fixture'
 
@@ -69,7 +70,18 @@ describe('ProjectsView', () => {
     expect(document.activeElement?.id).toBe('paneel-titel')
     expect(wrapper.get('#paneel-titel').text()).toBe(`${project.code} bewerken`)
     expect(wrapper.get('[aria-current="true"]').text()).toContain('Thuisnetwerk')
-    expect(calls).toEqual(['GET /api/projects', 'GET /api/tags', `GET /api/projects/${project.id}/tasks`])
+    // The activity call failed (404 in this table): the board shows without badges.
+    expect(calls).toEqual(['GET /api/projects/activity', 'GET /api/projects', 'GET /api/tags', `GET /api/projects/${project.id}/tasks`])
+  })
+
+  it('shows the GitHub activity on the card', async () => {
+    const project = makeProject({ name: 'Dashboard', github_repo: 'daniel/dashboard' })
+    const { wrapper } = await mountAt('/projecten', {
+      'GET /api/projects': [200, { data: [project] }],
+      'GET /api/projects/activity': [200, { data: [{ ...summary, project_id: project.id }] }],
+    })
+    expect(wrapper.get('.project-card').text()).toContain('CI faalt')
+    expect(wrapper.get('.project-card').text()).toContain('live v0.3.0 + 4')
   })
 
   it('fetches a linked project that is not on the board and says when it is archived', async () => {
@@ -171,6 +183,20 @@ describe('ProjectsView', () => {
     await second.wrapper.findAll('button').find((b) => b.text() === 'Archief tonen')?.trigger('click')
     await flushPromises()
     expect(second.wrapper.get('.archive [role="alert"]').text()).toContain('Er ging iets mis')
+  })
+
+  it('drops the card badges when the repository is unlinked', async () => {
+    const project = makeProject({ name: 'Dashboard', github_repo: 'daniel/dashboard' })
+    const { wrapper } = await mountAt(`/projecten/${project.id}`, {
+      'GET /api/projects': [200, { data: [project] }],
+      'GET /api/projects/activity': [200, { data: [{ ...summary, project_id: project.id }] }],
+      [`GET /api/projects/${project.id}/activity`]: [200, { data: null }],
+      [`PATCH /api/projects/${project.id}`]: [200, { data: { ...project, github_repo: null } }],
+    })
+    expect(wrapper.get('.project-card').text()).toContain('CI faalt')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.project-card').text()).not.toContain('CI faalt')
   })
 
   it('keeps an edited archived project off the board', async () => {

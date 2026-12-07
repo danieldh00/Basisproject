@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
+import { listActivity, type ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { listProjects, restoreProject, type Project } from '@/api/projects'
 import { withAllTags } from '@/api/tags'
@@ -19,6 +20,8 @@ const route = useRoute()
 const router = useRouter()
 
 const projects = ref<Project[] | null>(null)
+/** GitHub activity per project id (ADR 0022); empty until loaded, and stays empty if that call fails. */
+const activity = ref<ReadonlyMap<string, ActivitySummary>>(new Map())
 const loadError = ref<string | null>(null)
 const showArchive = ref(false)
 const tagFilter = ref<string[]>([])
@@ -33,6 +36,11 @@ const panelOpen = computed(() => route.name === 'project' || route.name === 'pro
 const visible = computed(() => withAllTags(projects.value ?? [], tagFilter.value))
 
 onMounted(async () => {
+  // In parallel with the projects; the badges are extra, so a failure here never blocks the board.
+  listActivity()
+    // Keep what the panel already loaded: it can arrive first on a direct link and is never older.
+    .then((map) => (activity.value = new Map([...map, ...activity.value])))
+    .catch(() => undefined)
   try {
     projects.value = await listProjects()
   } catch (e) {
@@ -46,6 +54,13 @@ async function onSaved(project: Project): Promise<void> {
   if (project.archived_at === null) projects.value = upsertProject(projects.value ?? [], project)
   // Like ideas: a new project that the tag filter would hide clears the filter, so it stays in view.
   if (route.name === 'project-new' && withAllTags([project], tagFilter.value).length === 0) tagFilter.value = []
+  // Another or no repository: the card must not keep the badges of the previous one.
+  const shown = activity.value.get(project.id)
+  if (shown !== undefined && shown.github_repo !== project.github_repo) {
+    const next = new Map(activity.value)
+    next.delete(project.id)
+    activity.value = next
+  }
   if (route.name === 'project-new') await router.replace({ name: 'project', params: { id: project.id } })
 }
 
@@ -54,6 +69,11 @@ async function onArchived(project: Project): Promise<void> {
   lastArchived.value = project
   archiveVersion.value += 1
   await router.push({ name: 'projects' })
+}
+
+/** The panel loaded fresh activity for one project: keep its card in step. */
+function onActivity(summary: ActivitySummary): void {
+  activity.value = new Map(activity.value).set(summary.project_id, summary)
 }
 
 function onRestored(project: Project): void {
@@ -162,6 +182,7 @@ async function onUndo(): Promise<void> {
         <ProjectBoard
           :projects="visible"
           :selected-id="selectedId"
+          :activity="activity"
         />
       </template>
       <ArchivedProjects
@@ -178,6 +199,7 @@ async function onUndo(): Promise<void> {
         class="panel-area"
         @saved="onSaved"
         @archived="onArchived"
+        @activity="onActivity"
       />
     </RouterView>
   </div>
