@@ -96,7 +96,7 @@ final class ProjectActivity
     private function doneTasks(array $ids, CarbonImmutable $from): array
     {
         $ranked = DB::table('project_tasks')
-            ->select(['project_id', 'title', 'done_at', 'github_issue_number'])
+            ->select(['id', 'project_id', 'title', 'done_at', 'github_issue_number'])
             ->selectRaw('row_number() over (partition by project_id order by done_at desc, id) as done_rank')
             ->whereIn('project_id', $ids)
             ->where('done_at', '>=', $from);
@@ -106,6 +106,7 @@ final class ProjectActivity
             ->where('done_rank', '<=', self::DONE_TITLES_PER_PROJECT)
             ->orderBy('project_id')
             ->orderByDesc('done_at')
+            ->orderBy('id')
             ->get();
 
         $tasks = [];
