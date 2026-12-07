@@ -55,8 +55,9 @@ function reset(): void {
 }
 
 watch(() => props.source.id, reset, { immediate: true })
+// The form is open exactly when no token is stored; follows saves and deletes once the parent passes the new source.
 watch(() => props.source.credentials.stored, (stored) => {
-  if (!stored) editing.value = true
+  editing.value = !stored
 })
 onBeforeUnmount(stopPolling)
 
@@ -118,6 +119,7 @@ async function save(): Promise<void> {
   }
   if (saved === null) return
   reset()
+  editing.value = !saved.credentials.stored
   emit('saved', saved)
   if (!saved.enabled) {
     notice.value = 'Token opgeslagen. De bron staat uit, dus er wordt niet gesynchroniseerd.'
@@ -146,6 +148,7 @@ async function remove(): Promise<void> {
   }
   if (saved === null) return
   reset()
+  editing.value = !saved.credentials.stored
   emit('saved', saved)
   notice.value = 'Token verwijderd.'
 }

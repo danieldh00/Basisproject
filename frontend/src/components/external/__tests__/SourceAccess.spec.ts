@@ -34,6 +34,7 @@ describe('SourceAccess', () => {
     await flushPromises()
     expect(calls).toContain(`PUT ${credentialsUrl}`)
     expect(wrapper.emitted('saved')?.[0]).toEqual([saved])
+    expect(wrapper.find('#bron-token').exists()).toBe(false)
 
     await vi.advanceTimersByTimeAsync(1600)
     await flushPromises()

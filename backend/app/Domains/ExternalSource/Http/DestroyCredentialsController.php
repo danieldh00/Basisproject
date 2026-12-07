@@ -26,6 +26,6 @@ final class DestroyCredentialsController
             }
         }
 
-        return new JsonResponse(['data' => SourceResource::make($model)]);
+        return new JsonResponse(['data' => SourceResource::make(ExternalSource::findForApi($model->id))]);
     }
 }
