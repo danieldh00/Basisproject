@@ -103,8 +103,12 @@ Bijwerken na elke gemergde PR.
 - Koppelingstokens in de app (migratie 0013, ADR 0020): token (en Cloudflare Access-servicetoken) van een externe bron
   in het zijpaneel van de bron invullen, vervangen, testen en verwijderen, na wachtwoordbevestiging. Versleuteld in
   `external_source_credentials`, nooit terug naar de browser, auditlog zonder waarde; opslaan start een synchronisatie
-  als test. Het geheim-bestand blijft terugval; `secret_ref` is niet meer verplicht. Volgt: GitHub-koppeling als GitHub
-  App (repo's kiezen op GitHub, project per repo).
+  als test. Het geheim-bestand blijft terugval; `secret_ref` is niet meer verplicht. 
+
+- GitHub als GitHub App (migratie 0014, ADR 0021): menu "Koppelingen", app aanmaken via de manifest-flow, repo's kiezen
+  op GitHub; elke gekozen repo wordt een project (bestaand project met dezelfde repo wordt gekoppeld, zelf weggegooid
+  komt niet terug). Installatietokens via JWT in de queue, geheimen versleuteld in `github_apps`. CSP `form-action`
+  staat github.com toe. Het token-bestand blijft terugval.
 
 ## Volgende
 

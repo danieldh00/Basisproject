@@ -26,8 +26,9 @@
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
 		Cross-Origin-Resource-Policy "same-origin"
-		# form-action: the consent form on /koppelen answers with a redirect back to Claude (ADR 0019).
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://claude.ai https://claude.com; frame-ancestors 'none'"
+		# form-action: the consent form on /koppelen answers with a redirect back to Claude (ADR 0019);
+		# the GitHub App manifest form posts to github.com (ADR 0021).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self' https://claude.ai https://claude.com https://github.com; frame-ancestors 'none'"
 		# Until go-live: no indexing (docs/GO-LIVE.md). Set ROBOTS_TAG=all on production at go-live.
 		X-Robots-Tag "{$ROBOTS_TAG:noindex, nofollow}"
 		-Server

@@ -2,10 +2,13 @@
 
 namespace App\Providers;
 
+use App\Domains\Github\App\GithubInstallationLinked;
 use App\Domains\Mail\GraphTokenProvider;
 use App\Domains\Mail\GraphTransport;
+use App\Domains\Project\ImportGithubReposJob;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
 
@@ -29,6 +32,11 @@ class AppServiceProvider extends ServiceProvider
         // Behind Cloudflare Tunnel and the web container: trust only the configured proxies, so the
         // client IP used for rate limiting comes from X-Forwarded-For as set by the web container.
         TrustProxies::at(self::trustedProxies(config()->array('app.trusted_proxies')));
+
+        // GitHub App installed or changed (ADR 0021): the Project domain turns the chosen repositories into projects.
+        Event::listen(GithubInstallationLinked::class, static function (): void {
+            ImportGithubReposJob::dispatch();
+        });
 
         // Mailer `graph` (ADR 0012): Microsoft Graph sendMail as the configured sender mailbox.
         Mail::extend('graph', fn (): GraphTransport => new GraphTransport(

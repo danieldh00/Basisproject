@@ -189,6 +189,19 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     state.visitor = 'guest'
     return route.fulfill({ status: 204 })
   })
+  // GitHub koppeling (ADR 0021): an installed app, the state with the most to show.
+  await page.route('**/api/github/app', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          app: { name: 'Dashboard a1b2c3', slug: 'dashboard-a1b2c3', owner: 'eigenaar', html_url: 'https://github.com/apps/dashboard-a1b2c3', settings_url: 'https://github.com/settings/apps/dashboard-a1b2c3', created_at: '2026-12-07T10:00:00Z' },
+          installation: { account: 'eigenaar', url: 'https://github.com/settings/installations/42', installed_at: '2026-12-07T10:05:00Z' },
+          pending: null,
+          error: null,
+        },
+      },
+    }),
+  )
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
   await page.route('**/api/oauth/pending', (route) =>
     route.fulfill({

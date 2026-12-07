@@ -50,7 +50,7 @@ export type ProjectPriority = z.infer<typeof projectPrioritySchema>
 export type GithubSyncError = (typeof githubSyncErrors)[number]
 
 export const githubSyncErrorLabels: Record<GithubSyncError, string> = {
-  no_token: 'Er is nog geen GitHub-token ingesteld op de server.',
+  no_token: 'Er is nog geen GitHub-koppeling. Stel die in onder Koppelingen.',
   unauthorized: 'Het GitHub-token is ongeldig of heeft geen toegang tot deze repository.',
   not_found: 'Repository niet gevonden, of het token mag hem niet lezen.',
   rate_limited: 'GitHub-limiet bereikt; het volgende rondje probeert het opnieuw.',

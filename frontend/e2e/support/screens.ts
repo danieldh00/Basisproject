@@ -28,6 +28,8 @@ export const screens: Screen[] = [
   { name: 'source-collection', path: '/bronnen/0193a1c2-7d4e-7f00-8e00-000000000001/books', view: 'src/views/SourceCollectionView.vue' },
   { name: 'source-record', path: '/bronnen/0193a1c2-7d4e-7f00-8e00-000000000001/books/r/b1', view: 'src/views/SourceCollectionView.vue' },
   { name: 'source-record-readonly', path: '/bronnen/0193a1c2-7d4e-7f00-8e00-000000000001/authors/r/a1', view: 'src/views/SourceCollectionView.vue' },
+  { name: 'koppelingen', path: '/koppelingen', view: 'src/views/KoppelingenView.vue' },
+  { name: 'koppeling-github', path: '/koppelingen/github', view: 'src/views/KoppelingenView.vue' },
   { name: 'login', path: '/inloggen', view: 'src/views/LoginView.vue', visitor: 'guest' },
   { name: 'security', path: '/beveiliging', view: 'src/views/SecurityView.vue' },
   { name: 'security-setup', path: '/beveiliging', view: 'src/views/SecurityView.vue', visitor: 'owner-without-2fa' },
