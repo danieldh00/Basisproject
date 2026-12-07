@@ -173,7 +173,7 @@ async function onArchive(): Promise<void> {
         @changed="onTasksChanged"
       />
       <ProjectActivity
-        v-if="project?.github_repo"
+        v-if="project?.github_repo && !isMember"
         :key="`activiteit-${project.id}-${project.github_repo}-${project.github_sync_attempted_at ?? ''}`"
         :project-id="project.id"
         :issue-sync-at="project.github_sync_attempted_at"

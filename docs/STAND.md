@@ -126,10 +126,6 @@ Bijwerken na elke gemergde PR.
 - Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
   Tags, AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
   blijven werken via redirects.
-
-- Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
-  AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
-  blijven werken via redirects.
 - Gebruikers en rechten per project (migratie 0017, ADR 0026): rollen eigenaar, lid en bouwer, tabel `project_members`,
   deny-by-default-middleware `RestrictMembers` (ook op `/mcp`, voorlopig alleen eigenaar). Instellingen → Gebruikers:
   toevoegen met eenmalige uitnodigingslink (48 uur), projecten kiezen, blokkeren, 2FA resetten. Volgt: Access-schakelaar,
