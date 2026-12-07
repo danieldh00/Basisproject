@@ -45,9 +45,11 @@ final class CredentialsApiTest extends TestCase
     {
         $source = $this->source($this->books, 'Boeken', 'boeken', false);
         $this->putJson($this->url($source), ['token' => $this->books->token])->assertUnauthorized();
+        $this->deleteJson($this->url($source))->assertUnauthorized();
 
         $this->actingAs(User::factory()->create())->withSession(['auth.password_confirmed_at' => time()]);
         $this->putJson($this->url($source), ['token' => $this->books->token])->assertForbidden();
+        $this->deleteJson($this->url($source))->assertForbidden();
     }
 
     public function test_setting_a_token_requires_a_recent_password_confirmation(): void
