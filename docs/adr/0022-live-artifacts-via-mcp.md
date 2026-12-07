@@ -31,8 +31,8 @@ Onderzocht (2026-12-07):
   eenmalig en het issue-aanmaakmoment wordt niet opgeslagen. De lijst nieuwe ideeën stopt bij 50; het aantal is exact.
 - **Stilstand**: een actief project zonder wijziging aan project of taken in 14 dagen (`ProjectActivity::STALL_DAYS`).
 - **Modulegrens**: de tool gebruikt de nieuwe dienst `ProjectActivity` (domein Project) en
-  `IdeaOverview::createdSince` (domein Idea), nooit hun models. Vast aantal queries (drie op taken en projecten,
-  twee op ideeën), geen `SELECT *`.
+  `IdeaOverview::createdSince` (domein Idea), nooit hun models. Vast aantal queries (zes: vier op projecten en
+  taken, twee op ideeën), geen `SELECT *`.
 - **Geen migratie**, geen nieuwe rechten: de tool valt onder dezelfde scope, limiet (60 per minuut) en 2FA-eis als de
   andere tools. Alleen lezen, dus geen auditregel (zoals de andere leestools).
 - **Voorbeeld-artifact**: een weekoverzicht als dashboard-artifact op claude.ai dat `activity-overview` live aanroept.
