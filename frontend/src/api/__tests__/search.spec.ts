@@ -22,6 +22,11 @@ describe('search api', () => {
     await expect(search({ q: 'hartslag', tags: ['hobby'], kinds: ['tasks'], archived: true, limit: 5 }, client)).resolves.toEqual(result)
   })
 
+  it('leaves out a term that is too short when searching on tags', async () => {
+    const client = fakeApi({ 'GET /api/search?tags%5B%5D=hobby': [200, { data: result }] })
+    await expect(search({ q: ' a ', tags: ['hobby'] }, client)).resolves.toEqual(result)
+  })
+
   it('rejects an answer that misses a kind', async () => {
     const client = fakeApi({ 'GET /api/search?q=ab': [200, { data: { projects: result.projects, tasks: result.tasks } }] })
     await expect(search({ q: 'ab' }, client)).rejects.toBeInstanceOf(ApiContractError)

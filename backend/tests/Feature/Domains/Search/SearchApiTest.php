@@ -202,6 +202,8 @@ final class SearchApiTest extends TestCase
     {
         yield 'nothing' => [''];
         yield 'one character' => ['q=a'];
+        // The SPA leaves a too short term out when searching on tags; the API stays strict.
+        yield 'one character with a tag' => ['q=a&tags[]=hobby'];
         yield 'blank' => ['q=%20%20'];
         yield 'too long' => ['q='.str_repeat('x', 101)];
         yield 'unknown type' => ['q=ab&types[]=users'];

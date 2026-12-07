@@ -65,7 +65,8 @@ const answerSchema = z.object({ data: searchResultSchema }).transform((answer) =
 
 export function search(query: SearchQuery, client: ApiClient = api, signal?: AbortSignal): Promise<SearchResult> {
   const params = new URLSearchParams()
-  if (query.q.trim() !== '') params.set('q', query.q.trim())
+  // A term that is too short is left out (the API refuses it); with tags the search goes on without it.
+  if (query.q.trim().length >= minSearchLength) params.set('q', query.q.trim())
   appendTags(params, query.tags)
   for (const kind of query.kinds ?? []) params.append('types[]', kind)
   if (query.archived) params.set('archived', '1')
