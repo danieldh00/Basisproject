@@ -9,6 +9,11 @@ import { githubSyncErrors } from './projects'
  * these calls only read what is stored. Times are ISO 8601 in UTC.
  */
 const utcTimestamp = z.iso.datetime()
+/**
+ * Text of at most `limit` characters as the backend counts them (code points, like mb_substr); `.max()` would count
+ * UTF-16 units, so an emoji would count twice.
+ */
+const chars = (limit: number) => z.string().refine((text) => Array.from(text).length <= limit, `Langer dan ${String(limit)} tekens.`)
 const githubUrl = z.url().refine((url) => url.startsWith('https://github.com/'), 'Onverwacht adres voor GitHub.')
 
 export const ciStates = ['success', 'failure', 'pending', 'none'] as const
@@ -19,10 +24,10 @@ export const activityParts = ['commits', 'pulls', 'ci', 'release'] as const
 
 export const activitySummarySchema = z.object({
   project_id: z.uuid(),
-  github_repo: z.string().max(140),
+  github_repo: chars(140),
   ci_state: z.enum(ciStates).nullable(),
   open_pulls: z.number().int().min(0).nullable(),
-  release_tag: z.string().max(255).nullable(),
+  release_tag: chars(255).nullable(),
   commits_since_release: z.number().int().min(0).nullable(),
   unavailable: z.array(z.enum(activityParts)),
   error: z.enum(githubSyncErrors).nullable(),
@@ -31,16 +36,16 @@ export const activitySummarySchema = z.object({
 export type ActivitySummary = z.infer<typeof activitySummarySchema>
 
 export const activitySchema = activitySummarySchema.extend({
-  default_branch: z.string().max(255).nullable(),
+  default_branch: chars(255).nullable(),
   ci_url: githubUrl.nullable(),
   ci_at: utcTimestamp.nullable(),
   pulls: z
     .array(
       z.object({
         number: z.number().int().min(1),
-        title: z.string().max(200),
+        title: chars(200),
         draft: z.boolean(),
-        author: z.string().max(100).nullable(),
+        author: chars(100).nullable(),
         at: utcTimestamp,
         url: githubUrl,
       }),
@@ -50,8 +55,8 @@ export const activitySchema = activitySummarySchema.extend({
     .array(
       z.object({
         sha: z.string().regex(/^[0-9a-f]{40}$/),
-        message: z.string().max(200),
-        author: z.string().max(100).nullable(),
+        message: chars(200),
+        author: chars(100).nullable(),
         at: utcTimestamp,
         url: githubUrl,
       }),

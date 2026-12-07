@@ -32,6 +32,18 @@ describe('activity api', () => {
     await expect(listActivity(client)).rejects.toBeInstanceOf(ApiContractError)
   })
 
+  it('counts characters like the backend, so emoji at the limit pass and one more is refused', async () => {
+    const atLimit = '🤖'.repeat(200)
+    const commit = full.commits[0]
+    if (commit === undefined) throw new Error('fixture has a commit')
+    const client = fakeApi({
+      [`GET /api/projects/${projectId}/activity`]: [200, { data: { ...full, commits: [{ ...commit, message: atLimit }] } }],
+      'GET /api/projects/y/activity': [200, { data: { ...full, commits: [{ ...commit, message: `${atLimit}x` }] } }],
+    })
+    await expect(fetchActivity(projectId, client)).resolves.toMatchObject({ commits: [{ message: atLimit }] })
+    await expect(fetchActivity('y', client)).rejects.toBeInstanceOf(ApiContractError)
+  })
+
   it('shows the live version with the commits after it', () => {
     expect(liveVersion({ release_tag: 'v1.2.0', commits_since_release: 3 })).toBe('v1.2.0 + 3')
     expect(liveVersion({ release_tag: 'v1.2.0', commits_since_release: 0 })).toBe('v1.2.0')
