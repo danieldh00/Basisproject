@@ -63,6 +63,8 @@ final class McpOAuthTest extends TestCase
         $this->assertStringStartsWith(self::CALLBACK.'?', $location);
         parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
         $this->assertSame('st4te', $query['state'] ?? null);
+        // Passport consumed the auth token: the request no longer counts as pending.
+        $this->getJson('/api/oauth/pending', ['Referer' => 'http://localhost/koppelen'])->assertNotFound();
 
         $token = $this->postJson('/oauth/token', [
             'grant_type' => 'authorization_code', 'client_id' => $clientId, 'redirect_uri' => self::CALLBACK,

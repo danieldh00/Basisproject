@@ -5,7 +5,6 @@ namespace App\Domains\Mcp;
 use App\Models\User;
 use Carbon\CarbonInterval;
 use Illuminate\Cache\RateLimiting\Limit;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -37,7 +36,7 @@ final class McpServiceProvider extends ServiceProvider
         Passport::tokensExpireIn(CarbonInterval::minutes(self::ACCESS_TOKEN_MINUTES));
         Passport::refreshTokensExpireIn(CarbonInterval::days(self::REFRESH_TOKEN_DAYS));
         // Passport hands over the request; the SPA shows the consent screen and reads it via GET /api/oauth/pending.
-        Passport::authorizationView(fn (): RedirectResponse => new RedirectResponse('/koppelen'));
+        Passport::authorizationView(PendingAuthorization::handOver(...));
 
         // Per signed-in owner; the tools do small reads and writes, so this is generous for a chat and tight for abuse.
         RateLimiter::for('mcp', function (Request $request): Limit {
