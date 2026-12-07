@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { RouterLink, RouterView, useRoute } from 'vue-router'
+import { RouterLink, RouterView } from 'vue-router'
 
 /**
  * Instellingen (ADR 0025): everything that is set up once lives here, apart from the daily screens.
@@ -7,17 +7,11 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
  * list and side panel. Add a part here and as a child route of `/instellingen`.
  */
 const parts = [
-  { label: 'Koppelingen', hint: 'GitHub', to: { name: 'koppelingen' }, prefix: '/instellingen/koppelingen' },
-  { label: 'Bronnen', hint: 'Andere apps en hun tokens', to: { name: 'external-sources-manage' }, prefix: '/instellingen/bronnen' },
-  { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' }, prefix: '/instellingen/ai-koppeling' },
-  { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' }, prefix: '/instellingen/beveiliging' },
+  { label: 'Koppelingen', hint: 'GitHub', to: { name: 'koppelingen' } },
+  { label: 'Bronnen', hint: 'Andere apps en hun tokens', to: { name: 'external-sources-manage' } },
+  { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' } },
+  { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' } },
 ] as const
-
-const route = useRoute()
-
-function isActive(part: (typeof parts)[number]): boolean {
-  return route.path === part.prefix || route.path.startsWith(`${part.prefix}/`)
-}
 </script>
 
 <template>
@@ -34,14 +28,24 @@ function isActive(part: (typeof parts)[number]): boolean {
           v-for="part in parts"
           :key="part.label"
         >
+          <!-- The parts are nested routes, so RouterLink marks a part active on its sub-pages too. On those it also
+               says aria-current="page" (not RouterLink's default, which only marks the exact page): the part is
+               where the owner is. -->
           <RouterLink
+            v-slot="{ href, navigate, isActive }"
             :to="part.to"
-            class="part"
-            :class="{ active: isActive(part) }"
-            :aria-current="isActive(part) ? 'page' : undefined"
+            custom
           >
-            <span class="label">{{ part.label }}</span>
-            <span class="hint">{{ part.hint }}</span>
+            <a
+              :href="href"
+              class="part"
+              :class="{ active: isActive }"
+              :aria-current="isActive ? 'page' : undefined"
+              @click="navigate"
+            >
+              <span class="label">{{ part.label }}</span>
+              <span class="hint">{{ part.hint }}</span>
+            </a>
           </RouterLink>
         </li>
       </ul>

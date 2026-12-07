@@ -59,17 +59,18 @@ describe('SourcesView', () => {
     expect(cards[1]?.text()).toContain('2 open wijzigingen')
   })
 
-  it('shows only the data in the main menu and the settings under Instellingen', async () => {
+  it('shows only the data in the main menu, with a link to the settings', async () => {
     const { wrapper } = await mountAt('/bronnen', { 'GET /api/external-sources': [200, { data: [makeSource()] }] })
     expect(wrapper.find('.settings').exists()).toBe(false)
     expect(wrapper.text()).not.toContain('Nieuwe bron')
     expect(wrapper.get('a.btn-secondary').attributes('href')).toBe('/instellingen/bronnen')
     expect(wrapper.findAll('.collection')).toHaveLength(2)
-    vi.unstubAllGlobals()
-    document.body.innerHTML = ''
-    const managed = await mountAt('/instellingen/bronnen', { 'GET /api/external-sources': [200, { data: [makeSource()] }] })
-    expect(managed.wrapper.get('.settings').attributes('href')).toBe(`/instellingen/bronnen/${sourceId}`)
-    expect(managed.wrapper.text()).toContain('Nieuwe bron')
+  })
+
+  it('offers adding and setting up sources under Instellingen', async () => {
+    const { wrapper } = await mountAt('/instellingen/bronnen', { 'GET /api/external-sources': [200, { data: [makeSource()] }] })
+    expect(wrapper.get('.settings').attributes('href')).toBe(`/instellingen/bronnen/${sourceId}`)
+    expect(wrapper.text()).toContain('Nieuwe bron')
   })
 
   it('adds a source and opens its settings', async () => {

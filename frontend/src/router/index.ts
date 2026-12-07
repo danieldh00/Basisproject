@@ -147,7 +147,7 @@ const router = createRouter({
       redirect: (to) => ({ path: `/instellingen${to.path}`, query: to.query, hash: to.hash }),
     },
     { path: '/bronnen/nieuw', redirect: { name: 'external-source-new' } },
-    { path: '/bronnen/:sourceId([0-9a-f-]{36})', redirect: (to) => ({ name: 'external-source', params: to.params }) },
+    { path: '/bronnen/:sourceId([0-9a-f-]{36})', redirect: (to) => ({ name: 'external-source', params: to.params, query: to.query, hash: to.hash }) },
     { path: '/beveiliging', redirect: (to) => ({ path: '/instellingen/beveiliging', query: to.query, hash: to.hash }) },
     {
       // MCP connector (ADR 0019): /oauth/authorize sends a visitor without a session here. The global guard has
