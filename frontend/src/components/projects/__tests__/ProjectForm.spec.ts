@@ -50,7 +50,7 @@ describe('ProjectForm', () => {
     stubFetch({ [`PATCH /api/projects/${project.id}`]: [200, { data: project }] })
     const fetcher = globalThis.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      bodies.push(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body)
+      if (typeof init?.body === 'string') bodies.push(JSON.parse(init.body))
       return fetcher(input, init)
     })
     const wrapper = mount(ProjectForm, { props: { project } })
@@ -69,7 +69,7 @@ describe('ProjectForm', () => {
     stubFetch({ [`PATCH /api/projects/${project.id}`]: [200, { data: { ...project, github_repo: 'daniel/dashboard' } }] })
     const fetcher = globalThis.fetch
     vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
-      bodies.push(typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body)
+      if (typeof init?.body === 'string') bodies.push(JSON.parse(init.body))
       return fetcher(input, init)
     })
     const wrapper = mount(ProjectForm, { props: { project } })

@@ -20,9 +20,9 @@ describe('useTags', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const first = useTags()
-    await vi.waitFor(() => expect(first.error.value).not.toBeNull())
+    await vi.waitFor(() => { expect(first.error.value).not.toBeNull(); })
     const second = useTags()
-    await vi.waitFor(() => expect(second.loaded.value).toBe(true))
+    await vi.waitFor(() => { expect(second.loaded.value).toBe(true); })
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(second.error.value).toBeNull()
   })
