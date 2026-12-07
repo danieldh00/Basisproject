@@ -145,7 +145,9 @@ final class ActivityOverviewToolTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(ActivityOverviewTool::class, [])->assertOk();
         $queries = array_column(DB::getQueryLog(), 'query');
 
-        $this->assertLessThanOrEqual(7, count($queries), implode("\n", $queries));
+        // Exactly the six of ADR 0022: projects (with task counts), period stats, done tasks, counts per status,
+        // new ideas and their count. Nothing else runs: the tool test has no request or auth lookup.
+        $this->assertCount(6, $queries, implode("\n", $queries));
         foreach ($queries as $sql) {
             $this->assertStringNotContainsString('select *', strtolower($sql));
         }
