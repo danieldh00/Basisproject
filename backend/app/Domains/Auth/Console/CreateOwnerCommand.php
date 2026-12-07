@@ -22,12 +22,12 @@ final class CreateOwnerCommand extends Command
         {--name=Eigenaar : Display name}
         {--password-stdin : Read the password from the first line of stdin (scripts) instead of asking}';
 
-    protected $description = 'Maak het enige account (de eigenaar) aan; daarna inloggen en 2FA instellen';
+    protected $description = 'Maak het eerste account (de eigenaar) aan; daarna inloggen en 2FA instellen';
 
     public function handle(AuditLog $audit): int
     {
         if (User::query()->exists()) {
-            $this->error('Er bestaat al een account. Dit dashboard heeft precies één gebruiker.');
+            $this->error('Er bestaat al een account. De eigenaar nodigt verdere gebruikers uit in de app.');
 
             return self::FAILURE;
         }
@@ -69,7 +69,7 @@ final class CreateOwnerCommand extends Command
             return $user;
         });
         if ($user === null) {
-            $this->error('Er bestaat al een account. Dit dashboard heeft precies één gebruiker.');
+            $this->error('Er bestaat al een account. De eigenaar nodigt verdere gebruikers uit in de app.');
 
             return self::FAILURE;
         }
