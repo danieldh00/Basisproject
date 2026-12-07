@@ -180,6 +180,8 @@ final class SearchApiTest extends TestCase
         $data->assertJsonPath('data.projects.items.0.tags.0.name', 'hobby');
 
         $this->assertSame(['Hartslag koppelen'], $this->names($this->search('q=hartslag&tags[]=Hobby'), 'tasks', 'title'));
+        // Next to tags a too short term is dropped, like the SPA and the MCP tool do.
+        $this->assertSame(['Hardlopen'], $this->names($this->search('q=x&tags[]=hobby'), 'projects', 'name'));
     }
 
     public function test_types_and_limit(): void
@@ -202,8 +204,6 @@ final class SearchApiTest extends TestCase
     {
         yield 'nothing' => [''];
         yield 'one character' => ['q=a'];
-        // The SPA leaves a too short term out when searching on tags; the API stays strict.
-        yield 'one character with a tag' => ['q=a&tags[]=hobby'];
         yield 'blank' => ['q=%20%20'];
         yield 'too long' => ['q='.str_repeat('x', 101)];
         yield 'unknown type' => ['q=ab&types[]=users'];

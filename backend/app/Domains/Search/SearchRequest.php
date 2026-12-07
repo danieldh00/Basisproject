@@ -15,7 +15,12 @@ final class SearchRequest extends FormRequest
     {
         $term = $this->query('q');
         if (is_string($term)) {
-            $this->merge(['q' => trim($term)]);
+            $term = trim($term);
+            // Same as the SPA and the MCP tool: next to tags a too short term is dropped instead of refused.
+            if ($this->has('tags') && mb_strlen($term) < 2) {
+                $term = null;
+            }
+            $this->merge(['q' => $term]);
         }
         if ($this->has('tags')) {
             $this->merge(['tags' => TagName::normalizeList($this->query('tags'))]);
