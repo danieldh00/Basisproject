@@ -33,9 +33,10 @@ clientregistratie (RFC 7591), met metadata volgens RFC 9728 en RFC 8414.
 - **Tokens.** Access token 60 minuten, refresh token 30 dagen. Ingetrokken en verlopen tokens ruimt `passport:purge`
   dagelijks op. Wachtwoord wijzigen, elke 2FA-wijziging in de SPA (uit, nieuw geheim, bevestigd), `auth:revoke-sessions` en `auth:reset-2fa` trekken alle koppeltokens in. `/mcp`
   eist naast het token ook dat 2FA nog aan staat.
-- **Sleutel.** Eén geheim `oauth_private_key` (RSA 4096) voor alleen de `app`-container. Het entrypoint zet het om
-  naar `PASSPORT_PRIVATE_KEY`; de publieke sleutel wordt in `config/passport.php` afgeleid. Servertaak 0001/0002
-  maakt het geheim één keer aan.
+- **Sleutel.** Eén RSA-sleutel (4096) die de `app`-container bij de eerste start zelf aanmaakt in het
+  storage-volume (`storage/oauth/private.key`, 0600, nooit overschreven). Het entrypoint zet hem om naar
+  `PASSPORT_PRIVATE_KEY`; de publieke sleutel wordt in `config/passport.php` afgeleid. Een sleutel via
+  `PASSPORT_PRIVATE_KEY(_FILE)` gaat voor. Zie "Wijziging 2026-12-07".
 - **Tools met smalle scope.** Lezen: `list-projects`, `get-project`, `list-ideas`. Schrijven: `add-task`,
   `set-task-done`, `update-project` (status, voortgang, beschrijving) en `create-idea`. Geen verwijderen,
   archiveren of omzetten. Taken uit GitHub-issues blijven alleen-lezen. Elke schrijfactie komt in het auditlog als
@@ -60,3 +61,16 @@ clientregistratie (RFC 7591), met metadata volgens RFC 9728 en RFC 8414.
 - Handwerk Daniël: Bypass-applicatie in Cloudflare Access voor alleen de machinepaden, daarna de connector in
   claude.ai toevoegen (`ops/README.md`, "MCP-koppeling").
 - Live artifacts (deel twee van P5) volgen later in een eigen ADR.
+
+## Wijziging 2026-12-07: sleutel door de app, geen geheim op de host
+
+Eerst maakte servertaak 0001/0002 een host-geheim `oauth_private_key`. Dat vroeg servertaak 0003, omdat de
+auto-update (timer, 0002) de compose-wijziging niet meeneemt, en Daniël wil configuratie zonder scripts of ssh. Nu maakt
+het entrypoint van de `app`-container de sleutel bij de eerste start zelf aan in het storage-volume. De auto-update pakt
+dat op zonder handwerk.
+
+- Blootstelling: het storage-volume is ook gekoppeld aan `queue` en `scheduler`. Die hebben al `app_key` en
+  databasetoegang, en kunnen daarmee al een sessie maken. Met de sleutel erbij komt er geen nieuw vermogen bij.
+- Back-up: het storage-volume valt buiten de back-up. Raakt de sleutel kwijt, dan maakt de app een nieuwe en moet de
+  connector één keer opnieuw koppelen. Geen gegevensverlies.
+- Roteren: `storage/oauth/private.key` verwijderen en `app` herstarten (alle koppelingen opnieuw).

@@ -28,9 +28,6 @@ secret() {
   log "geheim $1 aangemaakt"
 }
 
-# RSA key for the MCP connector's OAuth tokens (ADR 0019).
-OAUTH_KEY_CMD='openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 2>/dev/null'
-
 # Creates an empty secret file when missing (compose requires the file; empty = feature off). Never overwrites.
 optional_secret() {
   local file="$STACK_DIR/secrets/$1"

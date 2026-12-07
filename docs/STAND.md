@@ -96,9 +96,9 @@ Bijwerken na elke gemergde PR.
 - P5 MCP-koppeling, deel 1 (migratie 0012, ADR 0019): `/mcp` met zeven tools (lezen: projecten, één project met taken,
   ideeën; schrijven: taak toevoegen/afvinken, project bijwerken, idee vastleggen), elke schrijfactie in het auditlog.
   De app is OAuth-server (Passport via `laravel/mcp`, dynamische registratie alleen voor claude.ai/claude.com).
-  Toestemmingsscherm `/koppelen` achter Access, login en 2FA. Alleen de machinepaden staan buiten Access. Nieuw geheim
-  `oauth_private_key` (0001/0002 maken het aan). Diensten `ProjectWork` en `IdeaCapture` gedeeld met de SPA.
-  **Actie Daniël:** servertaak 0003, Bypass in Cloudflare Access en de connector in claude.ai (`ops/README.md`, "MCP-koppeling").
+  Toestemmingsscherm `/koppelen` achter Access, login en 2FA. Alleen de machinepaden staan buiten Access. De app maakt de
+  tokensleutel bij de eerste start zelf aan in het storage-volume (geen host-geheim, geen servertaak). Diensten `ProjectWork` en `IdeaCapture` gedeeld met de SPA.
+  **Actie Daniël:** Bypass in Cloudflare Access en de connector in claude.ai (`ops/README.md`, "MCP-koppeling").
 
 ## Volgende
 

@@ -2,8 +2,8 @@
 
 /*
  * Laravel Passport: the OAuth 2.1 authorization server behind the MCP connector (P5, ADR 0019).
- * One RSA key pair signs the access tokens. Only the private key is a secret (`oauth_private_key`, set as
- * PASSPORT_PRIVATE_KEY by the entrypoint); the public key is derived from it, so there is one secret to rotate.
+ * One RSA key pair signs the access tokens. Only the private key is a secret: the entrypoint generates it on first
+ * start in the storage volume and sets it as PASSPORT_PRIVATE_KEY; the public key is derived from it, so there is one secret to rotate.
  */
 
 $privateKey = env('PASSPORT_PRIVATE_KEY');
