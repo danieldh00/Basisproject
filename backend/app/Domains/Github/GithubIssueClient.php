@@ -12,12 +12,12 @@ use Illuminate\Support\Facades\Validator;
  */
 final class GithubIssueClient
 {
-    public function __construct(private readonly GithubAuth $auth, private readonly GithubHttp $http) {}
-
     private const int PER_PAGE = 100;
 
     /** Enough for a personal repository; a sync never runs away on a huge one. */
     private const int MAX_PAGES = 10;
+
+    public function __construct(private readonly GithubAuth $auth, private readonly GithubHttp $http) {}
 
     /**
      * Issues (not pull requests) changed since $since, or all when null. Open and closed, oldest change first.

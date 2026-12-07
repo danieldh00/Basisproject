@@ -4,6 +4,7 @@ namespace App\Domains\Github\App;
 
 use App\Domains\Github\GithubAppClient;
 use App\Domains\Github\GithubJwt;
+use App\Domains\Github\GithubSyncError;
 use App\Domains\Github\GithubSyncFailed;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -36,6 +37,10 @@ final class UninstallGithubAppJob implements ShouldBeEncrypted, ShouldQueue
         try {
             $client->uninstall(GithubJwt::make($this->clientId, $this->privateKey), $this->installationId);
         } catch (GithubSyncFailed $e) {
+            // Temporary trouble: let the queue try again (tries/backoff); anything else is final.
+            if (in_array($e->reason, [GithubSyncError::Unreachable, GithubSyncError::RateLimited], true) && $this->attempts() < $this->tries) {
+                throw $e;
+            }
             Log::warning('GitHub-installatie verwijderen mislukt', ['reason' => $e->reason->value]);
         }
     }
