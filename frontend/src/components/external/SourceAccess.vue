@@ -34,6 +34,9 @@ const removing = useSubmit()
 const testing = useSubmit()
 let afterConfirm: (() => Promise<void>) | null = null
 let pollTimer: ReturnType<typeof setTimeout> | null = null
+// Each follow-up gets a number; stopping bumps it and wakes the waiting loop so it ends instead of hanging.
+let pollRun = 0
+let wakePoll: (() => void) | null = null
 
 /** How long the panel waits for the queued sync before it says the result will follow. */
 const POLL_INTERVAL_MS = 1500
@@ -163,8 +166,12 @@ async function onTest(): Promise<void> {
 }
 
 function stopPolling(): void {
+  pollRun++
   if (pollTimer !== null) clearTimeout(pollTimer)
   pollTimer = null
+  const wake = wakePoll
+  wakePoll = null
+  wake?.()
 }
 
 /** Whether `current` shows a sync run newer than `attemptedBefore`; then the outcome is shown. */
@@ -184,11 +191,14 @@ async function followSync(latest: ExternalSource, attemptedBefore: string | null
   testResult.value = { ok: true, text: 'Verbinding testen…' }
   if (showOutcome(latest, attemptedBefore)) return
   const sourceId = latest.id
+  const run = pollRun
   for (let attempt = 0; attempt < POLL_ATTEMPTS; attempt++) {
     await new Promise<void>((resolve) => {
+      wakePoll = resolve
       pollTimer = setTimeout(resolve, POLL_INTERVAL_MS)
     })
-    if (props.source.id !== sourceId) return
+    wakePoll = null
+    if (run !== pollRun || props.source.id !== sourceId) return
     try {
       if (showOutcome(await fetchSource(sourceId), attemptedBefore)) return
     } catch {

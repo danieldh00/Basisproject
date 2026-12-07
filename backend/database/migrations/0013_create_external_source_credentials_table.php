@@ -32,6 +32,10 @@ return new class extends Migration
         });
     }
 
+    /**
+     * Deliberately leaves secret_ref nullable: sources created without one would block NOT NULL. Expand-only
+     * (ADR 0005); rolling back means the previous image, which reads the nullable column fine.
+     */
     public function down(): void
     {
         Schema::dropIfExists('external_source_credentials');
