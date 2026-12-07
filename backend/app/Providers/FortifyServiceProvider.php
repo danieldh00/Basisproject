@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domains\Audit\AuditLog;
 use App\Domains\Audit\FailedPasswordConfirmationResponse;
 use App\Domains\Audit\RecordAuthEvents;
+use App\Domains\Auth\DummyHash;
 use App\Domains\Auth\NotifyOwnerOfSecurityChanges;
 use App\Domains\Auth\UpdateUserPassword;
 use App\Models\User;
@@ -45,7 +46,10 @@ final class FortifyServiceProvider extends ServiceProvider
             // Full row on purpose (exception to "no SELECT *"): this model becomes the signed-in user for the session,
             // the 2FA challenge and the login events, as in Fortify's own lookup.
             $user = User::query()->where('email', Str::lower($email))->first();
-            if ($user === null || ! Hash::check($password, $user->password) || $user->blocked_at !== null) {
+            // Always one hash check, also for an unknown address, so the response time does not reveal which
+            // addresses have an account (Fortify's own attempt() has a Timebox for this; this callback replaces it).
+            $valid = Hash::check($password, $user === null ? DummyHash::value() : $user->password);
+            if ($user === null || ! $valid || $user->blocked_at !== null) {
                 return null;
             }
 

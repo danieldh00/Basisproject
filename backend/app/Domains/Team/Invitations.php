@@ -2,6 +2,7 @@
 
 namespace App\Domains\Team;
 
+use App\Domains\Auth\DummyHash;
 use App\Models\User;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +40,7 @@ final class Invitations
         $user = User::query()->select(['id', 'email', 'role', 'blocked_at'])->where('email', mb_strtolower($email))->first();
         if ($user === null || $user->isOwner() || $user->blocked_at !== null) {
             // Same work as a token check, so the response time does not tell whether the address has a member account.
-            Hash::check($token, Hash::make('invitation-timing-equaliser'));
+            Hash::check($token, DummyHash::value());
 
             return null;
         }
