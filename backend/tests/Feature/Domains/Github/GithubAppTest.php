@@ -6,6 +6,7 @@ use App\Domains\Github\App\ConvertGithubManifestJob;
 use App\Domains\Github\App\GithubAppFlow;
 use App\Domains\Github\GithubApp;
 use App\Domains\Github\GithubAuth;
+use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\ImportGithubRepos;
 use App\Domains\Project\Project;
 use App\Models\User;
@@ -14,6 +15,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -207,8 +209,10 @@ final class GithubAppTest extends TestCase
         $this->fakeInstallation([self::repo(1, 'daniel/dashboard'), self::repo(2, 'daniel/website')]);
         $import = app(ImportGithubRepos::class);
 
+        Queue::fake();
         $created = $import->import();
         $this->assertCount(1, $created);
+        Queue::assertPushed(FetchGithubActivityJob::class, fn (FetchGithubActivityJob $job): bool => $job->projectId === $created[0]);
         $this->assertSame(2, Project::query()->count());
         $this->assertDatabaseHas('github_repo_imports', ['repo_id' => 1, 'project_id' => $manual->id]);
 

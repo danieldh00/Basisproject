@@ -294,6 +294,7 @@ final class GithubIssueSyncTest extends TestCase
             ->assertJsonPath('data.github_synced_at', null)
             ->assertJsonPath('data.tasks_total', 1);
         Queue::assertPushed(SyncGithubIssuesJob::class);
+        Queue::assertPushed(FetchGithubActivityJob::class, fn (FetchGithubActivityJob $job): bool => $job->projectId === $project->id);
 
         $this->patchJson("/api/projects/{$project->id}", ['github_repo' => null])->assertOk()->assertJsonPath('data.github_repo', null);
         Queue::assertPushedTimes(SyncGithubIssuesJob::class, 1);
@@ -358,5 +359,6 @@ final class GithubIssueSyncTest extends TestCase
         $this->postJson('/api/projects', ['name' => 'x', 'github_repo' => $repo])->assertUnprocessable()->assertJsonValidationErrors('github_repo');
         $this->postJson('/api/projects', ['name' => 'x', 'github_repo' => 'danieldh00/Basis.project_1'])->assertCreated();
         Queue::assertPushed(SyncGithubIssuesJob::class);
+        Queue::assertPushed(FetchGithubActivityJob::class);
     }
 }
