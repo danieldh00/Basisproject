@@ -49,10 +49,9 @@ final class InvitationTest extends TestCase
         [, $token] = $this->invite();
 
         $this->postJson('/api/invitations/accept', $this->body($token))->assertOk();
-        $this->postJson('/api/auth/login', ['email' => 'lid@example.com', 'password' => $this->password])->assertSuccessful();
-
-        $this->app['auth']->forgetGuards();
         $this->postJson('/api/invitations/accept', $this->body($token))->assertUnprocessable()->assertJsonValidationErrors('token');
+
+        $this->postJson('/api/auth/login', ['email' => 'lid@example.com', 'password' => $this->password])->assertSuccessful();
     }
 
     public function test_accepting_signs_out_other_sessions(): void

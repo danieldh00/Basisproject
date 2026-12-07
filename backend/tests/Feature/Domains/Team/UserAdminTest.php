@@ -111,8 +111,14 @@ final class UserAdminTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->postJson('/api/auth/login', ['email' => 'lid@example.com', 'password' => 'password'])->assertUnprocessable();
+    }
 
-        $this->actingAs($this->owner)->confirmed()->deleteJson("/api/users/{$member->id}/block")->assertOk()->assertJsonPath('data.blocked_at', null);
+    public function test_unblocking_restores_the_account(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create(['blocked_at' => now()]);
+
+        $this->confirmed()->deleteJson("/api/users/{$member->id}/block")->assertOk()->assertJsonPath('data.blocked_at', null);
+        $this->assertTrue(AuditEntry::query()->where('event', 'team.user_unblocked')->exists());
     }
 
     public function test_reset_two_factor_and_new_invitation(): void
