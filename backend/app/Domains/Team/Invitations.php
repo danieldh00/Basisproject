@@ -35,8 +35,9 @@ final class Invitations
     public function accept(string $email, string $token, string $password): ?User
     {
         $broker = $this->broker();
-        $user = $broker->getUser(['email' => mb_strtolower($email)]);
-        if (! $user instanceof User || $user->isOwner() || $user->blocked_at !== null) {
+        // Only the columns needed here: the broker's own lookup would load the whole row, 2FA secrets included.
+        $user = User::query()->select(['id', 'email', 'role', 'blocked_at'])->where('email', mb_strtolower($email))->first();
+        if ($user === null || $user->isOwner() || $user->blocked_at !== null) {
             // Same work as a token check, so the response time does not tell whether the address has a member account.
             Hash::check($token, Hash::make('invitation-timing-equaliser'));
 
