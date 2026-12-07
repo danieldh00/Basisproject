@@ -3,6 +3,7 @@
 namespace App\Domains\Github;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Crypt;
 
@@ -57,7 +58,13 @@ final class GithubAuth
     {
         $cached = Cache::get(self::CACHE_KEY);
         if (is_string($cached)) {
-            $data = json_decode(Crypt::decryptString($cached), true);
+            try {
+                $data = json_decode(Crypt::decryptString($cached), true);
+            } catch (DecryptException) {
+                // Rotated APP_KEY or a damaged entry: treat as a miss and fetch a fresh token.
+                self::forgetToken();
+                $data = null;
+            }
             if (is_array($data) && ($data['installation'] ?? null) === $installationId && is_string($data['token'] ?? null)) {
                 return $data['token'];
             }

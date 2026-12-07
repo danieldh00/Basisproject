@@ -52,7 +52,7 @@ export type GithubSyncError = (typeof githubSyncErrors)[number]
 export const githubSyncErrorLabels: Record<GithubSyncError, string> = {
   no_token: 'Er is nog geen GitHub-koppeling. Stel die in onder Koppelingen.',
   unauthorized: 'Het GitHub-token is ongeldig of heeft geen toegang tot deze repository.',
-  not_found: 'Repository niet gevonden, of het token mag hem niet lezen.',
+  not_found: 'Repository niet gevonden, of de koppeling mag hem niet lezen. Voeg hem toe aan de GitHub App-installatie.',
   rate_limited: 'GitHub-limiet bereikt; het volgende rondje probeert het opnieuw.',
   unreachable: 'GitHub was niet bereikbaar; het volgende rondje probeert het opnieuw.',
   invalid_response: 'GitHub gaf een onverwacht antwoord.',

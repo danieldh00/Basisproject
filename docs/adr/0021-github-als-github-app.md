@@ -23,7 +23,10 @@ repo's).
   kiest de repo's op GitHub bij de installatie en kan ze daar later wijzigen.
 - **Tokens**: de queue tekent een JWT met de private key en haalt een installatietoken (één uur geldig) op. Dat token
   staat versleuteld in de cache tot 5 minuten voor het verloopt. Het fine-grained token uit het bestand blijft terugval
-  als er geen installatie is.
+  als er geen installatie is. Met een installatie gebruikt de sync alleen nog het installatietoken: een project dat met
+  de hand aan een repo buiten de installatie is gekoppeld krijgt dan `not_found` (de melding zegt dat de repo aan de
+  installatie toegevoegd moet worden). Bewust geen stille terugval op het bestandstoken, zodat er één bron van toegang is.
+  Een onleesbare cache-entry (bijv. na een nieuwe `APP_KEY`) telt als leeg: er wordt een nieuw token opgehaald.
 - **Repo's worden projecten**: elke sync-ronde vraagt eerst de repo's van de installatie op. Een nieuwe repo wordt een
   project (bestaat er al een project met die repo, dan wordt dat gekoppeld); een hernoemde repo volgt mee; een project
   dat Daniël zelf weggooit komt niet terug (`github_repo_imports` onthoudt de repo-id). Een repo die uit de installatie

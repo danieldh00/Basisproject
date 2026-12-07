@@ -9,6 +9,7 @@ use App\Domains\Project\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -221,6 +222,16 @@ final class GithubAppTest extends TestCase
     {
         config(['services.github.token' => 'bestand-token']);
         $this->assertSame('bestand-token', app(GithubAuth::class)->token());
+    }
+
+    public function test_an_unreadable_cached_token_is_treated_as_a_miss(): void
+    {
+        $this->storedApp(77);
+        $this->fakeInstallation([]);
+        Cache::put('github:installation-token', 'geen-geldige-versleuteling', 600);
+
+        $this->assertSame('ghs_installatietoken', app(GithubAuth::class)->token());
+        $this->assertNotSame('geen-geldige-versleuteling', Cache::get('github:installation-token'));
     }
 
     public function test_disconnect_needs_a_confirmed_password_and_uninstalls(): void
