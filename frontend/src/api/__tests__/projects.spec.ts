@@ -21,6 +21,7 @@ const project: Project = {
   github_synced_at: null,
   github_sync_attempted_at: null,
   github_sync_error: null,
+  tags: [{ id: '0193a1c2-7d4e-7f00-8a00-0000000000a1', name: 'werk', color: 'blue' }],
   archived_at: null,
   created_at: '2026-12-06T10:00:00Z',
   updated_at: '2026-12-06T11:00:00Z',

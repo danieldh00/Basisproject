@@ -2,7 +2,10 @@
 
 namespace App\Domains\Idea;
 
+use App\Domains\Tag\TagLinks;
+use App\Domains\Tag\TagName;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 final class UpdateIdeaController
@@ -17,7 +20,14 @@ final class UpdateIdeaController
             throw ValidationException::withMessages(['status' => __('ideas.converted_status_locked')]);
         }
 
-        $model->fill($data)->save();
+        $tags = TagName::fromValidated($data['tags'] ?? null);
+        unset($data['tags']);
+        DB::transaction(function () use ($model, $data, $tags): void {
+            $model->fill($data)->save();
+            if ($tags !== null) {
+                TagLinks::setForIdea($model->id, $tags);
+            }
+        });
 
         return new JsonResponse(['data' => IdeaResource::make($model)]);
     }

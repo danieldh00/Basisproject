@@ -29,7 +29,7 @@ final class ProjectWork
             ->limit(self::LIST_LIMIT)
             ->get();
 
-        return array_values($projects->map(ProjectResource::make(...))->all());
+        return ProjectResource::collection($projects);
     }
 
     /**

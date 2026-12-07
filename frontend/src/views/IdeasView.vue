@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterView, useRoute, useRouter } from 'vue-router'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import { listIdeas, restoreIdea, type Idea } from '@/api/ideas'
+import { withAllTags } from '@/api/tags'
 import ArchivedIdeas from '@/components/ideas/ArchivedIdeas.vue'
 import IdeaFilter from '@/components/ideas/IdeaFilter.vue'
 import IdeaList from '@/components/ideas/IdeaList.vue'
 import { filterIdeas, removeIdea, upsertIdea, type IdeaFilter as Filter } from '@/components/ideas/list'
 import QuickCapture from '@/components/ideas/QuickCapture.vue'
+import TagFilter from '@/components/tags/TagFilter.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
 /**
@@ -21,6 +23,7 @@ const router = useRouter()
 const ideas = ref<Idea[] | null>(null)
 const loadError = ref<string | null>(null)
 const filter = ref<Filter>('all')
+const tagFilter = ref<string[]>([])
 const showArchive = ref(false)
 const lastArchived = ref<Idea | null>(null)
 const undo = useSubmit()
@@ -29,7 +32,7 @@ const archiveVersion = ref(0)
 
 const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
 const panelOpen = computed(() => route.name === 'idea')
-const visible = computed(() => filterIdeas(ideas.value ?? [], filter.value))
+const visible = computed(() => withAllTags(filterIdeas(ideas.value ?? [], filter.value), tagFilter.value))
 
 onMounted(async () => {
   try {
@@ -44,6 +47,7 @@ function onCreated(idea: Idea): void {
   ideas.value = upsertIdea(ideas.value ?? [], idea)
   // A new idea is always Nieuw; make sure the owner sees it.
   if (filter.value !== 'all' && filter.value !== idea.status) filter.value = 'all'
+  if (withAllTags([idea], tagFilter.value).length === 0) tagFilter.value = []
 }
 
 function onSaved(idea: Idea): void {
@@ -130,6 +134,18 @@ async function onUndo(): Promise<void> {
       </p>
       <template v-else>
         <IdeaFilter v-model="filter" />
+        <div class="tag-row">
+          <TagFilter
+            v-model="tagFilter"
+            :items="ideas"
+          />
+          <RouterLink
+            :to="{ name: 'tags' }"
+            class="manage-tags"
+          >
+            Tags beheren
+          </RouterLink>
+        </div>
         <p
           v-if="ideas.length === 0"
           class="hint"
@@ -140,7 +156,7 @@ async function onUndo(): Promise<void> {
           v-else-if="visible.length === 0"
           class="hint"
         >
-          Geen ideeën met deze status.
+          Geen ideeën met dit filter.
         </p>
         <IdeaList
           v-else
@@ -214,5 +230,20 @@ async function onUndo(): Promise<void> {
     position: sticky;
     top: 16px;
   }
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.manage-tags {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-left: auto;
+  font-size: 0.875rem;
 }
 </style>

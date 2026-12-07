@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Domains\Search;
+
+use App\Domains\Tag\TagName;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/**
+ * GET /api/search: a term (at least 2 characters) and/or tags; optionally which kinds, archive and a limit.
+ */
+final class SearchRequest extends FormRequest
+{
+    protected function prepareForValidation(): void
+    {
+        $term = $this->query('q');
+        if (is_string($term)) {
+            $this->merge(['q' => trim($term)]);
+        }
+        if ($this->has('tags')) {
+            $this->merge(['tags' => TagName::normalizeList($this->query('tags'))]);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function rules(): array
+    {
+        return [
+            'q' => ['nullable', 'required_without:tags', 'string', 'min:2', 'max:100'],
+            'tags' => ['sometimes', 'array', 'list', 'min:1', 'max:'.TagName::MAX_PER_ITEM],
+            'tags.*' => ['required', ...TagName::rules()],
+            'types' => ['sometimes', 'array', 'list', 'min:1'],
+            'types.*' => [Rule::in(GlobalSearch::KINDS)],
+            'archived' => ['sometimes', Rule::in(['0', '1'])],
+            'limit' => ['sometimes', 'integer', 'between:1,'.GlobalSearch::MAX_LIMIT],
+        ];
+    }
+}

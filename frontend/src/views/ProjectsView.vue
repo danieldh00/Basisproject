@@ -4,9 +4,11 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import { listProjects, restoreProject, type Project } from '@/api/projects'
+import { withAllTags } from '@/api/tags'
 import ArchivedProjects from '@/components/projects/ArchivedProjects.vue'
 import { removeProject, upsertProject } from '@/components/projects/board'
 import ProjectBoard from '@/components/projects/ProjectBoard.vue'
+import TagFilter from '@/components/tags/TagFilter.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
 /**
@@ -19,6 +21,7 @@ const router = useRouter()
 const projects = ref<Project[] | null>(null)
 const loadError = ref<string | null>(null)
 const showArchive = ref(false)
+const tagFilter = ref<string[]>([])
 /** Last archived project, for the undo message. */
 const lastArchived = ref<Project | null>(null)
 const undo = useSubmit()
@@ -27,6 +30,7 @@ const archiveVersion = ref(0)
 
 const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
 const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new')
+const visible = computed(() => withAllTags(projects.value ?? [], tagFilter.value))
 
 onMounted(async () => {
   try {
@@ -135,8 +139,26 @@ async function onUndo(): Promise<void> {
             een nieuw project
           </RouterLink>.
         </p>
+        <div class="tag-row">
+          <TagFilter
+            v-model="tagFilter"
+            :items="projects"
+          />
+          <RouterLink
+            :to="{ name: 'tags' }"
+            class="manage-tags"
+          >
+            Tags beheren
+          </RouterLink>
+        </div>
+        <p
+          v-if="projects.length > 0 && visible.length === 0"
+          class="hint"
+        >
+          Geen projecten met deze tags.
+        </p>
         <ProjectBoard
-          :projects="projects"
+          :projects="visible"
           :selected-id="selectedId"
         />
       </template>
@@ -218,5 +240,20 @@ async function onUndo(): Promise<void> {
     position: sticky;
     top: 16px;
   }
+}
+.tag-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+}
+
+.manage-tags {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  margin-left: auto;
+  font-size: 0.875rem;
 }
 </style>

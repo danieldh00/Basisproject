@@ -115,6 +115,10 @@ Bijwerken na elke gemergde PR.
   antwoord. Een artifact op claude.ai roept hem live aan via de bestaande connector; voorbeeld: weekoverzicht in
   Daniëls claude.ai-account. Dienst `ProjectActivity` (domein Project) en `IdeaOverview::createdSince`.
 
+- Zoeken en tags (migratie 0016, ADR 0024): zoekveld in de kopbalk (sneltoets `/`) over projecten, taken en ideeën
+  met PostgreSQL-trigrammen (tikfouten, codes als `PRJ-0003`), pagina `/zoeken` met archief en tagfilter. Tags op
+  projecten en ideeën (typen in het zijpaneel), filter op bord en ideeënlijst, beheren op `/tags`. MCP-tool `search`.
+
 ## Volgende
 
 | Pakket | Thread | Stand |

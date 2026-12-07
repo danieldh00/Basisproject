@@ -13,6 +13,7 @@ export function makeIdea(overrides: Partial<Idea> = {}): Idea {
     description: null,
     status: 'new',
     project: null,
+    tags: [],
     converted_at: null,
     archived_at: null,
     created_at: '2026-12-06T09:00:00Z',

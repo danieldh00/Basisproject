@@ -2,6 +2,7 @@
 import { RouterLink } from 'vue-router'
 
 import { projectPriorityLabels, type Project } from '@/api/projects'
+import TagList from '@/components/tags/TagList.vue'
 
 /** One project on the board; the whole card opens it in the side panel. */
 defineProps<{ project: Project; selected: boolean }>()
@@ -22,6 +23,7 @@ defineProps<{ project: Project; selected: boolean }>()
       >{{ projectPriorityLabels[project.priority] }}</span>
     </span>
     <span class="name">{{ project.name }}</span>
+    <TagList :tags="project.tags" />
     <span class="progress">
       <span
         class="bar"

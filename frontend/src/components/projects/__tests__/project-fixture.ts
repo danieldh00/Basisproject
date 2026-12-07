@@ -22,6 +22,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     github_synced_at: null,
     github_sync_attempted_at: null,
     github_sync_error: null,
+    tags: [],
     archived_at: null,
     created_at: '2026-12-06T09:00:00Z',
     updated_at: '2026-12-06T11:40:00Z',

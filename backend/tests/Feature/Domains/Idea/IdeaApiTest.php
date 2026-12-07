@@ -62,7 +62,7 @@ final class IdeaApiTest extends TestCase
         $data = $this->owner()->getJson("/api/ideas/{$idea->id}")->assertOk()->json('data');
         $this->assertIsArray($data);
         $this->assertSame(
-            ['id', 'code', 'title', 'description', 'status', 'project', 'converted_at', 'archived_at', 'created_at', 'updated_at'],
+            ['id', 'code', 'title', 'description', 'status', 'project', 'tags', 'converted_at', 'archived_at', 'created_at', 'updated_at'],
             array_keys($data),
         );
         $this->assertIsString($data['created_at']);
