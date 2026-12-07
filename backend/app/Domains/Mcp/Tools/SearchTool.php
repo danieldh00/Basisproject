@@ -29,7 +29,7 @@ final class SearchTool extends Tool
             'tags.*' => ['required', ...TagName::rules()],
             'archived' => ['sometimes', 'boolean'],
         ]);
-        $term = McpInput::string($input, 'query') ?? '';
+        $term = trim(McpInput::string($input, 'query') ?? '');
         $tagNames = TagName::fromValidated($input['tags'] ?? []) ?? [];
         if (mb_strlen($term) < 2 && $tagNames === []) {
             return Response::error(__('mcp.search_needs_term'));

@@ -174,4 +174,12 @@ final class McpToolsTest extends TestCase
             ->assertHasErrors([__('mcp.search_needs_term')]);
         DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'ab', 'tags' => ['a,b']])->assertHasErrors();
     }
+
+    public function test_search_needs_a_trimmed_term_of_two_characters_or_a_tag(): void
+    {
+        $this->project('Looptracker');
+
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => '   '])->assertHasErrors();
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => ' a '])->assertHasErrors();
+    }
 }
