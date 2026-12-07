@@ -42,6 +42,14 @@ let wakePoll: (() => void) | null = null
 const POLL_INTERVAL_MS = 1500
 const POLL_ATTEMPTS = 20
 
+/** Closes the form and forgets anything typed, so a half-entered secret does not linger. */
+function cancelEdit(): void {
+  form.token = ''
+  form.access_client_id = ''
+  form.access_client_secret = ''
+  editing.value = false
+}
+
 function reset(): void {
   form.token = ''
   form.access_client_id = ''
@@ -340,7 +348,7 @@ async function followSync(latest: ExternalSource, attemptedBefore: string | null
           v-if="source.credentials.stored"
           type="button"
           class="btn btn-secondary"
-          @click="editing = false"
+          @click="cancelEdit"
         >
           Annuleren
         </button>

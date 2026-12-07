@@ -10,7 +10,7 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 final class StoreCredentialsRequest extends FormRequest
 {
-    private const string SINGLE_LINE = 'regex:/^\S+$/';
+    private const string SINGLE_LINE = 'regex:/^[\x21-\x7E]+$/';
 
     /**
      * @return array<string, list<string>>

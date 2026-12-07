@@ -177,6 +177,7 @@ final class CredentialsApiTest extends TestCase
             'short token' => [['token' => 'kort'], 'token'],
             'token with space' => [['token' => 'twee woorden token 1234'], 'token'],
             'token with newline' => [['token' => str_repeat('a', 20)."\n".str_repeat('b', 4)], 'token'],
+            'token with non-ascii' => [['token' => str_repeat('a', 20)."\u{1F511}"], 'token'],
             'access id without secret' => [['token' => 'goed-token-0123456789', 'access_client_id' => 'abc'], 'access_client_secret'],
             'access secret without id' => [['token' => 'goed-token-0123456789', 'access_client_secret' => 'abc'], 'access_client_id'],
         ];
