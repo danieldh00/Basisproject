@@ -48,7 +48,15 @@ final class GithubActivityClient
      */
     public function commits(string $token, string $repo, string $branch): array
     {
-        $items = $this->list($token, "/repos/{$repo}/commits", ['sha' => $branch, 'per_page' => self::LIST_SIZE]);
+        try {
+            $items = $this->list($token, "/repos/{$repo}/commits", ['sha' => $branch, 'per_page' => self::LIST_SIZE]);
+        } catch (GithubSyncFailed $e) {
+            // An empty repository (no commit yet) answers 409 "Git Repository is empty".
+            if ($e->status === 409) {
+                return [];
+            }
+            throw $e;
+        }
 
         return array_map(function (array $item): array {
             $valid = $this->validate($item, [
@@ -141,7 +149,11 @@ final class GithubActivityClient
         $state = 'success';
         $url = self::text($runs[0], 'html_url');
         $at = '';
+        $cancelled = 0;
         foreach ($latest as $run) {
+            if (self::text($run, 'status') === 'completed' && self::optional($run, 'conclusion') === 'cancelled') {
+                $cancelled++;
+            }
             if (self::text($run, 'status') !== 'completed') {
                 $state = $state === 'failure' ? 'failure' : 'pending';
             } elseif (! in_array(self::optional($run, 'conclusion'), ['success', 'skipped', 'neutral', 'cancelled'], true)) {
@@ -149,6 +161,11 @@ final class GithubActivityClient
                 $url = self::text($run, 'html_url');
             }
             $at = max($at, self::time(self::text($run, 'updated_at')));
+        }
+
+        // Only cancelled runs say nothing about the code: show no state rather than green.
+        if ($cancelled === count($latest)) {
+            $state = 'none';
         }
 
         return ['state' => $state, 'url' => $url, 'at' => $at];

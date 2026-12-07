@@ -150,6 +150,17 @@ final class GithubActivityTest extends TestCase
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'cancelled', 3), self::workflowRun(self::SHA_NEW, 'completed', 'success', 4)]);
         $this->fetch($project);
         $this->assertSame('success', ProjectGithubActivity::query()->value('ci_state'));
+
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'cancelled', 5), self::workflowRun(self::SHA_NEW, 'completed', 'cancelled', 6)]);
+        $this->fetch($project);
+        $this->assertSame('none', ProjectGithubActivity::query()->value('ci_state'));
+    }
+
+    public function test_an_empty_repository_has_no_commits_instead_of_an_error(): void
+    {
+        $this->fakeGithub(overrides: [self::API.'/commits*' => [['message' => 'Git Repository is empty.'], 409]]);
+        $this->assertNull($this->fetch($this->project()));
+        $this->assertSame([], ProjectGithubActivity::query()->sole()->commits);
     }
 
     public function test_a_refused_permission_marks_only_that_part_unavailable(): void
