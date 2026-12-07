@@ -35,12 +35,12 @@ final class Invitations
     {
         $broker = $this->broker();
         $user = $broker->getUser(['email' => mb_strtolower($email)]);
-        if (! $user instanceof User || $user->isOwner() || $user->blocked_at !== null || ! $broker->tokenExists($user, $token)) {
+        if (! $user instanceof User || $user->isOwner() || $user->blocked_at !== null) {
             return null;
         }
 
         // One transaction: a new password never goes live while old sessions or AI connections survive. The row lock
-        // and the second token check make the link work exactly once, also for two requests at the same moment.
+        // and the token check under that lock make the link work exactly once, also for two requests at the same moment.
         $accepted = DB::transaction(function () use ($user, $broker, $token, $password): bool {
             User::query()->whereKey($user->id)->lockForUpdate()->value('id');
             if (! $broker->tokenExists($user, $token)) {
