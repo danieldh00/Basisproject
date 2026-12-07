@@ -11,6 +11,7 @@ const items = [
   { label: 'Ideeën', to: { name: 'ideas' } },
   // The collection screens are no child route of the overview, so this item is also active on its sub-paths.
   { label: 'Bronnen', to: { name: 'external-sources' }, prefix: '/bronnen/' },
+  { label: 'Koppelingen', to: { name: 'koppelingen' }, prefix: '/koppelingen/' },
   { label: 'Beveiliging', to: { name: 'security' } },
 ] as const
 

@@ -106,23 +106,17 @@ een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, d
 - [ ] Controle: `sudo docker compose -p <stack> exec queue php artisan mail:test <jouw adres>`; komt er niets, dan
       `sudo docker compose -p <stack> exec queue php artisan queue:failed`.
 
-## GitHub-issues als taken (P1d)
+## GitHub-issues als taken (P1d, ADR 0021)
 
 De app haalt elke 5 minuten de issues op van de GitHub-repo die bij een project hoort (alleen lezen, geen webhook).
-Zolang `secrets/github_token` leeg is, staat de sync uit en toont het dashboard "geen token". Afvinklijst:
+GitHub koppel je in het dashboard: **Koppelingen → GitHub → GitHub-app aanmaken** (na bevestiging met je wachtwoord),
+op GitHub de app aanmaken en de repo's kiezen. Gekozen repo's worden vanzelf projecten. Geen servercommando of herstart.
 
-- [ ] GitHub → Settings → Developer settings → Fine-grained tokens → nieuw token: alleen de repo's die je wilt koppelen,
-      rechten **Issues: Read-only** en **Metadata: Read-only** (verplicht), verder niets. Kies een vervaldatum en zet een
-      herinnering om te vernieuwen.
-- [ ] Token (plakken, Enter, Ctrl-D):
-      `sudo sh -c 'umask 077; cat > /opt/dashboard/<stack>/secrets/github_token && chmod 0444 /opt/dashboard/<stack>/secrets/github_token'`
-- [ ] `sudo docker compose -p <stack> restart queue` (het entrypoint leest het token alleen bij de start; 0002 maakt
-      de container bij gelijke images niet opnieuw aan).
+Voorwaarde: `APP_URL` in `.env` is het adres waarop je het dashboard opent (GitHub stuurt je daarheen terug).
 
-Alleen `queue` krijgt het token (de scheduler zet alleen sync-jobs klaar); `app` heeft geen uitgaand verkeer. Het entrypoint zet
-`GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = lege waarde = sync uit).
-Let op voor de app: `app` heeft het token niet, dus de API kan de tokenstatus niet uit `config()` halen; de sync-job
-slaat die status op en de API leest hem uit de database.
+Terugval zonder GitHub App: een fine-grained token (alleen *Issues: Read-only* en *Metadata: Read-only*) in
+`secrets/github_token`, daarna `sudo docker compose -p <stack> restart queue`. Alleen `queue` krijgt dat bestand; het
+entrypoint zet `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = geen terugval). Een geïnstalleerde app gaat voor: met een installatie geldt dit token voor geen enkel project meer, dus voeg een repo dan toe aan de installatie.
 
 ## Externe bronnen (ADR 0018, 0020)
 

@@ -17,6 +17,7 @@ function makeRouter() {
       { path: '/ideeen', name: 'ideas', component: { template: '<div />' } },
       { path: '/bronnen', name: 'external-sources', component: { template: '<div />' } },
       { path: '/bronnen/:sourceId/:collection', name: 'external-collection', component: { template: '<div />' } },
+      { path: '/koppelingen', name: 'koppelingen', component: { template: '<div />' } },
       { path: '/beveiliging', name: 'security', component: { template: '<div />' } },
       { path: '/inloggen', name: 'login', component: { template: '<div />' } },
     ],

@@ -3,13 +3,11 @@
 namespace App\Domains\Github;
 
 use Carbon\CarbonImmutable;
-use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Reads the issues of one repository from the GitHub REST API (ADR 0017). Read-only, token from config.
+ * Reads the issues of one repository from the GitHub REST API (ADR 0017). Read-only; the token comes from the
+ * GitHub App installation, or the file fallback (GithubAuth, ADR 0021).
  * Every answer is validated before use: GitHub is outside our trust boundary.
  */
 final class GithubIssueClient
@@ -19,6 +17,8 @@ final class GithubIssueClient
     /** Enough for a personal repository; a sync never runs away on a huge one. */
     private const int MAX_PAGES = 10;
 
+    public function __construct(private readonly GithubAuth $auth, private readonly GithubHttp $http) {}
+
     /**
      * Issues (not pull requests) changed since $since, or all when null. Open and closed, oldest change first.
      *
@@ -26,10 +26,7 @@ final class GithubIssueClient
      */
     public function issues(string $repo, ?CarbonImmutable $since): GithubIssueBatch
     {
-        $token = config()->string('services.github.token');
-        if ($token === '') {
-            throw new GithubSyncFailed(GithubSyncError::NoToken);
-        }
+        $token = $this->auth->token();
 
         $issues = [];
         $last = [];
@@ -72,41 +69,13 @@ final class GithubIssueClient
      */
     private function page(string $token, string $repo, array $query): array
     {
-        try {
-            $response = Http::baseUrl(config()->string('services.github.api_url'))
-                ->withToken($token)
-                ->withHeaders(['Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28'])
-                ->connectTimeout(5)
-                ->timeout(15)
-                ->get("/repos/{$repo}/issues", $query);
-        } catch (ConnectionException $e) {
-            throw new GithubSyncFailed(GithubSyncError::Unreachable, $e->getMessage());
-        }
-
-        $this->guard($response);
-        $body = $response->json();
+        $body = $this->http->send('GET', "/repos/{$repo}/issues", $token, $query)->json();
         if (! is_array($body) || ! array_is_list($body)) {
             throw new GithubSyncFailed(GithubSyncError::InvalidResponse, 'not a list');
         }
 
         /** @var list<array<array-key, mixed>> */
         return array_values(array_filter($body, is_array(...)));
-    }
-
-    private function guard(Response $response): void
-    {
-        if ($response->successful()) {
-            return;
-        }
-        $status = $response->status();
-        $rateLimited = $status === 429 || ($status === 403 && ($response->header('x-ratelimit-remaining') === '0' || $response->header('retry-after') !== ''));
-        throw new GithubSyncFailed(match (true) {
-            $rateLimited => GithubSyncError::RateLimited,
-            $status === 401 || $status === 403 => GithubSyncError::Unauthorized,
-            $status === 404 || $status === 410 => GithubSyncError::NotFound,
-            $status >= 500 => GithubSyncError::Unreachable,
-            default => GithubSyncError::InvalidResponse,
-        }, "HTTP {$status}");
     }
 
     /**

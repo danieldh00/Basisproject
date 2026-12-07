@@ -87,6 +87,31 @@ const router = createRouter({
       ],
     },
     {
+      // Koppelingen (ADR 0021). GitHub sends the owner back to the two callback paths (set in the app manifest).
+      path: '/koppelingen',
+      name: 'koppelingen',
+      component: () => import('../views/KoppelingenView.vue'),
+      children: [
+        {
+          path: 'github',
+          name: 'github-koppeling',
+          component: () => import('../components/koppelingen/GithubPanel.vue'),
+        },
+        {
+          path: 'github/aangemaakt',
+          name: 'github-koppeling-aangemaakt',
+          component: () => import('../components/koppelingen/GithubPanel.vue'),
+          props: { callback: 'created' },
+        },
+        {
+          path: 'github/geinstalleerd',
+          name: 'github-koppeling-geinstalleerd',
+          component: () => import('../components/koppelingen/GithubPanel.vue'),
+          props: { callback: 'installed' },
+        },
+      ],
+    },
+    {
       path: '/inloggen',
       name: 'login',
       component: () => import('../views/LoginView.vue'),
