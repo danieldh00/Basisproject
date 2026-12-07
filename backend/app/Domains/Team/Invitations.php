@@ -39,14 +39,25 @@ final class Invitations
             return null;
         }
 
-        // One transaction: a new password never goes live while old sessions or AI connections survive.
-        DB::transaction(function () use ($user, $broker, $password): void {
+        // One transaction: a new password never goes live while old sessions or AI connections survive. The row lock
+        // and the second token check make the link work exactly once, also for two requests at the same moment.
+        $accepted = DB::transaction(function () use ($user, $broker, $token, $password): bool {
+            User::query()->whereKey($user->id)->lockForUpdate()->value('id');
+            if (! $broker->tokenExists($user, $token)) {
+                return false;
+            }
             $user->forceFill(['password' => $password, 'remember_token' => null])->save();
             $broker->deleteToken($user);
             // A new password ends every other session and AI connection, as a password change does (ADR 0009/0019):
             // an invitation is also how a forgotten password is reset, so a leaked account must not stay signed in.
             $this->accounts->signOutEverywhere($user);
+
+            return true;
         });
+
+        if (! $accepted) {
+            return null;
+        }
 
         return $user;
     }
