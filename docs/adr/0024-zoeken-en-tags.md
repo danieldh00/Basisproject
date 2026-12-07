@@ -1,6 +1,6 @@
 # ADR 0024: Zoeken en tags
 
-- Status: geaccepteerd (opdracht Daniël 2026-12-07 "bouwen maar"; schermindeling optie A, keuze ligt nog bij Daniël)
+- Status: geaccepteerd (opdracht Daniël 2026-12-07 "bouwen maar"; schermindeling optie A gekozen door Daniël 2026-12-07)
 - Datum: 2026-12-07
 - Volgt op: ADR 0014 (projecten), 0015 (ideeën), 0016 (taken), 0019 (MCP-koppeling)
 
@@ -32,7 +32,6 @@ projecten en ideeën te groeperen (filteren op het bord en in de lijst). De MCP-
 - **Schermen** volgens optie A uit de mockup (canvas in de thread): zoekveld in de kopbalk (sneltoets `/`), resultaten
   per soort met pijltjes en Enter, Enter zonder keuze opent `/zoeken` met alle resultaten (ook archief) en tagfilter
   in het adres; tags als chips op kaart en rij; tagfilter boven bord en lijst; beheren op `/tags` (lijst + zijpaneel).
-  Kiest Daniël B (Ctrl+K-venster) of C (alleen eigen pagina), dan verandert alleen de kopbalkcomponent.
 
 ## Gevolgen
 
