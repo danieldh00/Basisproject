@@ -26,5 +26,6 @@ describe('search results', () => {
       { text: 'route', match: false },
     ])
     expect(splitOnTerm('Tekst', ' ')).toEqual([{ text: 'Tekst', match: false }])
+    expect(splitOnTerm('İzmir loop', 'loop')).toEqual([{ text: 'İzmir loop', match: false }])
   })
 })

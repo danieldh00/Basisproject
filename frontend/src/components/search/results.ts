@@ -82,6 +82,8 @@ export function splitOnTerm(text: string, term: string): { text: string; match: 
   const needle = term.trim().toLocaleLowerCase('nl')
   if (needle === '') return [{ text, match: false }]
   const haystack = text.toLocaleLowerCase('nl')
+  // Lower-casing can change the length (such as 'İ'); then the indexes no longer fit the text.
+  if (haystack.length !== text.length) return [{ text, match: false }]
   const parts: { text: string; match: boolean }[] = []
   let from = 0
   for (let at = haystack.indexOf(needle); at !== -1; at = haystack.indexOf(needle, from)) {

@@ -6,7 +6,7 @@ import { listTags, type TagUsage } from '@/api/tags'
 /**
  * The known tags, shared by every screen (suggestions in the tag input, the tag filter, tag management).
  * Loaded once and refreshed after a save that may have made or changed a tag. A failed load leaves the list
- * as it was and sets `error`; the tag input only loses its suggestions.
+ * as it was and sets `error`; the tag input only loses its suggestions, and the next screen tries again.
  */
 const tags = ref<TagUsage[]>([])
 const loaded = ref(false)
@@ -23,6 +23,8 @@ export function useTags() {
       })
       .catch((e: unknown) => {
         error.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
+        // Let the next screen that needs the tags try again.
+        loading = null
       })
     return loading
   }
