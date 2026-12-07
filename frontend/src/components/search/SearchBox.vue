@@ -34,7 +34,7 @@ const allIndex = computed(() => hits.value.length)
 const status = computed(() => {
   if (!showList.value) return ''
   if (error.value !== null) return `Zoeken mislukt: ${error.value}`
-  if (result.value === null) return 'Zoeken…'
+  if (result.value === null || busy.value) return 'Zoeken…'
   return hits.value.length === 0 ? 'Niets gevonden.' : `${String(hits.value.length)} resultaten.`
 })
 

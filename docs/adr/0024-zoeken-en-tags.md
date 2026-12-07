@@ -34,7 +34,8 @@ projecten en ideeën te groeperen (filteren op het bord en in de lijst). De MCP-
   `archived`-veld: taken van gearchiveerde projecten komen alleen terug met `archived=1`.
 - **Filteren op tags** op de lijst-endpoints (`tags[]`, alle tags moeten erop staan). Het bord en de ideeënlijst
   filteren in de browser, omdat de lijst daar al geladen is. Het filter op de API blijft wel staan: de lijsten zijn
-  nu begrensd op 500, en zodra er paginering komt moet het filter op de server gebeuren.
+  nu begrensd op 500, en zodra er paginering komt moet het filter op de server gebeuren. Ook `/api/tags` geeft
+  hooguit 500 tags, zonder melding; bij groei een `more`-vlag toevoegen zoals bij zoeken.
 - **Idee omzetten naar project** neemt de tags van het idee mee naar het nieuwe project.
 - **MCP-tool `search`** (alleen lezen) met dezelfde dienst en dezelfde invoerregels.
 - **Schermen** volgens optie A uit de mockup (canvas in de thread): zoekveld in de kopbalk (sneltoets `/`), resultaten
