@@ -52,4 +52,10 @@ final class IdeaOverview
             'created_at' => $idea->created_at->utc()->toIso8601ZuluString(),
         ])->all());
     }
+
+    /** Number of ideas created since $from, archived ones left out: exact, also above the list limit. */
+    public function countCreatedSince(CarbonImmutable $from): int
+    {
+        return Idea::query()->whereNull('archived_at')->where('created_at', '>=', $from)->count();
+    }
 }

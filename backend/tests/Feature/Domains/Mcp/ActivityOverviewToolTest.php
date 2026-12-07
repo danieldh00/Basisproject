@@ -121,6 +121,17 @@ final class ActivityOverviewToolTest extends TestCase
             ->assertStructuredContentPath('projects.0.done_tasks.0.title', 'Taak 1');
     }
 
+    public function test_counts_all_new_ideas_beyond_the_list_limit(): void
+    {
+        for ($i = 0; $i <= ActivityOverviewTool::IDEAS_LIMIT; $i++) {
+            Idea::query()->create(['title' => "Idee {$i}"]);
+        }
+
+        DashboardServer::actingAs($this->owner)->tool(ActivityOverviewTool::class, [])->assertOk()
+            ->assertStructuredContentPath('totals.new_ideas', ActivityOverviewTool::IDEAS_LIMIT + 1)
+            ->assertStructuredContentCount(ActivityOverviewTool::IDEAS_LIMIT, 'new_ideas');
+    }
+
     public function test_uses_a_fixed_number_of_queries_without_select_star(): void
     {
         $now = CarbonImmutable::now('UTC');
@@ -134,7 +145,7 @@ final class ActivityOverviewToolTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(ActivityOverviewTool::class, [])->assertOk();
         $queries = array_column(DB::getQueryLog(), 'query');
 
-        $this->assertLessThanOrEqual(6, count($queries), implode("\n", $queries));
+        $this->assertLessThanOrEqual(7, count($queries), implode("\n", $queries));
         foreach ($queries as $sql) {
             $this->assertStringNotContainsString('select *', strtolower($sql));
         }

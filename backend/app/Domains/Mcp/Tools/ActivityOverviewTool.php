@@ -24,7 +24,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('activity-overview')]
-#[Description('Activiteit over de laatste N dagen (standaard 7): per project afgeronde en nieuwe taken, laatste activiteit en of een actief project stilstaat (14 dagen niets), plus nieuwe ideeën en totalen. Tijden in UTC.')]
+#[Description('Activiteit over de laatste N dagen (standaard 7): per project afgeronde en nieuwe taken, laatste activiteit en of een actief project stilstaat (14 dagen niets), plus nieuwe ideeën (lijst tot 50, aantal exact) en totalen. Tijden in UTC. Taken uit GitHub-issues tellen als nieuw vanaf hun eerste synchronisatie.')]
 final class ActivityOverviewTool extends Tool
 {
     public const int DEFAULT_DAYS = 7;
@@ -67,7 +67,7 @@ final class ActivityOverviewTool extends Tool
                 'open_tasks' => $openTasks,
                 'tasks_done' => $done,
                 'tasks_added' => $added,
-                'new_ideas' => count($newIdeas),
+                'new_ideas' => $ideas->countCreatedSince($from),
                 'stalled_projects' => $stalled,
             ],
             'projects' => $projectRows,
