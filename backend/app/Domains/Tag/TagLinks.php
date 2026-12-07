@@ -132,7 +132,13 @@ final class TagLinks
                     DB::table('tags')->insertOrIgnore(array_map(fn (string $name): array => [
                         'id' => (string) Str::uuid7(), 'name' => $name, 'color' => TagColor::Gray->value, 'created_at' => $now, 'updated_at' => $now,
                     ], $names));
-                    $tagIds = array_values(array_map(fn (mixed $id): string => is_string($id) ? $id : '', DB::table('tags')->whereIn('name', $names)->sharedLock()->pluck('id')->all()));
+                    /** @var list<string> $tagIds uuid column, always a string */
+                    $tagIds = DB::table('tags')
+                        ->whereIn('name', $names)
+                        ->sharedLock()
+                        ->pluck('id')
+                        ->values()
+                        ->all();
                 }
                 if (count($tagIds) < count($names)) {
                     // Never store a smaller set than asked for; the transaction rolls back.
