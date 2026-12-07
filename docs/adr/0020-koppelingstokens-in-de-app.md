@@ -29,8 +29,9 @@ verwijderen, zonder herstart.
 ## Gevolgen
 
 - Terugrollen: het schema blijft leesbaar voor de vorige image, maar een bron zonder `secret_ref` (alleen een token
-  in de app) kan die image niet synchroniseren; hij geeft dan `no_secret`. Bij terugrollen zo'n bron eerst een
-  geheimnaam met bestand geven, of uitzetten tot de nieuwe image terug is.
+  in de app) breekt die image hard: de sync-job faalt met een `TypeError` zonder status, en het Bronnen-scherm keurt
+  de hele lijst af (Zod verwacht daar een tekst). Geef zulke bronnen dus vóór een terugrol een geheimnaam met bestand,
+  of verwijder ze.
 - De app-container kan het token nu ontsleutelen (hij heeft `APP_KEY`), waar eerder alleen de queue het bestand kon
   lezen. De app doet geen uitgaande verzoeken en de waarde verlaat de database alleen in de queue. Wie `APP_KEY` en een
   databasedump heeft, heeft ook de tokens: back-ups zijn versleuteld en `APP_KEY` staat los daarvan (sleutelbeleid).
