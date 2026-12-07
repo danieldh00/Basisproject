@@ -1,0 +1,92 @@
+import { z } from 'zod'
+
+import { api, type ApiClient } from './http'
+import { githubSyncErrors } from './projects'
+
+/**
+ * Client for the GitHub activity per project (ADR 0022): CI state on the default branch, open pull requests, latest
+ * commits and the live version (latest release plus the commits after it). The queue fetches it every 10 minutes;
+ * these calls only read what is stored. Times are ISO 8601 in UTC.
+ */
+const utcTimestamp = z.iso.datetime()
+const githubUrl = z.url().refine((url) => url.startsWith('https://github.com/'), 'Onverwacht adres voor GitHub.')
+
+export const ciStates = ['success', 'failure', 'pending', 'none'] as const
+export type CiState = (typeof ciStates)[number]
+
+/** Parts GitHub refused for lack of a permission. */
+export const activityParts = ['commits', 'pulls', 'ci', 'release'] as const
+
+export const activitySummarySchema = z.object({
+  project_id: z.uuid(),
+  github_repo: z.string().max(140),
+  ci_state: z.enum(ciStates).nullable(),
+  open_pulls: z.number().int().min(0).nullable(),
+  release_tag: z.string().max(255).nullable(),
+  commits_since_release: z.number().int().min(0).nullable(),
+  unavailable: z.array(z.enum(activityParts)),
+  error: z.enum(githubSyncErrors).nullable(),
+  fetched_at: utcTimestamp.nullable(),
+})
+export type ActivitySummary = z.infer<typeof activitySummarySchema>
+
+export const activitySchema = activitySummarySchema.extend({
+  default_branch: z.string().max(255).nullable(),
+  ci_url: githubUrl.nullable(),
+  ci_at: utcTimestamp.nullable(),
+  pulls: z
+    .array(
+      z.object({
+        number: z.number().int().min(1),
+        title: z.string().max(200),
+        draft: z.boolean(),
+        author: z.string().max(100).nullable(),
+        at: utcTimestamp,
+        url: githubUrl,
+      }),
+    )
+    .max(5),
+  commits: z
+    .array(
+      z.object({
+        sha: z.string().regex(/^[0-9a-f]{40}$/),
+        message: z.string().max(200),
+        author: z.string().max(100).nullable(),
+        at: utcTimestamp,
+        url: githubUrl,
+      }),
+    )
+    .max(5),
+  release_url: githubUrl.nullable(),
+  release_at: utcTimestamp.nullable(),
+  attempted_at: utcTimestamp.nullable(),
+})
+export type ProjectActivity = z.infer<typeof activitySchema>
+
+export const ciStateLabels: Record<CiState, string> = {
+  success: 'CI groen',
+  failure: 'CI faalt',
+  pending: 'CI loopt',
+  none: 'geen CI',
+}
+
+const summaryList = z.object({ data: z.array(activitySummarySchema).max(500) }).transform((answer) => answer.data)
+const oneActivity = z.object({ data: activitySchema.nullable() }).transform((answer) => answer.data)
+
+/** Short activity of all active projects with a repository, keyed by project id, for the board. */
+export async function listActivity(client: ApiClient = api): Promise<Map<string, ActivitySummary>> {
+  const rows = await client.request('/api/projects/activity', { schema: summaryList })
+  return new Map(rows.map((row) => [row.project_id, row]))
+}
+
+/** Full activity of one project; null while nothing was fetched yet. */
+export function fetchActivity(projectId: string, client: ApiClient = api): Promise<ProjectActivity | null> {
+  return client.request(`/api/projects/${encodeURIComponent(projectId)}/activity`, { schema: oneActivity })
+}
+
+/** "v0.3.0", "v0.3.0 + 4" (commits after the release) or null without a release. */
+export function liveVersion(activity: Pick<ActivitySummary, 'release_tag' | 'commits_since_release'>): string | null {
+  if (activity.release_tag === null) return null
+  const ahead = activity.commits_since_release ?? 0
+  return ahead > 0 ? `${activity.release_tag} + ${String(ahead)}` : activity.release_tag
+}

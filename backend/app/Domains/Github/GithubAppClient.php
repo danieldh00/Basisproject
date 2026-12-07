@@ -78,7 +78,7 @@ final class GithubAppClient
     /**
      * A one-hour token for the installation, limited to the repositories and read permissions it was given.
      *
-     * @return array{token: string, expires_at: CarbonImmutable}
+     * @return array{token: string, expires_at: CarbonImmutable, permissions: array<string, string>}
      *
      * @throws GithubSyncFailed
      */
@@ -92,7 +92,7 @@ final class GithubAppClient
             throw new GithubSyncFailed(GithubSyncError::InvalidResponse, 'access token');
         }
 
-        return ['token' => $token, 'expires_at' => CarbonImmutable::parse($expiresAt)];
+        return ['token' => $token, 'expires_at' => CarbonImmutable::parse($expiresAt), 'permissions' => GithubPermissions::clean($body['permissions'] ?? null)];
     }
 
     /**

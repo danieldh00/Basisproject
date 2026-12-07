@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Domains\Project;
+
+use Illuminate\Http\JsonResponse;
+
+/**
+ * The full GitHub activity of one project for the side panel (ADR 0022). `data` is null while nothing was fetched
+ * yet or the project has no (or another) repository; an unknown project is a 404.
+ */
+final class ShowProjectActivityController
+{
+    public function __invoke(string $project): JsonResponse
+    {
+        $model = Project::query()->select(['id', 'github_repo'])->findOrFail($project);
+        $activity = $model->github_repo === null ? null : ProjectActivity::query()
+            ->select(ProjectActivity::COLUMNS)
+            ->where('project_id', $model->id)
+            ->where('github_repo', $model->github_repo)
+            ->first();
+
+        return new JsonResponse(['data' => $activity === null ? null : ProjectActivityResource::make($activity)]);
+    }
+}

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
+import { listActivity, type ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { listProjects, restoreProject, type Project } from '@/api/projects'
 import ArchivedProjects from '@/components/projects/ArchivedProjects.vue'
@@ -17,6 +18,8 @@ const route = useRoute()
 const router = useRouter()
 
 const projects = ref<Project[] | null>(null)
+/** GitHub activity per project id (ADR 0022); empty until loaded, and stays empty if that call fails. */
+const activity = ref<ReadonlyMap<string, ActivitySummary>>(new Map())
 const loadError = ref<string | null>(null)
 const showArchive = ref(false)
 /** Last archived project, for the undo message. */
@@ -29,6 +32,10 @@ const selectedId = computed(() => (typeof route.params.id === 'string' ? route.p
 const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new')
 
 onMounted(async () => {
+  // In parallel with the projects; the badges are extra, so a failure here never blocks the board.
+  listActivity()
+    .then((map) => (activity.value = map))
+    .catch(() => undefined)
   try {
     projects.value = await listProjects()
   } catch (e) {
@@ -48,6 +55,11 @@ async function onArchived(project: Project): Promise<void> {
   lastArchived.value = project
   archiveVersion.value += 1
   await router.push({ name: 'projects' })
+}
+
+/** The panel loaded fresh activity for one project: keep its card in step. */
+function onActivity(summary: ActivitySummary): void {
+  activity.value = new Map(activity.value).set(summary.project_id, summary)
 }
 
 function onRestored(project: Project): void {
@@ -138,6 +150,7 @@ async function onUndo(): Promise<void> {
         <ProjectBoard
           :projects="projects"
           :selected-id="selectedId"
+          :activity="activity"
         />
       </template>
       <ArchivedProjects
@@ -154,6 +167,7 @@ async function onUndo(): Promise<void> {
         class="panel-area"
         @saved="onSaved"
         @archived="onArchived"
+        @activity="onActivity"
       />
     </RouterView>
   </div>

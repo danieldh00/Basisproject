@@ -110,6 +110,12 @@ Bijwerken na elke gemergde PR.
   komt niet terug). Installatietokens via JWT in de queue, geheimen versleuteld in `github_apps`. CSP `form-action`
   staat github.com toe. Het token-bestand blijft terugval.
 
+- GitHub-activiteit per project (migratie 0015, ADR 0022, ontwerp B): badges op de kaart (CI, open PR's, live versie =
+  laatste release + commits erna) en blok "Activiteit op GitHub" in het zijpaneel (5 commits, open PR's). Ophalen elke
+  10 minuten in de queue; onderdeel zonder recht = "geen toegang". De app vraagt nu ook Contents, Pull requests en
+  Actions (lezen); Koppelingen → GitHub toont ontbrekende rechten met knoppen naar GitHub en "Opnieuw controleren".
+  **Actie Daniël:** de nieuwe rechten accepteren via Koppelingen → GitHub.
+
 ## Volgende
 
 | Pakket | Thread | Stand |

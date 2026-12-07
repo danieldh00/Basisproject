@@ -1,0 +1,311 @@
+<?php
+
+namespace Tests\Feature\Domains\Project;
+
+use App\Domains\Github\GithubSyncError;
+use App\Domains\Project\FetchGithubActivityJob;
+use App\Domains\Project\GithubActivityFetch;
+use App\Domains\Project\Project;
+use App\Domains\Project\ProjectActivity;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Illuminate\Testing\PendingCommand;
+use Tests\TestCase;
+
+/**
+ * GitHub activity per project (ADR 0022): commits, open pull requests, CI state and the live version, fetched by the
+ * queue and read by the API. GitHub is faked.
+ */
+final class GithubActivityTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const string API = 'https://api.github.com/repos/daniel/dashboard';
+
+    private const string SHA_NEW = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+
+    private const string SHA_OLD = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['services.github.token' => 'test-token', 'services.github.api_url' => 'https://api.github.com']);
+        Http::preventStrayRequests();
+    }
+
+    private function project(?string $repo = 'daniel/dashboard'): Project
+    {
+        Queue::fake();
+        $project = Project::query()->create(['name' => 'Dashboard', 'github_repo' => $repo]);
+
+        return Project::findForApi($project->id);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function workflowRun(string $sha, string $status, ?string $conclusion, int $id): array
+    {
+        return ['head_sha' => $sha, 'status' => $status, 'conclusion' => $conclusion, 'html_url' => "https://github.com/daniel/dashboard/actions/runs/{$id}", 'updated_at' => '2026-12-07T10:0'.$id.':00Z'];
+    }
+
+    /** @var array<string, array{0: mixed, 1: int}|callable(): array{0: mixed, 1: int}> URL pattern => [body, status], first match wins */
+    private array $routes = [];
+
+    /**
+     * Sets what the fake GitHub answers. Registered once per test; later calls only replace the routes.
+     *
+     * @param  list<array<string, mixed>>  $runs
+     * @param  array<string, array{0: mixed, 1: int}|callable(): array{0: mixed, 1: int}>  $overrides  checked before the defaults
+     */
+    private function fakeGithub(array $runs = [], array $overrides = []): void
+    {
+        $first = $this->routes === [];
+        $this->routes = $overrides + [
+            self::API.'/commits*' => [[
+                ['sha' => self::SHA_NEW, 'html_url' => 'https://github.com/daniel/dashboard/commit/'.self::SHA_NEW,
+                    'commit' => ['message' => "Startscherm bouwen\n\nMet details", 'committer' => ['date' => '2026-12-07T09:00:00Z'], 'author' => ['name' => 'Daniël']],
+                    'author' => ['login' => 'daniel']],
+                ['sha' => self::SHA_OLD, 'html_url' => 'https://github.com/daniel/dashboard/commit/'.self::SHA_OLD,
+                    'commit' => ['message' => 'Eerste versie', 'committer' => ['date' => '2026-12-06T09:00:00Z'], 'author' => ['name' => 'Iemand']],
+                    'author' => null],
+            ], 200],
+            self::API.'/pulls*' => [[
+                ['number' => 12, 'title' => 'Activiteit tonen', 'draft' => true, 'user' => ['login' => 'daniel'], 'updated_at' => '2026-12-07T11:00:00Z', 'html_url' => 'https://github.com/daniel/dashboard/pull/12'],
+            ], 200],
+            self::API.'/actions/runs*' => [['total_count' => count($runs), 'workflow_runs' => $runs], 200],
+            self::API.'/releases/latest' => [['tag_name' => 'v0.3.0', 'html_url' => 'https://github.com/daniel/dashboard/releases/tag/v0.3.0', 'published_at' => '2026-12-05T12:00:00Z'], 200],
+            self::API.'/compare/*' => [['ahead_by' => 4], 200],
+            self::API => [['default_branch' => 'master'], 200],
+        ];
+        if (! $first) {
+            return;
+        }
+        Http::fake(function (Request $request) {
+            foreach ($this->routes as $pattern => $route) {
+                if (Str::is($pattern, $request->url())) {
+                    [$body, $status] = is_callable($route) ? $route() : $route;
+
+                    return Http::response(is_array($body) ? $body : [], $status);
+                }
+            }
+
+            return null;
+        });
+    }
+
+    private function fetch(Project $project): ?GithubSyncError
+    {
+        return app(GithubActivityFetch::class)->fetch($project);
+    }
+
+    public function test_everything_is_read_and_stored(): void
+    {
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'success', 1), self::workflowRun(self::SHA_NEW, 'completed', 'skipped', 2), self::workflowRun(self::SHA_OLD, 'completed', 'failure', 3)]);
+        $project = $this->project();
+
+        $this->assertNull($this->fetch($project));
+
+        $activity = ProjectActivity::query()->sole();
+        $this->assertSame('master', $activity->default_branch);
+        $this->assertSame('success', $activity->ci_state, 'only the runs of the newest commit count');
+        $this->assertSame(1, $activity->open_pulls);
+        $this->assertSame('v0.3.0', $activity->release_tag);
+        $this->assertSame(4, $activity->commits_since_release);
+        $this->assertSame([], $activity->unavailable);
+        $this->assertNotNull($activity->commits);
+        $this->assertSame('Startscherm bouwen', $activity->commits[0]['message']);
+        $this->assertSame('daniel', $activity->commits[0]['author']);
+        $this->assertSame('Iemand', $activity->commits[1]['author']);
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/commits?sha=master') && $request->hasHeader('Authorization', 'Bearer test-token'));
+        Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/compare/v0.3.0...master'));
+    }
+
+    public function test_ci_state_failure_beats_pending_and_points_at_the_failed_run(): void
+    {
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'in_progress', null, 1), self::workflowRun(self::SHA_NEW, 'completed', 'failure', 2)]);
+        $this->fetch($this->project());
+        $activity = ProjectActivity::query()->sole();
+        $this->assertSame('failure', $activity->ci_state);
+        $this->assertSame('https://github.com/daniel/dashboard/actions/runs/2', $activity->ci_url);
+    }
+
+    public function test_ci_state_is_pending_while_a_run_is_busy_and_none_without_runs(): void
+    {
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'queued', null, 1), self::workflowRun(self::SHA_NEW, 'completed', 'success', 2)]);
+        $project = $this->project();
+        $this->fetch($project);
+        $this->assertSame('pending', ProjectActivity::query()->value('ci_state'));
+
+        $this->fakeGithub();
+        $this->fetch($project);
+        $this->assertSame('none', ProjectActivity::query()->value('ci_state'));
+    }
+
+    public function test_a_refused_permission_marks_only_that_part_unavailable(): void
+    {
+        $this->fakeGithub(overrides: [
+            self::API.'/actions/runs*' => [['message' => 'Resource not accessible by integration'], 403],
+            self::API.'/pulls*' => [['message' => 'Resource not accessible by integration'], 403],
+        ]);
+        $this->assertNull($this->fetch($this->project()));
+
+        $activity = ProjectActivity::query()->sole();
+        $this->assertSame(['pulls', 'ci'], $activity->unavailable);
+        $this->assertNull($activity->ci_state);
+        $this->assertNull($activity->open_pulls);
+        $this->assertSame('v0.3.0', $activity->release_tag);
+    }
+
+    public function test_without_release_there_is_no_version_and_no_compare(): void
+    {
+        $this->fakeGithub(overrides: [self::API.'/releases/latest' => [['message' => 'Not Found'], 404]]);
+        $this->fetch($this->project());
+
+        $activity = ProjectActivity::query()->sole();
+        $this->assertNull($activity->release_tag);
+        $this->assertNull($activity->commits_since_release);
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/compare/'));
+    }
+
+    public function test_a_failure_keeps_the_previous_data_and_is_logged(): void
+    {
+        $this->fakeGithub();
+        $project = $this->project();
+        $this->fetch($project);
+
+        $this->fakeGithub(overrides: [self::API => [[], 500]]);
+        Log::shouldReceive('warning')->once();
+        $this->assertSame(GithubSyncError::Unreachable, $this->fetch($project));
+
+        $activity = ProjectActivity::query()->sole();
+        $this->assertSame(GithubSyncError::Unreachable, $activity->error);
+        $this->assertSame('v0.3.0', $activity->release_tag);
+        $this->assertNotNull($activity->fetched_at);
+        $this->assertTrue($activity->attempted_at?->isAfter($activity->fetched_at) || $activity->attempted_at?->eq($activity->fetched_at));
+    }
+
+    public function test_an_invalid_answer_is_an_error_not_an_exception(): void
+    {
+        $this->fakeGithub(overrides: [self::API.'/commits*' => [[['sha' => 'niet-geldig']], 200]]);
+        $this->assertSame(GithubSyncError::InvalidResponse, $this->fetch($this->project()));
+    }
+
+    public function test_another_repository_starts_from_scratch(): void
+    {
+        $this->fakeGithub();
+        $project = $this->project();
+        $this->fetch($project);
+
+        $project->github_repo = 'daniel/website';
+        $project->save();
+        $this->fakeGithub(overrides: ['https://api.github.com/repos/daniel/website' => [[], 404]]);
+        $this->assertSame(GithubSyncError::NotFound, $this->fetch(Project::findForApi($project->id)));
+
+        $activity = ProjectActivity::query()->sole();
+        $this->assertSame('daniel/website', $activity->github_repo);
+        $this->assertNull($activity->release_tag);
+        $this->assertNull($activity->commits);
+    }
+
+    public function test_a_repository_change_during_the_fetch_writes_nothing(): void
+    {
+        $project = $this->project();
+        $this->fakeGithub(overrides: [self::API => function () use ($project) {
+            Project::query()->whereKey($project->id)->update(['github_repo' => 'daniel/website']);
+
+            return [['default_branch' => 'master'], 200];
+        }]);
+        $this->fetch($project);
+        $this->assertSame(0, ProjectActivity::query()->count());
+    }
+
+    public function test_the_command_queues_a_fetch_per_active_project_with_a_repository(): void
+    {
+        $with = $this->project();
+        $this->project(null);
+        $archived = $this->project('daniel/oud');
+        $archived->archived_at = now()->toImmutable();
+        $archived->save();
+        Queue::fake();
+
+        $command = $this->artisan('github:activity');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->expectsOutputToContain('1 ophaalactie(s) klaargezet.')->assertSuccessful()->run();
+
+        Queue::assertPushed(FetchGithubActivityJob::class, 1);
+        Queue::assertPushed(FetchGithubActivityJob::class, fn (FetchGithubActivityJob $job): bool => $job->projectId === $with->id);
+    }
+
+    public function test_the_job_skips_archived_projects(): void
+    {
+        $project = $this->project();
+        $project->archived_at = now()->toImmutable();
+        $project->save();
+        $this->fakeGithub();
+        (new FetchGithubActivityJob($project->id))->handle(app(GithubActivityFetch::class));
+        Http::assertNothingSent();
+    }
+
+    public function test_api_lists_summaries_and_shows_the_full_activity(): void
+    {
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'success', 1)]);
+        $project = $this->project();
+        $this->fetch($project);
+        $empty = $this->project('daniel/leeg');
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+
+        $this->getJson('/api/projects/activity')->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.project_id', $project->id)
+            ->assertJsonPath('data.0.ci_state', 'success')
+            ->assertJsonPath('data.0.open_pulls', 1)
+            ->assertJsonPath('data.0.release_tag', 'v0.3.0')
+            ->assertJsonMissingPath('data.0.commits');
+
+        $this->getJson("/api/projects/{$project->id}/activity")->assertOk()
+            ->assertJsonPath('data.default_branch', 'master')
+            ->assertJsonPath('data.commits.0.message', 'Startscherm bouwen')
+            ->assertJsonPath('data.pulls.0.number', 12)
+            ->assertJsonPath('data.pulls.0.draft', true)
+            ->assertJsonPath('data.release_url', 'https://github.com/daniel/dashboard/releases/tag/v0.3.0');
+
+        $this->getJson("/api/projects/{$empty->id}/activity")->assertOk()->assertExactJson(['data' => null]);
+        $this->getJson('/api/projects/00000000-0000-4000-8000-000000000000/activity')->assertNotFound();
+        $this->getJson('/api/projects/geen-uuid/activity')->assertNotFound();
+    }
+
+    public function test_api_hides_data_of_a_previous_repository(): void
+    {
+        $this->fakeGithub();
+        $project = $this->project();
+        $this->fetch($project);
+        Project::query()->whereKey($project->id)->update(['github_repo' => 'daniel/website']);
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+
+        $this->getJson('/api/projects/activity')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/projects/{$project->id}/activity")->assertOk()->assertExactJson(['data' => null]);
+    }
+
+    public function test_api_requires_login_and_2fa(): void
+    {
+        $project = $this->project();
+        $this->getJson('/api/projects/activity')->assertUnauthorized();
+        $this->getJson("/api/projects/{$project->id}/activity")->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->getJson('/api/projects/activity')->assertForbidden();
+    }
+
+    public function test_sync_now_also_queues_an_activity_fetch(): void
+    {
+        $project = $this->project();
+        Queue::fake();
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+        $this->postJson("/api/projects/{$project->id}/github-sync")->assertStatus(202);
+        Queue::assertPushed(FetchGithubActivityJob::class, fn (FetchGithubActivityJob $job): bool => $job->projectId === $project->id);
+    }
+}

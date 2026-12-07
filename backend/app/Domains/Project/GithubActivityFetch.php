@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Domains\Project;
+
+use App\Domains\Github\GithubActivityClient;
+use App\Domains\Github\GithubSyncError;
+use App\Domains\Github\GithubSyncFailed;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Fetches the GitHub activity of one project and stores it (ADR 0022). Each part (commits, pull requests, CI,
+ * release) is read on its own: a part GitHub refuses for lack of a permission is marked unavailable and the rest
+ * still shows. A repository that is gone, or GitHub being unreachable or rate limited, fails the whole run: the error
+ * is stored and the previous data stays. Never throws for GitHub problems.
+ */
+final class GithubActivityFetch
+{
+    public function __construct(private readonly GithubActivityClient $client) {}
+
+    public function fetch(Project $project): ?GithubSyncError
+    {
+        $repo = $project->github_repo;
+        if ($repo === null) {
+            return null;
+        }
+        $activity = ProjectActivity::query()->select(ProjectActivity::COLUMNS)->firstOrNew(['project_id' => $project->id]);
+        if ($activity->exists && $activity->github_repo !== $repo) {
+            // Another repository: the old data says nothing about the new one.
+            $activity->forceFill(array_fill_keys(array_diff(ProjectActivity::COLUMNS, ['id', 'project_id', 'unavailable']), null));
+            $activity->unavailable = [];
+        }
+        $activity->github_repo = $repo;
+        $activity->attempted_at = CarbonImmutable::now();
+
+        try {
+            $this->read($activity, $repo);
+            $activity->error = null;
+            $activity->fetched_at = $activity->attempted_at;
+        } catch (GithubSyncFailed $e) {
+            if ($e->reason !== GithubSyncError::NoToken) {
+                Log::warning('GitHub activity fetch failed', ['project' => $project->code, 'repo' => $repo, 'reason' => $e->getMessage()]);
+            }
+            $activity->error = $e->reason;
+        }
+        $this->save($activity, $project->id, $repo);
+
+        return $activity->error;
+    }
+
+    /** @throws GithubSyncFailed */
+    private function read(ProjectActivity $activity, string $repo): void
+    {
+        $token = $this->client->token();
+        $branch = $this->client->defaultBranch($token, $repo);
+        $activity->default_branch = $branch;
+        $unavailable = [];
+
+        $commits = $this->part('commits', $unavailable, fn () => $this->client->commits($token, $repo, $branch));
+        $activity->commits = $commits;
+
+        $pulls = $this->part('pulls', $unavailable, fn () => $this->client->openPulls($token, $repo));
+        $activity->open_pulls = $pulls['count'] ?? null;
+        $activity->pulls = $pulls['items'] ?? null;
+
+        $ci = $this->part('ci', $unavailable, fn () => $this->client->ciState($token, $repo, $branch));
+        $activity->ci_state = $ci['state'] ?? null;
+        $activity->ci_url = $ci['url'] ?? null;
+        $activity->ci_at = isset($ci['at']) ? CarbonImmutable::parse($ci['at']) : null;
+
+        $release = $this->part('release', $unavailable, fn () => $this->client->latestRelease($token, $repo));
+        $activity->release_tag = $release['tag'] ?? null;
+        $activity->release_url = $release['url'] ?? null;
+        $activity->release_at = isset($release['at']) ? CarbonImmutable::parse($release['at']) : null;
+        $activity->commits_since_release = $release === null ? null
+            : $this->part('release', $unavailable, fn () => $this->client->commitsAhead($token, $repo, $release['tag'], $branch));
+
+        $activity->unavailable = array_values(array_unique($unavailable));
+    }
+
+    /**
+     * Runs one part; a refused permission (403) marks it unavailable and gives null.
+     *
+     * @template T
+     *
+     * @param  list<string>  $unavailable
+     * @param  callable(): T  $read
+     * @return T|null
+     *
+     * @throws GithubSyncFailed for every other failure
+     */
+    private function part(string $name, array &$unavailable, callable $read): mixed
+    {
+        try {
+            return $read();
+        } catch (GithubSyncFailed $e) {
+            if ($e->reason !== GithubSyncError::Unauthorized) {
+                throw $e;
+            }
+            $unavailable[] = $name;
+
+            return null;
+        }
+    }
+
+    /** Saves the row, unless the project meanwhile links another repository (then its own fetch is queued). */
+    private function save(ProjectActivity $activity, string $projectId, string $repo): void
+    {
+        $current = Project::query()->whereKey($projectId)->value('github_repo');
+        if ($current === $repo) {
+            $activity->save();
+        }
+    }
+}

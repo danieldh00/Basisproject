@@ -121,7 +121,7 @@ final class GithubAppTest extends TestCase
         $this->assertIsString($data['manifest']);
         $manifest = json_decode($data['manifest'], true);
         $this->assertIsArray($manifest);
-        $this->assertSame(['issues' => 'read', 'metadata' => 'read'], $manifest['default_permissions']);
+        $this->assertSame(['metadata' => 'read', 'issues' => 'read', 'contents' => 'read', 'pull_requests' => 'read', 'actions' => 'read'], $manifest['default_permissions']);
         $this->assertFalse($manifest['public']);
         $this->assertSame(rtrim(config()->string('app.url'), '/').'/koppelingen/github/aangemaakt', $manifest['redirect_url']);
     }
@@ -287,5 +287,43 @@ final class GithubAppTest extends TestCase
         $this->postJson('/api/github/app/install')->assertUnprocessable()->assertJsonValidationErrors(['app']);
         $this->postJson('/api/github/app/created', ['code' => 'a b', 'state' => 'kort'])->assertUnprocessable()->assertJsonValidationErrors(['code', 'state']);
         $this->postJson('/api/github/app/installed', ['installation_id' => 'x'])->assertUnprocessable()->assertJsonValidationErrors(['installation_id', 'state']);
+    }
+
+    public function test_a_fresh_token_records_permissions_and_the_status_lists_the_missing_ones(): void
+    {
+        $this->storedApp(77);
+        Http::fake([
+            'https://api.github.com/app/installations/77/access_tokens' => Http::response([
+                'token' => 'ghs_installatietoken', 'expires_at' => now()->addHour()->toIso8601ZuluString(),
+                'permissions' => ['issues' => 'read', 'metadata' => 'read', 'contents' => 'read', 'members' => 'read'],
+            ], 201),
+        ]);
+        $this->owner();
+        // Unknown before the first token: nothing is reported missing yet.
+        $this->getJson('/api/github/app')->assertOk()->assertJsonPath('data.installation.missing_permissions', []);
+
+        $this->postJson('/api/github/app/permissions')->assertStatus(202);
+
+        $status = $this->getJson('/api/github/app')->assertOk()
+            ->assertJsonPath('data.installation.permissions_url', 'https://github.com/settings/apps/dashboard-abc123/permissions');
+        $this->assertSame([
+            ['name' => 'pull_requests', 'purpose' => 'open pull requests'],
+            ['name' => 'actions', 'purpose' => 'CI-status'],
+        ], $status->json('data.installation.missing_permissions'));
+        $this->assertNotNull($status->json('data.installation.permissions_checked_at'));
+        $this->assertEqualsCanonicalizing(['metadata' => 'read', 'issues' => 'read', 'contents' => 'read'], GithubApp::query()->firstOrFail()->permissions);
+    }
+
+    public function test_refreshing_permissions_drops_the_cached_token_and_needs_an_installation(): void
+    {
+        $this->owner();
+        $this->postJson('/api/github/app/permissions')->assertUnprocessable();
+
+        $this->storedApp(77);
+        $this->fakeInstallation([]);
+        Cache::put('github:installation-token', 'oud');
+        $this->postJson('/api/github/app/permissions')->assertStatus(202);
+        Http::assertSentCount(1);
+        $this->assertNotSame('oud', Cache::get('github:installation-token'));
     }
 }

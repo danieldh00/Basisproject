@@ -48,6 +48,20 @@ final class GithubAuth
         return GithubJwt::make($app->client_id, $app->private_key);
     }
 
+    /**
+     * Fetches a fresh installation token, which records the granted permissions. After the owner accepted new
+     * permissions on GitHub, the cached token still carries the old ones; this replaces it.
+     *
+     * @throws GithubSyncFailed
+     */
+    public function refreshPermissions(): void
+    {
+        self::forgetToken();
+        if ($this->hasInstallation()) {
+            $this->token();
+        }
+    }
+
     /** Drops the cached installation token (after a new installation or disconnecting). */
     public static function forgetToken(): void
     {
@@ -71,6 +85,11 @@ final class GithubAuth
         }
 
         $token = $this->client->accessToken($this->appJwt($app), $installationId);
+        // Every fresh token says which permissions the installation has; the Koppelingen screen shows what is missing.
+        GithubApp::query()->whereKey($app->id)->update([
+            'permissions' => json_encode($token['permissions'], JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT),
+            'permissions_checked_at' => CarbonImmutable::now(),
+        ]);
         // Renew five minutes early, so a sync never starts with a token that expires halfway.
         $until = $token['expires_at']->subMinutes(5);
         if ($until->isAfter(CarbonImmutable::now())) {

@@ -31,6 +31,7 @@ final class UpdateProjectController
 
         if ($repoChanged && $model->github_repo !== null) {
             SyncGithubIssuesJob::dispatch($model->id);
+            FetchGithubActivityJob::dispatch($model->id);
         }
 
         // Reload: task counts may have changed with the repository.
