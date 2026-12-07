@@ -10,6 +10,7 @@ use Tests\TestCase;
 
 final class TwoFactorTest extends TestCase
 {
+    use ConnectorTokenFixture;
     use RefreshDatabase;
 
     public function test_owner_enables_and_confirms_2fa(): void
@@ -87,6 +88,7 @@ final class TwoFactorTest extends TestCase
     public function test_owner_disables_2fa_after_password_confirmation(): void
     {
         $user = $this->userWithConfirmed2fa();
+        $token = $this->createConnectorToken($user->id);
 
         $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()])
             ->deleteJson('/api/auth/user/two-factor-authentication')
@@ -96,6 +98,7 @@ final class TwoFactorTest extends TestCase
         $this->assertNull($fresh?->two_factor_secret);
         $this->assertNull($fresh?->two_factor_confirmed_at);
         $this->assertTrue(AuditEntry::query()->where('event', '2fa.disabled')->where('user_id', $user->id)->exists());
+        $this->assertConnectorTokenRevoked($token);
     }
 
     public function test_two_factor_challenge_is_throttled(): void

@@ -6,8 +6,12 @@ use App\Models\User;
 use Carbon\CarbonInterval;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
+use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
+use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Laravel\Mcp\Server\Registrar;
 use Laravel\Passport\Passport;
 
@@ -37,6 +41,18 @@ final class McpServiceProvider extends ServiceProvider
         Passport::refreshTokensExpireIn(CarbonInterval::days(self::REFRESH_TOKEN_DAYS));
         // Passport hands over the request; the SPA shows the consent screen and reads it via GET /api/oauth/pending.
         Passport::authorizationView(PendingAuthorization::handOver(...));
+
+        // Any change to 2FA (off, new secret, confirmed) ends the connector grants, like a password change does:
+        // a re-enabled 2FA must not bring old tokens back to life.
+        Event::listen(
+            [TwoFactorAuthenticationDisabled::class, TwoFactorAuthenticationEnabled::class, TwoFactorAuthenticationConfirmed::class],
+            static function (object $event): void {
+                $user = property_exists($event, 'user') ? $event->user : null;
+                if ($user instanceof User) {
+                    app(OAuthGrants::class)->revokeAll($user->id);
+                }
+            },
+        );
 
         // Per signed-in owner; the tools do small reads and writes, so this is generous for a chat and tight for abuse.
         RateLimiter::for('mcp', function (Request $request): Limit {

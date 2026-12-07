@@ -31,7 +31,7 @@ clientregistratie (RFC 7591), met metadata volgens RFC 9728 en RFC 8414.
   `https://claude.com/`. Limieten: 10 per uur per IP en 50 per dag in totaal. Clients zonder tokens en codes worden
   na een dag opgeruimd (`mcp:prune-clients`, dagelijks).
 - **Tokens.** Access token 60 minuten, refresh token 30 dagen. Ingetrokken en verlopen tokens ruimt `passport:purge`
-  dagelijks op. Wachtwoord wijzigen, `auth:revoke-sessions` en `auth:reset-2fa` trekken alle koppeltokens in. `/mcp`
+  dagelijks op. Wachtwoord wijzigen, elke 2FA-wijziging in de SPA (uit, nieuw geheim, bevestigd), `auth:revoke-sessions` en `auth:reset-2fa` trekken alle koppeltokens in. `/mcp`
   eist naast het token ook dat 2FA nog aan staat.
 - **Sleutel.** Eén geheim `oauth_private_key` (RSA 4096) voor alleen de `app`-container. Het entrypoint zet het om
   naar `PASSPORT_PRIVATE_KEY`; de publieke sleutel wordt in `config/passport.php` afgeleid. Servertaak 0001/0002

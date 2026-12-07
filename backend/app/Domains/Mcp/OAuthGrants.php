@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Ends every connector grant of a user: access and refresh tokens revoked, pending authorization codes removed.
- * Used by the emergency brakes and after a password or 2FA change (ADR 0009), so a leaked token dies with the session.
+ * Used by the emergency brakes, after a password change and after any 2FA change in the SPA (McpServiceProvider),
+ * so a leaked token dies with the session (ADR 0009, ADR 0019).
  */
 final class OAuthGrants
 {
