@@ -92,7 +92,7 @@ final class GithubActivityClient
         $items = $this->list($token, "/repos/{$repo}/pulls", ['state' => 'open', 'sort' => 'updated', 'direction' => 'desc', 'per_page' => 100]);
         $pulls = array_map(function (array $item): array {
             $valid = $this->validate($item, [
-                'number' => ['required', 'integer', 'min:1'],
+                'number' => ['required', 'integer:strict', 'min:1'],
                 'title' => ['required', 'string'],
                 'draft' => ['nullable', 'boolean'],
                 'user.login' => ['nullable', 'string', 'max:100'],
@@ -103,7 +103,7 @@ final class GithubActivityClient
             $number = data_get($valid, 'number');
 
             return [
-                'number' => is_int($number) ? $number : 0,
+                'number' => is_int($number) ? $number : throw new GithubSyncFailed(GithubSyncError::InvalidResponse, 'pull.number'),
                 'title' => self::firstLine(self::text($valid, 'title')),
                 'draft' => data_get($valid, 'draft') === true,
                 'author' => self::optional($valid, 'user.login'),
