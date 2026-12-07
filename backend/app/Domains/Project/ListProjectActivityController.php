@@ -12,8 +12,8 @@ final class ListProjectActivityController
 {
     public function __invoke(): JsonResponse
     {
-        $columns = array_map(fn (string $column): string => "project_github_activity.{$column}", ProjectActivity::SUMMARY_COLUMNS);
-        $rows = ProjectActivity::query()
+        $columns = array_map(fn (string $column): string => "project_github_activity.{$column}", ProjectGithubActivity::SUMMARY_COLUMNS);
+        $rows = ProjectGithubActivity::query()
             ->select($columns)
             ->join('projects', 'projects.id', '=', 'project_github_activity.project_id')
             ->whereColumn('projects.github_repo', 'project_github_activity.github_repo')

@@ -13,8 +13,8 @@ final class ShowProjectActivityController
     public function __invoke(string $project): JsonResponse
     {
         $model = Project::query()->select(['id', 'github_repo'])->findOrFail($project);
-        $activity = $model->github_repo === null ? null : ProjectActivity::query()
-            ->select(ProjectActivity::COLUMNS)
+        $activity = $model->github_repo === null ? null : ProjectGithubActivity::query()
+            ->select(ProjectGithubActivity::COLUMNS)
             ->where('project_id', $model->id)
             ->where('github_repo', $model->github_repo)
             ->first();

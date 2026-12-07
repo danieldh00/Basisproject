@@ -11,7 +11,7 @@ final class ProjectActivityResource
     /**
      * @return array{project_id: string, github_repo: string, ci_state: string|null, open_pulls: int|null, release_tag: string|null, commits_since_release: int|null, unavailable: list<string>, error: string|null, fetched_at: string|null}
      */
-    public static function summary(ProjectActivity $activity): array
+    public static function summary(ProjectGithubActivity $activity): array
     {
         return [
             'project_id' => $activity->project_id,
@@ -29,7 +29,7 @@ final class ProjectActivityResource
     /**
      * @return array<string, mixed>
      */
-    public static function make(ProjectActivity $activity): array
+    public static function make(ProjectGithubActivity $activity): array
     {
         return [
             ...self::summary($activity),

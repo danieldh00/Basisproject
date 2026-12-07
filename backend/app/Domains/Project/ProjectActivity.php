@@ -2,67 +2,123 @@
 
 namespace App\Domains\Project;
 
-use App\Domains\Github\GithubSyncError;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 /**
- * The GitHub activity of one project (ADR 0022), written by the queue (GithubActivityFetch), read by the API.
- *
- * @property string $id
- * @property string $project_id
- * @property string $github_repo
- * @property string|null $default_branch
- * @property string|null $ci_state success|failure|pending|none
- * @property string|null $ci_url
- * @property CarbonImmutable|null $ci_at
- * @property int|null $open_pulls null = unknown (no permission yet)
- * @property list<array{number: int, title: string, draft: bool, author: string|null, at: string, url: string}>|null $pulls
- * @property list<array{sha: string, message: string, author: string|null, at: string, url: string}>|null $commits
- * @property string|null $release_tag
- * @property string|null $release_url
- * @property CarbonImmutable|null $release_at
- * @property int|null $commits_since_release
- * @property list<string> $unavailable parts GitHub refused for lack of a permission
- * @property GithubSyncError|null $error
- * @property CarbonImmutable|null $fetched_at last successful fetch
- * @property CarbonImmutable|null $attempted_at last run, also a failed one
+ * Read-only activity per project over a period (P5 part 2, ADR 0023): what was finished, what was added and
+ * which active projects have stood still. Other domains (the MCP activity overview) use this service, never
+ * the models. Fixed number of queries, whatever the number of projects (no N+1). Archived projects are left out.
  */
-final class ProjectActivity extends Model
+final class ProjectActivity
 {
-    use HasUuids;
+    /** An active project without any change for this many days counts as stalled. */
+    public const int STALL_DAYS = 14;
 
-    protected $table = 'project_github_activity';
-
-    /** Everything the API returns; queries select exactly these. */
-    public const array COLUMNS = ['id', 'project_id', 'github_repo', 'default_branch', 'ci_state', 'ci_url', 'ci_at', 'open_pulls', 'pulls', 'commits', 'release_tag', 'release_url', 'release_at', 'commits_since_release', 'unavailable', 'error', 'fetched_at', 'attempted_at'];
-
-    /** The short form for the board: no lists. */
-    public const array SUMMARY_COLUMNS = ['id', 'project_id', 'github_repo', 'ci_state', 'open_pulls', 'release_tag', 'commits_since_release', 'unavailable', 'error', 'fetched_at'];
-
-    /** The parts of the activity, as listed in `unavailable`. */
-    public const array PARTS = ['commits', 'pulls', 'ci', 'release'];
-
-    /** @var list<string> */
-    protected $fillable = ['project_id', 'github_repo'];
+    /** Finished task titles per project in the overview; the counts stay exact. */
+    public const int DONE_TITLES_PER_PROJECT = 10;
 
     /**
-     * @return array<string, string>
+     * @return list<array{code: string, name: string, status: string, priority: string, progress: int, tasks_done: int, tasks_total: int, done_in_period: int, added_in_period: int, last_activity_at: string, stalled: bool, done_tasks: list<array{title: string, done_at: string, github_issue_number: int|null}>}>
      */
-    protected function casts(): array
+    public function since(CarbonImmutable $from, CarbonImmutable $now): array
     {
-        return [
-            'ci_at' => 'immutable_datetime',
-            'open_pulls' => 'integer',
-            'pulls' => 'array',
-            'commits' => 'array',
-            'release_at' => 'immutable_datetime',
-            'commits_since_release' => 'integer',
-            'unavailable' => 'array',
-            'error' => GithubSyncError::class,
-            'fetched_at' => 'immutable_datetime',
-            'attempted_at' => 'immutable_datetime',
-        ];
+        $projects = Project::inBoardOrder(Project::queryForApi())->whereNull('archived_at')->get();
+        if ($projects->isEmpty()) {
+            return [];
+        }
+
+        $ids = array_values($projects->map(fn (Project $project): string => $project->id)->all());
+        $stats = $this->periodStats($ids, $from);
+        $doneTasks = $this->doneTasks($ids, $from);
+        $stallBefore = $now->subDays(self::STALL_DAYS);
+
+        $list = [];
+        foreach ($projects as $project) {
+            $row = $stats[$project->id] ?? ['done' => 0, 'added' => 0, 'last_task_change' => null];
+            $lastActivity = $project->updated_at;
+            if ($row['last_task_change'] !== null && $row['last_task_change']->greaterThan($lastActivity)) {
+                $lastActivity = $row['last_task_change'];
+            }
+
+            $list[] = [
+                'code' => $project->code,
+                'name' => $project->name,
+                'status' => $project->status->value,
+                'priority' => $project->priority->value,
+                'progress' => $project->effectiveProgress(),
+                'tasks_done' => (int) $project->tasks_done_count,
+                'tasks_total' => (int) $project->tasks_count,
+                'done_in_period' => $row['done'],
+                'added_in_period' => $row['added'],
+                'last_activity_at' => $lastActivity->utc()->toIso8601ZuluString(),
+                'stalled' => $project->status === ProjectStatus::Active && $lastActivity->lessThan($stallBefore),
+                'done_tasks' => $doneTasks[$project->id] ?? [],
+            ];
+        }
+
+        return $list;
+    }
+
+    /**
+     * Per project: tasks finished and added since $from, and the latest task change (any time). One grouped query.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{done: int, added: int, last_task_change: CarbonImmutable|null}>
+     */
+    private function periodStats(array $ids, CarbonImmutable $from): array
+    {
+        $rows = DB::table('project_tasks')
+            ->selectRaw('project_id, count(*) filter (where done_at >= ?) as done, count(*) filter (where created_at >= ?) as added, max(updated_at) as last_change', [$from, $from])
+            ->whereIn('project_id', $ids)
+            ->groupBy('project_id')
+            ->get();
+
+        $stats = [];
+        foreach ($rows as $row) {
+            /** @var object{project_id: string, done: int|string, added: int|string, last_change: string|null} $row */
+            $stats[$row->project_id] = [
+                'done' => (int) $row->done,
+                'added' => (int) $row->added,
+                'last_task_change' => $row->last_change === null ? null : CarbonImmutable::parse($row->last_change),
+            ];
+        }
+
+        return $stats;
+    }
+
+    /**
+     * The newest finished tasks per project since $from, at most DONE_TITLES_PER_PROJECT each. One query.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, list<array{title: string, done_at: string, github_issue_number: int|null}>>
+     */
+    private function doneTasks(array $ids, CarbonImmutable $from): array
+    {
+        $ranked = DB::table('project_tasks')
+            ->select(['id', 'project_id', 'title', 'done_at', 'github_issue_number'])
+            ->selectRaw('row_number() over (partition by project_id order by done_at desc, id) as done_rank')
+            ->whereIn('project_id', $ids)
+            ->where('done_at', '>=', $from);
+
+        $rows = DB::query()->fromSub($ranked, 'ranked')
+            ->select(['project_id', 'title', 'done_at', 'github_issue_number'])
+            ->where('done_rank', '<=', self::DONE_TITLES_PER_PROJECT)
+            ->orderBy('project_id')
+            ->orderByDesc('done_at')
+            ->orderBy('id')
+            ->get();
+
+        $tasks = [];
+        foreach ($rows as $row) {
+            /** @var object{project_id: string, title: string, done_at: string, github_issue_number: int|string|null} $row */
+            $tasks[$row->project_id][] = [
+                'title' => $row->title,
+                'done_at' => CarbonImmutable::parse($row->done_at)->utc()->toIso8601ZuluString(),
+                'github_issue_number' => $row->github_issue_number === null ? null : (int) $row->github_issue_number,
+            ];
+        }
+
+        return $tasks;
     }
 }

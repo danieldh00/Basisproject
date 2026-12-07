@@ -6,7 +6,7 @@ use App\Domains\Github\GithubSyncError;
 use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\GithubActivityFetch;
 use App\Domains\Project\Project;
-use App\Domains\Project\ProjectActivity;
+use App\Domains\Project\ProjectGithubActivity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -111,7 +111,7 @@ final class GithubActivityTest extends TestCase
 
         $this->assertNull($this->fetch($project));
 
-        $activity = ProjectActivity::query()->sole();
+        $activity = ProjectGithubActivity::query()->sole();
         $this->assertSame('master', $activity->default_branch);
         $this->assertSame('success', $activity->ci_state, 'only the runs of the newest commit count');
         $this->assertSame(1, $activity->open_pulls);
@@ -131,7 +131,7 @@ final class GithubActivityTest extends TestCase
     {
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'in_progress', null, 1), self::workflowRun(self::SHA_NEW, 'completed', 'failure', 2)]);
         $this->fetch($this->project());
-        $activity = ProjectActivity::query()->sole();
+        $activity = ProjectGithubActivity::query()->sole();
         $this->assertSame('failure', $activity->ci_state);
         $this->assertSame('https://github.com/daniel/dashboard/actions/runs/2', $activity->ci_url);
     }
@@ -141,15 +141,15 @@ final class GithubActivityTest extends TestCase
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'queued', null, 1), self::workflowRun(self::SHA_NEW, 'completed', 'success', 2)]);
         $project = $this->project();
         $this->fetch($project);
-        $this->assertSame('pending', ProjectActivity::query()->value('ci_state'));
+        $this->assertSame('pending', ProjectGithubActivity::query()->value('ci_state'));
 
         $this->fakeGithub();
         $this->fetch($project);
-        $this->assertSame('none', ProjectActivity::query()->value('ci_state'));
+        $this->assertSame('none', ProjectGithubActivity::query()->value('ci_state'));
 
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'cancelled', 3), self::workflowRun(self::SHA_NEW, 'completed', 'success', 4)]);
         $this->fetch($project);
-        $this->assertSame('success', ProjectActivity::query()->value('ci_state'));
+        $this->assertSame('success', ProjectGithubActivity::query()->value('ci_state'));
     }
 
     public function test_a_refused_permission_marks_only_that_part_unavailable(): void
@@ -160,7 +160,7 @@ final class GithubActivityTest extends TestCase
         ]);
         $this->assertNull($this->fetch($this->project()));
 
-        $activity = ProjectActivity::query()->sole();
+        $activity = ProjectGithubActivity::query()->sole();
         $this->assertSame(['pulls', 'ci'], $activity->unavailable);
         $this->assertNull($activity->ci_state);
         $this->assertNull($activity->open_pulls);
@@ -172,7 +172,7 @@ final class GithubActivityTest extends TestCase
         $this->fakeGithub(overrides: [self::API.'/pulls*' => [['message' => 'Bad credentials'], 401]]);
         Log::shouldReceive('warning')->once();
         $this->assertSame(GithubSyncError::Unauthorized, $this->fetch($this->project()));
-        $this->assertSame([], ProjectActivity::query()->sole()->unavailable);
+        $this->assertSame([], ProjectGithubActivity::query()->sole()->unavailable);
     }
 
     public function test_without_release_there_is_no_version_and_no_compare(): void
@@ -180,7 +180,7 @@ final class GithubActivityTest extends TestCase
         $this->fakeGithub(overrides: [self::API.'/releases/latest' => [['message' => 'Not Found'], 404]]);
         $this->fetch($this->project());
 
-        $activity = ProjectActivity::query()->sole();
+        $activity = ProjectGithubActivity::query()->sole();
         $this->assertNull($activity->release_tag);
         $this->assertNull($activity->commits_since_release);
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/compare/'));
@@ -196,7 +196,7 @@ final class GithubActivityTest extends TestCase
         Log::shouldReceive('warning')->once();
         $this->assertSame(GithubSyncError::Unreachable, $this->fetch($project));
 
-        $activity = ProjectActivity::query()->sole();
+        $activity = ProjectGithubActivity::query()->sole();
         $this->assertSame(GithubSyncError::Unreachable, $activity->error);
         $this->assertSame('v0.3.0', $activity->release_tag);
         $this->assertNotNull($activity->fetched_at);
@@ -220,7 +220,7 @@ final class GithubActivityTest extends TestCase
         $this->fakeGithub(overrides: ['https://api.github.com/repos/daniel/website' => [[], 404]]);
         $this->assertSame(GithubSyncError::NotFound, $this->fetch(Project::findForApi($project->id)));
 
-        $activity = ProjectActivity::query()->sole();
+        $activity = ProjectGithubActivity::query()->sole();
         $this->assertSame('daniel/website', $activity->github_repo);
         $this->assertNull($activity->release_tag);
         $this->assertNull($activity->commits);
@@ -235,19 +235,19 @@ final class GithubActivityTest extends TestCase
             return [['default_branch' => 'master'], 200];
         }]);
         $this->fetch($project);
-        $this->assertSame(0, ProjectActivity::query()->count());
+        $this->assertSame(0, ProjectGithubActivity::query()->count());
     }
 
     public function test_a_parallel_fetch_that_inserted_first_wins_without_an_exception(): void
     {
         $project = $this->project();
         $this->fakeGithub(overrides: [self::API => function () use ($project) {
-            ProjectActivity::query()->forceCreate(['project_id' => $project->id, 'github_repo' => 'daniel/dashboard', 'unavailable' => []]);
+            ProjectGithubActivity::query()->forceCreate(['project_id' => $project->id, 'github_repo' => 'daniel/dashboard', 'unavailable' => []]);
 
             return [['default_branch' => 'master'], 200];
         }]);
         $this->assertNull($this->fetch($project));
-        $this->assertSame(1, ProjectActivity::query()->count());
+        $this->assertSame(1, ProjectGithubActivity::query()->count());
     }
 
     public function test_the_command_queues_a_fetch_per_active_project_with_a_repository(): void

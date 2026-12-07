@@ -4,6 +4,7 @@ namespace Tests\Feature\Domains\Mcp;
 
 use App\Domains\Idea\Idea;
 use App\Domains\Mcp\DashboardServer;
+use App\Domains\Mcp\Tools\ActivityOverviewTool;
 use App\Domains\Mcp\Tools\AddTaskTool;
 use App\Domains\Mcp\Tools\CreateIdeaTool;
 use App\Domains\Mcp\Tools\GetProjectTool;
@@ -50,7 +51,7 @@ final class McpToolsTest extends TestCase
     public function test_all_tools_are_registered(): void
     {
         DashboardServer::actingAs($this->owner)->tools()->assertRegistered([
-            ListProjectsTool::class, GetProjectTool::class, ListIdeasTool::class, AddTaskTool::class,
+            ListProjectsTool::class, GetProjectTool::class, ListIdeasTool::class, ActivityOverviewTool::class, AddTaskTool::class,
             SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class,
         ]);
     }

@@ -26,10 +26,10 @@ final class GithubActivityFetch
         if ($repo === null) {
             return null;
         }
-        $activity = ProjectActivity::query()->select(ProjectActivity::COLUMNS)->firstOrNew(['project_id' => $project->id]);
+        $activity = ProjectGithubActivity::query()->select(ProjectGithubActivity::COLUMNS)->firstOrNew(['project_id' => $project->id]);
         if ($activity->exists && $activity->github_repo !== $repo) {
             // Another repository: the old data says nothing about the new one.
-            $activity->forceFill(array_fill_keys(array_diff(ProjectActivity::COLUMNS, ['id', 'project_id', 'unavailable']), null));
+            $activity->forceFill(array_fill_keys(array_diff(ProjectGithubActivity::COLUMNS, ['id', 'project_id', 'unavailable']), null));
             $activity->unavailable = [];
         }
         $activity->github_repo = $repo;
@@ -51,7 +51,7 @@ final class GithubActivityFetch
     }
 
     /** @throws GithubSyncFailed */
-    private function read(ProjectActivity $activity, string $repo): void
+    private function read(ProjectGithubActivity $activity, string $repo): void
     {
         $token = $this->client->token();
         $branch = $this->client->defaultBranch($token, $repo);
@@ -110,7 +110,7 @@ final class GithubActivityFetch
      * Saves the row, unless the project meanwhile links another repository (then its own fetch is queued). When a
      * parallel fetch inserted the first row in the meantime, its fresh data stands and this run writes nothing.
      */
-    private function save(ProjectActivity $activity, string $projectId, string $repo): void
+    private function save(ProjectGithubActivity $activity, string $projectId, string $repo): void
     {
         $current = Project::query()->whereKey($projectId)->value('github_repo');
         if ($current !== $repo) {
