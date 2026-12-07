@@ -29,14 +29,15 @@ final class GithubPermissions
     }
 
     /**
-     * Sanitises GitHub's permissions object to name => level, known names only.
+     * Sanitises GitHub's permissions object to name => level, known names only. Null when the answer has no
+     * permissions object: unknown, not "nothing granted".
      *
-     * @return array<string, string>
+     * @return array<string, string>|null
      */
-    public static function clean(mixed $permissions): array
+    public static function clean(mixed $permissions): ?array
     {
-        if (! is_array($permissions)) {
-            return [];
+        if (! is_array($permissions) || ($permissions !== [] && array_is_list($permissions))) {
+            return null;
         }
         $clean = [];
         foreach (self::REQUIRED as $name => $_) {

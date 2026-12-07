@@ -86,10 +86,13 @@ final class GithubAuth
 
         $token = $this->client->accessToken($this->appJwt($app), $installationId);
         // Every fresh token says which permissions the installation has; the Koppelingen screen shows what is missing.
-        GithubApp::query()->whereKey($app->id)->update([
-            'permissions' => json_encode($token['permissions'], JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT),
-            'permissions_checked_at' => CarbonImmutable::now(),
-        ]);
+        // Without a permissions object in the answer the last known state stays.
+        if ($token['permissions'] !== null) {
+            GithubApp::query()->whereKey($app->id)->update([
+                'permissions' => json_encode($token['permissions'], JSON_THROW_ON_ERROR | JSON_FORCE_OBJECT),
+                'permissions_checked_at' => CarbonImmutable::now(),
+            ]);
+        }
         // Renew five minutes early, so a sync never starts with a token that expires halfway.
         $until = $token['expires_at']->subMinutes(5);
         if ($until->isAfter(CarbonImmutable::now())) {

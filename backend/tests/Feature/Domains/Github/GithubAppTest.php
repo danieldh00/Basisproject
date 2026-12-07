@@ -325,5 +325,10 @@ final class GithubAppTest extends TestCase
         $this->postJson('/api/github/app/permissions')->assertStatus(202);
         Http::assertSentCount(1);
         $this->assertNotSame('oud', Cache::get('github:installation-token'));
+        // That answer had no permissions object: unknown, so nothing is recorded and nothing reported missing.
+        $app = GithubApp::query()->firstOrFail();
+        $this->assertNull($app->permissions);
+        $this->assertNull($app->permissions_checked_at);
+        $this->getJson('/api/github/app')->assertOk()->assertJsonPath('data.installation.missing_permissions', []);
     }
 }

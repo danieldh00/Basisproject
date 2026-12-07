@@ -78,7 +78,7 @@ final class GithubAppClient
     /**
      * A one-hour token for the installation, limited to the repositories and read permissions it was given.
      *
-     * @return array{token: string, expires_at: CarbonImmutable, permissions: array<string, string>}
+     * @return array{token: string, expires_at: CarbonImmutable, permissions: array<string, string>|null}
      *
      * @throws GithubSyncFailed
      */
