@@ -28,14 +28,14 @@ final class Invitations
     /**
      * Sets the password when e-mail and token match an unexpired invitation; the token is used up.
      *
-     * @return bool false when the link is unknown, used or expired
+     * @return User|null the account, or null when the link is unknown, used or expired
      */
-    public function accept(string $email, string $token, string $password): bool
+    public function accept(string $email, string $token, string $password): ?User
     {
         $broker = $this->broker();
         $user = $broker->getUser(['email' => mb_strtolower($email)]);
         if (! $user instanceof User || $user->blocked_at !== null || ! $broker->tokenExists($user, $token)) {
-            return false;
+            return null;
         }
 
         $user->forceFill(['password' => $password, 'remember_token' => null])->save();
@@ -44,7 +44,7 @@ final class Invitations
         // an invitation is also how a forgotten password is reset, so a leaked account must not stay signed in.
         $this->accounts->signOutEverywhere($user);
 
-        return true;
+        return $user;
     }
 
     private function broker(): PasswordBroker

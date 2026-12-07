@@ -29,8 +29,10 @@ final class AccountActions
 
     public function unblock(User $member, User $owner): void
     {
-        $member->forceFill(['blocked_at' => null])->save();
-        $this->audit->record('team.user_unblocked', $owner->id, ['member' => $member->id]);
+        DB::transaction(function () use ($member, $owner): void {
+            $member->forceFill(['blocked_at' => null])->save();
+            $this->audit->record('team.user_unblocked', $owner->id, ['member' => $member->id]);
+        });
     }
 
     /** The member sets up a new authenticator at the next sign-in (lost phone). */

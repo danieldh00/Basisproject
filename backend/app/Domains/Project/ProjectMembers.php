@@ -3,6 +3,7 @@
 namespace App\Domains\Project;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Which projects a member may see (ADR 0026). Other domains (Team, the member gate) use this service, never the
@@ -67,8 +68,15 @@ final class ProjectMembers
             if ($removed !== []) {
                 ProjectMember::query()->where('user_id', $userId)->whereIn('project_id', $removed)->delete();
             }
-            foreach ($added as $projectId) {
-                ProjectMember::query()->create(['user_id' => $userId, 'project_id' => $projectId]);
+            if ($added !== []) {
+                // One insert; a concurrent identical request (double click) is ignored instead of hitting the unique index.
+                $now = now();
+                ProjectMember::query()->insertOrIgnore(array_map(static fn (string $projectId): array => [
+                    'id' => (string) Str::uuid7(),
+                    'user_id' => $userId,
+                    'project_id' => $projectId,
+                    'created_at' => $now,
+                ], $added));
             }
             sort($added);
             sort($removed);

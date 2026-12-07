@@ -41,7 +41,7 @@ Route::post('oauth/token', [AccessTokenController::class, 'issueToken'])
     ->name('passport.token');
 
 Route::get('oauth/authorize', [AuthorizationController::class, 'authorize'])
-    ->middleware(['web', RedirectToSpaSignIn::class, 'throttle:30,1,oauth-authorize'])
+    ->middleware(['web', RedirectToSpaSignIn::class, RestrictMembers::class, 'throttle:30,1,oauth-authorize'])
     ->name('passport.authorizations.authorize');
 
 Route::middleware(['web', 'auth:web', RestrictMembers::class, RequireConfirmedTwoFactor::class, 'throttle:30,1,oauth-authorize'])->group(function (): void {
