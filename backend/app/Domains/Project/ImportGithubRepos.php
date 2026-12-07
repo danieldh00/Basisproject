@@ -41,14 +41,14 @@ final class ImportGithubRepos
         $created = [];
         foreach ($repositories as $repository) {
             $import = $known->get($repository['id']);
-            if ($import !== null) {
-                if ($import->full_name !== $repository['full_name']) {
-                    $this->followRename($import, $repository['full_name']);
-                }
-
-                continue;
-            }
             try {
+                if ($import !== null) {
+                    if ($import->full_name !== $repository['full_name']) {
+                        $this->followRename($import, $repository['full_name']);
+                    }
+
+                    continue;
+                }
                 $projectId = $this->linkOrCreate($repository);
             } catch (Throwable $e) {
                 // One repository that cannot be stored must not stop the others.

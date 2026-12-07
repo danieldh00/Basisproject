@@ -116,7 +116,7 @@ Voorwaarde: `APP_URL` in `.env` is het adres waarop je het dashboard opent (GitH
 
 Terugval zonder GitHub App: een fine-grained token (alleen *Issues: Read-only* en *Metadata: Read-only*) in
 `secrets/github_token`, daarna `sudo docker compose -p <stack> restart queue`. Alleen `queue` krijgt dat bestand; het
-entrypoint zet `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = geen terugval). Een geïnstalleerde app gaat voor.
+entrypoint zet `GITHUB_TOKEN_FILE` om naar `GITHUB_TOKEN` (leeg bestand = geen terugval). Een geïnstalleerde app gaat voor: met een installatie geldt dit token voor geen enkel project meer, dus voeg een repo dan toe aan de installatie.
 
 ## Externe bronnen (ADR 0018, 0020)
 
