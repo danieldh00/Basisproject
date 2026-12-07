@@ -32,6 +32,15 @@ describe('GithubPermissions', () => {
     expect(wrapper.html()).toBe('<!--v-if-->')
   })
 
+  it('offers the check while the permissions were never checked', () => {
+    const wrapper = mount(GithubPermissions, {
+      props: { installation: { ...installation, missing_permissions: [], permissions_checked_at: null } },
+    })
+    expect(wrapper.text()).toContain('nog niet gecontroleerd')
+    expect(wrapper.find('button').text()).toBe('Opnieuw controleren')
+    expect(wrapper.find('ol').exists()).toBe(false)
+  })
+
   it('links both steps on GitHub', () => {
     const wrapper = mount(GithubPermissions, { props: { installation } })
     expect(wrapper.text()).toContain('open pull requests')

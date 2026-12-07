@@ -175,6 +175,21 @@ final class GithubActivityTest extends TestCase
         $this->assertSame([], ProjectGithubActivity::query()->sole()->unavailable);
     }
 
+    public function test_a_secondary_rate_limit_is_not_a_missing_permission(): void
+    {
+        $project = $this->project();
+        $this->fakeGithub();
+        $this->fetch($project);
+
+        $this->fakeGithub(overrides: [self::API.'/pulls*' => [['message' => 'You have exceeded a secondary rate limit. Please wait a few minutes before you try again.'], 403]]);
+        Log::shouldReceive('warning')->once();
+        $this->assertSame(GithubSyncError::RateLimited, $this->fetch($project));
+
+        $activity = ProjectGithubActivity::query()->sole();
+        $this->assertSame([], $activity->unavailable);
+        $this->assertSame(1, $activity->open_pulls);
+    }
+
     public function test_a_refused_compare_keeps_the_release_visible(): void
     {
         $this->fakeGithub(overrides: [self::API.'/compare/*' => [['message' => 'Resource not accessible by integration'], 403]]);

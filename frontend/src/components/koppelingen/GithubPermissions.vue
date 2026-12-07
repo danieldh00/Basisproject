@@ -53,15 +53,19 @@ async function recheck(): Promise<void> {
 
 <template>
   <div
-    v-if="missing.length > 0"
+    v-if="missing.length > 0 || installation.permissions_checked_at === null"
     class="permissions"
     role="status"
   >
-    <p>
+    <p v-if="missing.length === 0">
+      De rechten van de GitHub App zijn nog niet gecontroleerd. Klik hieronder op "Opnieuw controleren" om te zien of er
+      rechten ontbreken.
+    </p>
+    <p v-else>
       <strong>De GitHub App mist leesrechten</strong> voor {{ missing.map((permission) => permission.purpose).join(', ') }}.
       Zonder die rechten toont het dashboard die onderdelen niet.
     </p>
-    <ol>
+    <ol v-if="missing.length > 0">
       <li>
         <a
           :href="installation.permissions_url"
