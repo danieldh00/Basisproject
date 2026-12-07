@@ -116,6 +116,10 @@ async function save(): Promise<void> {
   if (saved === null) return
   reset()
   emit('saved', saved)
+  if (!saved.enabled) {
+    notice.value = 'Token opgeslagen. De bron staat uit, dus er wordt niet gesynchroniseerd.'
+    return
+  }
   notice.value = 'Token opgeslagen. De verbinding wordt getest…'
   await followSync(saved, attemptedBefore)
 }

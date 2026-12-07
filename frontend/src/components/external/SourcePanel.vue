@@ -36,6 +36,7 @@ const saving = useSubmit()
 const removing = useSubmit()
 const resolving = useSubmit()
 const confirmDelete = ref(false)
+const fallbackOpen = ref(false)
 const notice = ref<string | null>(null)
 const changes = ref<ExternalChange[] | null>(null)
 const changesError = ref<string | null>(null)
@@ -45,6 +46,7 @@ function fill(): void {
   form.base_url = source.value?.base_url ?? 'https://'
   form.secret_ref = source.value?.secret_ref ?? ''
   form.enabled = source.value?.enabled ?? true
+  fallbackOpen.value = form.secret_ref !== ''
   confirmDelete.value = false
 }
 
@@ -206,7 +208,8 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
         </div>
         <details
           class="fallback"
-          :open="form.secret_ref !== ''"
+          :open="fallbackOpen"
+          @toggle="fallbackOpen = ($event.target as HTMLDetailsElement).open"
         >
           <summary>Terugval: geheim-bestand op de server</summary>
           <div class="form">
