@@ -54,7 +54,7 @@ final class GithubActivityClient
             $valid = $this->validate($item, [
                 'sha' => ['required', 'string', 'regex:/^[0-9a-f]{40}$/'],
                 'html_url' => ['required', 'string', 'max:500', 'starts_with:https://github.com/'],
-                'commit.message' => ['required', 'string'],
+                'commit.message' => ['present', 'string'], // may be empty (--allow-empty-message)
                 'commit.committer.date' => ['required', 'date'],
                 'author.login' => ['nullable', 'string', 'max:100'],
                 'commit.author.name' => ['nullable', 'string'],

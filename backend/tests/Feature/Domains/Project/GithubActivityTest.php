@@ -72,7 +72,7 @@ final class GithubActivityTest extends TestCase
                     'commit' => ['message' => "Startscherm bouwen\n\nMet details", 'committer' => ['date' => '2026-12-07T09:00:00Z'], 'author' => ['name' => 'Daniël']],
                     'author' => ['login' => 'daniel']],
                 ['sha' => self::SHA_OLD, 'html_url' => 'https://github.com/daniel/dashboard/commit/'.self::SHA_OLD,
-                    'commit' => ['message' => 'Eerste versie', 'committer' => ['date' => '2026-12-06T09:00:00Z'], 'author' => ['name' => 'Iemand']],
+                    'commit' => ['message' => '', 'committer' => ['date' => '2026-12-06T09:00:00Z'], 'author' => ['name' => 'Iemand']],
                     'author' => null],
             ], 200],
             self::API.'/pulls*' => [[
@@ -122,6 +122,7 @@ final class GithubActivityTest extends TestCase
         $this->assertSame('Startscherm bouwen', $activity->commits[0]['message']);
         $this->assertSame('daniel', $activity->commits[0]['author']);
         $this->assertSame('Iemand', $activity->commits[1]['author']);
+        $this->assertSame('(geen omschrijving)', $activity->commits[1]['message']);
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/commits?sha=master') && $request->hasHeader('Authorization', 'Bearer test-token'));
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/compare/v0.3.0...master'));
     }
