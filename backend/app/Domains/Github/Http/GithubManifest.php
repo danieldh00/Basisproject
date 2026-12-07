@@ -22,8 +22,8 @@ final class GithubManifest
             // App names are unique on all of GitHub; the suffix avoids a clash. The owner can rename it in GitHub's form.
             'name' => 'Dashboard '.Str::lower(Str::random(6)),
             'url' => $base,
-            'redirect_url' => $base.'/koppelingen/github/aangemaakt',
-            'setup_url' => $base.'/koppelingen/github/geinstalleerd',
+            'redirect_url' => $base.'/instellingen/koppelingen/github/aangemaakt',
+            'setup_url' => $base.'/instellingen/koppelingen/github/geinstalleerd',
             'setup_on_update' => false,
             'public' => false,
             'default_permissions' => GithubPermissions::manifest(),

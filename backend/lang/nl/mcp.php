@@ -7,4 +7,5 @@ return [
     'authorize_failed' => 'Inloggen voor de koppeling lukte niet. Open het dashboard, log in en probeer het opnieuw vanuit Claude.',
     'search_needs_term' => 'Geef een zoekterm van minstens 2 tekens of een of meer tags.',
     'no_pending' => 'Er wacht geen koppelverzoek. Start het koppelen opnieuw vanuit Claude.',
+    'client_not_found' => 'Deze AI-koppeling bestaat niet (meer) of is al ingetrokken.',
 ];

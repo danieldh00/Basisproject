@@ -17,8 +17,15 @@ function makeRouter() {
       { path: '/ideeen', name: 'ideas', component: { template: '<div />' } },
       { path: '/bronnen', name: 'external-sources', component: { template: '<div />' } },
       { path: '/bronnen/:sourceId/:collection', name: 'external-collection', component: { template: '<div />' } },
-      { path: '/koppelingen', name: 'koppelingen', component: { template: '<div />' } },
-      { path: '/beveiliging', name: 'security', component: { template: '<div />' } },
+      {
+        path: '/instellingen',
+        component: { template: '<RouterView />' },
+        children: [
+          { path: '', name: 'settings', redirect: { name: 'koppelingen' } },
+          { path: 'koppelingen', name: 'koppelingen', component: { template: '<div />' } },
+          { path: 'beveiliging', name: 'security', component: { template: '<div />' } },
+        ],
+      },
       { path: '/inloggen', name: 'login', component: { template: '<div />' } },
     ],
   })
@@ -60,6 +67,17 @@ describe('AppHeader', () => {
     const wrapper = mount(AppHeader, { global: { plugins: [router] } })
     const active = wrapper.findAll('.nav-link.router-link-active').map((link) => link.text())
     expect(active).toEqual(['Bronnen'])
+  })
+
+  it('keeps the settings out of the main menu and marks Instellingen on every part', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const router = makeRouter()
+    await router.push('/instellingen/beveiliging')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    const labels = wrapper.findAll('.nav-link').map((link) => link.text())
+    expect(labels).toEqual(['Overzicht', 'Projecten', 'Ideeën', 'Bronnen', 'Instellingen', 'Uitloggen'])
+    const active = wrapper.findAll('.nav-link.router-link-active').map((link) => link.text())
+    expect(active).toEqual(['Instellingen'])
   })
 
   it('goes to the sign-in page after the server ended the session', async () => {

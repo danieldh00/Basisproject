@@ -43,7 +43,7 @@ export function onAuthFailure(
   session: { forget: () => void; markTwoFactorMissing: () => void; resync: () => void },
 ): RouteLocationRaw | null {
   if (reason === 'two-factor-required') {
-    // Align the local state at once (so /beveiliging offers the setup), then reload the user from the server.
+    // Align the local state at once (so /instellingen/beveiliging offers the setup), then reload the user from the server.
     session.markTwoFactorMissing()
     session.resync()
     return current.name === 'security' ? null : { name: 'security' }

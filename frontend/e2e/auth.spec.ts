@@ -10,8 +10,8 @@ test('sends a guest to the login screen and back to the requested page afterward
     return route.fulfill({ status: 204 })
   })
 
-  await page.goto('/beveiliging')
-  await expect(page).toHaveURL(/\/inloggen\?terug=(%2F|\/)beveiliging$/)
+  await page.goto('/instellingen/beveiliging')
+  await expect(page).toHaveURL(/\/inloggen\?terug=(%2F|\/)instellingen(%2F|\/)beveiliging$/)
 
   await page.getByLabel('E-mailadres').fill('eigenaar@example.com')
   await page.getByLabel('Wachtwoord').fill('een lang wachtwoord')
@@ -73,7 +73,7 @@ test('sets up 2FA and shows the recovery codes once', async ({ page }) => {
   const codes = Array.from({ length: 8 }, (_, i) => `code-${String(i + 1)}-abcdef`)
   await page.route('**/api/auth/user/two-factor-recovery-codes', (route) => route.fulfill({ json: codes }))
 
-  await page.goto('/beveiliging')
+  await page.goto('/instellingen/beveiliging')
   await page.getByRole('button', { name: 'Tweestapsverificatie instellen' }).click()
   await expect(page.getByAltText('QR-code voor je authenticator-app')).toBeVisible()
   await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible()
@@ -83,12 +83,12 @@ test('sets up 2FA and shows the recovery codes once', async ({ page }) => {
   await expect(page.getByText('code-8-abcdef')).toBeVisible()
   await page.getByRole('button', { name: 'Ik heb ze bewaard' }).click()
   await expect(page.getByText('Tweestapsverificatie staat aan.')).toBeVisible()
-  await expect(page.getByRole('navigation')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toBeVisible()
 })
 
 test('sends the owner to the login screen when the session expired elsewhere', async ({ page }) => {
   const state = await mockApi(page)
-  await page.goto('/beveiliging')
+  await page.goto('/instellingen/beveiliging')
   await expect(page.getByRole('heading', { level: 1, name: 'Beveiliging' })).toBeVisible()
 
   // The session ends server-side; the next API call answers 401.
@@ -102,7 +102,7 @@ test('sends the owner to the login screen when the session expired elsewhere', a
 
 test('sends the owner to the login screen when the session expires while 2FA is being rechecked', async ({ page }) => {
   await mockApi(page)
-  await page.goto('/beveiliging')
+  await page.goto('/instellingen/beveiliging')
   await expect(page.getByRole('heading', { level: 1, name: 'Beveiliging' })).toBeVisible()
 
   // The API asks for 2FA, and the reload of the user finds the session already gone.

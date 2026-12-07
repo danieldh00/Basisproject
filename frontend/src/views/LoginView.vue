@@ -28,7 +28,7 @@ async function finish(): Promise<void> {
     result.user = await refreshSession()
   })
   if (!ok) return
-  const target = result.user?.two_factor_enabled === false ? '/beveiliging' : safeRedirect(route.query.terug)
+  const target = result.user?.two_factor_enabled === false ? '/instellingen/beveiliging' : safeRedirect(route.query.terug)
   await router.replace(target)
 }
 
