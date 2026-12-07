@@ -285,4 +285,23 @@ describe('ProjectsView', () => {
     expect(wrapper.findAll('.project-card')).toHaveLength(1)
     expect(wrapper.get('.project-card').text()).toContain('Met tag')
   })
+
+  it('clears the tag filter when a new project would be hidden by it', async () => {
+    const werk = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', name: 'werk', color: 'blue' as const }
+    const created = makeProject({ name: 'Nieuw zonder tag' })
+    const { router, wrapper } = await mountAt('/projecten', {
+      'GET /api/projects': [200, { data: [makeProject({ name: 'Met tag', tags: [werk] }), makeProject({ name: 'Zonder tag' })] }],
+      'POST /api/projects': [201, { data: created }],
+    })
+    await wrapper.get('.tag-filter button.chip').trigger('click')
+    expect(wrapper.findAll('.project-card')).toHaveLength(1)
+
+    await router.push('/projecten/nieuw')
+    await flushPromises()
+    await wrapper.get('#project-name').setValue('Nieuw zonder tag')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.findAll('.project-card')).toHaveLength(3)
+  })
 })

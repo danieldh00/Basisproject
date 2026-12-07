@@ -44,6 +44,8 @@ async function onSaved(project: Project): Promise<void> {
   lastArchived.value = null
   // An archived project opened via a direct link can be edited, but it does not belong on the board.
   if (project.archived_at === null) projects.value = upsertProject(projects.value ?? [], project)
+  // Like ideas: a new project that the tag filter would hide clears the filter, so it stays in view.
+  if (route.name === 'project-new' && withAllTags([project], tagFilter.value).length === 0) tagFilter.value = []
   if (route.name === 'project-new') await router.replace({ name: 'project', params: { id: project.id } })
 }
 
