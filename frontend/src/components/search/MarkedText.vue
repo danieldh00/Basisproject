@@ -19,7 +19,7 @@ const parts = computed(() => splitOnTerm(props.text, props.term))
 mark {
   border-radius: 3px;
   padding: 0 1px;
-  background: #fed7aa;
+  background: var(--color-highlight);
   color: inherit;
 }
 </style>
