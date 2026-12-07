@@ -18,7 +18,7 @@ projecten en ideeën te groeperen (filteren op het bord en in de lijst). De MCP-
   en staat bovenaan. Full-text search (`tsvector`) bewust niet: korte titels, gemengd Nederlands/Engels en
   half getypte woorden werken met trigrammen beter, zonder taalconfiguratie.
 - **Eén endpoint `GET /api/search`** (`q` minimaal 2 tekens of minstens één tag, `tags[]`, `types[]`, `archived`,
-  `limit` tot 50). Antwoord per soort `{ items, more }`. Elk domein zoekt in zijn eigen dienst (`ProjectSearch`,
+  `limit` tot 50; let op: `archived=1` betekent hier "archief meenemen", bij `/api/projects` en `/api/ideas` "alleen het archief"). Antwoord per soort `{ items, more }`. Elk domein zoekt in zijn eigen dienst (`ProjectSearch`,
   `IdeaSearch`); het domein `Search` voegt samen. Taken worden gevonden binnen de projecten die het filter toelaat,
   met hun project erbij. Vaste aantallen queries, ongeacht het aantal treffers.
 - **Tags** in tabel `tags` (naam uniek, kleine letters, letters/cijfers/streepjes, hooguit 30 tekens; kleur uit een

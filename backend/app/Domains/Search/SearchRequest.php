@@ -33,6 +33,7 @@ final class SearchRequest extends FormRequest
             'tags.*' => ['required', ...TagName::rules()],
             'types' => ['sometimes', 'array', 'list', 'min:1'],
             'types.*' => [Rule::in(GlobalSearch::KINDS)],
+            // Here archived=1 means "include the archive"; on /api/projects and /api/ideas it means "only the archive".
             'archived' => ['sometimes', Rule::in(['0', '1'])],
             'limit' => ['sometimes', 'integer', 'between:1,'.GlobalSearch::MAX_LIMIT],
         ];
