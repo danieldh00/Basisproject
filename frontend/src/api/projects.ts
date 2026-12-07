@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { api, type ApiClient } from './http'
+import { appendTags, tagSchema } from './tags'
 
 /**
  * Client for the projects API (P1, ADR 0014). Every answer is validated against the backend contract.
@@ -39,6 +40,8 @@ export const projectSchema = z.object({
   /** Last run, also a failed one. */
   github_sync_attempted_at: utcTimestamp.nullable(),
   github_sync_error: z.enum(githubSyncErrors).nullable(),
+  /** By name (ADR 0024). */
+  tags: z.array(tagSchema),
   archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,
   updated_at: utcTimestamp,
@@ -73,6 +76,8 @@ export interface ProjectInput {
   priority?: ProjectPriority
   progress?: number
   github_repo?: string | null
+  /** The full new set of tag names; unknown names become new tags. */
+  tags?: string[]
 }
 
 const oneSchema = z.object({ data: projectSchema }).transform((answer) => answer.data)
@@ -92,10 +97,11 @@ export const projectPriorityLabels: Record<ProjectPriority, string> = {
   high: 'Hoog',
 }
 
-export function listProjects(filter: { status?: ProjectStatus; archived?: boolean } = {}, client: ApiClient = api): Promise<Project[]> {
+export function listProjects(filter: { status?: ProjectStatus; archived?: boolean; tags?: readonly string[] } = {}, client: ApiClient = api): Promise<Project[]> {
   const query = new URLSearchParams()
   if (filter.status) query.set('status', filter.status)
   if (filter.archived) query.set('archived', '1')
+  appendTags(query, filter.tags)
   const suffix = query.size > 0 ? `?${query.toString()}` : ''
   return client.request(`/api/projects${suffix}`, { schema: listSchema })
 }

@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditLog;
 use App\Domains\Github\App\ConvertGithubManifestJob;
 use App\Domains\Github\App\GithubAppFlow;
 use App\Domains\Github\App\LinkGithubInstallationJob;
+use App\Domains\Github\App\RefreshGithubPermissionsJob;
 use App\Domains\Github\App\UninstallGithubAppJob;
 use App\Domains\Github\GithubApp;
 use App\Domains\Github\GithubAuth;
@@ -64,6 +65,15 @@ final class GithubAppController
         $this->refuseWhen(! GithubApp::query()->exists(), 'github.app_missing');
         GithubAppFlow::start(GithubAppFlow::INSTALLING);
         LinkGithubInstallationJob::dispatch($request->integer('installation_id'), self::userId($request));
+
+        return new JsonResponse(['data' => GithubAppStatus::current()], 202);
+    }
+
+    /** "Rechten opnieuw controleren": queues a fresh installation token, which records the granted permissions. */
+    public function refreshPermissions(): JsonResponse
+    {
+        $this->refuseWhen(! GithubApp::query()->whereNotNull('installation_id')->exists(), 'github.app_missing');
+        RefreshGithubPermissionsJob::dispatch();
 
         return new JsonResponse(['data' => GithubAppStatus::current()], 202);
     }

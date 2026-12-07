@@ -2,10 +2,11 @@
 
 namespace App\Domains\Github\Http;
 
+use App\Domains\Github\GithubPermissions;
 use Illuminate\Support\Str;
 
 /**
- * The manifest from which GitHub creates the app (ADR 0021): private, read-only on issues and metadata, no webhook,
+ * The manifest from which GitHub creates the app (ADR 0021): private, read-only (GithubPermissions: issues, contents, pull requests, actions, metadata), no webhook,
  * back to the dashboard after creating and after installing. Built from APP_URL; no host name in the code.
  */
 final class GithubManifest
@@ -25,7 +26,7 @@ final class GithubManifest
             'setup_url' => $base.'/instellingen/koppelingen/github/geinstalleerd',
             'setup_on_update' => false,
             'public' => false,
-            'default_permissions' => ['issues' => 'read', 'metadata' => 'read'],
+            'default_permissions' => GithubPermissions::manifest(),
             'default_events' => [],
         ];
     }

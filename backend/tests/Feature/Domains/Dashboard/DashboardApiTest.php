@@ -83,7 +83,7 @@ final class DashboardApiTest extends TestCase
         $first = $response->json('data.recent_ideas.0');
         $this->assertIsArray($first);
         $this->assertSame(
-            ['id', 'code', 'title', 'description', 'status', 'project', 'converted_at', 'archived_at', 'created_at', 'updated_at'],
+            ['id', 'code', 'title', 'description', 'status', 'project', 'tags', 'converted_at', 'archived_at', 'created_at', 'updated_at'],
             array_keys($first),
         );
     }
@@ -110,7 +110,7 @@ final class DashboardApiTest extends TestCase
         $first = $response->json('data.active_projects.0');
         $this->assertIsArray($first);
         $this->assertSame(
-            ['id', 'code', 'name', 'description', 'status', 'priority', 'progress', 'manual_progress', 'progress_from_tasks', 'tasks_done', 'tasks_total', 'github_repo', 'github_synced_at', 'github_sync_attempted_at', 'github_sync_error', 'archived_at', 'created_at', 'updated_at'],
+            ['id', 'code', 'name', 'description', 'status', 'priority', 'progress', 'manual_progress', 'progress_from_tasks', 'tasks_done', 'tasks_total', 'github_repo', 'github_synced_at', 'github_sync_attempted_at', 'github_sync_error', 'tags', 'archived_at', 'created_at', 'updated_at'],
             array_keys($first),
         );
     }

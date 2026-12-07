@@ -21,7 +21,14 @@ const app = {
 const created: GithubAppStatus = { ...empty, app }
 const installed: GithubAppStatus = {
   ...created,
-  installation: { account: 'eigenaar', url: 'https://github.com/settings/installations/42', installed_at: '2026-12-07T10:05:00Z' },
+  installation: {
+    account: 'eigenaar',
+    url: 'https://github.com/settings/installations/42',
+    installed_at: '2026-12-07T10:05:00Z',
+    permissions_checked_at: '2026-12-07T10:06:00Z',
+    missing_permissions: [],
+    permissions_url: 'https://github.com/settings/apps/dashboard-a1b2c3/permissions',
+  },
 }
 const state = 'a'.repeat(40)
 

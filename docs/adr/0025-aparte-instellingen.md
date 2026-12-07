@@ -14,7 +14,7 @@ Er komen meer koppelingen en instellingen bij (AI-koppeling, tags).
 - Eén sectie **Instellingen** onder `/instellingen`, met links een eigen zijmenu (op een smal scherm een rij knoppen
   boven de inhoud) en rechts het gekozen onderdeel met dezelfde opbouw als de rest: lijst + zijpaneel.
 - Onderdelen nu: Koppelingen (`/instellingen/koppelingen`), Bronnen (`/instellingen/bronnen`, bron toevoegen,
-  instellen en token), AI-koppeling (`/instellingen/ai-koppeling`), Account en beveiliging (`/instellingen/beveiliging`).
+  instellen en token), Tags (`/instellingen/tags`, oud adres `/tags` stuurt door), AI-koppeling (`/instellingen/ai-koppeling`), Account en beveiliging (`/instellingen/beveiliging`).
 - **AI-koppeling** (aanvulling op ADR 0019): `GET /api/mcp/clients` toont de OAuth-clients (zoals de Claude-connector)
   die nog een geldig access- of refreshtoken van de eigenaar hebben, met de eerste koppeling en de laatste token-uitgifte
   ("laatst vernieuwd"; per aanroep bijhouden doet Passport niet);

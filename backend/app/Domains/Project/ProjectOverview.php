@@ -46,6 +46,6 @@ final class ProjectOverview
             ->limit($limit)
             ->get();
 
-        return array_values($projects->map(ProjectResource::make(...))->all());
+        return ProjectResource::collection($projects);
     }
 }

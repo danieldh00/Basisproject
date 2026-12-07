@@ -2,6 +2,8 @@
 
 namespace App\Domains\Project;
 
+use App\Domains\Tag\TagLinks;
+use App\Domains\Tag\TagName;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
@@ -10,13 +12,17 @@ final class UpdateProjectController
     public function __invoke(UpdateProjectRequest $request, string $project): JsonResponse
     {
         $model = Project::findForApi($project);
-        $model->fill($request->validated());
+        /** @var array<string, mixed> $attributes */
+        $attributes = $request->safe()->except('tags');
+        $model->fill($attributes);
+        $tags = TagName::fromValidated($request->validated('tags'));
         // GitHub treats owner/name case-insensitively: a casing fix keeps the issue tasks (and their order).
         $original = $model->getOriginal('github_repo');
-        $repoChanged = $model->isDirty('github_repo')
+        $repoEdited = $model->isDirty('github_repo');
+        $repoChanged = $repoEdited
             && mb_strtolower($model->github_repo ?? '') !== mb_strtolower(is_string($original) ? $original : '');
 
-        DB::transaction(function () use ($model, $repoChanged): void {
+        DB::transaction(function () use ($model, $repoChanged, $tags): void {
             if ($repoChanged) {
                 // Same lock as GithubIssueSync::apply(), so a running sync of the old repository cannot write after this.
                 DB::table('projects')->where('id', $model->id)->lockForUpdate()->value('id');
@@ -27,10 +33,18 @@ final class UpdateProjectController
                 $model->github_sync_error = null;
             }
             $model->save();
+            // A change of tags alone is a change too: it moves the item up in "most recently changed".
+            if ($tags !== null && TagLinks::setForProject($model->id, $tags) && ! $model->wasChanged()) {
+                $model->touch();
+            }
         });
 
         if ($repoChanged && $model->github_repo !== null) {
             SyncGithubIssuesJob::dispatch($model->id);
+        }
+        // The activity is stored per exact repository name, so a casing fix also needs a fresh fetch.
+        if ($repoEdited && $model->github_repo !== null) {
+            FetchGithubActivityJob::dispatch($model->id);
         }
 
         // Reload: task counts may have changed with the repository.

@@ -4,6 +4,8 @@ import { RouterLink } from 'vue-router'
 import type { Idea } from '@/api/ideas'
 import { formatDateTime } from '@/format'
 
+import TagList from '@/components/tags/TagList.vue'
+
 import IdeaStatusPill from './IdeaStatusPill.vue'
 
 /** Ideas newest first; each row opens the idea in the side panel. */
@@ -25,6 +27,7 @@ defineProps<{ ideas: readonly Idea[]; selectedId: string | null }>()
         <span class="code">{{ idea.code }}</span>
         <span class="title">{{ idea.title }}</span>
         <IdeaStatusPill :status="idea.status" />
+        <TagList :tags="idea.tags" />
         <span
           v-if="idea.project"
           class="project"

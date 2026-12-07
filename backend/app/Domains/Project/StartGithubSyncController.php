@@ -18,6 +18,8 @@ final class StartGithubSyncController
             throw ValidationException::withMessages(['github_repo' => __('github.no_repo')]);
         }
         SyncGithubIssuesJob::dispatch($model->id);
+        // The same button refreshes the activity block (ADR 0022).
+        FetchGithubActivityJob::dispatch($model->id);
 
         return new JsonResponse(['data' => ProjectResource::make($model)], 202);
     }

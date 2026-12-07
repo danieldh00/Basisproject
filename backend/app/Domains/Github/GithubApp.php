@@ -24,6 +24,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $installation_account
  * @property string|null $installation_url
  * @property CarbonImmutable|null $installed_at
+ * @property array<string, string>|null $permissions granted read permissions, from the last installation token (ADR 0022)
+ * @property CarbonImmutable|null $permissions_checked_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -32,7 +34,7 @@ final class GithubApp extends Model
     use HasUuids;
 
     /** Everything the status screen needs; never the secrets. */
-    public const array STATUS_COLUMNS = ['id', 'app_id', 'slug', 'name', 'owner_login', 'html_url', 'installation_id', 'installation_account', 'installation_url', 'installed_at', 'created_at', 'updated_at'];
+    public const array STATUS_COLUMNS = ['id', 'app_id', 'slug', 'name', 'owner_login', 'html_url', 'installation_id', 'installation_account', 'installation_url', 'installed_at', 'permissions', 'permissions_checked_at', 'created_at', 'updated_at'];
 
     /** @var list<string> */
     protected $fillable = ['app_id', 'slug', 'name', 'owner_login', 'html_url', 'client_id', 'client_secret', 'private_key', 'webhook_secret'];
@@ -52,6 +54,8 @@ final class GithubApp extends Model
             'private_key' => 'encrypted',
             'webhook_secret' => 'encrypted',
             'installed_at' => 'immutable_datetime',
+            'permissions' => 'array',
+            'permissions_checked_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -61,6 +65,12 @@ final class GithubApp extends Model
     public function settingsUrl(): string
     {
         return 'https://github.com/settings/apps/'.rawurlencode($this->slug);
+    }
+
+    /** The app's permission settings on GitHub, where a newly required permission is added. */
+    public function permissionsUrl(): string
+    {
+        return $this->settingsUrl().'/permissions';
     }
 
     /** Where the owner installs the app and picks repositories. */

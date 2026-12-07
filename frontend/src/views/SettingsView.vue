@@ -9,6 +9,7 @@ import { RouterLink, RouterView } from 'vue-router'
 const parts = [
   { label: 'Koppelingen', hint: 'GitHub', to: { name: 'koppelingen' } },
   { label: 'Bronnen', hint: 'Andere apps en hun tokens', to: { name: 'external-sources-manage' } },
+  { label: 'Tags', hint: 'Namen en kleuren', to: { name: 'tags' } },
   { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' } },
   { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' } },
 ] as const

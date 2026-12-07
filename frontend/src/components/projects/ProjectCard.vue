@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
+import type { ActivitySummary } from '@/api/activity'
 import { projectPriorityLabels, type Project } from '@/api/projects'
+import TagList from '@/components/tags/TagList.vue'
 
-/** One project on the board; the whole card opens it in the side panel. */
-defineProps<{ project: Project; selected: boolean }>()
+import ActivityBadges from './ActivityBadges.vue'
+
+/** One project on the board; the whole card opens it in the side panel. `activity`: GitHub line (ADR 0022). */
+defineProps<{ project: Project; selected: boolean; activity?: ActivitySummary | null }>()
 </script>
 
 <template>
@@ -22,6 +26,11 @@ defineProps<{ project: Project; selected: boolean }>()
       >{{ projectPriorityLabels[project.priority] }}</span>
     </span>
     <span class="name">{{ project.name }}</span>
+    <TagList :tags="project.tags" />
+    <ActivityBadges
+      v-if="activity"
+      :activity="activity"
+    />
     <span class="progress">
       <span
         class="bar"
