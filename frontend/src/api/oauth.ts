@@ -26,10 +26,11 @@ export function fetchPendingAuthorization(client: ApiClient = api): Promise<Pend
 
 /**
  * The OAuth authorize URL to reopen after signing in (`/koppelen/start?terug=...`), or null when the value is
- * anything else. Only this one same-origin path is allowed, so the parameter cannot become an open redirect.
+ * anything else. Only this one same-origin path is allowed, so the parameter cannot become an open redirect. A `//`
+ * further on is fine: after the fixed prefix it is part of the query (an unencoded redirect_uri), never a host.
  */
 export function authorizeTarget(value: unknown): string | null {
-  if (typeof value !== 'string' || !value.startsWith('/oauth/authorize?') || value.includes('\\') || value.includes('//')) {
+  if (typeof value !== 'string' || !value.startsWith('/oauth/authorize?') || value.includes('\\')) {
     return null
   }
   return value

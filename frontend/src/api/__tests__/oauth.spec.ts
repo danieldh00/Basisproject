@@ -33,7 +33,7 @@ describe('authorizeTarget', () => {
     expect(authorizeTarget(['/oauth/authorize?x'])).toBeNull()
     expect(authorizeTarget('/projecten')).toBeNull()
     expect(authorizeTarget('https://evil.example/oauth/authorize?x')).toBeNull()
-    expect(authorizeTarget('/oauth/authorize?redirect=//evil.example')).toBeNull()
+    expect(authorizeTarget('/oauth/authorize?redirect_uri=https://claude.ai/cb')).toBe('/oauth/authorize?redirect_uri=https://claude.ai/cb')
     expect(authorizeTarget('/oauth/authorize?x\\y')).toBeNull()
   })
 })
