@@ -2,11 +2,13 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import type { ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { archiveProject, fetchProject, type Project } from '@/api/projects'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
+import ProjectActivity from './ProjectActivity.vue'
 import ProjectForm from './ProjectForm.vue'
 import ProjectTasks from './ProjectTasks.vue'
 
@@ -16,7 +18,7 @@ import ProjectTasks from './ProjectTasks.vue'
  */
 /** `projects` is the board's list, or null while it is still loading. */
 const props = defineProps<{ id?: string; projects: readonly Project[] | null }>()
-const emit = defineEmits<{ saved: [project: Project]; archived: [project: Project] }>()
+const emit = defineEmits<{ saved: [project: Project]; archived: [project: Project]; activity: [activity: ActivitySummary] }>()
 
 const loaded = ref<Project | null>(null)
 const loadError = ref<string | null>(null)
@@ -151,6 +153,13 @@ async function onArchive(): Promise<void> {
         :key="`taken-${project.id}-${project.github_repo ?? ''}`"
         :project="project"
         @changed="onTasksChanged"
+      />
+      <ProjectActivity
+        v-if="project?.github_repo"
+        :key="`activiteit-${project.id}-${project.github_repo}-${project.github_sync_attempted_at ?? ''}`"
+        :project-id="project.id"
+        :issue-sync-at="project.github_sync_attempted_at"
+        @loaded="emit('activity', $event)"
       />
       <div
         v-if="project && !project.archived_at"

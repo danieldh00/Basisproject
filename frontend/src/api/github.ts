@@ -25,6 +25,10 @@ export const githubAppSchema = z.object({
       account: z.string().max(200).nullable(),
       url: z.url().nullable(),
       installed_at: utcTimestamp.nullable(),
+      /** Null until the first installation token said which permissions the installation has (ADR 0022). */
+      permissions_checked_at: utcTimestamp.nullable(),
+      missing_permissions: z.array(z.object({ name: z.string().max(50), purpose: z.string().max(100) })).max(20),
+      permissions_url: z.url(),
     })
     .nullable(),
   pending: z.enum(['creating', 'installing']).nullable(),
@@ -91,4 +95,9 @@ export function completeGithubInstall(installationId: number, state: string, cli
 
 export function deleteGithubApp(client: ApiClient = api): Promise<GithubAppStatus> {
   return client.request(base, { method: 'DELETE', schema: oneStatus })
+}
+
+/** After accepting new permissions on GitHub: the queue fetches a fresh token, which records what is granted now. */
+export function refreshGithubPermissions(client: ApiClient = api): Promise<GithubAppStatus> {
+  return client.request(`${base}/permissions`, { method: 'POST', schema: oneStatus })
 }

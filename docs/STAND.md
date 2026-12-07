@@ -115,6 +115,12 @@ Bijwerken na elke gemergde PR.
   antwoord. Een artifact op claude.ai roept hem live aan via de bestaande connector; voorbeeld: weekoverzicht in
   Daniëls claude.ai-account. Dienst `ProjectActivity` (domein Project) en `IdeaOverview::createdSince`.
 
+- GitHub-activiteit per project (migratie 0015, ADR 0022, ontwerp B): badges op de kaart (CI, open PR's, live versie =
+  laatste release + commits erna) en blok "Activiteit op GitHub" in het zijpaneel (5 commits, open PR's). Ophalen elke
+  10 minuten in de queue; onderdeel zonder recht = "geen toegang". De app vraagt nu ook Contents, Pull requests en
+  Actions (lezen); Koppelingen → GitHub toont ontbrekende rechten met knoppen naar GitHub en "Opnieuw controleren".
+  **Actie Daniël:** de nieuwe rechten accepteren via Koppelingen → GitHub.
+
 - Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
   AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
   blijven werken via redirects.

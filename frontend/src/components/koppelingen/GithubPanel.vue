@@ -19,6 +19,8 @@ import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 import { leave } from '@/leave'
 
+import GithubPermissions from './GithubPermissions.vue'
+
 /**
  * Sets up GitHub as a GitHub App (ADR 0021) in three clicks: create the app on GitHub (manifest), pick the
  * repositories on GitHub, done. GitHub sends the owner back to the callback routes, which hand the one-time code or
@@ -343,6 +345,10 @@ function onRemove(): void {
             target="_blank"
             rel="noopener noreferrer"
           >Repo's wijzigen op GitHub</a>
+          <GithubPermissions
+            :installation="status.installation"
+            @changed="changed"
+          />
         </template>
 
         <div

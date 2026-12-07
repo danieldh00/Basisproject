@@ -59,6 +59,7 @@ final class ImportGithubRepos
             if ($projectId !== null) {
                 $created[] = $projectId;
                 SyncGithubIssuesJob::dispatch($projectId);
+                FetchGithubActivityJob::dispatch($projectId);
             }
         }
 

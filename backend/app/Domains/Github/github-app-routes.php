@@ -12,6 +12,7 @@ Route::middleware(['auth:sanctum'])->prefix('github/app')->name('github-app.')->
         Route::post('/created', [GithubAppController::class, 'created'])->name('created');
         Route::post('/install', [GithubAppController::class, 'install'])->name('install');
         Route::post('/installed', [GithubAppController::class, 'installed'])->name('installed');
+        Route::post('/permissions', [GithubAppController::class, 'refreshPermissions'])->name('permissions');
 
         // Creating or removing the koppeling: only after a recent password confirmation.
         Route::middleware('password.confirm')->group(function (): void {
