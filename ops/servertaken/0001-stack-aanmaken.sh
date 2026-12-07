@@ -32,7 +32,6 @@ secret app_key 'printf "base64:%s" "$(openssl rand -base64 32)"'
 secret db_superuser_password 'openssl rand -hex 24'
 secret db_migrate_password 'openssl rand -hex 24'
 secret db_app_password 'openssl rand -hex 24'
-secret oauth_private_key "$OAUTH_KEY_CMD"
 optional_secret graph_client_secret
 optional_secret github_token
 optional_secret_dir external_sources

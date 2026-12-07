@@ -142,10 +142,9 @@ Afvinklijst per bron:
 ## MCP-koppeling (ADR 0019)
 
 Claude (claude.ai) praat via `/mcp` met het dashboard. De machinepaden staan buiten Cloudflare Access; toestemming geven
-blijft achter Access, je eigen login en 2FA. Het geheim `secrets/oauth_private_key` maakt servertaak 0002 zelf aan.
-Afvinklijst per stack:
+blijft achter Access, je eigen login en 2FA. De tokensleutel maakt de app bij de eerste start zelf aan
+(storage-volume); daarvoor is geen servertaak nodig. Afvinklijst per stack:
 
-- [ ] Servertaak 0003 (repo bijwerken), zodat 0002 de nieuwe compose-instellingen en het geheim meeneemt.
 - [ ] Zero Trust → Access → Applications → Add → Self-hosted, naam bijv. "Dashboard MCP". Voeg dezelfde hostname toe
       met elk van deze paden: `mcp`, `oauth/token`, `oauth/register`, `.well-known/oauth-protected-resource*` en
       `.well-known/oauth-authorization-server*`. Policy: actie **Bypass**, include **Everyone**. Een specifieker pad wint van de

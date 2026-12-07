@@ -50,8 +50,6 @@ esac
 optional_secret graph_client_secret
 optional_secret github_token
 optional_secret_dir external_sources
-# Stacks created before the MCP connector (ADR 0019): generate its signing key once.
-secret oauth_private_key "$OAUTH_KEY_CMD"
 # compose.yaml declares tunnel_token at top level; shared/loopback never write it (own still requires it non-empty).
 [ "$TUNNEL_MODE" = own ] || optional_secret tunnel_token
 

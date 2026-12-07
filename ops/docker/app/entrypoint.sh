@@ -26,6 +26,27 @@ if [ "${1:-app}" = migrate ] && [ -n "${DB_MIGRATE_USERNAME:-}" ]; then
   fi
 fi
 
+# MCP connector (ADR 0019): the app container signs the OAuth tokens. Without a key passed in (PASSPORT_PRIVATE_KEY or
+# _FILE) it generates one RSA key on first start and keeps it in the storage volume, so no host step is needed.
+# Written atomically with mode 0600; an existing key is never replaced. Losing it only means reconnecting Claude.
+if [ "${1:-app}" = app ] && [ -z "${PASSPORT_PRIVATE_KEY:-}" ]; then
+  key_file="${OAUTH_KEY_PATH:-/var/www/html/storage/oauth/private.key}"
+  if [ ! -s "$key_file" ]; then
+    (
+      umask 077
+      mkdir -p "$(dirname "$key_file")"
+      tmp="$key_file.tmp.$$"
+      php -r '$key = openssl_pkey_new(["private_key_bits" => 4096, "private_key_type" => OPENSSL_KEYTYPE_RSA]);
+        if ($key === false || ! openssl_pkey_export($key, $pem)) { fwrite(STDERR, "openssl failed\n"); exit(1); }
+        echo $pem;' >"$tmp" && mv "$tmp" "$key_file" || { rm -f "$tmp"; exit 1; }
+    ) || { echo "entrypoint: could not generate the OAuth key in $key_file" >&2; exit 1; }
+    echo "entrypoint: OAuth key generated in $key_file" >&2
+  fi
+  grep -q 'BEGIN PRIVATE KEY' "$key_file" || { echo "entrypoint: $key_file is not a private key" >&2; exit 1; }
+  PASSPORT_PRIVATE_KEY="$(cat "$key_file")"
+  export PASSPORT_PRIVATE_KEY
+fi
+
 # Caches are built at start because they depend on the runtime environment.
 php artisan config:cache --quiet
 php artisan route:cache --quiet
