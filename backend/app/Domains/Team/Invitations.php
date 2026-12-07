@@ -35,7 +35,7 @@ final class Invitations
     {
         $broker = $this->broker();
         $user = $broker->getUser(['email' => mb_strtolower($email)]);
-        if (! $user instanceof User || $user->blocked_at !== null || ! $broker->tokenExists($user, $token)) {
+        if (! $user instanceof User || $user->isOwner() || $user->blocked_at !== null || ! $broker->tokenExists($user, $token)) {
             return null;
         }
 
