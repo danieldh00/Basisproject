@@ -11,7 +11,8 @@ test('shows key figures per status and the active projects, high priority first'
 
   const figures = page.getByRole('definition')
   await expect(figures).toHaveText(['1', '2', '1', '1']) // planned, active, on hold, done; the archived project is left out
-  const cards = page.getByRole('region', { name: 'Actieve projecten' }).getByRole('listitem')
+  // Only the cards themselves; a card has its own list of tags.
+  const cards = page.getByRole('region', { name: 'Actieve projecten' }).getByRole('list').first().locator(':scope > li')
   await expect(cards).toHaveCount(2)
   await expect(cards.first()).toContainText('Dashboard-fundament')
 })

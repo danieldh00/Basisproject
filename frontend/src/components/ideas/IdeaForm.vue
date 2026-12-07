@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 
 import { ideaStatusLabels, settableIdeaStatuses, updateIdea, type Idea, type IdeaInput, type SettableIdeaStatus } from '@/api/ideas'
+import TagInput from '@/components/tags/TagInput.vue'
 import { useSubmit } from '@/composables/useSubmit'
+import { useTags } from '@/composables/useTags'
 
 /**
  * Edit form for an idea (new ideas come from the quick capture). Limits mirror the backend FormRequests;
@@ -16,15 +18,24 @@ const form = reactive({
   title: props.idea.title,
   description: props.idea.description ?? '',
   status: (converted ? 'new' : props.idea.status) as SettableIdeaStatus,
+  tags: props.idea.tags.map((tag) => tag.name),
 })
 const { attempt, busy, error, fieldError } = useSubmit()
+/** Exposed by TagInput: adds the text still in the field, false when it is not a valid tag. */
+const tagInput = ref<{ add: () => boolean } | null>(null)
+const { refresh: refreshTags } = useTags()
 
 async function onSubmit(): Promise<void> {
+  // A tag still in the field counts; an invalid one stops the save with its message.
+  if (tagInput.value?.add() === false) return
   const description = form.description.trim()
-  const input: Partial<IdeaInput> = { title: form.title.trim(), description: description === '' ? null : description }
+  const input: Partial<IdeaInput> = { title: form.title.trim(), description: description === '' ? null : description, tags: form.tags }
   if (!converted) input.status = form.status
   const saved = await attempt(() => updateIdea(props.idea.id, input))
-  if (saved !== null) emit('saved', saved)
+  if (saved !== null) {
+    emit('saved', saved)
+    void refreshTags()
+  }
 }
 </script>
 
@@ -105,6 +116,16 @@ async function onSubmit(): Promise<void> {
       </p>
     </div>
 
+    <div class="form">
+      <label for="idea-tags">Tags <span class="optional">(optioneel)</span></label>
+      <TagInput
+        ref="tagInput"
+        v-model="form.tags"
+        input-id="idea-tags"
+        :error="fieldError('tags')"
+      />
+    </div>
+
     <p
       v-if="error"
       class="form-error"
@@ -135,6 +156,11 @@ async function onSubmit(): Promise<void> {
   min-height: 96px;
   padding: 10px 12px;
   resize: vertical;
+}
+
+.optional {
+  font-weight: 400;
+  color: var(--color-text-muted);
 }
 
 .actions {

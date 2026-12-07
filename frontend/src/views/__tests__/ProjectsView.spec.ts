@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { resetTagsForTest } from '@/composables/useTags'
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
 import { summary } from '@/api/__tests__/activity-fixture'
 import ProjectPanel from '@/components/projects/ProjectPanel.vue'
@@ -24,6 +25,7 @@ async function mountAt(path: string, routes: Routes) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/tags', name: 'tags', component: { template: '<p>tags</p>' } },
       {
         path: '/projecten',
         name: 'projects',
@@ -44,6 +46,7 @@ async function mountAt(path: string, routes: Routes) {
 describe('ProjectsView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    resetTagsForTest()
     document.body.innerHTML = ''
   })
 
@@ -68,7 +71,7 @@ describe('ProjectsView', () => {
     expect(wrapper.get('#paneel-titel').text()).toBe(`${project.code} bewerken`)
     expect(wrapper.get('[aria-current="true"]').text()).toContain('Thuisnetwerk')
     // The activity call failed (404 in this table): the board shows without badges.
-    expect(calls).toEqual(['GET /api/projects/activity', 'GET /api/projects', `GET /api/projects/${project.id}/tasks`])
+    expect(calls).toEqual(['GET /api/projects/activity', 'GET /api/projects', 'GET /api/tags', `GET /api/projects/${project.id}/tasks`])
   })
 
   it('shows the GitHub activity on the card', async () => {
@@ -244,10 +247,13 @@ describe('ProjectsView', () => {
     })
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/projecten', name: 'projects', component: ProjectsView, children: [
-        { path: 'nieuw', name: 'project-new', component: ProjectPanel },
-        { path: ':id', name: 'project', component: ProjectPanel, props: true },
-      ] }],
+      routes: [
+        { path: '/tags', name: 'tags', component: { template: '<p>tags</p>' } },
+        { path: '/projecten', name: 'projects', component: ProjectsView, children: [
+          { path: 'nieuw', name: 'project-new', component: ProjectPanel },
+          { path: ':id', name: 'project', component: ProjectPanel, props: true },
+        ] },
+      ],
     })
     await router.push(`/projecten/${slowId}`)
     const wrapper = mount({ template: '<RouterView />' }, { global: { plugins: [router] }, attachTo: document.body })
@@ -292,5 +298,36 @@ describe('ProjectsView', () => {
     await flushPromises()
     expect(wrapper.get('.project-card').text()).toContain('1/2 taken')
     expect(wrapper.get('aside').text()).toContain('Voortgang: 50%')
+  })
+
+  it('filters the board on tags', async () => {
+    const werk = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', name: 'werk', color: 'blue' as const }
+    const { wrapper } = await mountAt('/projecten', {
+      'GET /api/projects': [200, { data: [makeProject({ name: 'Met tag', tags: [werk] }), makeProject({ name: 'Zonder tag' })] }],
+    })
+    expect(wrapper.findAll('.project-card')).toHaveLength(2)
+
+    await wrapper.get('.tag-filter button.chip').trigger('click')
+    expect(wrapper.findAll('.project-card')).toHaveLength(1)
+    expect(wrapper.get('.project-card').text()).toContain('Met tag')
+  })
+
+  it('clears the tag filter when a new project would be hidden by it', async () => {
+    const werk = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', name: 'werk', color: 'blue' as const }
+    const created = makeProject({ name: 'Nieuw zonder tag' })
+    const { router, wrapper } = await mountAt('/projecten', {
+      'GET /api/projects': [200, { data: [makeProject({ name: 'Met tag', tags: [werk] }), makeProject({ name: 'Zonder tag' })] }],
+      'POST /api/projects': [201, { data: created }],
+    })
+    await wrapper.get('.tag-filter button.chip').trigger('click')
+    expect(wrapper.findAll('.project-card')).toHaveLength(1)
+
+    await router.push('/projecten/nieuw')
+    await flushPromises()
+    await wrapper.get('#project-name').setValue('Nieuw zonder tag')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.findAll('.project-card')).toHaveLength(3)
   })
 })

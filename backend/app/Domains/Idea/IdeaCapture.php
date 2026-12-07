@@ -13,7 +13,7 @@ final class IdeaCapture
     /**
      * Records a new idea with status New.
      *
-     * @return array{id: string, code: string, title: string, description: string|null, status: string, project: array{id: string, code: string, name: string}|null, converted_at: string|null, archived_at: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, code: string, title: string, description: string|null, status: string, project: array{id: string, code: string, name: string}|null, tags: list<array{id: string, name: string, color: string}>, converted_at: string|null, archived_at: string|null, created_at: string, updated_at: string}
      */
     public function create(string $title, ?string $description): array
     {
