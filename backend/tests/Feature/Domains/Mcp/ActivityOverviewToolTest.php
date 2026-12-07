@@ -57,6 +57,7 @@ final class ActivityOverviewToolTest extends TestCase
         $this->task($quiet, 'Oude taak', $now->subDays(30));
         $this->project('Gepland zonder activiteit', 'planned', $now->subDays(30));
         $archived = $this->project('Gearchiveerd');
+        $this->task($archived, 'Taak in archief', $now->subDays(3), $now->subDay());
         DB::table('projects')->where('id', $archived->id)->update(['archived_at' => $now]);
         Idea::query()->create(['title' => 'Vers idee']);
         $old = Idea::query()->create(['title' => 'Oud idee']);
@@ -75,7 +76,7 @@ final class ActivityOverviewToolTest extends TestCase
             'totals.projects_by_status.active' => 2,
             'totals.projects_by_status.planned' => 1,
             'new_ideas.0.title' => 'Vers idee',
-        ])->assertStructuredContentCount(3, 'projects')->assertDontSee(['Gearchiveerd', 'Oud idee', 'Lang geleden af']);
+        ])->assertStructuredContentCount(3, 'projects')->assertDontSee(['Gearchiveerd', 'Taak in archief', 'Oud idee', 'Lang geleden af']);
 
         // Board order: same priority, most recently changed first, then by number.
         $response->assertStructuredContentPaths([
