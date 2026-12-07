@@ -7,12 +7,14 @@ import { useSubmit } from '@/composables/useSubmit'
 
 /**
  * Invitation of a member (ADR 0026): choose a password with the one-time link. Afterwards the member signs in
- * and sets up two-step verification first. The token leaves the address bar at once (history, screenshots).
+ * and sets up two-step verification first. E-mail and token come in the fragment (#email=…&token=…), which the browser
+ * never sends to a server, so they stay out of access logs; they leave the address bar at once (history, screenshots).
  */
 const route = useRoute()
 const { busy, error, fieldError, run } = useSubmit()
-const email = ref(typeof route.query.email === 'string' ? route.query.email : '')
-const token = typeof route.query.token === 'string' ? route.query.token : ''
+const fromLink = new URLSearchParams(route.hash.replace(/^#/, ''))
+const email = ref(fromLink.get('email') ?? '')
+const token = fromLink.get('token') ?? ''
 const password = ref('')
 const confirmation = ref('')
 const done = ref(false)

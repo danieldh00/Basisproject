@@ -69,7 +69,7 @@ final class UserAdminTest extends TestCase
 
         $link = $response->json('invitation_url');
         $this->assertIsString($link);
-        $this->assertStringContainsString('/uitnodiging?', $link);
+        $this->assertStringContainsString('/uitnodiging#', $link);
         $this->assertSame(1, DB::table('password_reset_tokens')->where('email', 'c@example.com')->count());
         $this->assertTrue(AuditEntry::query()->where('event', 'team.user_created')->where('user_id', $this->owner->id)->exists());
         $this->assertArrayNotHasKey('password', (array) $response->json('data'));

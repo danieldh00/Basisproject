@@ -27,7 +27,7 @@ describe('InvitationView', () => {
 
   it('sets the password with the token from the link and then points to sign-in', async () => {
     const calls = stubFetch({ 'POST /api/invitations/accept': [200, { data: { accepted: true } }] })
-    const wrapper = await mountAt('/uitnodiging?email=lid%40example.com&token=abc')
+    const wrapper = await mountAt('/uitnodiging#email=lid%40example.com&token=abc')
 
     expect(wrapper.text()).toContain('lid@example.com')
     await wrapper.get('#new-password').setValue('een-lang-wachtwoord')
@@ -41,7 +41,7 @@ describe('InvitationView', () => {
 
   it('shows the server message for a used or expired link', async () => {
     stubFetch({ 'POST /api/invitations/accept': [422, { message: 'x', errors: { token: ['Deze uitnodiging is ongeldig.'] } }] })
-    const wrapper = await mountAt('/uitnodiging?email=lid%40example.com&token=abc')
+    const wrapper = await mountAt('/uitnodiging#email=lid%40example.com&token=abc')
 
     await wrapper.get('#new-password').setValue('een-lang-wachtwoord')
     await wrapper.get('#new-password-confirmation').setValue('een-lang-wachtwoord')

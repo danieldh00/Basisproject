@@ -42,7 +42,7 @@ describe('UserPanel', () => {
 
   it('creates a member with the ticked projects and shows the invitation link once', async () => {
     const calls = stubFetch({
-      'POST /api/users': [201, { data: { ...member, project_ids: [project.id] }, invitation_url: 'https://dash.example/uitnodiging?token=t' }],
+      'POST /api/users': [201, { data: { ...member, project_ids: [project.id] }, invitation_url: 'https://dash.example/uitnodiging#token=t' }],
     })
     const router = makeRouter()
     await router.push('/instellingen/gebruikers/nieuw')
@@ -56,7 +56,7 @@ describe('UserPanel', () => {
 
     expect(calls).toContain('POST /api/users')
     expect(wrapper.emitted('saved')?.[0]?.[0]).toMatchObject({ id: member.id })
-    expect((wrapper.get('input[aria-label="Uitnodigingslink"]').element as HTMLInputElement).value).toContain('/uitnodiging?')
+    expect((wrapper.get('input[aria-label="Uitnodigingslink"]').element as HTMLInputElement).value).toContain('/uitnodiging#')
     expect(router.currentRoute.value.name).toBe('user')
   })
 

@@ -20,7 +20,7 @@ final class Invitations
     {
         $token = $this->broker()->createToken($member);
 
-        return rtrim(config()->string('app.url'), '/').'/uitnodiging?'.http_build_query([
+        return rtrim(config()->string('app.url'), '/').'/uitnodiging#'.http_build_query([
             'email' => $member->email,
             'token' => $token,
         ]);

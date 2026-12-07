@@ -42,7 +42,7 @@ export const screens: Screen[] = [
   { name: 'users', path: '/instellingen/gebruikers', view: 'src/views/UsersView.vue' },
   { name: 'user-new', path: '/instellingen/gebruikers/nieuw', view: 'src/views/UsersView.vue' },
   { name: 'user-edit', path: '/instellingen/gebruikers/0193a1c2-7d4e-7f00-8a00-000000000002', view: 'src/views/UsersView.vue' },
-  { name: 'invitation', path: '/uitnodiging?email=lid%40example.com&token=e2e', view: 'src/views/InvitationView.vue', visitor: 'guest' },
+  { name: 'invitation', path: '/uitnodiging#email=lid%40example.com&token=e2e', view: 'src/views/InvitationView.vue', visitor: 'guest' },
 ]
 
 /** Files outside `src/views/` that can change how every screen looks or is tested. */

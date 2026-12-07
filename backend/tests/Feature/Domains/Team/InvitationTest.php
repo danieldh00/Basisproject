@@ -34,7 +34,7 @@ final class InvitationTest extends TestCase
     private function invite(): array
     {
         $member = User::factory()->member()->create(['email' => 'lid@example.com']);
-        parse_str((string) parse_url(app(Invitations::class)->link($member), PHP_URL_QUERY), $query);
+        parse_str((string) parse_url(app(Invitations::class)->link($member), PHP_URL_FRAGMENT), $query);
         $this->assertIsString($query['token'] ?? null);
 
         return [$member, $query['token']];
