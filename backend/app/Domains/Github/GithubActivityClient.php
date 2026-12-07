@@ -109,7 +109,8 @@ final class GithubActivityClient
 
     /**
      * The combined state of the workflow runs on the newest commit of $branch that has runs:
-     * failure when one failed, pending while one runs, success when all passed (skipped/neutral count as passed),
+     * failure when one failed, pending while one runs, success when all passed (skipped/neutral/cancelled count as passed: a cancelled run was
+     * stopped or superseded, it says nothing about the code),
      * none without runs. The URL points at the failed run, else the newest.
      *
      * @return array{state: string, url: string|null, at: string|null}
@@ -143,7 +144,7 @@ final class GithubActivityClient
         foreach ($latest as $run) {
             if (self::text($run, 'status') !== 'completed') {
                 $state = $state === 'failure' ? 'failure' : 'pending';
-            } elseif (! in_array(self::optional($run, 'conclusion'), ['success', 'skipped', 'neutral'], true)) {
+            } elseif (! in_array(self::optional($run, 'conclusion'), ['success', 'skipped', 'neutral', 'cancelled'], true)) {
                 $state = 'failure';
                 $url = self::text($run, 'html_url');
             }

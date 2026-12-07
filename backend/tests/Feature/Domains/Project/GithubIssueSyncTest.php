@@ -3,6 +3,7 @@
 namespace Tests\Feature\Domains\Project;
 
 use App\Domains\Github\GithubSyncError;
+use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\GithubIssueSync;
 use App\Domains\Project\Project;
 use App\Domains\Project\SyncGithubIssuesJob;
@@ -309,7 +310,9 @@ final class GithubIssueSyncTest extends TestCase
         $this->patchJson("/api/projects/{$project->id}", ['github_repo' => 'Daniel/Dashboard'])->assertOk()
             ->assertJsonPath('data.github_repo', 'Daniel/Dashboard')
             ->assertJsonPath('data.tasks_total', 1);
-        Queue::assertNothingPushed();
+        // No issue sync, but the activity (stored per exact name) is fetched again.
+        Queue::assertNotPushed(SyncGithubIssuesJob::class);
+        Queue::assertPushed(FetchGithubActivityJob::class);
     }
 
     public function test_the_database_rejects_dot_repository_names(): void

@@ -146,6 +146,10 @@ final class GithubActivityTest extends TestCase
         $this->fakeGithub();
         $this->fetch($project);
         $this->assertSame('none', ProjectActivity::query()->value('ci_state'));
+
+        $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'completed', 'cancelled', 3), self::workflowRun(self::SHA_NEW, 'completed', 'success', 4)]);
+        $this->fetch($project);
+        $this->assertSame('success', ProjectActivity::query()->value('ci_state'));
     }
 
     public function test_a_refused_permission_marks_only_that_part_unavailable(): void

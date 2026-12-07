@@ -16,7 +16,7 @@ verkeer, en de andere apps op de server zijn vanuit het dashboard niet bereikbaa
   CI-status, laatste release en het aantal commits na die release. Ongeveer zes verzoeken per project per ronde, ruim
   binnen de limiet van 5000 per uur. Eén rij per project in `project_github_activity` (migratie 0015).
 - **CI-status** uit de Actions-runs op de standaardbranch, alleen de runs van de nieuwste commit: mislukt gaat voor
-  bezig, bezig gaat voor geslaagd; overgeslagen en neutraal tellen als geslaagd; geen runs = geen status.
+  bezig, bezig gaat voor geslaagd; overgeslagen, neutraal en geannuleerd tellen als geslaagd; geen runs = geen status.
 - **Live versie** = de laatste GitHub Release plus het aantal commits erna (bijv. `v1.2.0 + 3`). Dat is wat GitHub
   weet, niet wat de server meldt; de eenvoudigste veilige bron zonder uitgaand verkeer naar de eigen apps. Later
   mogelijk: een health-URL per project (vraagt egress naar die host) of de Deployments-API (vraagt dat elke repo daar

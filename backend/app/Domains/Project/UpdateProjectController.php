@@ -13,7 +13,8 @@ final class UpdateProjectController
         $model->fill($request->validated());
         // GitHub treats owner/name case-insensitively: a casing fix keeps the issue tasks (and their order).
         $original = $model->getOriginal('github_repo');
-        $repoChanged = $model->isDirty('github_repo')
+        $repoEdited = $model->isDirty('github_repo');
+        $repoChanged = $repoEdited
             && mb_strtolower($model->github_repo ?? '') !== mb_strtolower(is_string($original) ? $original : '');
 
         DB::transaction(function () use ($model, $repoChanged): void {
@@ -31,6 +32,9 @@ final class UpdateProjectController
 
         if ($repoChanged && $model->github_repo !== null) {
             SyncGithubIssuesJob::dispatch($model->id);
+        }
+        // The activity is stored per exact repository name, so a casing fix also needs a fresh fetch.
+        if ($repoEdited && $model->github_repo !== null) {
             FetchGithubActivityJob::dispatch($model->id);
         }
 
