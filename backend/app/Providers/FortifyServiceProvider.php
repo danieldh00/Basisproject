@@ -7,11 +7,13 @@ use App\Domains\Audit\FailedPasswordConfirmationResponse;
 use App\Domains\Audit\RecordAuthEvents;
 use App\Domains\Auth\NotifyOwnerOfSecurityChanges;
 use App\Domains\Auth\UpdateUserPassword;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -32,6 +34,21 @@ final class FortifyServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
+
+        // Fortify's own check, plus: a blocked account cannot sign in (ADR 0026). Same answer as a wrong password.
+        Fortify::authenticateUsing(static function (Request $request): ?User {
+            $email = $request->input(Fortify::username());
+            $password = $request->input('password');
+            if (! is_string($email) || ! is_string($password)) {
+                return null;
+            }
+            $user = User::query()->where('email', Str::lower($email))->first();
+            if ($user === null || ! Hash::check($password, $user->password) || $user->blocked_at !== null) {
+                return null;
+            }
+
+            return $user;
+        });
 
         // ASVS 2.2.1: slow down guessing. Per account+IP, and per IP over all accounts.
         RateLimiter::for('login', function (Request $request): array {

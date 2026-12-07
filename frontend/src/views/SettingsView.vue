@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
+
+import { isBuilder, isMember } from '@/session'
 
 /**
  * Instellingen (ADR 0025): everything that is set up once lives here, apart from the daily screens.
@@ -10,8 +13,12 @@ const parts = [
   { label: 'Koppelingen', hint: 'GitHub', to: { name: 'koppelingen' } },
   { label: 'Bronnen', hint: 'Andere apps en hun tokens', to: { name: 'external-sources-manage' } },
   { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' } },
+  { label: 'Gebruikers', hint: 'Wie welke projecten ziet', to: { name: 'users' } },
   { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' } },
 ] as const
+
+/** A member only has their own account here (ADR 0026). */
+const visibleParts = computed(() => (isMember.value || isBuilder.value ? parts.filter((part) => part.to.name === 'security') : parts))
 </script>
 
 <template>
@@ -25,7 +32,7 @@ const parts = [
       </p>
       <ul>
         <li
-          v-for="part in parts"
+          v-for="part in visibleParts"
           :key="part.label"
         >
           <!-- The parts are nested routes, so RouterLink marks a part active on its sub-pages too. On those it also

@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Persoonlijk dashboard van Daniël voor lopende projecten en ideeën. Eén gebruiker, geen multitenancy.
+Persoonlijk dashboard van Daniël voor lopende projecten en ideeën. Eén eigenaar met uitgenodigde leden en bouwers per project (ADR 0026), geen multitenancy.
 Het fundament is bewust zwaar, omdat er nog veel op gebouwd gaat worden.
 
 Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecommentaar in het Engels.
@@ -43,7 +43,9 @@ Voorlopig; wordt aangescherpt in Fase 1.
 |---|---|
 | Project | Iets waar Daniël actief aan werkt, met een status en voortgang. |
 | Idee | Een losse gedachte of kans die nog geen project is; kan later een project worden. |
-| Eigenaar | De enige gebruiker van het dashboard (Daniël). |
+| Eigenaar | Daniël: ziet en beheert alles. Er is precies één eigenaar. |
+| Lid | Uitgenodigde gebruiker die alleen de met hem gedeelde projecten ziet (ADR 0026). |
+| Bouwer | Account voor een eigen Claude die bouwt: alleen eigen account in de app, werk via MCP (ADR 0026). |
 
 ## Commando's
 

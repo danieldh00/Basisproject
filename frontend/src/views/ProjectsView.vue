@@ -5,6 +5,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { listActivity, type ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { listProjects, restoreProject, type Project } from '@/api/projects'
+import { isMember } from '@/session'
 import ArchivedProjects from '@/components/projects/ArchivedProjects.vue'
 import { removeProject, upsertProject } from '@/components/projects/board'
 import ProjectBoard from '@/components/projects/ProjectBoard.vue'
@@ -89,7 +90,10 @@ async function onUndo(): Promise<void> {
 <template>
   <div class="head">
     <h1>Mijn projecten</h1>
-    <div class="head-actions">
+    <div
+      v-if="!isMember"
+      class="head-actions"
+    >
       <button
         type="button"
         class="btn btn-secondary"

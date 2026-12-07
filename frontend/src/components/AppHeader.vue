@@ -2,10 +2,19 @@
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { useSubmit } from '@/composables/useSubmit'
-import { session, signOut } from '@/session'
+import { computed } from 'vue'
+
+import { isBuilder, isMember, session, signOut } from '@/session'
+
+interface NavItem {
+  label: string
+  to: { name: string }
+  /** Also active on these sub-paths (routes that are no child of the item's route). */
+  prefix?: string
+}
 
 /** Main navigation. Add an item here when a feature adds a top-level route. */
-const items = [
+const items: readonly NavItem[] = [
   { label: 'Overzicht', to: { name: 'home' } },
   { label: 'Projecten', to: { name: 'projects' } },
   { label: 'Ideeën', to: { name: 'ideas' } },
@@ -13,13 +22,22 @@ const items = [
   { label: 'Bronnen', to: { name: 'external-sources' }, prefix: '/bronnen/' },
   // Koppelingen, bron-instellingen and account security live under Instellingen (ADR 0025), with its own side menu.
   { label: 'Instellingen', to: { name: 'settings' }, prefix: '/instellingen/' },
-] as const
+]
+
+/** A member sees only Projecten and their own account (ADR 0026). */
+const visibleItems = computed(() =>
+  isBuilder.value
+    ? [{ label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' }]
+    : isMember.value
+    ? [{ label: 'Projecten', to: { name: 'projects' } }, { label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' }]
+    : items,
+)
 
 const router = useRouter()
 const route = useRoute()
 
-function activeByPrefix(item: (typeof items)[number]): boolean {
-  return 'prefix' in item && route.path.startsWith(item.prefix)
+function activeByPrefix(item: NavItem): boolean {
+  return item.prefix !== undefined && route.path.startsWith(item.prefix)
 }
 
 const { busy, error, run } = useSubmit()
@@ -40,7 +58,7 @@ async function onSignOut(): Promise<void> {
     >
       <ul>
         <li
-          v-for="item in items"
+          v-for="item in visibleItems"
           :key="item.label"
         >
           <RouterLink

@@ -4,9 +4,10 @@ import { RouterLink } from 'vue-router'
 
 import type { ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
-import { archiveProject, fetchProject, type Project } from '@/api/projects'
+import { archiveProject, fetchProject, projectStatusLabels, type Project } from '@/api/projects'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
+import { isMember } from '@/session'
 
 import ProjectActivity from './ProjectActivity.vue'
 import ProjectForm from './ProjectForm.vue'
@@ -103,7 +104,7 @@ async function onArchive(): Promise<void> {
         ref="heading"
         tabindex="-1"
       >
-        {{ id === undefined ? 'Nieuw project' : project ? `${project.code} bewerken` : 'Project' }}
+        {{ id === undefined ? 'Nieuw project' : project ? (isMember ? project.code : `${project.code} bewerken`) : 'Project' }}
       </h2>
       <RouterLink
         :to="{ name: 'projects' }"
@@ -143,7 +144,23 @@ async function onArchive(): Promise<void> {
       >
         Dit project is gearchiveerd. Zet het terug via het archief.
       </p>
+      <!-- A member reads the project and adds tasks; changing it is the owner's (ADR 0026). -->
+      <div
+        v-if="isMember && project"
+        class="summary"
+      >
+        <p class="status">
+          {{ project.name }} · {{ projectStatusLabels[project.status] }}
+        </p>
+        <p
+          v-if="project.description"
+          class="description"
+        >
+          {{ project.description }}
+        </p>
+      </div>
       <ProjectForm
+        v-else
         :key="project?.id ?? 'nieuw'"
         :project="project"
         @saved="onSaved"
@@ -152,6 +169,7 @@ async function onArchive(): Promise<void> {
         v-if="project"
         :key="`taken-${project.id}-${project.github_repo ?? ''}`"
         :project="project"
+        :readonly="isMember"
         @changed="onTasksChanged"
       />
       <ProjectActivity
@@ -162,7 +180,7 @@ async function onArchive(): Promise<void> {
         @loaded="emit('activity', $event)"
       />
       <div
-        v-if="project && !project.archived_at"
+        v-if="project && !project.archived_at && !isMember"
         class="archive"
       >
         <button
@@ -224,6 +242,21 @@ h2:focus {
   min-height: var(--target-min);
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.summary p {
+  margin: 0;
+}
+
+.description {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .archive {

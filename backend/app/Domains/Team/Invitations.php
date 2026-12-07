@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Domains\Team;
+
+use App\Models\User;
+use Illuminate\Auth\Passwords\PasswordBroker;
+use Illuminate\Support\Facades\Password;
+
+/**
+ * Invitation links for members (ADR 0026): a one-time token of the `invites` password broker (stored hashed, valid
+ * 48 hours). The link is shown to the owner once; the member opens it, chooses a password and then sets up 2FA.
+ * A new link replaces the previous one.
+ */
+final class Invitations
+{
+    public function __construct(private readonly AccountActions $accounts) {}
+
+    public function link(User $member): string
+    {
+        $token = $this->broker()->createToken($member);
+
+        return rtrim(config()->string('app.url'), '/').'/uitnodiging?'.http_build_query([
+            'email' => $member->email,
+            'token' => $token,
+        ]);
+    }
+
+    /**
+     * Sets the password when e-mail and token match an unexpired invitation; the token is used up.
+     *
+     * @return bool false when the link is unknown, used or expired
+     */
+    public function accept(string $email, string $token, string $password): bool
+    {
+        $broker = $this->broker();
+        $user = $broker->getUser(['email' => mb_strtolower($email)]);
+        if (! $user instanceof User || $user->blocked_at !== null || ! $broker->tokenExists($user, $token)) {
+            return false;
+        }
+
+        $user->forceFill(['password' => $password, 'remember_token' => null])->save();
+        $broker->deleteToken($user);
+        // A new password ends every other session and AI connection, as a password change does (ADR 0009/0019):
+        // an invitation is also how a forgotten password is reset, so a leaked account must not stay signed in.
+        $this->accounts->signOutEverywhere($user);
+
+        return true;
+    }
+
+    private function broker(): PasswordBroker
+    {
+        $broker = Password::broker('invites');
+        assert($broker instanceof PasswordBroker);
+
+        return $broker;
+    }
+}

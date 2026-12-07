@@ -11,6 +11,8 @@ export const meSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   email: z.email(),
+  // owner | member (ADR 0026): a member only sees the projects shared with them.
+  role: z.enum(['owner', 'member', 'builder']),
   two_factor_enabled: z.boolean(),
 })
 export type Me = z.infer<typeof meSchema>

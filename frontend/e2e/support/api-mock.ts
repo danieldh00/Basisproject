@@ -6,6 +6,7 @@ export const owner = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
   name: 'Eigenaar',
   email: 'eigenaar@example.com',
+  role: 'owner' as const,
   two_factor_enabled: true,
 }
 

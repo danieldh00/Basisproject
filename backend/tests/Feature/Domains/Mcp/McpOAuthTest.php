@@ -4,6 +4,7 @@ namespace Tests\Feature\Domains\Mcp;
 
 use App\Domains\Mcp\OAuthGrants;
 use App\Domains\Project\Project;
+use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
@@ -150,6 +151,17 @@ final class McpOAuthTest extends TestCase
         $owner->forceFill(['two_factor_confirmed_at' => null])->save();
 
         $this->rpc($token, 'ping')->assertForbidden()->assertJsonPath('code', 'two_factor_required');
+    }
+
+    public function test_member_cannot_use_mcp_or_approve_a_connection_yet(): void
+    {
+        $user = User::factory()->withTwoFactor()->create();
+        $token = $this->connect($user);
+        $user->forceFill(['role' => UserRole::Member])->save();
+
+        $this->rpc($token, 'ping')->assertForbidden()->assertJsonPath('code', 'owner_only');
+        $this->actingAs($user, 'web');
+        $this->post('/oauth/authorize', ['auth_token' => 'x'])->assertForbidden()->assertJsonPath('code', 'owner_only');
     }
 
     public function test_guest_on_authorize_is_sent_to_the_spa_sign_in(): void

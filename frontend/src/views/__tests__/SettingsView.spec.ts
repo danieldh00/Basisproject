@@ -2,6 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { fakeApi, owner } from '@/__tests__/fake-api'
+import { refreshSession, resetSessionForTests } from '@/session'
+
 import SettingsView from '../SettingsView.vue'
 
 async function mountAt(path: string) {
@@ -16,6 +19,7 @@ async function mountAt(path: string) {
           { path: 'koppelingen', name: 'koppelingen', component: part('Koppelingen'), children: [{ path: 'github', name: 'github-koppeling', component: part('GitHub') }] },
           { path: 'bronnen', name: 'external-sources-manage', component: part('Bronnen') },
           { path: 'ai-koppeling', name: 'mcp-clients', component: part('AI-koppeling') },
+          { path: 'gebruikers', name: 'users', component: part('Gebruikers') },
           { path: 'beveiliging', name: 'security', component: part('Beveiliging') },
         ],
       },
@@ -31,9 +35,16 @@ describe('SettingsView', () => {
   it('shows a labelled side menu with every part and the chosen part next to it', async () => {
     const wrapper = await mountAt('/instellingen/bronnen')
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Instellingen')
-    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'AI-koppeling', 'Account en beveiliging'])
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'AI-koppeling', 'Gebruikers', 'Account en beveiliging'])
     expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Bronnen')
     expect(wrapper.get('.settings-content h1').text()).toBe('Bronnen')
+  })
+
+  it('shows a member only their own account', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'member' }] }))
+    const wrapper = await mountAt('/instellingen/beveiliging')
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Account en beveiliging'])
+    resetSessionForTests()
   })
 
   it('keeps a part marked on its sub-pages', async () => {

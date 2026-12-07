@@ -17,7 +17,7 @@ final class ListProjectsController
         $archived = $request->validated('archived') === '1';
         $status = $request->validated('status');
 
-        $projects = Project::inBoardOrder(Project::queryForApi())
+        $projects = Project::inBoardOrder(Project::visibleTo(Project::queryForApi(), $request->memberId()))
             ->when($archived, fn ($q) => $q->whereNotNull('archived_at'), fn ($q) => $q->whereNull('archived_at'))
             ->when(is_string($status), fn ($q) => $q->where('status', $status))
             ->limit(self::LIMIT)

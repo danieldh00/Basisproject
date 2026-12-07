@@ -105,6 +105,13 @@ return [
             'expire' => 60,
             'throttle' => 60,
         ],
+        // Invitations of new members (ADR 0026): same hashed-token table, valid for 48 hours.
+        'invites' => [
+            'provider' => 'users',
+            'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
+            'expire' => 2880,
+            'throttle' => 0,
+        ],
     ],
 
     /*

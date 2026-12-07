@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domains\Team\UserRole;
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,12 +16,14 @@ use Laravel\Passport\Contracts\OAuthenticatable;
 use Laravel\Passport\HasApiTokens;
 
 /**
- * The single owner of the dashboard. Authenticated via Sanctum SPA cookies; the MCP connector uses
- * Passport bearer tokens (ADR 0019).
+ * An account of the dashboard: the owner (everything) or a member who only sees the projects shared with them
+ * (ADR 0026). Authenticated via Sanctum SPA cookies; the MCP connector uses Passport bearer tokens (ADR 0019).
  *
  * @property string $id
  * @property string $name
  * @property string $email
+ * @property UserRole $role
+ * @property CarbonImmutable|null $blocked_at
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property CarbonImmutable|null $two_factor_confirmed_at
@@ -41,7 +44,15 @@ class User extends Authenticatable implements OAuthenticatable
         'two_factor_secret' => null,
         'two_factor_recovery_codes' => null,
         'two_factor_confirmed_at' => null,
+        'role' => 'member',
+        'blocked_at' => null,
     ];
+
+    /** The owner sees and manages everything; a member only the projects shared with them (ADR 0026). */
+    public function isOwner(): bool
+    {
+        return $this->role === UserRole::Owner;
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -54,6 +65,8 @@ class User extends Authenticatable implements OAuthenticatable
             'email_verified_at' => 'immutable_datetime',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'immutable_datetime',
+            'role' => UserRole::class,
+            'blocked_at' => 'immutable_datetime',
         ];
     }
 }

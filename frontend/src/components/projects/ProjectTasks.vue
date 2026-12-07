@@ -16,7 +16,8 @@ import TaskItem from './TaskItem.vue'
  * panel can reload the project (progress follows done/total). Prompt (P1c) and GitHub status (P1d) are
  * their own components.
  */
-const props = defineProps<{ project: Project }>()
+/** `readonly`: a member adds tasks, nothing else (ADR 0026). */
+const props = defineProps<{ project: Project; readonly?: boolean }>()
 const projectId = computed(() => props.project.id)
 const emit = defineEmits<{ changed: [] }>()
 
@@ -110,13 +111,14 @@ function onDelete(task: Task): Promise<void> {
         class="hint"
       >{{ doneCount }}/{{ tasks.length }} afgerond</span>
       <PromptButton
+        v-if="!readonly"
         :project="project"
         :tasks="tasks === null ? null : ordered"
       />
     </div>
 
     <GithubSyncStatus
-      v-if="linked"
+      v-if="linked && !readonly"
       :project="linked"
       @synced="onSynced"
     />
@@ -184,6 +186,7 @@ function onDelete(task: Task): Promise<void> {
         :task="task"
         :repo="project.github_repo"
         :busy="busyIds.has(task.id)"
+        :readonly="readonly"
         described-by="taken-github-uitleg"
         @toggle="onToggle(task)"
         @remove="onDelete(task)"

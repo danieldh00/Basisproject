@@ -1,0 +1,397 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+
+import { ApiError } from '@/api/errors'
+import type { Project } from '@/api/projects'
+import { createUser, newInvitation, resetTwoFactor, setBlocked, updateUser, type InvitableRole, type User } from '@/api/users'
+import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
+import { useSubmit } from '@/composables/useSubmit'
+
+/**
+ * Side panel of Gebruikers (ADR 0026): add a member or change one. The owner ticks the projects the member may see.
+ * Every change asks for the password when the last confirmation expired (HTTP 423), then repeats itself.
+ * An invitation link is shown once, to send to the member yourself.
+ */
+const props = defineProps<{ user: User | null; projects: readonly Project[] }>()
+const emit = defineEmits<{ saved: [user: User] }>()
+const router = useRouter()
+
+const name = ref(props.user?.name ?? '')
+const email = ref(props.user?.email ?? '')
+const projectIds = ref<string[]>([...(props.user?.project_ids ?? [])])
+const role = ref<InvitableRole>(props.user?.role === 'builder' ? 'builder' : 'member')
+const invitationUrl = ref<string | null>(null)
+const copied = ref(false)
+const saving = useSubmit()
+/** The action waiting for the password, repeated once it is confirmed. */
+const pending = ref<(() => Promise<void>) | null>(null)
+
+const isNew = computed(() => props.user === null)
+/** Set right after creating, so switching the panel to the new member keeps the link on screen. */
+let createdId: string | null = null
+
+// The panel stays mounted while the owner switches between members: start fresh for another account.
+watch(
+  () => props.user?.id,
+  (id) => {
+    name.value = props.user?.name ?? ''
+    email.value = props.user?.email ?? ''
+    projectIds.value = [...(props.user?.project_ids ?? [])]
+    role.value = props.user?.role === 'builder' ? 'builder' : 'member'
+    pending.value = null
+    saving.error.value = null
+    if (id !== createdId) invitationUrl.value = null
+    createdId = null
+  },
+)
+
+/** Runs an action; on 423 asks for the password and keeps the action to repeat. */
+async function guarded(action: () => Promise<void>): Promise<void> {
+  const outcome = { expired: false }
+  await saving.run(async () => {
+    try {
+      await action()
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 423)) throw e
+      outcome.expired = true
+    }
+  })
+  pending.value = outcome.expired ? action : null
+}
+
+async function onConfirmed(): Promise<void> {
+  const action = pending.value
+  pending.value = null
+  if (action !== null) await guarded(action)
+}
+
+function showLink(url: string): void {
+  invitationUrl.value = url
+  copied.value = false
+}
+
+async function save(): Promise<void> {
+  await guarded(async () => {
+    if (props.user === null) {
+      const created = await createUser({ name: name.value.trim(), email: email.value.trim(), role: role.value, project_ids: projectIds.value })
+      createdId = created.data.id
+      emit('saved', created.data)
+      showLink(created.invitation_url)
+      await router.replace({ name: 'user', params: { userId: created.data.id } })
+      return
+    }
+    emit('saved', await updateUser(props.user.id, { name: name.value.trim(), role: role.value, project_ids: projectIds.value }))
+  })
+}
+
+async function invite(): Promise<void> {
+  const current = props.user
+  if (current === null) return
+  await guarded(async () => {
+    const answer = await newInvitation(current.id)
+    emit('saved', answer.data)
+    showLink(answer.invitation_url)
+  })
+}
+
+async function toggleBlocked(): Promise<void> {
+  const current = props.user
+  if (current === null) return
+  await guarded(async () => {
+    emit('saved', await setBlocked(current.id, current.blocked_at === null))
+  })
+}
+
+async function resetTwoFactorOf(): Promise<void> {
+  const current = props.user
+  if (current === null) return
+  await guarded(async () => {
+    emit('saved', await resetTwoFactor(current.id))
+  })
+}
+
+async function copyLink(): Promise<void> {
+  if (invitationUrl.value === null) return
+  try {
+    await navigator.clipboard.writeText(invitationUrl.value)
+    copied.value = true
+  } catch {
+    // The link stays visible to copy by hand.
+  }
+}
+</script>
+
+<template>
+  <aside
+    class="panel card"
+    aria-labelledby="gebruiker-titel"
+  >
+    <div class="panel-head">
+      <h2 id="gebruiker-titel">
+        {{ isNew ? 'Gebruiker toevoegen' : user?.name }}
+      </h2>
+      <RouterLink
+        :to="{ name: 'users' }"
+        class="close"
+        aria-label="Paneel sluiten"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        ><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </RouterLink>
+    </div>
+
+    <p
+      v-if="!isNew && user === null"
+      class="hint"
+    >
+      Deze gebruiker bestaat niet (meer).
+    </p>
+    <template v-else>
+      <div
+        v-if="invitationUrl"
+        class="invitation"
+        role="status"
+      >
+        <p class="status">
+          Uitnodigingslink (48 uur geldig, eenmalig). Stuur hem zelf naar {{ user?.email ?? email }}; je ziet hem maar één keer.
+        </p>
+        <input
+          class="input"
+          type="text"
+          readonly
+          aria-label="Uitnodigingslink"
+          :value="invitationUrl"
+          @focus="($event.target as HTMLInputElement).select()"
+        >
+        <button
+          type="button"
+          class="btn btn-secondary"
+          @click="copyLink"
+        >
+          {{ copied ? 'Gekopieerd' : 'Link kopiëren' }}
+        </button>
+      </div>
+
+      <form
+        class="form"
+        novalidate
+        @submit.prevent="save"
+      >
+        <label for="user-name">Naam</label>
+        <input
+          id="user-name"
+          v-model="name"
+          class="input"
+          type="text"
+          maxlength="100"
+          autocomplete="off"
+          required
+          :aria-invalid="saving.fieldError('name') ? 'true' : undefined"
+        >
+        <p
+          v-if="saving.fieldError('name')"
+          class="form-error"
+        >
+          {{ saving.fieldError('name') }}
+        </p>
+
+        <label for="user-email">E-mailadres</label>
+        <input
+          id="user-email"
+          v-model="email"
+          class="input"
+          type="email"
+          maxlength="255"
+          autocomplete="off"
+          required
+          :readonly="!isNew"
+          :aria-invalid="saving.fieldError('email') ? 'true' : undefined"
+        >
+        <p
+          v-if="saving.fieldError('email')"
+          class="form-error"
+        >
+          {{ saving.fieldError('email') }}
+        </p>
+
+        <fieldset class="projects">
+          <legend>Rol</legend>
+          <label class="choice">
+            <input
+              v-model="role"
+              type="radio"
+              name="user-role"
+              value="member"
+            >
+            Lid: ziet en meldt in de gekozen projecten
+          </label>
+          <label class="choice">
+            <input
+              v-model="role"
+              type="radio"
+              name="user-role"
+              value="builder"
+            >
+            Bouwer: alleen via de AI-koppeling, voor een eigen Claude die bouwt
+          </label>
+        </fieldset>
+
+        <fieldset class="projects">
+          <legend>Projecten die deze gebruiker ziet</legend>
+          <p
+            v-if="projects.length === 0"
+            class="hint"
+          >
+            Er zijn nog geen projecten.
+          </p>
+          <label
+            v-for="project in projects"
+            :key="project.id"
+            class="choice"
+          >
+            <input
+              v-model="projectIds"
+              type="checkbox"
+              :value="project.id"
+            >
+            {{ project.name }}
+          </label>
+        </fieldset>
+
+        <button
+          type="submit"
+          class="btn btn-primary"
+          :disabled="saving.busy.value || name.trim() === '' || email.trim() === ''"
+        >
+          {{ isNew ? 'Toevoegen en uitnodigen' : 'Opslaan' }}
+        </button>
+      </form>
+
+      <PasswordConfirm
+        v-if="pending"
+        @confirmed="onConfirmed"
+        @cancel="pending = null"
+      />
+      <p
+        v-if="saving.error.value && !saving.fieldError('name') && !saving.fieldError('email')"
+        class="form-error"
+        role="alert"
+      >
+        {{ saving.error.value }}
+      </p>
+
+      <div
+        v-if="user"
+        class="actions"
+      >
+        <p class="hint">
+          {{ user.blocked_at ? 'Geblokkeerd: kan niet inloggen.' : user.two_factor_enabled ? 'Tweestapsverificatie staat aan.' : 'Heeft de uitnodiging nog niet afgerond.' }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="saving.busy.value || user.blocked_at !== null"
+          @click="invite"
+        >
+          Nieuwe uitnodigingslink
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="saving.busy.value || !user.two_factor_enabled"
+          @click="resetTwoFactorOf"
+        >
+          Tweestapsverificatie resetten
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          :disabled="saving.busy.value"
+          @click="toggleBlocked"
+        >
+          {{ user.blocked_at ? 'Deblokkeren' : 'Blokkeren' }}
+        </button>
+      </div>
+    </template>
+  </aside>
+</template>
+
+<style scoped>
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.invitation,
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.actions {
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.projects {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.projects legend {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target-min);
+  font-weight: 400;
+}
+
+.hint,
+.status {
+  margin: 0;
+}
+</style>
