@@ -5,6 +5,7 @@ namespace App\Domains\Team;
 use App\Models\User;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 
 /**
@@ -36,6 +37,9 @@ final class Invitations
         $broker = $this->broker();
         $user = $broker->getUser(['email' => mb_strtolower($email)]);
         if (! $user instanceof User || $user->isOwner() || $user->blocked_at !== null) {
+            // Same work as a token check, so the response time does not tell whether the address has a member account.
+            Hash::check($token, Hash::make('invitation-timing-equaliser'));
+
             return null;
         }
 
