@@ -94,7 +94,7 @@ test('sends the owner to the login screen when the session expired elsewhere', a
   // The session ends server-side; the next API call answers 401.
   state.visitor = 'guest'
   await page.route('**/api/projects', (route) => route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } }))
-  await page.getByRole('link', { name: 'Projecten' }).click()
+  await page.getByRole('link', { name: 'Projecten', exact: true }).click()
 
   await expect(page).toHaveURL(/\/inloggen\?terug=(%2F|\/)projecten$/)
   await expect(page.getByRole('navigation')).toHaveCount(0)
@@ -108,7 +108,7 @@ test('sends the owner to the login screen when the session expires while 2FA is 
   // The API asks for 2FA, and the reload of the user finds the session already gone.
   await page.route('**/api/projects', (route) => route.fulfill({ status: 403, json: { message: 'Tweestapsverificatie is verplicht.', code: 'two_factor_required' } }))
   await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } }))
-  await page.getByRole('link', { name: 'Projecten' }).click()
+  await page.getByRole('link', { name: 'Projecten', exact: true }).click()
 
   await expect(page).toHaveURL(/\/inloggen\?terug=/)
   await expect(page.getByRole('navigation')).toHaveCount(0)
