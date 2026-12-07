@@ -21,4 +21,10 @@ class TagNameTest extends TestCase
         $this->assertSame('home-assistant', TagName::normalize('  #Home   Assistant '));
         $this->assertSame('werk', TagName::normalize("\u{00A0}#werk\u{00A0}"));
     }
+
+    public function test_a_list_drops_names_that_are_the_same_after_normalizing(): void
+    {
+        $this->assertSame(['werk', 'thuis'], TagName::normalizeList(['Werk', '#werk', 'thuis']));
+        $this->assertSame('werk', TagName::normalizeList('werk'));
+    }
 }

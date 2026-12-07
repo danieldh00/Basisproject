@@ -35,8 +35,8 @@ final class TagName
     }
 
     /**
-     * Normalizes a list from a request; anything that is not a list of strings is returned unchanged,
-     * so validation reports it.
+     * Normalizes a list from a request and drops names that are the same after normalizing ("Werk" and
+     * "#werk"); anything that is not a list, or not a string in it, is left for validation to report.
      */
     public static function normalizeList(mixed $names): mixed
     {
@@ -44,7 +44,20 @@ final class TagName
             return $names;
         }
 
-        return array_map(fn (mixed $name): mixed => is_string($name) ? self::normalize($name) : $name, $names);
+        $seen = [];
+        $result = [];
+        foreach ($names as $name) {
+            if (is_string($name)) {
+                $name = self::normalize($name);
+                if (isset($seen[$name])) {
+                    continue;
+                }
+                $seen[$name] = true;
+            }
+            $result[] = $name;
+        }
+
+        return $result;
     }
 
     /**
@@ -76,7 +89,7 @@ final class TagName
     {
         return [
             'tags' => ['sometimes', 'array', 'list', 'max:'.self::MAX_PER_ITEM],
-            'tags.*' => ['required', ...self::rules(), 'distinct'],
+            'tags.*' => ['required', ...self::rules()],
         ];
     }
 }

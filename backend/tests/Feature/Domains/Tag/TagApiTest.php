@@ -66,7 +66,7 @@ final class TagApiTest extends TestCase
     {
         $id = $this->projectId();
 
-        $response = $this->owner()->patchJson("/api/projects/{$id}", ['tags' => ['#Home Assistant', 'werk']])->assertOk();
+        $response = $this->owner()->patchJson("/api/projects/{$id}", ['tags' => ['#Home Assistant', 'werk', 'Werk']])->assertOk();
         $this->assertSame(['home-assistant', 'werk'], $this->tagNames($response->json('data.tags')));
         $this->assertSame('gray', $response->json('data.tags.0.color'));
 
@@ -128,7 +128,6 @@ final class TagApiTest extends TestCase
         yield 'empty name' => [['  ']];
         yield 'starts with a hyphen' => [['-werk']];
         yield 'comma' => [['werk,thuis']];
-        yield 'duplicate after normalizing' => [['Werk', 'werk']];
         yield 'more than ten' => [array_map(fn (int $i): string => "tag{$i}", range(1, 11))];
         yield 'not a string' => [[['x']]];
     }
