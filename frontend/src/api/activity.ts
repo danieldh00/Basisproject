@@ -75,7 +75,9 @@ export const ciStateLabels: Record<CiState, string> = {
   none: 'geen CI',
 }
 
-const summaryList = z.object({ data: z.array(activitySummarySchema).max(500) }).transform((answer) => answer.data)
+/** Same cap as the board in the backend (ListProjectsController::LIMIT). */
+const BOARD_LIMIT = 500
+const summaryList = z.object({ data: z.array(activitySummarySchema).max(BOARD_LIMIT) }).transform((answer) => answer.data)
 const oneActivity = z.object({ data: activitySchema.nullable() }).transform((answer) => answer.data)
 
 /** Short activity of all active projects with a repository, keyed by project id, for the board. */
