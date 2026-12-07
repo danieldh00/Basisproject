@@ -17,7 +17,7 @@ const uuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g
 function withEmptyTasks(routes: Routes): Routes {
   const ids = new Set(JSON.stringify(routes).match(uuid) ?? [])
   const tasks: Routes = {}
-  for (const id of ids) tasks[`GET /api/projects/${id}/tasks`] = [200, { data: [] }]
+  for (const id of ids) tasks[`GET /api/projects/${id}/tasks`] = [200, { data: [], sections: [] }]
   return { ...tasks, ...routes }
 }
 
@@ -34,6 +34,7 @@ async function mountAt(path: string, routes: Routes) {
         children: [
           { path: 'nieuw', name: 'project-new', component: ProjectPanel },
           { path: ':id', name: 'project', component: ProjectPanel, props: true },
+          { path: ':id/taken', name: 'project-tasks', component: ProjectPanel, props: true },
         ],
       },
     ],
@@ -84,7 +85,7 @@ describe('ProjectsView', () => {
     expect(wrapper.get('#paneel-titel').text()).toBe(`${project.code} bewerken`)
     expect(wrapper.get('[aria-current="true"]').text()).toContain('Thuisnetwerk')
     // The activity call failed (404 in this table): the board shows without badges.
-    expect(calls).toEqual(['GET /api/projects/activity', 'GET /api/projects', 'GET /api/tags', `GET /api/projects/${project.id}/tasks`])
+    expect(calls).toEqual(['GET /api/projects/activity', 'GET /api/projects', 'GET /api/tags'])
   })
 
   it('shows the GitHub activity on the card', async () => {
@@ -265,6 +266,7 @@ describe('ProjectsView', () => {
         { path: '/projecten', name: 'projects', component: ProjectsView, children: [
           { path: 'nieuw', name: 'project-new', component: ProjectPanel },
           { path: ':id', name: 'project', component: ProjectPanel, props: true },
+          { path: ':id/taken', name: 'project-tasks', component: ProjectPanel, props: true },
         ] },
       ],
     })
@@ -293,24 +295,39 @@ describe('ProjectsView', () => {
     await flushPromises()
     expect(wrapper.get('aside').text()).toContain('12:40')
   })
-  it('updates the card after a task is ticked off', async () => {
+  it('opens the task board beside the panel and links back', async () => {
+    const project = makeProject({ name: 'Proxmox', tasks_total: 1, tasks_done: 0 })
+    const { router, wrapper } = await mountAt(`/projecten/${project.id}`, { 'GET /api/projects': [200, { data: [project] }] })
+    expect(wrapper.get('aside').text()).toContain('0/1 afgerond')
+
+    await wrapper.get('aside a.open-tasks').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.name).toBe('project-tasks')
+    expect(wrapper.get('#takenbord-titel').text()).toContain('Proxmox')
+    expect(wrapper.find('.board').exists()).toBe(false)
+    expect(wrapper.get('aside a.open-tasks').text()).toBe('Terug naar het projectbord')
+  })
+
+  it('updates the card after a task is ticked off on the task board', async () => {
     const project = makeProject({ name: 'Proxmox' })
     const task = {
-      id: '0193a1c2-7d4e-7f00-8a00-000000000901', title: 'Back-up', done: false, done_at: null, position: 0,
+      id: '0193a1c2-7d4e-7f00-8a00-000000000901', section_id: null, title: 'Back-up', description: null, status: 'todo', done: false, done_at: null, position: 0,
       github_issue_number: null, created_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z',
     }
-    const { wrapper } = await mountAt(`/projecten/${project.id}`, {
+    const { router, wrapper } = await mountAt(`/projecten/${project.id}/taken`, {
       'GET /api/projects': [200, { data: [{ ...project, progress_from_tasks: true, tasks_total: 2, tasks_done: 0 }] }],
-      [`GET /api/projects/${project.id}/tasks`]: [200, { data: [task] }],
-      [`PATCH /api/projects/${project.id}/tasks/${task.id}`]: [200, { data: { ...task, done: true, done_at: '2026-12-06T11:00:00Z' } }],
+      [`GET /api/projects/${project.id}/tasks`]: [200, { data: [task], sections: [] }],
+      [`PATCH /api/projects/${project.id}/tasks/${task.id}`]: [200, { data: { ...task, status: 'done', done: true, done_at: '2026-12-06T11:00:00Z' } }],
       [`GET /api/projects/${project.id}`]: [200, { data: { ...project, progress: 50, progress_from_tasks: true, tasks_total: 2, tasks_done: 1 } }],
     })
-    expect(wrapper.get('.project-card').text()).toContain('0/2 taken')
+    expect(wrapper.get('aside').text()).toContain('0/2 afgerond')
 
-    await wrapper.get('aside input[type="checkbox"]').trigger('change')
+    await wrapper.get('.tasks-board input[type="checkbox"]').trigger('change')
+    await flushPromises()
+    expect(wrapper.get('aside').text()).toContain('1/2 afgerond')
+    await router.push({ name: 'projects' })
     await flushPromises()
     expect(wrapper.get('.project-card').text()).toContain('1/2 taken')
-    expect(wrapper.get('aside').text()).toContain('Voortgang: 50%')
   })
 
   it('filters the board on tags', async () => {

@@ -2,7 +2,9 @@
 
 use App\Domains\Project\DestroyTaskController;
 use App\Domains\Project\ListTasksController;
+use App\Domains\Project\MoveTaskController;
 use App\Domains\Project\StoreTaskController;
+use App\Domains\Project\TaskSectionController;
 use App\Domains\Project\UpdateTaskController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,5 +18,14 @@ Route::middleware(['auth:sanctum'])->prefix('projects/{project}/tasks')->name('t
         Route::post('/', StoreTaskController::class)->whereUuid('project')->name('store');
         Route::patch('/{task}', UpdateTaskController::class)->whereUuid(['project', 'task'])->name('update');
         Route::delete('/{task}', DestroyTaskController::class)->whereUuid(['project', 'task'])->name('destroy');
+        Route::post('/{task}/move', MoveTaskController::class)->whereUuid(['project', 'task'])->name('move');
+        Route::post('/sections-from-prefixes', [TaskSectionController::class, 'fromPrefixes'])->whereUuid('project')->name('sections-from-prefixes');
     });
+});
+
+// Sections of the task list (ADR 0029); same limits as the tasks themselves.
+Route::middleware(['auth:sanctum', 'throttle:120,1,tasks-write'])->prefix('projects/{project}/task-sections')->name('task-sections.')->group(function (): void {
+    Route::post('/', [TaskSectionController::class, 'store'])->whereUuid('project')->name('store');
+    Route::patch('/{section}', [TaskSectionController::class, 'update'])->whereUuid(['project', 'section'])->name('update');
+    Route::delete('/{section}', [TaskSectionController::class, 'destroy'])->whereUuid(['project', 'section'])->name('destroy');
 });

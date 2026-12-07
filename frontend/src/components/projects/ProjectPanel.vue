@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 import type { ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
@@ -11,7 +11,6 @@ import { isMember } from '@/session'
 
 import ProjectActivity from './ProjectActivity.vue'
 import ProjectForm from './ProjectForm.vue'
-import ProjectTasks from './ProjectTasks.vue'
 
 /**
  * Side panel next to the board (design "Bewerken A"): create a project (no id) or edit one.
@@ -74,16 +73,9 @@ function onSaved(saved: Project): void {
   emit('saved', saved)
 }
 
-/** Tasks changed: reload the project so progress and the card's task count follow. */
-async function onTasksChanged(): Promise<void> {
-  const current = project.value
-  if (current === null) return
-  try {
-    onSaved(await fetchProject(current.id))
-  } catch {
-    // The task change itself succeeded; the board catches up on the next change or reload.
-  }
-}
+/** On the task board the panel shows a link back instead of "Taken openen". */
+const route = useRoute()
+const onTaskBoard = computed(() => route.name === 'project-tasks')
 
 async function onArchive(): Promise<void> {
   const current = project.value
@@ -165,13 +157,32 @@ async function onArchive(): Promise<void> {
         :project="project"
         @saved="onSaved"
       />
-      <ProjectTasks
+      <section
         v-if="project"
-        :key="`taken-${project.id}-${project.github_repo ?? ''}`"
-        :project="project"
-        :readonly="isMember"
-        @changed="onTasksChanged"
-      />
+        class="tasks"
+        aria-labelledby="taken-titel"
+      >
+        <h3 id="taken-titel">
+          Taken
+        </h3>
+        <p class="hint">
+          {{ project.tasks_total === 0 ? 'Nog geen taken. Zonder taken stel je de voortgang zelf in.' : `${String(project.tasks_done)}/${String(project.tasks_total)} afgerond${project.tasks_doing > 0 ? `, ${String(project.tasks_doing)} bezig` : ''}` }}
+        </p>
+        <RouterLink
+          v-if="!onTaskBoard"
+          :to="{ name: 'project-tasks', params: { id: project.id } }"
+          class="btn btn-primary open-tasks"
+        >
+          Taken openen
+        </RouterLink>
+        <RouterLink
+          v-else
+          :to="{ name: 'project', params: { id: project.id } }"
+          class="btn btn-secondary open-tasks"
+        >
+          Terug naar het projectbord
+        </RouterLink>
+      </section>
       <ProjectActivity
         v-if="project?.github_repo && !isMember"
         :key="`activiteit-${project.id}-${project.github_repo}-${project.github_sync_attempted_at ?? ''}`"
@@ -257,6 +268,27 @@ h2:focus {
 .description {
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+.tasks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tasks h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.open-tasks {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  text-decoration: none;
 }
 
 .archive {

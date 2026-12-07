@@ -2,7 +2,7 @@
 import { nextTick, ref } from 'vue'
 
 import type { Project } from '@/api/projects'
-import type { Task } from '@/api/tasks'
+import type { Task, TaskSection } from '@/api/tasks'
 
 import { buildProjectPrompt } from './prompt'
 
@@ -11,7 +11,7 @@ import { buildProjectPrompt } from './prompt'
  * unavailable (no permission, insecure context) the prompt appears selected in a text field to copy by hand.
  * The root uses `display: contents`, so the button sits in the parent's header row and the messages wrap below.
  */
-const props = defineProps<{ project: Project; tasks: readonly Task[] | null }>()
+const props = defineProps<{ project: Project; tasks: readonly Task[] | null; sections?: readonly TaskSection[] }>()
 
 /** Result of the last copy, read out by the live region. */
 const copyStatus = ref('')
@@ -19,7 +19,7 @@ const manualPrompt = ref<string | null>(null)
 const manualField = ref<HTMLTextAreaElement | null>(null)
 
 async function onCopy(): Promise<void> {
-  const prompt = buildProjectPrompt(props.project, props.tasks ?? [])
+  const prompt = buildProjectPrompt(props.project, props.tasks ?? [], props.sections ?? [])
   manualPrompt.value = null
   try {
     await navigator.clipboard.writeText(prompt)

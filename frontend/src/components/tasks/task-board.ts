@@ -1,0 +1,78 @@
+import { taskStatuses, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
+
+/**
+ * Pure helpers for the task board (ADR 0029): columns per section and the prefix check that mirrors the
+ * backend's TaskOrganizer::splitPrefix, so the board only offers the conversion when it would do something.
+ */
+export interface TaskColumnData {
+  /** null = the column for tasks without a section. */
+  section: TaskSection | null
+  open: Task[]
+  done: Task[]
+}
+
+/**
+ * One column per section in section order, plus "Zonder sectie" first when tasks have no section (or when there
+ * are no sections at all, so a new task has somewhere to go). Tasks keep their list order within a column.
+ */
+export function columnsOf(tasks: readonly Task[], sections: readonly TaskSection[]): TaskColumnData[] {
+  const ordered = [...tasks].sort((left, right) => left.position - right.position)
+  const known = new Set(sections.map((s) => s.id))
+  const pick = (sectionId: string | null): Task[] =>
+    ordered.filter((t) => (sectionId === null ? t.section_id === null || !known.has(t.section_id) : t.section_id === sectionId))
+  const column = (section: TaskSection | null): TaskColumnData => {
+    const list = pick(section?.id ?? null)
+    return { section, open: list.filter((t) => !t.done), done: list.filter((t) => t.done) }
+  }
+
+  const loose = column(null)
+  const columns = [...sections].sort((left, right) => left.position - right.position).map(column)
+  return loose.open.length + loose.done.length > 0 || columns.length === 0 ? [loose, ...columns] : columns
+}
+
+/** What the edit form of a card changed; null (or undefined for the description) = unchanged. */
+export interface TaskChange {
+  title: string | null
+  description: string | null | undefined
+  status: TaskStatus | null
+  sectionId: string | null
+}
+
+export interface StatusColumnData {
+  status: TaskStatus
+  tasks: Task[]
+}
+
+/**
+ * One column per status (Te doen, Bezig, Wacht, Klaar). Open tasks keep their list order; "Klaar" shows the most
+ * recently finished first, so the work of today is on top.
+ */
+export function statusColumnsOf(tasks: readonly Task[]): StatusColumnData[] {
+  const ordered = [...tasks].sort((left, right) => left.position - right.position)
+  return taskStatuses.map((status) => {
+    const list = ordered.filter((t) => t.status === status)
+    if (status === 'done') list.sort((left, right) => (right.done_at ?? '').localeCompare(left.done_at ?? ''))
+    return { status, tasks: list }
+  })
+}
+
+/** Section name per id, for the heading on a card in the status view. */
+export function sectionNames(sections: readonly TaskSection[]): Map<string, string> {
+  return new Map(sections.map((s) => [s.id, s.name]))
+}
+
+const PREFIX = /^\s*([^:\n]{1,40}?)\s*:\s*(\S.*)$/su
+
+/** "woning: switch plaatsen" → "woning"; null for titles without a prefix (also "10:30 overleg" and links). */
+export function prefixOf(title: string): string | null {
+  const match = PREFIX.exec(title)
+  if (match === null) return null
+  const [, prefix = '', rest = ''] = match
+  if (/^\d+$/.test(prefix) || rest.startsWith('//')) return null
+  return prefix.trim()
+}
+
+/** How many tasks the prefix conversion would move: own tasks without a section whose title has a prefix. */
+export function prefixedCount(tasks: readonly Task[]): number {
+  return tasks.filter((t) => t.section_id === null && t.github_issue_number === null && prefixOf(t.title) !== null).length
+}

@@ -76,39 +76,90 @@ test('closes the panel with the close button', async ({ page }) => {
   await expect(page.getByRole('complementary')).toHaveCount(0)
 })
 
-test('manages tasks in the panel and progress follows them', async ({ page }) => {
+test('opens the task board, converts prefixes, adds and ticks off tasks', async ({ page }) => {
   await mockApi(page)
   await page.goto('/projecten')
   const card = page.getByRole('link', { name: /Dashboard-fundament/ })
-  await expect(card).toContainText('1/3 taken')
+  await expect(card).toContainText('1/5 taken')
   await card.click()
 
-  const tasks = page.getByRole('region', { name: /^Taken/ })
-  await expect(tasks).toContainText('1/3 afgerond')
-  await expect(tasks.getByText('#14')).toBeVisible()
-  await expect(page.getByLabel(/^Voortgang/)).toHaveCount(0)
-  await expect(page.getByText('Voortgang: 33%')).toBeVisible()
+  const summary = page.getByRole('region', { name: /^Taken$/ })
+  await expect(summary).toContainText('1/5 afgerond')
+  await expect(page.getByText('Voortgang: 20%')).toBeVisible()
+  await summary.getByRole('link', { name: 'Taken openen' }).click()
+  await expect(page).toHaveURL(/\/taken$/)
 
-  await tasks.getByLabel('Nieuwe taak').fill('Prompt schrijven')
-  await tasks.getByLabel('Nieuwe taak').press('Enter')
-  await expect(tasks.getByText('Prompt schrijven')).toBeVisible()
-  await expect(tasks.getByLabel('Nieuwe taak')).toHaveValue('')
-  await expect(card).toContainText('1/4 taken')
+  const board = page.getByRole('region', { name: /· taken$/ })
+  await expect(board.getByText('#14')).toBeVisible()
+  await board.getByRole('button', { name: 'Omzetten', exact: true }).click()
+  await expect(board.getByText('2 taken omgezet, 1 nieuwe secties.')).toBeVisible()
+  await board.getByRole('button', { name: 'Per sectie' }).click()
+  const woning = board.getByRole('region', { name: /^Sectie Woning|^Woning/ })
+  await expect(woning).toContainText('switch plaatsen')
+  await expect(woning).toContainText('0/2')
 
-  await tasks.getByRole('checkbox', { name: 'GitHub-issues synchroniseren' }).check()
-  await expect(tasks).toContainText('2/4 afgerond')
-  await expect(page.getByText('Voortgang: 50%')).toBeVisible()
-  await expect(card).toContainText('2/4 taken')
+  await woning.getByRole('button', { name: '+ Taak toevoegen' }).click()
+  await woning.getByLabel('Nieuwe taak in Woning').fill('Vezel patchen')
+  await woning.getByLabel('Nieuwe taak in Woning').press('Enter')
+  await expect(woning).toContainText('Vezel patchen')
+  await expect(card).toHaveCount(0)
 
-  await tasks.getByRole('button', { name: 'Taak verwijderen: Prompt schrijven' }).click()
-  await expect(tasks.getByText('Prompt schrijven')).toHaveCount(0)
-  await expect(card).toContainText('2/3 taken')
+  await woning.getByRole('checkbox', { name: 'Afgerond: switch plaatsen' }).click()
+  await expect(woning).toContainText('1/3')
+  await expect(page.getByRole('complementary')).toContainText('2/6 afgerond')
+
+  await page.getByRole('link', { name: 'Terug naar het projectbord' }).click()
+  await expect(page.getByRole('link', { name: /Dashboard-fundament/ })).toContainText('2/6 taken')
+})
+
+test('edits and moves a task on the board', async ({ page }) => {
+  await mockApi(page)
+  await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001/taken')
+  const board = page.getByRole('region', { name: /· taken$/ })
+  await board.getByRole('button', { name: '+ Sectie' }).click()
+  await board.getByLabel('Nieuwe sectie').fill('Schuur')
+  await board.getByLabel('Nieuwe sectie').press('Enter')
+  const schuur = board.getByRole('region', { name: /Schuur/ })
+  // Adding a section switches to the section view, where it is a column.
+  await expect(schuur).toContainText('Nog geen taken.')
+  await expect(board.getByRole('button', { name: 'Per sectie' })).toHaveAttribute('aria-pressed', 'true')
+
+  await board.getByRole('button', { name: 'Bewerken: GitHub-issues synchroniseren' }).click()
+  await board.getByLabel('Taak', { exact: true }).fill('Issues ophalen')
+  await board.getByLabel('Toelichting (optioneel)').fill('Elk kwartier')
+  await board.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Wacht' })
+  await board.getByRole('combobox', { name: 'Sectie' }).selectOption({ label: 'Schuur' })
+  await board.getByRole('button', { name: 'Opslaan' }).click()
+  await expect(schuur).toContainText('Issues ophalen')
+  await expect(schuur).toContainText('Elk kwartier')
+  await expect(schuur.locator('.kicker')).toHaveText('Wacht')
+
+  // Per status: the card sits under "Wacht" with its section as the small heading.
+  await board.getByRole('button', { name: 'Per status' }).click()
+  const waiting = board.getByRole('region', { name: /^Wacht/ })
+  await expect(waiting).toContainText('Issues ophalen')
+  await expect(waiting.locator('.kicker')).toHaveText('Schuur')
+})
+
+test('drags a card to another status', async ({ page }, testInfo) => {
+  // Dragging is a mouse feature; on a phone the status select in the edit form does the same (tested above).
+  test.skip(testInfo.project.name === 'mobile-375', 'no drag and drop on touch')
+  await mockApi(page)
+  await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001/taken')
+  const board = page.getByRole('region', { name: /· taken$/ })
+  const todo = board.getByRole('region', { name: /^Te doen/ })
+  const doing = board.getByRole('region', { name: /^Bezig/ })
+  await expect(doing).toContainText('GitHub-issues synchroniseren')
+
+  await todo.locator('.task-card', { hasText: 'woning: AP omzetten' }).dragTo(doing)
+  await expect(doing).toContainText('woning: AP omzetten')
+  await expect(page.getByRole('complementary')).toContainText('2 bezig')
 })
 
 test('copies a prompt with the project and its tasks', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await mockApi(page)
-  await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001')
+  await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001/taken')
   await page.getByRole('button', { name: 'Prompt genereren' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Prompt gekopieerd' })).toBeVisible()
 
@@ -120,13 +171,15 @@ test('copies a prompt with the project and its tasks', async ({ page, context })
 
 test('links a GitHub repository and shows issue tasks read-only', async ({ page }) => {
   await mockApi(page)
-  await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001')
+  await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001/taken')
   await expect(page.getByLabel(/^GitHub-repository/)).toHaveValue('danieldh00/Basisproject')
 
-  const tasks = page.getByRole('region', { name: /^Taken/ })
+  const tasks = page.getByRole('region', { name: /· taken$/ })
   await expect(tasks.getByRole('link', { name: 'GitHub-issue #14 openen' })).toHaveAttribute('href', 'https://github.com/danieldh00/Basisproject/issues/14')
-  await expect(tasks.getByRole('checkbox', { name: 'Takenlijst per project' })).toBeDisabled()
-  await expect(tasks.getByRole('button', { name: 'Taak verwijderen: Takenlijst per project' })).toHaveCount(0)
+  await expect(tasks.getByRole('checkbox', { name: 'Afgerond: Takenlijst per project' })).toBeDisabled()
+  await tasks.getByRole('button', { name: 'Bewerken: Takenlijst per project' }).click()
+  await expect(tasks.getByRole('button', { name: 'Verwijderen' })).toHaveCount(0)
+  await tasks.getByRole('button', { name: 'Annuleren' }).click()
 
   await tasks.getByRole('button', { name: 'Nu synchroniseren' }).click()
   await expect(tasks.getByText(/bijgewerkt .*13:00/)).toBeVisible({ timeout: 10_000 })

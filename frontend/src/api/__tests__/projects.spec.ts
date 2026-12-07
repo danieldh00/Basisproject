@@ -16,6 +16,7 @@ const project: Project = {
   manual_progress: 40,
   progress_from_tasks: false,
   tasks_done: 0,
+  tasks_doing: 0,
   tasks_total: 0,
   github_repo: null,
   github_synced_at: null,

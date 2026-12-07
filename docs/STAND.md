@@ -141,6 +141,11 @@ Bijwerken na elke gemergde PR.
   zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
 - MCP-tool `create-project` (geen migratie, aanvulling ADR 0019): de eigenaar kan via Claude een project aanmaken,
   met dezelfde regels als de SPA (`ProjectWork::create`). Audit `mcp.project_created`.
+- Takenbord per project (migratie 0020, ADR 0029): `/projecten/:id/taken` op volle breedte naast het projectpaneel, elke
+  taak een eigen kaartje met kopje en optionele toelichting. Status per taak los van het project (Te doen, Bezig, Wacht,
+  Klaar), weergave per status of per sectie, slepen tussen kolommen, secties met eenmalige omzetting van voorvoegsels
+  ("woning:"). Projectkaart toont "n bezig". Leden lezen en voegen toe. MCP `add-task` met sectie, toelichting en status.
+  Vervolg: eigen mobiele weergave van het bord; MCP-tool om de status van een bestaande taak te zetten.
 
 ## Volgende
 

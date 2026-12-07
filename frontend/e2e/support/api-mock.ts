@@ -23,6 +23,14 @@ export interface MockState {
   tasks: Record<string, MockTask[]>
   /** In-memory tags (ADR 0024); projects and ideas refer to them by name. */
   tags: MockTag[]
+  /** In-memory task sections per project id. */
+  sections: Record<string, MockSection[]>
+}
+
+export interface MockSection {
+  id: string
+  name: string
+  position: number
 }
 
 export interface MockTag {
@@ -47,7 +55,10 @@ export interface MockIdea {
 
 export interface MockTask {
   id: string
+  section_id: string | null
   title: string
+  description: string | null
+  status: 'todo' | 'doing' | 'waiting' | 'done'
   done: boolean
   done_at: string | null
   position: number
@@ -67,6 +78,7 @@ export interface MockProject {
   manual_progress: number
   progress_from_tasks: boolean
   tasks_done: number
+  tasks_doing: number
   tasks_total: number
   github_repo: string | null
   github_synced_at: string | null
@@ -108,6 +120,7 @@ export function sampleProjects(): MockProject[] {
     manual_progress: progress,
     progress_from_tasks: false,
     tasks_done: 0,
+    tasks_doing: 0,
     tasks_total: 0,
     github_repo: null,
     github_synced_at: null,
@@ -164,11 +177,14 @@ export function sampleIdeas(): MockIdea[] {
   ]
 }
 
-/** Tasks for the first project, one of them from GitHub, so its card shows "1/3 taken". */
+/** Tasks for the first project: one from GitHub and two with a prefix, so its card shows "1/5 taken". */
 export function sampleTasks(): Record<string, MockTask[]> {
-  const task = (n: number, title: string, done: boolean, issue: number | null = null): MockTask => ({
+  const task = (n: number, title: string, done: boolean, issue: number | null = null, doing = false): MockTask => ({
     id: `0193a1c2-7d4e-7f00-8f00-${String(n).padStart(12, '0')}`,
+    section_id: null,
     title,
+    description: n === 3 ? 'Elke vijf minuten; issues met een sluitende PR gaan naar Klaar. Een lange toelichting wordt na drie regels afgekapt op het kaartje.' : null,
+    status: done ? 'done' : doing ? 'doing' : 'todo',
     done,
     done_at: done ? stamp : null,
     position: n,
@@ -180,7 +196,9 @@ export function sampleTasks(): Record<string, MockTask[]> {
     '0193a1c2-7d4e-7f00-8b00-000000000001': [
       task(1, 'Laravel-API opzetten', true),
       task(2, 'Takenlijst per project', false, 14),
-      task(3, 'GitHub-issues synchroniseren', false),
+      task(3, 'GitHub-issues synchroniseren', false, null, true),
+      task(4, 'woning: switch plaatsen', false),
+      task(5, 'woning: AP omzetten', false),
     ],
   }
 }
@@ -190,8 +208,8 @@ function withTaskCounts(project: MockProject, tasks: MockTask[] | undefined): Mo
   const total = tasks?.length ?? 0
   const done = tasks?.filter((t) => t.done).length ?? 0
   return total === 0
-    ? { ...project, progress: project.manual_progress, progress_from_tasks: false, tasks_done: 0, tasks_total: 0 }
-    : { ...project, progress: Math.round((100 * done) / total), progress_from_tasks: true, tasks_done: done, tasks_total: total }
+    ? { ...project, progress: project.manual_progress, progress_from_tasks: false, tasks_done: 0, tasks_doing: 0, tasks_total: 0 }
+    : { ...project, progress: Math.round((100 * done) / total), progress_from_tasks: true, tasks_done: done, tasks_doing: tasks?.filter((t) => t.status === 'doing').length ?? 0, tasks_total: total }
 }
 
 /**
@@ -199,7 +217,7 @@ function withTaskCounts(project: MockProject, tasks: MockTask[] | undefined): Mo
  * The returned state is mutable: a test (or a mocked login) can switch the visitor mid-flow.
  */
 export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<MockState> {
-  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks(), tags: sampleTags() }
+  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks(), tags: sampleTags(), sections: {} }
   await mockProjects(page, state)
   await mockTags(page, state)
   await mockSearch(page, state)
@@ -357,6 +375,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         manual_progress: 0,
         progress_from_tasks: false,
         tasks_done: 0,
+        tasks_doing: 0,
         tasks_total: 0,
         github_repo: null,
         github_synced_at: null,
@@ -442,6 +461,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         manual_progress: 0,
         progress_from_tasks: false,
         tasks_done: 0,
+        tasks_doing: 0,
         tasks_total: 0,
         github_repo: null,
         github_synced_at: null,
@@ -465,23 +485,77 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
   })
 }
 
-/** Mocked tasks API (ADR 0016): list, create, update and delete on `state.tasks`. */
+/** Mocked tasks API (ADR 0016, 0026): list, create, update, delete and move tasks; sections and the prefix conversion. */
 async function mockTasks(page: Page, state: MockState): Promise<void> {
-  await page.route(/\/api\/projects\/[^/]+\/tasks(\/[^/?]+)?$/, async (route) => {
+  const ordered = (tasks: MockTask[]): MockTask[] => [...tasks].sort((a, b) => a.position - b.position)
+  const renumber = (tasks: MockTask[]): void => {
+    tasks.forEach((t, i) => {
+      t.position = i
+    })
+  }
+  const prefix = /^\s*([^:\n]{1,40}?)\s*:\s*(\S.*)$/su
+
+  await page.route(/\/api\/projects\/[^/]+\/task-sections(\/[^/?]+)?$/, async (route) => {
     const request = route.request()
-    const [, , , projectId = '', , taskId] = new URL(request.url()).pathname.split('/')
+    const [, , , projectId = '', , sectionId] = new URL(request.url()).pathname.split('/')
+    const sections = (state.sections[projectId] ??= [])
+    if (request.method() === 'POST') {
+      const { name } = request.postDataJSON() as { name: string }
+      const created = { id: `0193a1c2-7d4e-7f00-8f20-${String(sections.length + 1).padStart(12, '0')}`, name, position: sections.length }
+      sections.push(created)
+      return route.fulfill({ status: 201, json: { data: created } })
+    }
+    const section = sections.find((s) => s.id === sectionId)
+    if (section === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
+    if (request.method() === 'DELETE') {
+      state.sections[projectId] = sections.filter((s) => s.id !== sectionId)
+      for (const t of state.tasks[projectId] ?? []) if (t.section_id === sectionId) t.section_id = null
+      return route.fulfill({ status: 204 })
+    }
+    const body = request.postDataJSON() as { name?: string }
+    if (body.name !== undefined) section.name = body.name
+    return route.fulfill({ json: { data: section } })
+  })
+
+  await page.route(/\/api\/projects\/[^/]+\/tasks(\/[^/?]+)?(\/move)?$/, async (route) => {
+    const request = route.request()
+    const [, , , projectId = '', , taskId, action] = new URL(request.url()).pathname.split('/')
     if (!state.projects.some((p) => p.id === projectId)) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
     const tasks = (state.tasks[projectId] ??= [])
+    const sections = (state.sections[projectId] ??= [])
     const method = request.method()
-    if (taskId === undefined && method === 'GET') return route.fulfill({ json: { data: tasks } })
+    if (taskId === undefined && method === 'GET') return route.fulfill({ json: { data: ordered(tasks), sections } })
+    if (taskId === 'sections-from-prefixes') {
+      let moved = 0
+      let made = 0
+      for (const t of tasks) {
+        const match = t.section_id === null && t.github_issue_number === null ? prefix.exec(t.title) : null
+        if (match === null) continue
+        const name = (match[1] ?? '').trim()
+        let section = sections.find((s) => s.name.toLowerCase() === name.toLowerCase())
+        if (section === undefined) {
+          section = { id: `0193a1c2-7d4e-7f00-8f20-${String(sections.length + 1).padStart(12, '0')}`, name: name.charAt(0).toUpperCase() + name.slice(1), position: sections.length }
+          sections.push(section)
+          made++
+        }
+        t.section_id = section.id
+        t.title = (match[2] ?? '').trim()
+        moved++
+      }
+      return route.fulfill({ json: { data: { tasks: moved, sections: made } } })
+    }
     if (taskId === undefined && method === 'POST') {
       const n = Object.values(state.tasks).flat().length + 100
-      const { title } = request.postDataJSON() as { title: string }
+      const body = request.postDataJSON() as { title: string; section_id?: string | null; description?: string; status?: MockTask['status'] }
+      const status = body.status ?? 'todo'
       const created: MockTask = {
         id: `0193a1c2-7d4e-7f00-8f10-${String(n).padStart(12, '0')}`,
-        title,
-        done: false,
-        done_at: null,
+        section_id: body.section_id ?? null,
+        title: body.title,
+        description: body.description ?? null,
+        status,
+        done: status === 'done',
+        done_at: status === 'done' ? stamp : null,
         position: tasks.length,
         github_issue_number: null,
         created_at: stamp,
@@ -492,15 +566,28 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
     }
     const task = tasks.find((t) => t.id === taskId)
     if (task === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
+    if (action === 'move') {
+      const { section_id: sectionId, before_id: beforeId = null } = request.postDataJSON() as { section_id: string | null; before_id?: string | null }
+      const rest = ordered(tasks).filter((t) => t.id !== task.id)
+      const before = beforeId === null ? -1 : rest.findIndex((t) => t.id === beforeId)
+      const last = rest.map((t) => t.section_id).lastIndexOf(sectionId)
+      rest.splice(before >= 0 ? before : last >= 0 ? last + 1 : rest.length, 0, task)
+      task.section_id = sectionId
+      renumber(rest)
+      return route.fulfill({ json: { data: task } })
+    }
     if (method === 'DELETE') {
       state.tasks[projectId] = tasks.filter((t) => t.id !== taskId)
       return route.fulfill({ status: 204 })
     }
-    const body = request.postDataJSON() as { done?: boolean; title?: string }
+    const body = request.postDataJSON() as { done?: boolean; title?: string; description?: string | null; status?: MockTask['status'] }
     if (body.title !== undefined) task.title = body.title
-    if (body.done !== undefined) {
-      task.done = body.done
-      task.done_at = body.done ? stamp : null
+    if (body.description !== undefined) task.description = body.description
+    const status = body.status ?? (body.done === undefined ? undefined : body.done ? 'done' : 'todo')
+    if (status !== undefined) {
+      task.status = status
+      task.done = status === 'done'
+      task.done_at = task.done ? stamp : null
     }
     return route.fulfill({ json: { data: task } })
   })

@@ -3,9 +3,11 @@
 namespace App\Domains\Project;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 /**
- * Partial update: only the fields sent are changed.
+ * Partial update: only the fields sent are changed. `done` and `status` both exist: `done` for a checkbox,
+ * `status` for the board (ADR 0029); sending both is refused, so they can never disagree.
  */
 final class UpdateTaskRequest extends FormRequest
 {
@@ -16,7 +18,9 @@ final class UpdateTaskRequest extends FormRequest
     {
         return [
             'title' => ['sometimes', 'required', 'string', 'max:500'],
-            'done' => ['sometimes', 'boolean:strict'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'done' => ['sometimes', 'boolean:strict', 'prohibits:status'],
+            'status' => ['sometimes', Rule::enum(TaskStatus::class)],
             'position' => ['sometimes', 'integer', 'between:0,1000000'],
         ];
     }

@@ -8,11 +8,14 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A task of a project (P1b, ADR 0016). Open tasks have done_at null.
+ * A task of a project (P1b, ADR 0016; board and status ADR 0029). Open tasks have done_at null.
  *
  * @property string $id
  * @property string $project_id
+ * @property string|null $section_id
  * @property string $title
+ * @property string|null $description
+ * @property string $stage todo, doing or waiting; only meaningful while done_at is null (TaskStatus)
  * @property CarbonImmutable|null $done_at
  * @property int $position
  * @property int|null $github_issue_number
@@ -26,7 +29,7 @@ final class Task extends Model
     protected $table = 'project_tasks';
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'project_id', 'title', 'done_at', 'position', 'github_issue_number', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'created_at', 'updated_at'];
 
     /** One owner; a hard cap per project keeps lists and the prompt bounded. */
     public const int MAX_PER_PROJECT = 500;

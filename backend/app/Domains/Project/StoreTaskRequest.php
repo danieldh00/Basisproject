@@ -3,6 +3,7 @@
 namespace App\Domains\Project;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 final class StoreTaskRequest extends FormRequest
 {
@@ -13,6 +14,9 @@ final class StoreTaskRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:500'],
+            'section_id' => ['sometimes', 'nullable', 'uuid'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'status' => ['sometimes', Rule::enum(TaskStatus::class)],
         ];
     }
 }

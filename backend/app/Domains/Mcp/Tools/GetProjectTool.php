@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('get-project')]
-#[Description('Eén project met beschrijving, voortgang en alle taken (id, titel, afgerond, GitHub-issuenummer). Project op code (PRJ-0003) of id.')]
+#[Description('Eén project met beschrijving, voortgang en de secties (id, naam) en alle taken (id, sectie-id, titel, afgerond, GitHub-issuenummer). Project op code (PRJ-0003) of id.')]
 final class GetProjectTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
