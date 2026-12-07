@@ -8,6 +8,7 @@ Laravel 13 als pure JSON-API. Geen Blade, geen webroutes. Alles onder `/api`, pl
   - `<onderwerp>-routes.php` met de routes (automatisch geladen door `routes/api.php`)
   - `routes/root.php` alleen voor routes buiten `/api` (nu alleen `Mcp`), geladen door `bootstrap/app.php`
   - controllers, FormRequests, models, services en policies van dat domein, elk in een klein bestand
+- `app/Support/` alleen voor domeinloze bouwstenen zonder models of tabellen (zie `docs/ARCHITECTUUR.md`).
 - `app/Models/User.php` blijft op de standaardplek (Laravel-auth verwacht hem daar).
 - Een domein gebruikt een ander domein alleen via een expliciete service, niet via diens models.
 
