@@ -5,12 +5,14 @@ namespace App\Domains\Github\App;
 use App\Domains\Audit\AuditLog;
 use App\Domains\Github\GithubApp;
 use App\Domains\Github\GithubAppClient;
+use App\Domains\Github\GithubSyncError;
 use App\Domains\Github\GithubSyncFailed;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
 use SensitiveParameter;
+use Throwable;
 
 /**
  * Turns the one-time manifest code into the GitHub App and stores it, secrets encrypted (ADR 0021). In the queue:
@@ -47,5 +49,12 @@ final class ConvertGithubManifestJob implements ShouldBeEncrypted, ShouldQueue
         ]);
         $audit->record('github_app.created', $this->userId, ['app' => $app['slug']]);
         GithubAppFlow::done();
+    }
+
+    /** An unexpected error (database, decryption): end the flow, so the screen does not wait for nothing. */
+    public function failed(?Throwable $e): void
+    {
+        Log::error('GitHub App-stap mislukt', ['job' => self::class, 'error' => $e === null ? null : $e::class]);
+        GithubAppFlow::fail(GithubSyncError::InvalidResponse);
     }
 }

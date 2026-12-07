@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Domains\Github;
 
+use App\Domains\Github\App\ConvertGithubManifestJob;
+use App\Domains\Github\App\GithubAppFlow;
 use App\Domains\Github\GithubApp;
 use App\Domains\Github\GithubAuth;
 use App\Domains\Project\ImportGithubRepos;
@@ -12,6 +14,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -232,6 +235,36 @@ final class GithubAppTest extends TestCase
 
         $this->assertSame('ghs_installatietoken', app(GithubAuth::class)->token());
         $this->assertNotSame('geen-geldige-versleuteling', Cache::get('github:installation-token'));
+    }
+
+    public function test_a_second_app_is_refused(): void
+    {
+        $this->storedApp();
+        $this->owner();
+        $this->postJson('/api/github/app/manifest')->assertUnprocessable()->assertJsonValidationErrors(['app']);
+    }
+
+    public function test_the_installation_token_is_cached_until_forgotten(): void
+    {
+        $this->storedApp(77);
+        $this->fakeInstallation([]);
+        $auth = app(GithubAuth::class);
+
+        $auth->token();
+        $auth->token();
+        Http::assertSentCount(1);
+
+        GithubAuth::forgetToken();
+        $auth->token();
+        Http::assertSentCount(2);
+    }
+
+    public function test_an_unexpected_job_failure_ends_the_flow(): void
+    {
+        GithubAppFlow::start(GithubAppFlow::CREATING);
+        (new ConvertGithubManifestJob('code', null))->failed(new RuntimeException('db'));
+
+        $this->assertSame(['pending' => null, 'error' => 'invalid_response'], GithubAppFlow::current());
     }
 
     public function test_disconnect_needs_a_confirmed_password_and_uninstalls(): void

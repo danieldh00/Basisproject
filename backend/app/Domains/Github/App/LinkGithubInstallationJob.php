@@ -11,6 +11,7 @@ use App\Domains\Github\GithubSyncFailed;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Checks with GitHub, as the app, that the installation id from the redirect belongs to this app, then stores it
@@ -53,5 +54,12 @@ final class LinkGithubInstallationJob implements ShouldQueue
         $audit->record('github_app.installed', $this->userId, ['account' => $installation['account']]);
         GithubAppFlow::done();
         GithubInstallationLinked::dispatch();
+    }
+
+    /** An unexpected error (database, decryption): end the flow, so the screen does not wait for nothing. */
+    public function failed(?Throwable $e): void
+    {
+        Log::error('GitHub App-stap mislukt', ['job' => self::class, 'error' => $e === null ? null : $e::class]);
+        GithubAppFlow::fail(GithubSyncError::InvalidResponse);
     }
 }

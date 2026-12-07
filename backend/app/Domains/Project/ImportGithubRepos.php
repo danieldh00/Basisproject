@@ -7,6 +7,7 @@ use App\Domains\Github\GithubAuth;
 use App\Domains\Github\GithubSyncFailed;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Turns every repository the owner gave the GitHub App into a project with the issue sync on (ADR 0021).
@@ -47,7 +48,14 @@ final class ImportGithubRepos
 
                 continue;
             }
-            $projectId = $this->linkOrCreate($repository);
+            try {
+                $projectId = $this->linkOrCreate($repository);
+            } catch (Throwable $e) {
+                // One repository that cannot be stored must not stop the others.
+                Log::warning('GitHub-repo importeren mislukt', ['repo_id' => $repository['id'], 'error' => $e::class]);
+
+                continue;
+            }
             if ($projectId !== null) {
                 $created[] = $projectId;
                 SyncGithubIssuesJob::dispatch($projectId);
