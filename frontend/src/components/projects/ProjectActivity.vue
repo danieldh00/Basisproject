@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { fetchActivity, liveVersion, openPullsText, type ProjectActivity } from '@/api/activity'
@@ -14,7 +14,7 @@ import CiBadge from './CiBadge.vue'
  * commits and open pull requests. Read-only; the queue refreshes it every 10 minutes and on "Nu synchroniseren".
  * A part without permission says so and points to Koppelingen, where the owner accepts the missing permission.
  */
-const props = defineProps<{ projectId: string }>()
+const props = defineProps<{ projectId: string; syncRequestedAt?: string | null }>()
 const emit = defineEmits<{ loaded: [activity: ProjectActivity] }>()
 
 const activity = ref<ProjectActivity | null>(null)
@@ -27,15 +27,39 @@ function unavailable(part: ProjectActivity['unavailable'][number]): boolean {
   return activity.value?.unavailable.includes(part) ?? false
 }
 
-onMounted(async () => {
+// After "Nu synchroniseren" the fetch runs in its own queue job: poll briefly until it has run.
+const POLL_MS = 2000
+const POLL_TRIES = 10
+const RECENT_MS = 60_000
+let pollTimer: ReturnType<typeof setTimeout> | undefined
+
+function waitingForSync(current: ProjectActivity | null): boolean {
+  if (!props.syncRequestedAt) return false
+  const requested = Date.parse(props.syncRequestedAt)
+  if (Number.isNaN(requested) || Date.now() - requested > RECENT_MS) return false
+  // The activity job is queued in the same request as the issue sync; allow for the order of the two jobs.
+  return current?.attempted_at == null || Date.parse(current.attempted_at) < requested - RECENT_MS / 2
+}
+
+async function load(triesLeft: number): Promise<void> {
   try {
     activity.value = await fetchActivity(props.projectId)
+    loadError.value = null
     if (activity.value !== null) emit('loaded', activity.value)
   } catch (e) {
     loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
+    return
   } finally {
     loading.value = false
   }
+  if (triesLeft > 0 && waitingForSync(activity.value)) {
+    pollTimer = setTimeout(() => void load(triesLeft - 1), POLL_MS)
+  }
+}
+
+onMounted(() => load(POLL_TRIES))
+onBeforeUnmount(() => {
+  clearTimeout(pollTimer)
 })
 </script>
 

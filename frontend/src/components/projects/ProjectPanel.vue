@@ -158,6 +158,7 @@ async function onArchive(): Promise<void> {
         v-if="project?.github_repo"
         :key="`activiteit-${project.id}-${project.github_repo}-${project.github_sync_attempted_at ?? ''}`"
         :project-id="project.id"
+        :sync-requested-at="project.github_sync_attempted_at"
         @loaded="emit('activity', $event)"
       />
       <div

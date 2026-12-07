@@ -11,13 +11,38 @@ import ProjectActivity from '../ProjectActivity.vue'
 const projectId = summary.project_id
 const url = `/api/projects/${projectId}/activity`
 
-function mountPanel() {
-  return mount(ProjectActivity, { props: { projectId }, global: { stubs: { RouterLink: RouterLinkStub } } })
+function mountPanel(syncRequestedAt: string | null = null) {
+  return mount(ProjectActivity, { props: { projectId, syncRequestedAt }, global: { stubs: { RouterLink: RouterLinkStub } } })
 }
 
 describe('ProjectActivity', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('polls briefly after "Nu synchroniseren" until the activity fetch has run', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(new Date('2026-12-07T12:00:05Z'))
+    const calls = stubFetch({ [`GET ${url}`]: [200, { data: full }] })
+    const wrapper = mountPanel('2026-12-07T12:00:00Z')
+    await flushPromises()
+    expect(calls).toHaveLength(1)
+
+    stubFetch({ [`GET ${url}`]: [200, { data: { ...full, release_tag: 'v0.4.0', attempted_at: '2026-12-07T12:00:03Z' } }] })
+    await vi.advanceTimersByTimeAsync(2000)
+    await flushPromises()
+    expect(wrapper.text()).toContain('v0.4.0')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not poll without a recent sync', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(new Date('2026-12-07T12:00:05Z'))
+    stubFetch({ [`GET ${url}`]: [200, { data: full }] })
+    mountPanel('2026-12-07T11:00:00Z')
+    await flushPromises()
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('shows CI, live version, commits and pull requests and reports what it loaded', async () => {
