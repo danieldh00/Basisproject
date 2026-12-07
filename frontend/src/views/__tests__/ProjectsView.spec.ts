@@ -60,6 +60,7 @@ describe('ProjectsView', () => {
     })
     expect(wrapper.get('#paneel-titel').text()).toBe(project.code)
     expect(calls).not.toContain(`GET /api/projects/${project.id}/activity`)
+    expect(calls).not.toContain('GET /api/projects/activity')
   })
 
   it('shows the board, and an empty state with a link to create one', async () => {

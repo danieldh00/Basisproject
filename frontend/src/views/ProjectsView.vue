@@ -38,10 +38,13 @@ const visible = computed(() => withAllTags(projects.value ?? [], tagFilter.value
 
 onMounted(async () => {
   // In parallel with the projects; the badges are extra, so a failure here never blocks the board.
-  listActivity()
-    // Keep what the panel already loaded: it can arrive first on a direct link and is never older.
-    .then((map) => (activity.value = new Map([...map, ...activity.value])))
-    .catch(() => undefined)
+  // GitHub activity is for the owner only (ADR 0026): a member would only get a 403.
+  if (!isMember.value) {
+    listActivity()
+      // Keep what the panel already loaded: it can arrive first on a direct link and is never older.
+      .then((map) => (activity.value = new Map([...map, ...activity.value])))
+      .catch(() => undefined)
+  }
   try {
     projects.value = await listProjects()
   } catch (e) {
