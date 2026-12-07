@@ -66,8 +66,9 @@ ok "robots.txt disallows all"
 # MCP connector (ADR 0019): metadata reachable through Caddy, /mcp refuses without a token.
 expect /.well-known/oauth-protected-resource/mcp '"authorization_servers"' "OAuth protected-resource metadata"
 expect /.well-known/oauth-authorization-server '"registration_endpoint"' "OAuth authorization-server metadata"
-# wget exits non-zero on a 401, so read the status line from its output instead of its exit code.
-mcp="$(get /mcp || true)"; grep -q 'HTTP/1.1 401' <<<"$mcp" || fail "/mcp without a token must answer 401"
+# POST (GET answers 405 by design). wget exits non-zero on a 401, so read the status line from its output instead.
+mcp="$(compose exec -T web wget -S -qO- --header='Content-Type: application/json' --post-data='{}' http://127.0.0.1:8080/mcp 2>&1 || true)"
+grep -q 'HTTP/1.1 401' <<<"$mcp" || fail "POST /mcp without a token must answer 401"
 ok "MCP connector: OAuth metadata and 401 on /mcp"
 
 psql_as() { compose exec -T db psql -v ON_ERROR_STOP=1 -qtA -U "$1" -d app -c "$2"; }
