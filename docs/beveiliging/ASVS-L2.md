@@ -16,10 +16,12 @@ Bijwerken wanneer een pakket een eis raakt. ✓ = gedekt, ◐ = deels, ○ = ope
 | V10 Kwaadaardige code | ✓ | Gepinde actions, Dependabot, Trivy, CodeQL (TS, Actions), Semgrep (PHP, Laravel), gitleaks |
 | V11 Bedrijfslogica | ○ | Vanaf P1 |
 | V12 Bestanden | n.v.t. | Nog geen uploads |
-| V13 API | ◐ | JSON-only, CSRF via Sanctum, throttle per route |
+| V13 API | ◐ | JSON-only, CSRF via Sanctum, throttle per route; MCP via OAuth 2.1 met PKCE en beperkte scope (ADR 0019) |
 | V14 Configuratie | ◐ | Security-headers in Caddy, geheimen via `*_FILE`, debug uit in productie (P0.7) |
 
 ## Opgeloste gaten
+
+- MCP-koppeling (ADR 0019): koppeltokens worden ingetrokken bij wachtwoordwijziging en noodrem (V3.3), schrijfacties via `/mcp` staan in het audit log met de OAuth-client (V7.1).
 
 - Mislukte wachtwoordbevestiging komt in het audit log als `auth.password_confirmation_failed` (V7.1).
 - `audit_log` is append-only op databaseniveau: rol `app` heeft geen UPDATE/DELETE/TRUNCATE (migratie 0006, rooktest) (V7.3). Migratie 0006 slaat de REVOKE over als rol `app` nog niet bestaat: de rol moet vóór de migratie bestaan (ops/docker/db/10-roles.sh); de rooktest is het vangnet.

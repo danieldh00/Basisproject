@@ -31,6 +31,7 @@ export const screens: Screen[] = [
   { name: 'login', path: '/inloggen', view: 'src/views/LoginView.vue', visitor: 'guest' },
   { name: 'security', path: '/beveiliging', view: 'src/views/SecurityView.vue' },
   { name: 'security-setup', path: '/beveiliging', view: 'src/views/SecurityView.vue', visitor: 'owner-without-2fa' },
+  { name: 'connect', path: '/koppelen', view: 'src/views/ConnectView.vue' },
 ]
 
 /** Files outside `src/views/` that can change how every screen looks or is tested. */

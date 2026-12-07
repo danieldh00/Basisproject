@@ -25,6 +25,7 @@ Open punten verwijzen naar een M0-nummer. De details staan in het auditrapport, 
 
 ```
 [Internet] ─①─ Cloudflare Access + Tunnel ─②─ web (Caddy) ─③─ app (PHP-FPM) ─④─ db
+[claude.ai] ─⑧─ Tunnel (Access-bypass, alleen machinepaden) ─ web ─ app (/mcp, /oauth)
                                                               queue ─⑤─ internet (Graph)
 [GitHub Actions/GHCR] ─⑥─ apps01 (servertaken, timers) ─⑦─ restic-repository (off-site)
 ```
@@ -38,10 +39,11 @@ Open punten verwijzen naar een M0-nummer. De details staan in het auditrapport, 
 | ⑤ | queue → internet | I: geheim lekt; S: mail uit naam van anderen | Van de app-containers zitten alleen `queue`/`scheduler` op egress (plus `cloudflared` voor de tunnel); Graph-geheim alleen in `queue`; RBAC for Applications op één postvak | Graph-geheim verloopt: roteren volgens `SLEUTELBELEID.md` |
 | ⑥ | Actions/GHCR → host | T: gemanipuleerde image of workflow | Gepinde actions, ruleset met verplichte checks en reviews, Trivy, gitleaks, images op digest, servertaken vanaf vaste SHA | Open: **M0-01**, **M0-05** |
 | ⑦ | host → back-uplocatie | I: back-up lezen; T/D: back-up wissen | restic-versleuteling, wachtwoord apart bewaard, eigen SSH-sleutel, wekelijkse hersteltest, dead man's switch | Open: bescherming tegen wissen door root op de host (bij go-live) |
+| ⑧ | claude.ai → `/mcp`, `/oauth/token`, `/oauth/register`, OAuth-metadata (ADR 0019) | S: token stelen of zelf een client registreren; E: meer doen dan bedoeld; D: registratie overspoelen | Buiten Access, maar: OAuth 2.1 met PKCE, toestemming alleen achter Access + login + 2FA, registratie alleen met claude.ai/claude.com-redirects (10/uur per IP, 50/dag), access token 60 min, `/mcp` eist ook 2FA, 60 aanroepen/min, tools zonder verwijderen of archiveren, audit per schrijfactie, intrekken via wachtwoordwijziging of noodrem | Gestolen refresh token werkt tot 30 dagen of tot intrekken; geen eigen beheerscherm voor koppelingen (nog); de gedeelde registratielimiet (50/dag) kan door anderen worden opgemaakt, dan kan opnieuw koppelen pas de volgende dag (bestaande koppeling blijft werken) |
 | — | host zelf | E: root op apps01 | Containers non-root, read_only, cap_drop ALL (behalve `db`, zie `ops/CLAUDE.md`); servertaak 0007: automatische updates, SSH alleen met sleutels, NTP, controle op open poorten | Open: Proxmox-firewall aanzetten (actie Daniël, `ops/README.md`) |
 
 ## Herzien wanneer
 
-- Er een nieuwe ingang komt (P5 `/mcp` met OAuth/tokens, iframe-viewer op een eigen subdomein).
+- Er een nieuwe ingang komt (iframe-viewer voor live artifacts op een eigen subdomein). `/mcp` is opgenomen als ⑧.
 - Er uploads of externe koppelingen bijkomen.
 - Na elk incident (`docs/INCIDENT.md`).

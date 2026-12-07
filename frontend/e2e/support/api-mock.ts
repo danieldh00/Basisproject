@@ -190,6 +190,19 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     return route.fulfill({ status: 204 })
   })
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
+  await page.route('**/api/oauth/pending', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          client_name: 'Claude',
+          redirect_host: 'claude.ai',
+          scopes: [{ id: 'mcp:use', description: 'Projecten, taken en ideeën lezen en bijwerken' }],
+          auth_token: 'e2e-auth-token',
+          csrf_token: 'e2e-csrf-token',
+        },
+      },
+    }),
+  )
   return state
 }
 

@@ -17,3 +17,7 @@ Schedule::command('github:sync')->everyFiveMinutes()->withoutOverlapping(10);
 
 // External sources (ADR 0018): one sync job per enabled source, so a failing source never delays the others.
 Schedule::command('external-sources:sync')->everyFiveMinutes()->withoutOverlapping(10);
+
+// MCP connector (ADR 0019): expired and revoked tokens and codes, and registered clients that never connected.
+Schedule::command('passport:purge')->dailyAt('03:40')->withoutOverlapping(30);
+Schedule::command('mcp:prune-clients')->dailyAt('03:45')->withoutOverlapping(30);

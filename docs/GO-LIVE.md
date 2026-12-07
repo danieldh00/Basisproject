@@ -15,6 +15,8 @@ Tot de livegang: overal `noindex` (header `X-Robots-Tag` en `robots.txt` uit Cad
 ## Toegang
 - [ ] `CF_ACCESS_TEAM_DOMAIN` en `CF_ACCESS_AUD` ingevuld (ADR 0013). Controle: `sudo docker compose -p <stack> exec app wget -S -qO- http://web:8080/api/status` geeft 403 (geen Access-token), in de browser achter Access werkt de app
 
+- [ ] MCP-koppeling (ADR 0019): Bypass in Access dekt alleen `/mcp`, `/oauth/token`, `/oauth/register` en `/.well-known/oauth-*`; controle: `https://<host>/oauth/authorize` en `https://<host>/` vragen nog om de Access-login
+
 ## Beheer
 - [ ] Back-ups versleuteld met off-site kopie, automatische hersteltest groen (`ops/README.md`, ADR 0010)
 - [ ] Gezondheidscheck (schijf < 20% vrij, containers, mislukte units, back-upleeftijd) actief en de ping-dienst waarschuwt

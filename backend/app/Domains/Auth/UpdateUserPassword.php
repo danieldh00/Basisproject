@@ -2,6 +2,7 @@
 
 namespace App\Domains\Auth;
 
+use App\Domains\Mcp\OAuthGrants;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rules\Password;
@@ -10,9 +11,12 @@ use Laravel\Fortify\Contracts\UpdatesUserPasswords;
 /**
  * Changes the owner's password (PUT /api/auth/user/password). Requires the current password.
  * Sanctum's AuthenticateSession (fortify.middleware) then stores the new hash for this session; other sessions are signed out.
+ * MCP connector tokens are revoked too (ADR 0019): connecting Claude again needs the new password.
  */
 final class UpdateUserPassword implements UpdatesUserPasswords
 {
+    public function __construct(private readonly OAuthGrants $grants) {}
+
     /**
      * @param  User  $user
      * @param  array<string, mixed>  $input
@@ -26,5 +30,6 @@ final class UpdateUserPassword implements UpdatesUserPasswords
         ])->validateWithBag('updatePassword');
 
         $user->forceFill(['password' => $valid['password']])->save();
+        $this->grants->revokeAll($user->id);
     }
 }
