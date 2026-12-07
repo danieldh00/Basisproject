@@ -13,12 +13,15 @@ import { formatDateTime } from '@/format'
 const route = useRoute()
 const github = ref<GithubAppStatus | null>(null)
 const loadError = ref<string | null>(null)
+// The panel reports newer state (e.g. after a GitHub callback); a slower initial load must not overwrite it.
+let panelReported = false
 
 const panelOpen = computed(() => typeof route.name === 'string' && route.name.startsWith('github-koppeling'))
 
 onMounted(async () => {
   try {
-    github.value = await fetchGithubApp()
+    const status = await fetchGithubApp()
+    if (!panelReported) github.value = status
   } catch (e) {
     loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
   }
@@ -37,6 +40,7 @@ const githubSummary = computed(() => {
 })
 
 function onChanged(status: GithubAppStatus): void {
+  panelReported = true
   github.value = status
 }
 </script>
