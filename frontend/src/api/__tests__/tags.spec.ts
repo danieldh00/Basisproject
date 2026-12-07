@@ -21,11 +21,17 @@ describe('tags api', () => {
 
   it.each([
     ['an unknown colour', { color: 'pink' }],
-    ['a name with a space', { name: 'home assistant' }],
+    ['an empty name', { name: '' }],
+    ['a name that is too long', { name: 'x'.repeat(31) }],
     ['a negative count', { idea_count: -1 }],
   ])('rejects an answer with %s', async (_label, change) => {
     const client = fakeApi({ 'GET /api/tags': [200, { data: [{ ...tag, ...change }] }] })
     await expect(listTags(client)).rejects.toBeInstanceOf(ApiContractError)
+  })
+
+  it('accepts an odd name from the server instead of breaking the list', async () => {
+    const client = fakeApi({ 'GET /api/tags': [200, { data: [{ ...tag, name: 'Werk_oud' }] }] })
+    await expect(listTags(client)).resolves.toHaveLength(1)
   })
 
   it('normalizes names like the backend', () => {

@@ -16,7 +16,8 @@ export const maxTagsPerItem = 10
 /** The tag as it appears on a project or idea. */
 export const tagSchema = z.object({
   id: z.uuid(),
-  name: z.string().regex(tagNamePattern),
+  // Only the length is checked here: the input rule (tagNamePattern) is for typing, an odd name from the server must not break a whole list.
+  name: z.string().min(1).max(30),
   color: z.enum(tagColors),
 })
 
