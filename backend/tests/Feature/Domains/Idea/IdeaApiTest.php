@@ -127,6 +127,20 @@ final class IdeaApiTest extends TestCase
         $this->getJson('/api/projects')->assertOk()->assertJsonCount(1, 'data');
     }
 
+    public function test_convert_carries_the_tags_of_the_idea_to_the_project(): void
+    {
+        $idea = $this->idea(['title' => 'Boodschappen']);
+        $this->owner()->patchJson("/api/ideas/{$idea->id}", ['tags' => ['thuis', 'ooit']])->assertOk();
+
+        $response = $this->postJson("/api/ideas/{$idea->id}/convert")->assertCreated();
+
+        $projectId = $response->json('data.project.id');
+        $this->assertIsString($projectId);
+        $this->getJson("/api/projects/{$projectId}")->assertOk()
+            ->assertJsonPath('data.tags.0.name', 'ooit')
+            ->assertJsonPath('data.tags.1.name', 'thuis');
+    }
+
     public function test_convert_twice_or_archived_is_409_and_creates_nothing(): void
     {
         $idea = $this->idea();

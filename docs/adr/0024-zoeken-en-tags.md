@@ -27,7 +27,9 @@ projecten en ideeën te groeperen (filteren op het bord en in de lijst). De MCP-
   lijst met gebruik, hernoemen, kleur wijzigen, verwijderen (de koppelingen vervallen, projecten en ideeën blijven).
   Taken krijgen geen eigen tags: een tagfilter op taken kijkt naar het project.
 - **Filteren op tags** op de lijst-endpoints (`tags[]`, alle tags moeten erop staan). Het bord en de ideeënlijst
-  filteren in de browser, omdat de lijst daar al geladen is.
+  filteren in de browser, omdat de lijst daar al geladen is. Het filter op de API blijft wel staan: de lijsten zijn
+  nu begrensd op 500, en zodra er paginering komt moet het filter op de server gebeuren.
+- **Idee omzetten naar project** neemt de tags van het idee mee naar het nieuwe project.
 - **MCP-tool `search`** (alleen lezen) met dezelfde dienst en dezelfde invoerregels.
 - **Schermen** volgens optie A uit de mockup (canvas in de thread): zoekveld in de kopbalk (sneltoets `/`), resultaten
   per soort met pijltjes en Enter, Enter zonder keuze opent `/zoeken` met alle resultaten (ook archief) en tagfilter
