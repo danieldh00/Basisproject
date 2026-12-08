@@ -4,6 +4,7 @@ namespace App\Domains\Mcp\Tools\Reports;
 
 use App\Domains\Mcp\McpInput;
 use App\Domains\Mcp\McpRoles;
+use App\Domains\Report\ReportAttachment;
 use App\Domains\Report\Reports;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -22,8 +23,8 @@ final class GetRequestTool extends Tool
 {
     use ReportToolSupport;
 
-    /** Images per answer: enough for screenshots plus a set of options, without flooding the context. */
-    private const int MAX_IMAGES = 12;
+    /** Images per answer: every screenshot and every option a report can hold, so no option is ever left out. */
+    private const int MAX_IMAGES = ReportAttachment::MAX_SCREENSHOTS + ReportAttachment::MAX_OPTIONS;
 
     public function shouldRegister(): bool
     {

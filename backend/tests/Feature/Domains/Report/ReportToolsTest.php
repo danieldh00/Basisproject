@@ -313,6 +313,21 @@ final class ReportToolsTest extends TestCase
         ])->assertHasErrors(['500 open meldingen']);
     }
 
+    public function test_full_report_returns_every_screenshot_and_option(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Vol', 'description' => 'x',
+            'screenshots' => array_fill(0, ReportAttachment::MAX_SCREENSHOTS, $this->png()),
+        ])->assertHasNoErrors();
+        $report = Report::query()->select(Report::COLUMNS)->where('title', 'Vol')->firstOrFail();
+        for ($i = 0; $i < ReportAttachment::MAX_OPTIONS; $i++) {
+            DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, ['request' => $report->code, 'title' => 'Optie', 'image' => $this->png()])->assertHasNoErrors();
+        }
+
+        DashboardServer::actingAs($this->member)->tool(GetRequestTool::class, ['request' => $report->code])
+            ->assertHasNoErrors()->assertSee('Optie A:')->assertSee('Optie H:')->assertSee('Schermafbeelding:');
+    }
+
     public function test_pr_references(): void
     {
         $this->assertSame(['number' => 12, 'url' => null], LinkPrTool::parsePr('#12'));
