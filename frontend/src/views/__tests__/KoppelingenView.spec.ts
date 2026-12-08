@@ -38,7 +38,7 @@ async function mountAt(path: string, routes: Routes) {
     history: createMemoryHistory(),
     routes: [
       {
-        path: '/koppelingen',
+        path: '/instellingen/koppelingen',
         name: 'koppelingen',
         component: KoppelingenView,
         children: [
@@ -68,7 +68,7 @@ describe('KoppelingenView', () => {
 
   it('creates the GitHub app by posting the manifest form to GitHub', async () => {
     const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined)
-    const { calls, wrapper } = await mountAt('/koppelingen/github', {
+    const { calls, wrapper } = await mountAt('/instellingen/koppelingen/github', {
       'GET /api/github/app': [200, { data: empty }],
       'GET /api/auth/user/confirmed-password-status': [200, { confirmed: true }],
       'POST /api/github/app/manifest': [200, { data: { action: `https://github.com/settings/apps/new?state=${state}`, manifest: '{"name":"Dashboard"}' } }],
@@ -86,7 +86,7 @@ describe('KoppelingenView', () => {
 
   it('asks for the password before creating the app', async () => {
     const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => undefined)
-    const { calls, wrapper } = await mountAt('/koppelingen/github', {
+    const { calls, wrapper } = await mountAt('/instellingen/koppelingen/github', {
       'GET /api/github/app': [200, { data: empty }],
       'GET /api/auth/user/confirmed-password-status': [200, { confirmed: false }],
     })
@@ -100,13 +100,13 @@ describe('KoppelingenView', () => {
   it('finishes the callback from GitHub, follows the queue and sends the owner on to pick repositories', async () => {
     vi.useFakeTimers()
     const go = vi.spyOn(leave, 'to').mockImplementation(() => undefined)
-    const { calls, router, wrapper } = await mountAt(`/koppelingen/github/aangemaakt?code=abc123&state=${state}`, {
+    const { calls, router, wrapper } = await mountAt(`/instellingen/koppelingen/github/aangemaakt?code=abc123&state=${state}`, {
       'GET /api/github/app': [200, { data: created }],
       'POST /api/github/app/created': [202, { data: { ...empty, pending: 'creating' } }],
       'POST /api/github/app/install': [200, { data: { url: `https://github.com/apps/dashboard-a1b2c3/installations/new?state=${state}` } }],
     })
     expect(calls).toContain('POST /api/github/app/created')
-    expect(router.currentRoute.value.fullPath).toBe('/koppelingen/github')
+    expect(router.currentRoute.value.fullPath).toBe('/instellingen/koppelingen/github')
     expect(wrapper.text()).toContain('De app wordt aangemaakt…')
 
     await vi.advanceTimersByTimeAsync(2100)
@@ -119,7 +119,7 @@ describe('KoppelingenView', () => {
   })
 
   it('shows why the installation callback was refused', async () => {
-    const { wrapper } = await mountAt('/koppelingen/github/geinstalleerd?installation_id=42&state=fout', {
+    const { wrapper } = await mountAt('/instellingen/koppelingen/github/geinstalleerd?installation_id=42&state=fout', {
       'GET /api/github/app': [200, { data: created }],
       'POST /api/github/app/installed': [422, { message: 'De koppeling is verlopen. Begin opnieuw.', errors: { state: ['De koppeling is verlopen. Begin opnieuw.'] } }],
     })
@@ -127,7 +127,7 @@ describe('KoppelingenView', () => {
   })
 
   it('shows the linked installation and removes the koppeling after confirmation', async () => {
-    const { calls, wrapper } = await mountAt('/koppelingen/github', {
+    const { calls, wrapper } = await mountAt('/instellingen/koppelingen/github', {
       'GET /api/github/app': [200, { data: installed }],
       'GET /api/auth/user/confirmed-password-status': [200, { confirmed: true }],
       'DELETE /api/github/app': [200, { data: empty }],
@@ -144,7 +144,7 @@ describe('KoppelingenView', () => {
   })
 
   it('reports a failed step from the queue', async () => {
-    const { wrapper } = await mountAt('/koppelingen', { 'GET /api/github/app': [200, { data: { ...empty, error: 'unreachable' } }] })
+    const { wrapper } = await mountAt('/instellingen/koppelingen', { 'GET /api/github/app': [200, { data: { ...empty, error: 'unreachable' } }] })
     expect(wrapper.text()).toContain('GitHub was niet bereikbaar.')
   })
 })

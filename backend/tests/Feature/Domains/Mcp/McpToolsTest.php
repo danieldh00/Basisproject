@@ -11,6 +11,7 @@ use App\Domains\Mcp\Tools\CreateProjectTool;
 use App\Domains\Mcp\Tools\GetProjectTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
+use App\Domains\Mcp\Tools\SearchTool;
 use App\Domains\Mcp\Tools\SetTaskDoneTool;
 use App\Domains\Mcp\Tools\UpdateProjectTool;
 use App\Domains\Project\FetchGithubActivityJob;
@@ -56,7 +57,7 @@ final class McpToolsTest extends TestCase
     {
         DashboardServer::actingAs($this->owner)->tools()->assertRegistered([
             ListProjectsTool::class, GetProjectTool::class, ListIdeasTool::class, ActivityOverviewTool::class, AddTaskTool::class,
-            SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class, CreateProjectTool::class,
+            SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class, SearchTool::class, CreateProjectTool::class,
         ]);
     }
 
@@ -204,5 +205,46 @@ final class McpToolsTest extends TestCase
 
         DashboardServer::actingAs($this->owner)->tool(ListIdeasTool::class)->assertOk()->assertSee('Slimme import');
         DashboardServer::actingAs($this->owner)->tool(CreateIdeaTool::class, ['title' => Str::repeat('x', 201)])->assertHasErrors();
+    }
+
+    public function test_search_finds_projects_tasks_and_ideas_and_filters_on_tags(): void
+    {
+        $project = $this->project('Looptracker');
+        $this->task($project, 'Hartslag koppelen');
+        Idea::query()->create(['title' => 'Hartslag-statistieken']);
+        $this->actingAs($this->owner)->patchJson("/api/projects/{$project->id}", ['tags' => ['hobby']])->assertOk();
+
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'hartslag'])
+            ->assertOk()->assertSee(['Hartslag koppelen', 'Hartslag-statistieken', $project->code]);
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['tags' => ['#Hobby']])
+            ->assertOk()->assertSee('Looptracker')->assertDontSee('Hartslag-statistieken');
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'a'])
+            ->assertHasErrors([__('mcp.search_needs_term')]);
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'ab', 'tags' => ['a,b']])->assertHasErrors();
+    }
+
+    public function test_search_needs_a_trimmed_term_of_two_characters_or_a_tag(): void
+    {
+        $this->project('Looptracker');
+
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => '   '])->assertHasErrors();
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => ' a '])->assertHasErrors();
+
+        $this->actingAs($this->owner)->patchJson("/api/projects/{$this->project('Boodschappen')->id}", ['tags' => ['hobby']])->assertOk();
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'x', 'tags' => ['hobby']])
+            ->assertOk()->assertSee('Boodschappen')->assertDontSee('Looptracker');
+    }
+
+    public function test_search_accepts_archived_as_any_boolean_value(): void
+    {
+        $project = $this->project('Looptracker');
+        DB::table('projects')->where('id', $project->id)->update(['archived_at' => now()]);
+
+        DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'loop'])
+            ->assertOk()->assertDontSee('Looptracker');
+        foreach ([true, 1, '1'] as $archived) {
+            DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'loop', 'archived' => $archived])
+                ->assertOk()->assertSee('Looptracker');
+        }
     }
 }

@@ -1,0 +1,28 @@
+<?php
+
+return [
+    'not_found' => 'Melding niet gevonden. Gebruik een code (TAK-0012) uit list-open-requests.',
+    'project_not_found' => 'Project niet gevonden of niet met je gedeeld. Gebruik een projectcode (PRJ-0003).',
+    'builder_cannot_report' => 'Een bouwer maakt geen meldingen; de melder doet dat zelf.',
+    'status_not_allowed' => 'De status wijzig je door te reageren; de bouwer zet de rest.',
+    'status_unknown' => 'Onbekende status. Kies uit: :statuses.',
+    'status_unchanged' => 'De melding staat al op ":status".',
+    'final' => 'De melding staat op ":status" en is afgesloten. Alleen de eigenaar kan hem heropenen.',
+    'never_accepted' => 'Terug naar "akkoord" gaat vanzelf als de melder reageert. Zet hem niet zelf terug.',
+    'already_taken' => 'Al opgepakt of niet op "akkoord" (nu: :status). Sla deze melding over.',
+    'link_pr_first' => 'Koppel eerst de PR met link-pr; die zet de status op "PR open".',
+    'version_required' => 'Geef bij "klaar" het versienummer mee.',
+    'reason_required' => 'Geef bij "afgewezen" een reden mee.',
+    'pr_invalid' => 'Geef een PR-nummer of een link als https://github.com/eigenaar/repo/pull/123.',
+    'artifact_url_invalid' => 'De link moet naar een artifact op claude.ai of claude.com wijzen (https://claude.ai/…).',
+    'answer_question_first' => 'Er staat nog een vraag open voor de melder. Wacht op het antwoord, of zet de status eerst terug op akkoord (alleen de eigenaar).',
+    'too_many_open' => 'Dit project heeft al :max open meldingen. Rond er eerst een paar af.',
+    'too_many_lines' => 'Deze melding heeft het maximum van :max regels (reacties en statuswijzigingen) bereikt.',
+    'too_many_comments' => 'Deze melding heeft het maximum van :max reacties bereikt.',
+    'too_many_options' => 'Er kunnen hoogstens :max opties bij een melding.',
+    'too_many_screenshots' => 'Hoogstens :max schermafbeeldingen per melding.',
+    'image_invalid' => 'De afbeelding is geen geldige base64 van een png, jpg of webp.',
+    'image_too_large' => 'De afbeelding is groter dan 5 MB.',
+    'image_type' => 'Alleen png, jpg of webp. Geen html of andere bestanden.',
+    'image_dimensions' => 'De afbeelding is te groot (hoogstens 8000 px per zijde en 16 megapixel).',
+];

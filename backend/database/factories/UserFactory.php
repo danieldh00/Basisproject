@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -30,6 +31,8 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'remember_token' => Str::random(10),
+            // Most tests act as the owner; member() gives an invited account (ADR 0026).
+            'role' => UserRole::Owner,
         ];
     }
 
@@ -41,6 +44,22 @@ class UserFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
         ]);
+    }
+
+    /**
+     * A member: only sees the projects shared with them (ADR 0026).
+     */
+    public function member(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Member]);
+    }
+
+    /**
+     * A builder: an AI builder's own account, reaches its projects only through MCP (ADR 0026).
+     */
+    public function builder(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Builder]);
     }
 
     /**

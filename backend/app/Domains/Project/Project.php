@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * Something the owner actively works on (P1, ADR 0014).
@@ -102,6 +103,23 @@ final class Project extends Model
     public static function findKeyForApi(string $id): string
     {
         return self::query()->select('id')->findOrFail($id)->id;
+    }
+
+    /**
+     * Only the projects a member may see (ADR 0026); the owner ($memberId null) sees all.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public static function visibleTo(Builder $query, ?string $memberId): Builder
+    {
+        if ($memberId === null) {
+            return $query;
+        }
+
+        return $query->whereExists(fn (QueryBuilder $sub) => $sub->selectRaw('1')->from('project_members')
+            ->whereColumn('project_members.project_id', 'projects.id')
+            ->where('project_members.user_id', $memberId));
     }
 
     /**

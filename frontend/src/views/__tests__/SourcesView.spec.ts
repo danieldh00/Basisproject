@@ -13,10 +13,12 @@ async function mountAt(path: string, routes: Routes) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/bronnen', name: 'external-sources', component: SourcesView },
       {
-        path: '/bronnen',
-        name: 'external-sources',
+        path: '/instellingen/bronnen',
+        name: 'external-sources-manage',
         component: SourcesView,
+        props: { manage: true },
         children: [
           { path: 'nieuw', name: 'external-source-new', component: SourcePanel },
           { path: ':sourceId', name: 'external-source', component: SourcePanel, props: true },
@@ -57,9 +59,23 @@ describe('SourcesView', () => {
     expect(cards[1]?.text()).toContain('2 open wijzigingen')
   })
 
+  it('shows only the data in the main menu, with a link to the settings', async () => {
+    const { wrapper } = await mountAt('/bronnen', { 'GET /api/external-sources': [200, { data: [makeSource()] }] })
+    expect(wrapper.find('.settings').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Nieuwe bron')
+    expect(wrapper.get('a.btn-secondary').attributes('href')).toBe('/instellingen/bronnen')
+    expect(wrapper.findAll('.collection')).toHaveLength(2)
+  })
+
+  it('offers adding and setting up sources under Instellingen', async () => {
+    const { wrapper } = await mountAt('/instellingen/bronnen', { 'GET /api/external-sources': [200, { data: [makeSource()] }] })
+    expect(wrapper.get('.settings').attributes('href')).toBe(`/instellingen/bronnen/${sourceId}`)
+    expect(wrapper.text()).toContain('Nieuwe bron')
+  })
+
   it('adds a source and opens its settings', async () => {
     const created = makeSource({ collections: [], last_sync_at: null })
-    const { calls, router, wrapper } = await mountAt('/bronnen/nieuw', {
+    const { calls, router, wrapper } = await mountAt('/instellingen/bronnen/nieuw', {
       'GET /api/external-sources': [200, { data: [] }],
       'POST /api/external-sources': [201, { data: created }],
       [`GET /api/external-sources/${sourceId}/changes`]: [200, { data: [] }],
@@ -76,7 +92,7 @@ describe('SourcesView', () => {
   })
 
   it('shows field errors from the server', async () => {
-    const { wrapper } = await mountAt('/bronnen/nieuw', {
+    const { wrapper } = await mountAt('/instellingen/bronnen/nieuw', {
       'GET /api/external-sources': [200, { data: [] }],
       'POST /api/external-sources': [422, { message: 'Ongeldig', errors: { base_url: ['Alleen https.'] } }],
     })
@@ -87,7 +103,7 @@ describe('SourcesView', () => {
 
   it('handles open changes and deletes a source after confirmation', async () => {
     const failed = makeChange({ status: 'failed', error: 'rejected', message: 'Titel bestaat al' })
-    const { calls, router, wrapper } = await mountAt(`/bronnen/${sourceId}`, {
+    const { calls, router, wrapper } = await mountAt(`/instellingen/bronnen/${sourceId}`, {
       'GET /api/external-sources': [200, { data: [makeSource()] }],
       [`GET /api/external-sources/${sourceId}/changes`]: [200, { data: [failed] }],
       [`POST /api/external-sources/${sourceId}/changes/${failed.id}/retry`]: [202, { data: makeChange() }],
@@ -103,7 +119,7 @@ describe('SourcesView', () => {
     await button(wrapper, 'Verwijderen')?.trigger('click')
     await flushPromises()
     expect(calls).toContain(`DELETE /api/external-sources/${sourceId}`)
-    expect(router.currentRoute.value.name).toBe('external-sources')
+    expect(router.currentRoute.value.name).toBe('external-sources-manage')
     expect(wrapper.text()).toContain('Nog geen bronnen.')
   })
 })

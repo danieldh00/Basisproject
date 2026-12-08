@@ -2,6 +2,7 @@
 
 use App\Domains\Access\RequireCloudflareAccess;
 use App\Domains\Auth\RequireConfirmedTwoFactor;
+use App\Domains\Team\RestrictMembers;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -33,8 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prepend(RequireCloudflareAccess::class);
         // Sanctum SPA authentication: session cookies for requests from the stateful (same-origin) frontend.
         $middleware->statefulApi();
-        // Mandatory 2FA on every API route (allow-list inside the middleware).
-        $middleware->api(append: [RequireConfirmedTwoFactor::class]);
+        // Members only reach their own projects (ADR 0026), then mandatory 2FA (allow-lists inside both middlewares).
+        $middleware->api(append: [RestrictMembers::class, RequireConfirmedTwoFactor::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(fn (Request $request) => true);

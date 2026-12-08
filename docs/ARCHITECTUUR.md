@@ -12,6 +12,8 @@ Browser ─ Cloudflare (Access + Tunnel) ─ apps01 (Docker)
                                            └─ db: PostgreSQL (eigen rol, geen superuser)
 ```
 
+Access is in de app uit te zetten (ADR 0027); dan is de eigen inlog met verplichte 2FA de enige poort.
+
 Docker-inrichting en deploy: `ops/README.md` en ADR 0005. Twee stacks op apps01 (test volgt `master`,
 productie volgt releases), images uit GHCR, updates via servertaken en een systemd-timer.
 
@@ -23,6 +25,9 @@ productie volgt releases), images uit GHCR, updates via servertaken en een syste
 - Een domein dat gegevens van een ander domein nodig heeft (bijv. `Dashboard`), gebruikt diens
   overzichtsservice (`ProjectOverview`), nooit diens models. Die service levert alleen leesbare,
   expliciet gekozen velden en houdt de queries in het eigen domein.
+- `backend/app/Support/` is alleen voor domeinloze bouwstenen (nu `TextMatch`, querybouwstenen voor zoeken,
+  ADR 0024): ze kennen geen domein, geen models en geen tabellen, en krijgen kolomnamen alleen uit code.
+  Domeinlogica hoort hier niet; die gaat in het domein zelf.
 - Frontend: één API-client per domein in `frontend/src/api/`.
 - Kleine bestanden. Groeit een bestand richting 200 regels, dan splitsen vóór het groter wordt.
 

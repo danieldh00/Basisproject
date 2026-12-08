@@ -6,6 +6,7 @@ export const owner = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
   name: 'Eigenaar',
   email: 'eigenaar@example.com',
+  role: 'owner' as const,
   two_factor_enabled: true,
 }
 
@@ -20,6 +21,14 @@ export interface MockState {
   ideas: MockIdea[]
   /** In-memory tasks per project id. */
   tasks: Record<string, MockTask[]>
+  /** In-memory tags (ADR 0024); projects and ideas refer to them by name. */
+  tags: MockTag[]
+}
+
+export interface MockTag {
+  id: string
+  name: string
+  color: 'gray' | 'orange' | 'blue' | 'green' | 'purple' | 'red'
 }
 
 export interface MockIdea {
@@ -33,6 +42,7 @@ export interface MockIdea {
   archived_at: string | null
   created_at: string
   updated_at: string
+  tags: MockTag[]
 }
 
 export interface MockTask {
@@ -65,9 +75,25 @@ export interface MockProject {
   archived_at: string | null
   created_at: string
   updated_at: string
+  tags: MockTag[]
 }
 
 const stamp = '2026-12-06T11:40:00.000000Z'
+
+/** Tags of the sample data: one in use on projects and ideas, one on a project only, one unused. */
+export function sampleTags(): MockTag[] {
+  return [
+    { id: '0193a1c2-7d4e-7f00-8f00-000000000001', name: 'thuis', color: 'blue' },
+    { id: '0193a1c2-7d4e-7f00-8f00-000000000002', name: 'werk', color: 'orange' },
+    { id: '0193a1c2-7d4e-7f00-8f00-000000000003', name: 'ooit', color: 'gray' },
+  ]
+}
+
+const sampleTag = (name: string): MockTag => {
+  const tag = sampleTags().find((candidate) => candidate.name === name)
+  if (tag === undefined) throw new Error(`Unknown sample tag ${name}`)
+  return tag
+}
 
 /** A believable board: every column filled, one high priority, one archived. */
 export function sampleProjects(): MockProject[] {
@@ -90,17 +116,19 @@ export function sampleProjects(): MockProject[] {
     archived_at: null,
     created_at: stamp,
     updated_at: stamp,
+    tags: [],
     ...extra,
   })
   return [
     make(1, 'Dashboard-fundament', 'active', 45, {
       priority: 'high',
+      tags: [sampleTag('werk')],
       description: 'Laravel-API en Vue-SPA.',
       github_repo: 'danieldh00/Basisproject',
       github_synced_at: stamp,
       github_sync_attempted_at: stamp,
     }),
-    make(2, 'Thuisnetwerk vernieuwen met VLAN\'s voor IoT en gasten', 'active', 70),
+    make(2, 'Thuisnetwerk vernieuwen met VLAN\'s voor IoT en gasten', 'active', 70, { tags: [sampleTag('thuis')] }),
     make(3, 'Zonnepanelen monitoren', 'planned', 0, { priority: 'low' }),
     make(4, 'Documentatie Proxmox', 'on_hold', 30),
     make(5, 'Website klant', 'done', 100),
@@ -121,12 +149,13 @@ export function sampleIdeas(): MockIdea[] {
     archived_at: null,
     created_at: stamp,
     updated_at: stamp,
+    tags: [],
     ...extra,
   })
   return [
     make(5, 'Kassasysteem voor de sportclub koppelen aan iDEAL en de ledenadministratie', 'new'),
     make(4, 'Back-up van de NAS ook naar een tweede locatie', 'exploring', { description: 'Restic naar een Storage Box.' }),
-    make(3, 'Thuisautomatisering: verwarming per kamer', 'parked'),
+    make(3, 'Thuisautomatisering: verwarming per kamer', 'parked', { tags: [sampleTag('thuis')] }),
     make(2, 'Statuspagina voor klantomgevingen', 'converted', {
       project: { id: '0193a1c2-7d4e-7f00-8b00-000000000005', code: 'PRJ-0005', name: 'Website klant' },
       converted_at: stamp,
@@ -170,8 +199,10 @@ function withTaskCounts(project: MockProject, tasks: MockTask[] | undefined): Mo
  * The returned state is mutable: a test (or a mocked login) can switch the visitor mid-flow.
  */
 export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<MockState> {
-  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks() }
+  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks(), tags: sampleTags() }
   await mockProjects(page, state)
+  await mockTags(page, state)
+  await mockSearch(page, state)
   // Registered after the projects mock, so these routes win for /api/projects/activity and …/:id/activity.
   await mockActivity(page, state)
   await mockIdeas(page, state)
@@ -212,7 +243,30 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
       },
     }),
   )
+  // AI-koppeling (ADR 0025): one connected client; revoking it succeeds.
+  await page.route(/\/api\/mcp\/clients(\/[^/?]+)?$/, (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({
+          json: { data: [{ id: '0193a1c2-7d4e-7f00-8f00-000000000001', name: 'Claude', redirect_host: 'claude.ai', connected_at: '2026-12-07T11:00:00Z', last_token_at: '2026-12-07T15:00:00Z' }] },
+        }),
+  )
+  // Gebruikers (ADR 0026): the owner, a member with one project and a builder that is blocked.
+  await page.route(/\/api\/users(\/[^/?]+)?$/, (route) =>
+    route.fulfill({
+      json: {
+        data: [
+          { ...owner, blocked_at: null, project_ids: [], created_at: '2026-12-01T10:00:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000002', name: 'Compagnon', email: 'lid@example.com', role: 'member', two_factor_enabled: true, blocked_at: null, project_ids: [state.projects[0]?.id ?? '0193a1c2-7d4e-7f00-8b00-000000000001'], created_at: '2026-12-07T19:00:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000003', name: 'Bouwer', email: 'bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: '2026-12-07T20:00:00Z', project_ids: [], created_at: '2026-12-07T19:30:00Z' },
+        ],
+      },
+    }),
+  )
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
+  await page.route('**/api/access', (route) =>
+    route.fulfill({ json: { data: { configured: false, enabled: true, through_access: false, updated_at: null } } }),
+  )
   await page.route('**/api/oauth/pending', (route) =>
     route.fulfill({
       json: {
@@ -288,7 +342,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
     }
     if (id === undefined && method === 'POST') {
       const n = state.projects.length + 1
-      const body = request.postDataJSON() as Partial<MockProject>
+      const { tags, ...body } = request.postDataJSON() as Partial<MockProject> & { tags?: string[] }
       const created: MockProject = {
         created_at: stamp,
         updated_at: stamp,
@@ -309,6 +363,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         github_sync_attempted_at: null,
         github_sync_error: null,
         ...body,
+        tags: tagsNamed(state, tags ?? []),
       }
       created.manual_progress = created.progress
       state.projects.push(created)
@@ -327,8 +382,9 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
       return route.fulfill(one(project))
     }
     if (method === 'PATCH') {
-      const body = request.postDataJSON() as Partial<MockProject>
+      const { tags, ...body } = request.postDataJSON() as Partial<MockProject> & { tags?: string[] }
       Object.assign(project, body, body.progress === undefined ? {} : { manual_progress: body.progress })
+      if (tags !== undefined) project.tags = tagsNamed(state, tags)
     }
     return route.fulfill(one(project))
   })
@@ -349,7 +405,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
     }
     if (id === undefined && method === 'POST') {
       const n = state.ideas.length + 1
-      const body = request.postDataJSON() as Partial<MockIdea>
+      const { tags, ...body } = request.postDataJSON() as Partial<MockIdea> & { tags?: string[] }
       const created: MockIdea = {
         id: `0193a1c2-7d4e-7f00-8e00-${String(n).padStart(12, '0')}`,
         code: `IDE-${String(n).padStart(4, '0')}`,
@@ -362,6 +418,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         created_at: stamp,
         updated_at: stamp,
         ...body,
+        tags: tagsNamed(state, tags ?? []),
       }
       state.ideas.unshift(created)
       return route.fulfill(one(created, 201))
@@ -393,12 +450,17 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         archived_at: null,
         created_at: stamp,
         updated_at: stamp,
+        tags: [],
       }
       state.projects.push(project)
       Object.assign(idea, { status: 'converted', project: { id: project.id, code: project.code, name: project.name }, converted_at: stamp })
       return route.fulfill(one(idea, 201))
     }
-    if (method === 'PATCH') Object.assign(idea, request.postDataJSON() as Partial<MockIdea>)
+    if (method === 'PATCH') {
+      const { tags, ...body } = request.postDataJSON() as Partial<MockIdea> & { tags?: string[] }
+      Object.assign(idea, body)
+      if (tags !== undefined) idea.tags = tagsNamed(state, tags)
+    }
     return route.fulfill(one(idea))
   })
 }
@@ -458,6 +520,69 @@ async function mockDashboard(page: Page, state: MockState): Promise<void> {
           active_projects: active.slice(0, 8),
           // state.ideas is kept newest first (a new idea is unshifted), like the API orders them.
           recent_ideas: state.ideas.filter((i) => i.archived_at === null && i.status !== 'converted').slice(0, 5),
+        },
+      },
+    })
+  })
+}
+
+/** The tags with these names; an unknown name becomes a new grey tag, as the API does. */
+function tagsNamed(state: MockState, names: string[]): MockTag[] {
+  return names.map((name) => {
+    let tag = state.tags.find((candidate) => candidate.name === name)
+    if (tag === undefined) {
+      tag = { id: `0193a1c2-7d4e-7f00-8f00-${String(state.tags.length + 1).padStart(12, '0')}`, name, color: 'gray' }
+      state.tags.push(tag)
+    }
+    return tag
+  })
+}
+
+/** Mocked tags API (ADR 0024): list with use counts, rename/recolour and delete on `state.tags`. */
+async function mockTags(page: Page, state: MockState): Promise<void> {
+  const usage = (tag: MockTag) => ({
+    ...tag,
+    project_count: state.projects.filter((p) => p.tags.some((t) => t.id === tag.id)).length,
+    idea_count: state.ideas.filter((i) => i.tags.some((t) => t.id === tag.id)).length,
+  })
+  await page.route(/\/api\/tags(\/[^/?]+)?$/, async (route) => {
+    const request = route.request()
+    const id = new URL(request.url()).pathname.split('/')[3]
+    const method = request.method()
+    if (id === undefined) {
+      return route.fulfill({ json: { data: [...state.tags].sort((a, b) => a.name.localeCompare(b.name)).map(usage) } })
+    }
+    const tag = state.tags.find((candidate) => candidate.id === id)
+    if (tag === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
+    if (method === 'DELETE') {
+      state.tags = state.tags.filter((candidate) => candidate.id !== id)
+      for (const item of [...state.projects, ...state.ideas]) item.tags = item.tags.filter((t) => t.id !== id)
+      return route.fulfill({ status: 204 })
+    }
+    if (method === 'PATCH') Object.assign(tag, request.postDataJSON() as Partial<MockTag>)
+    return route.fulfill({ json: { data: usage(tag) } })
+  })
+}
+
+/** Mocked search (ADR 0024): case-insensitive "contains" over projects, tasks and ideas, plus tag filter. */
+async function mockSearch(page: Page, state: MockState): Promise<void> {
+  await page.route(/\/api\/search(\?.*)?$/, (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const term = (params.get('q') ?? '').toLowerCase()
+    const tags = params.getAll('tags[]')
+    const archived = params.get('archived') === '1'
+    const limit = Number(params.get('limit') ?? '10')
+    const matches = (text: string) => term === '' || text.toLowerCase().includes(term)
+    const tagged = (item: { tags: MockTag[] }) => tags.every((name) => item.tags.some((t) => t.name === name))
+    const inScope = (item: { archived_at: string | null }) => archived || item.archived_at === null
+    const page = <T>(items: T[]) => ({ items: items.slice(0, limit), more: items.length > limit })
+    const projects = state.projects.filter((p) => inScope(p) && tagged(p))
+    return route.fulfill({
+      json: {
+        data: {
+          projects: page(projects.filter((p) => matches(p.name) || matches(p.code)).map((p) => ({ id: p.id, code: p.code, name: p.name, status: p.status, archived: p.archived_at !== null, tags: p.tags }))),
+          tasks: page(projects.flatMap((p) => (state.tasks[p.id] ?? []).filter((t) => matches(t.title)).map((t) => ({ id: t.id, title: t.title, done: t.done, project: { id: p.id, code: p.code, name: p.name } })))),
+          ideas: page(state.ideas.filter((i) => inScope(i) && tagged(i) && (matches(i.title) || matches(i.code))).map((i) => ({ id: i.id, code: i.code, title: i.title, status: i.status, archived: i.archived_at !== null, tags: i.tags }))),
         },
       },
     })

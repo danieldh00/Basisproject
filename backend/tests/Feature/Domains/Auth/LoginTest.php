@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\Auth;
 use App\Domains\Audit\AuditEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 final class LoginTest extends TestCase
@@ -41,6 +42,18 @@ final class LoginTest extends TestCase
 
         $this->assertGuest();
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.failed')->exists());
+    }
+
+    public function test_unknown_address_gets_the_same_answer_after_the_same_hash_work(): void
+    {
+        User::factory()->create(['email' => 'eigenaar@example.com']);
+
+        $this->postJson('/api/auth/login', ['email' => 'onbekend@example.com', 'password' => 'fout'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.email.0', 'Deze combinatie van e-mailadres en wachtwoord is onbekend.');
+
+        // The check ran against the dummy hash, so the response time does not reveal that the address is unknown.
+        $this->assertTrue(Cache::has('auth:dummy-hash'));
     }
 
     public function test_missing_fields_give_422(): void

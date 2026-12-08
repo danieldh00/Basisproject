@@ -63,13 +63,17 @@ return [
 
     'attributes' => [
         'code' => 'code',
+        'color' => 'kleur',
         'current_password' => 'huidig wachtwoord',
         'description' => 'omschrijving',
         'email' => 'e-mailadres',
         'name' => 'naam',
         'password' => 'wachtwoord',
+        'q' => 'zoekterm',
         'recovery_code' => 'herstelcode',
         'status' => 'status',
+        'tags' => 'tags',
+        'tags.*' => 'tag',
         'title' => 'titel',
     ],
 ];

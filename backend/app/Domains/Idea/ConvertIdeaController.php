@@ -3,12 +3,13 @@
 namespace App\Domains\Idea;
 
 use App\Domains\Project\ProjectLinks;
+use App\Domains\Tag\TagLinks;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Convert an idea into a new project (planned, normal priority) with the idea's title and description.
+ * Convert an idea into a new project (planned, normal priority) with the idea's title, description and tags.
  * The idea keeps existing, linked to the project, so its history stays. One project per idea: a second
  * convert is a 409, also when two requests race (row lock).
  */
@@ -25,9 +26,15 @@ final class ConvertIdeaController
                 return 'archived';
             }
 
+            $projectId = ProjectLinks::create($model->title, $model->description);
+            $tagNames = array_column(TagLinks::forIdeas([$model->id])[$model->id] ?? [], 'name');
+            if ($tagNames !== []) {
+                TagLinks::setForProject($projectId, $tagNames);
+            }
+
             $model->forceFill([
                 'status' => IdeaStatus::Converted,
-                'project_id' => ProjectLinks::create($model->title, $model->description),
+                'project_id' => $projectId,
                 'converted_at' => CarbonImmutable::now(),
             ])->save();
 

@@ -7,9 +7,11 @@ import { listSources, sourceErrorLabel, type ExternalSource } from '@/api/extern
 import { formatDateTime } from '@/format'
 
 /**
- * External sources (ADR 0018): one card per source with its status and collections, settings in the side panel.
- * The list grows with the number of sources; each collection opens its own table screen.
+ * External sources (ADR 0018): one card per source with its status and collections; each collection opens its own
+ * table screen. Under Instellingen (`manage`, ADR 0025) the same cards also lead to the settings in the side panel;
+ * the daily screen in the main menu only shows the data.
  */
+const props = withDefaults(defineProps<{ manage?: boolean }>(), { manage: false })
 const route = useRoute()
 const sources = ref<ExternalSource[] | null>(null)
 const loadError = ref<string | null>(null)
@@ -44,10 +46,18 @@ function openCount(source: ExternalSource): number {
   <div class="head">
     <h1>Bronnen</h1>
     <RouterLink
+      v-if="props.manage"
       :to="{ name: 'external-source-new' }"
       class="btn btn-primary"
     >
       Nieuwe bron
+    </RouterLink>
+    <RouterLink
+      v-else
+      :to="{ name: 'external-sources-manage' }"
+      class="btn btn-secondary"
+    >
+      Bronnen beheren
     </RouterLink>
   </div>
 
@@ -73,7 +83,8 @@ function openCount(source: ExternalSource): number {
         v-else-if="sources.length === 0"
         class="hint"
       >
-        Nog geen bronnen. Een bron is een andere app met een admin-API; voeg er een toe met "Nieuwe bron".
+        Nog geen bronnen. Een bron is een andere app met een admin-API; voeg er een toe met
+        {{ props.manage ? '"Nieuwe bron"' : '"Bronnen beheren"' }}.
       </p>
       <ul
         v-else
@@ -88,6 +99,7 @@ function openCount(source: ExternalSource): number {
           <div class="source-head">
             <h2>{{ source.name }}</h2>
             <RouterLink
+              v-if="props.manage"
               :to="{ name: 'external-source', params: { sourceId: source.id } }"
               class="btn-link settings"
               :aria-label="`${source.name} instellen`"
@@ -135,7 +147,10 @@ function openCount(source: ExternalSource): number {
         </li>
       </ul>
     </div>
-    <RouterView v-slot="{ Component }">
+    <RouterView
+      v-if="props.manage"
+      v-slot="{ Component }"
+    >
       <component
         :is="Component"
         v-if="Component"
@@ -157,7 +172,7 @@ function openCount(source: ExternalSource): number {
   gap: 12px 24px;
 }
 
-.head .btn-primary {
+.head .btn {
   display: inline-flex;
   align-items: center;
   text-decoration: none;

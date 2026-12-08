@@ -115,11 +115,30 @@ Bijwerken na elke gemergde PR.
   antwoord. Een artifact op claude.ai roept hem live aan via de bestaande connector; voorbeeld: weekoverzicht in
   Daniëls claude.ai-account. Dienst `ProjectActivity` (domein Project) en `IdeaOverview::createdSince`.
 
+- Zoeken en tags (migratie 0016, ADR 0024): zoekveld in de kopbalk (sneltoets `/`) over projecten, taken en ideeën
+  met PostgreSQL-trigrammen (tikfouten, codes als `PRJ-0003`), pagina `/zoeken` met archief en tagfilter. Tags op
+  projecten en ideeën (typen in het zijpaneel), filter op bord en ideeënlijst, beheren op `/tags`. MCP-tool `search`.
 - GitHub-activiteit per project (migratie 0015, ADR 0022, ontwerp B): badges op de kaart (CI, open PR's, live versie =
   laatste release + commits erna) en blok "Activiteit op GitHub" in het zijpaneel (5 commits, open PR's). Ophalen elke
   10 minuten in de queue; onderdeel zonder recht = "geen toegang". De app vraagt nu ook Contents, Pull requests en
   Actions (lezen); Koppelingen → GitHub toont ontbrekende rechten met knoppen naar GitHub en "Opnieuw controleren".
   **Actie Daniël:** de nieuwe rechten accepteren via Koppelingen → GitHub.
+- Aparte sectie Instellingen (geen migratie, ADR 0025): `/instellingen` met eigen zijmenu (Koppelingen, Bronnen beheren,
+  Tags, AI-koppeling met clients bekijken en intrekken, Account en beveiliging); hoofdmenu Overzicht, Projecten, Ideeën, Bronnen (alleen gegevens), Instellingen. Oude adressen
+  blijven werken via redirects.
+- Gebruikers en rechten per project (migratie 0017, ADR 0026): rollen eigenaar, lid en bouwer, tabel `project_members`,
+  deny-by-default-middleware `RestrictMembers` (ook op `/mcp`). Instellingen → Gebruikers:
+  toevoegen met eenmalige uitnodigingslink (48 uur), projecten kiezen, blokkeren, 2FA resetten. Volgt: Access-schakelaar,
+  meldingen met bouwertools via MCP.
+- Access-schakelaar (migratie 0018, ADR 0027): Cloudflare Access-controle aan/uit onder Account en beveiliging, opslag in
+  `app_settings`, weer aanzetten alleen via Access. **Actie Daniël:** eerst in de app uitzetten, dan de Access-app in
+  Cloudflare weghalen.
+- Meldingen via MCP (migratie 0019, ADR 0028): bugs en wensen per project (code TAK-0001) met reacties, statussen
+  akkoord → in bouw → PR open → klaar/afgewezen, schermafbeeldingen en mockup-opties (A, B, C), opnieuw opgeslagen met gd.
+  Tools per rol: lid `create-request`, `list-open-requests`, `get-request`, `comment-request`; bouwer de leestools plus
+  `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
+  Volgt: scherm Meldingen (optie C, inbox met gesprek). Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
+  zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
 - MCP-tool `create-project` (geen migratie, aanvulling ADR 0019): de eigenaar kan via Claude een project aanmaken,
   met dezelfde regels als de SPA (`ProjectWork::create`). Audit `mcp.project_created`.
 

@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
  * connector that claude.ai's servers call without a browser (ADR 0019); those carry their own OAuth and rate limits. Off only when both settings
  * are empty; a half or malformed configuration fails closed, so a typo cannot silently switch the check off.
  * Off in production is logged as an error (at most every 10 minutes), so health check 0006 raises an alarm.
+ * The owner can also switch the check off in the app (ADR 0027, AccessSwitch), for when Access is removed in front of
+ * the app; then only the app's own sign-in with 2FA guards it. That deliberate choice is not an error.
  */
 final class RequireCloudflareAccess
 {
@@ -36,6 +38,7 @@ final class RequireCloudflareAccess
     public function __construct(
         private readonly AccessJwtVerifier $verifier,
         private readonly AccessCertificates $certificates,
+        private readonly AccessSwitch $switch,
     ) {}
 
     /**
@@ -51,6 +54,10 @@ final class RequireCloudflareAccess
         if ($teamDomain === '' && $audience === '') {
             $this->reportDisabledInProduction();
 
+            return $next($request);
+        }
+
+        if (! $this->switch->enabled()) {
             return $next($request);
         }
 
@@ -72,6 +79,23 @@ final class RequireCloudflareAccess
         }
 
         return $next($request);
+    }
+
+    /**
+     * Whether this request came through Access with a valid JWT for this app. Used before switching the check back
+     * on: if Access is no longer in front of the app, turning the check on would lock everyone out.
+     */
+    public function hasValidJwt(Request $request): bool
+    {
+        $teamDomain = config()->string('access.team_domain');
+        $audience = config()->string('access.aud');
+        $jwt = (string) $request->header('Cf-Access-Jwt-Assertion', '');
+        if (! AccessConfig::valid($teamDomain, $audience) || $jwt === '') {
+            return false;
+        }
+        $certs = $this->certificates->cached();
+
+        return $certs !== [] && $this->verifier->verify($jwt, $certs, $teamDomain, $audience, time());
     }
 
     private function denied(): JsonResponse

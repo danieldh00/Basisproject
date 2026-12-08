@@ -2,6 +2,8 @@
 
 namespace App\Domains\Project;
 
+use App\Domains\Tag\TagLinks;
+use App\Domains\Tag\TagName;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -30,7 +32,7 @@ final class ProjectWork
             ->limit(self::LIST_LIMIT)
             ->get();
 
-        return array_values($projects->map(ProjectResource::make(...))->all());
+        return ProjectResource::collection($projects);
     }
 
     /**
@@ -59,7 +61,16 @@ final class ProjectWork
      */
     public function create(array $attributes): array
     {
-        $project = Project::query()->create($attributes);
+        $tags = TagName::fromValidated($attributes['tags'] ?? null);
+        unset($attributes['tags']);
+        $project = DB::transaction(function () use ($attributes, $tags): Project {
+            $project = Project::query()->create($attributes);
+            if ($tags !== null) {
+                TagLinks::setForProject($project->id, $tags);
+            }
+
+            return $project;
+        });
         if ($project->github_repo !== null) {
             SyncGithubIssuesJob::dispatch($project->id);
             FetchGithubActivityJob::dispatch($project->id);
@@ -82,6 +93,7 @@ final class ProjectWork
             'priority' => ['sometimes', Rule::enum(ProjectPriority::class)],
             'progress' => ['sometimes', 'integer', 'between:0,100'],
             'github_repo' => ['nullable', 'string', 'max:140', 'regex:'.Project::GITHUB_REPO_PATTERN, 'not_regex:/\/\.\.?$/'],
+            ...TagName::listRules(),
         ];
     }
 
@@ -146,6 +158,31 @@ final class ProjectWork
         $project->save();
 
         return ProjectResource::make($project);
+    }
+
+    /**
+     * Locks the project row until the end of the transaction, so caps per project hold for parallel calls.
+     * Returns false when the project does not exist or is archived (nothing new is added to an archived project).
+     */
+    public function lockActive(string $projectId): bool
+    {
+        return Project::query()->whereKey($projectId)->whereNull('archived_at')->lockForUpdate()->value('id') !== null;
+    }
+
+    /**
+     * "PRJ-0003 Naam" per project id, in one query; for other domains that show which project something belongs to.
+     *
+     * @param  array<mixed>  $projectIds
+     * @return array<string, string>
+     */
+    public function labels(array $projectIds): array
+    {
+        $labels = [];
+        foreach (Project::query()->select(['id', 'number', 'name'])->whereIn('id', $projectIds)->get() as $project) {
+            $labels[$project->id] = $project->code.' '.$project->name;
+        }
+
+        return $labels;
     }
 
     /** The id of a project for an id or a code (PRJ-0003, case-insensitive), or null when unknown. */

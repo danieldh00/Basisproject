@@ -5,6 +5,7 @@ namespace App\Domains\Mcp\Tools;
 use App\Domains\Idea\IdeaCapture;
 use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpInput;
+use App\Domains\Mcp\McpRoles;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -19,6 +20,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Legt een nieuw idee vast (status nieuw). Omzetten naar een project gaat via het dashboard.')]
 final class CreateIdeaTool extends Tool
 {
+    /** Owner only: members and builders get the report tools (ADR 0028). */
+    public function shouldRegister(): bool
+    {
+        return McpRoles::owner();
+    }
+
     public function handle(Request $request, IdeaCapture $ideas, McpAudit $audit): Response
     {
         $input = $request->validate([

@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
+import { resetTagsForTest } from '@/composables/useTags'
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
 import IdeaPanel from '@/components/ideas/IdeaPanel.vue'
 import { makeIdea } from '@/components/ideas/__tests__/idea-fixture'
@@ -13,6 +14,7 @@ async function mountAt(path: string, routes: Routes) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/tags', name: 'tags', component: { template: '<p>tags</p>' } },
       { path: '/ideeen', name: 'ideas', component: IdeasView, children: [{ path: ':id', name: 'idea', component: IdeaPanel, props: true }] },
       { path: '/projecten/:id', name: 'project', component: { template: '<p>project</p>' } },
     ],
@@ -28,6 +30,7 @@ const button = (wrapper: ReturnType<typeof mount>, text: string) => wrapper.find
 describe('IdeasView', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    resetTagsForTest()
     document.body.innerHTML = ''
   })
 
@@ -65,7 +68,19 @@ describe('IdeasView', () => {
     expect(wrapper.findAll('.idea')).toHaveLength(1)
     expect(wrapper.get('.idea').text()).toContain('Later')
     await button(wrapper, 'Omgezet')?.trigger('click')
-    expect(wrapper.text()).toContain('Geen ideeën met deze status.')
+    expect(wrapper.text()).toContain('Geen ideeën met dit filter.')
+  })
+
+  it('filters on tags and shows them on the rows', async () => {
+    const werk = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa', name: 'werk', color: 'blue' as const }
+    const { wrapper } = await mountAt('/ideeen', {
+      'GET /api/ideas': [200, { data: [makeIdea({ title: 'Met tag', tags: [werk] }), makeIdea({ title: 'Zonder tag' })] }],
+    })
+    expect(wrapper.get('.idea .tag-list').text()).toBe('werk')
+
+    await wrapper.get('.tag-filter button.chip').trigger('click')
+    expect(wrapper.findAll('.idea')).toHaveLength(1)
+    expect(wrapper.get('.idea').text()).toContain('Met tag')
   })
 
   it('opens an idea from the list without fetching it again, and edits it', async () => {
@@ -77,7 +92,7 @@ describe('IdeasView', () => {
     await router.push({ name: 'idea', params: { id: idea.id } })
     await flushPromises()
     expect(document.activeElement?.id).toBe('paneel-titel')
-    expect(calls).toEqual(['GET /api/ideas'])
+    expect(calls).toEqual(['GET /api/ideas', 'GET /api/tags'])
 
     await wrapper.get('#idea-status').setValue('exploring')
     await wrapper.get('form.idea-form').trigger('submit')

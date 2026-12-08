@@ -8,7 +8,7 @@ import { formatDateTime } from '@/format'
 
 /**
  * Koppelingen (ADR 0021): one card per kind of koppeling, settings in the side panel. GitHub is set up here as a
- * GitHub App; external sources keep their own screen (with the token per source in its panel).
+ * GitHub App. Part of Instellingen (ADR 0025); external sources have their own part there.
  */
 const route = useRoute()
 const github = ref<GithubAppStatus | null>(null)
@@ -92,20 +92,6 @@ function onChanged(status: GithubAppStatus): void {
             class="hint"
           >
             Laden…
-          </p>
-        </li>
-        <li class="card-item">
-          <div class="card-head">
-            <h2>Externe bronnen</h2>
-            <RouterLink
-              :to="{ name: 'external-sources' }"
-              class="btn-link"
-            >
-              Naar Bronnen
-            </RouterLink>
-          </div>
-          <p class="hint">
-            Andere apps met een admin-API. Het token stel je per bron in, onder "Toegang" in het paneel.
           </p>
         </li>
       </ul>

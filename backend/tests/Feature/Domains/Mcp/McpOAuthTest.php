@@ -152,6 +152,42 @@ final class McpOAuthTest extends TestCase
         $this->rpc($token, 'ping')->assertForbidden()->assertJsonPath('code', 'two_factor_required');
     }
 
+    public function test_member_connects_but_only_gets_the_report_tools(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $token = $this->connect($member);
+
+        $tools = $this->rpc($token, 'tools/list')->assertOk()->json('result.tools');
+        $this->assertIsArray($tools);
+        $names = array_column($tools, 'name');
+        sort($names);
+        $this->assertSame(['comment-request', 'create-request', 'get-request', 'list-open-requests'], $names);
+        // An owner tool is not even callable (JSON-RPC "tool not found").
+        $this->rpc($token, 'tools/call', ['name' => 'list-projects', 'arguments' => (object) []])
+            ->assertJsonPath('error.code', -32602);
+    }
+
+    public function test_builder_gets_only_the_builder_tools(): void
+    {
+        $builder = User::factory()->builder()->withTwoFactor()->create();
+        $token = $this->connect($builder);
+
+        $tools = $this->rpc($token, 'tools/list')->assertOk()->json('result.tools');
+        $this->assertIsArray($tools);
+        $names = array_column($tools, 'name');
+        sort($names);
+        $this->assertSame(['add-attachment', 'comment-request', 'get-request', 'link-pr', 'list-open-requests', 'set-request-status'], $names);
+    }
+
+    public function test_blocked_member_cannot_use_mcp(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $token = $this->connect($member);
+        $member->forceFill(['blocked_at' => now()])->save();
+
+        $this->rpc($token, 'ping')->assertUnauthorized()->assertJsonPath('code', 'blocked');
+    }
+
     public function test_guest_on_authorize_is_sent_to_the_spa_sign_in(): void
     {
         $this->get('/oauth/authorize?client_id=x&state=y')

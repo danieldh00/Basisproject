@@ -48,23 +48,16 @@ const router = createRouter({
       ],
     },
     {
-      // External sources (ADR 0018): overview with the settings panel, then one table screen per collection.
+      // Full results of the header search (ADR 0024).
+      path: '/zoeken',
+      name: 'search',
+      component: () => import('../views/SearchView.vue'),
+    },
+    {
+      // External sources (ADR 0018), daily use: the data per source; setting them up lives under Instellingen.
       path: '/bronnen',
       name: 'external-sources',
       component: () => import('../views/SourcesView.vue'),
-      children: [
-        {
-          path: 'nieuw',
-          name: 'external-source-new',
-          component: () => import('../components/external/SourcePanel.vue'),
-        },
-        {
-          path: ':sourceId([0-9a-f-]{36})',
-          name: 'external-source',
-          component: () => import('../components/external/SourcePanel.vue'),
-          props: true,
-        },
-      ],
     },
     {
       path: '/bronnen/:sourceId([0-9a-f-]{36})/:collection([A-Za-z][A-Za-z0-9_-]{0,63})',
@@ -87,29 +80,11 @@ const router = createRouter({
       ],
     },
     {
-      // Koppelingen (ADR 0021). GitHub sends the owner back to the two callback paths (set in the app manifest).
-      path: '/koppelingen',
-      name: 'koppelingen',
-      component: () => import('../views/KoppelingenView.vue'),
-      children: [
-        {
-          path: 'github',
-          name: 'github-koppeling',
-          component: () => import('../components/koppelingen/GithubPanel.vue'),
-        },
-        {
-          path: 'github/aangemaakt',
-          name: 'github-koppeling-aangemaakt',
-          component: () => import('../components/koppelingen/GithubPanel.vue'),
-          props: { callback: 'created' },
-        },
-        {
-          path: 'github/geinstalleerd',
-          name: 'github-koppeling-geinstalleerd',
-          component: () => import('../components/koppelingen/GithubPanel.vue'),
-          props: { callback: 'installed' },
-        },
-      ],
+      // An invited member chooses a password (ADR 0026); the link holds a one-time token.
+      path: '/uitnodiging',
+      name: 'invitation',
+      component: () => import('../views/InvitationView.vue'),
+      meta: { public: true },
     },
     {
       path: '/inloggen',
@@ -118,10 +93,109 @@ const router = createRouter({
       meta: { public: true },
     },
     {
-      path: '/beveiliging',
-      name: 'security',
-      component: () => import('../views/SecurityView.vue'),
+      // Instellingen (ADR 0025): everything that is set up once, apart from the daily screens, with its own side menu.
+      path: '/instellingen',
+      component: () => import('../views/SettingsView.vue'),
+      children: [
+        { path: '', name: 'settings', redirect: { name: 'koppelingen' } },
+        {
+          // Koppelingen (ADR 0021). GitHub sends the owner back to the two callback paths (set in the app manifest).
+          path: 'koppelingen',
+          name: 'koppelingen',
+          component: () => import('../views/KoppelingenView.vue'),
+          children: [
+            {
+              path: 'github',
+              name: 'github-koppeling',
+              component: () => import('../components/koppelingen/GithubPanel.vue'),
+            },
+            {
+              path: 'github/aangemaakt',
+              name: 'github-koppeling-aangemaakt',
+              component: () => import('../components/koppelingen/GithubPanel.vue'),
+              props: { callback: 'created' },
+            },
+            {
+              path: 'github/geinstalleerd',
+              name: 'github-koppeling-geinstalleerd',
+              component: () => import('../components/koppelingen/GithubPanel.vue'),
+              props: { callback: 'installed' },
+            },
+          ],
+        },
+        {
+          path: 'bronnen',
+          name: 'external-sources-manage',
+          component: () => import('../views/SourcesView.vue'),
+          props: { manage: true },
+          children: [
+            {
+              path: 'nieuw',
+              name: 'external-source-new',
+              component: () => import('../components/external/SourcePanel.vue'),
+            },
+            {
+              path: ':sourceId([0-9a-f-]{36})',
+              name: 'external-source',
+              component: () => import('../components/external/SourcePanel.vue'),
+              props: true,
+            },
+          ],
+        },
+        {
+          // Tag management (ADR 0024), part of Instellingen since ADR 0025.
+          path: 'tags',
+          name: 'tags',
+          component: () => import('../views/TagsView.vue'),
+          children: [
+            {
+              path: ':id([0-9a-f-]{36})',
+              name: 'tag',
+              component: () => import('../components/tags/TagPanel.vue'),
+              props: true,
+            },
+          ],
+        },
+        {
+          path: 'ai-koppeling',
+          name: 'mcp-clients',
+          component: () => import('../views/McpClientsView.vue'),
+        },
+        {
+          // Accounts and their projects (ADR 0026), owner only.
+          path: 'gebruikers',
+          name: 'users',
+          component: () => import('../views/UsersView.vue'),
+          children: [
+            {
+              path: 'nieuw',
+              name: 'user-new',
+              component: () => import('../components/users/UserPanel.vue'),
+            },
+            {
+              path: ':userId([0-9a-f-]{36})',
+              name: 'user',
+              component: () => import('../components/users/UserPanel.vue'),
+              props: true,
+            },
+          ],
+        },
+        {
+          path: 'beveiliging',
+          name: 'security',
+          component: () => import('../views/SecurityView.vue'),
+        },
+      ],
     },
+    // Old addresses (bookmarks, the callback URLs of an existing GitHub App) keep working.
+    {
+      path: '/koppelingen/:rest(.*)*',
+      redirect: (to) => ({ path: `/instellingen${to.path}`, query: to.query, hash: to.hash }),
+    },
+    { path: '/bronnen/nieuw', redirect: { name: 'external-source-new' } },
+    { path: '/bronnen/:sourceId([0-9a-f-]{36})', redirect: (to) => ({ name: 'external-source', params: to.params, query: to.query, hash: to.hash }) },
+    { path: '/tags/:rest(.*)*', redirect: (to) => ({ path: `/instellingen${to.path}`, query: to.query, hash: to.hash }) },
+    { path: '/beveiliging', redirect: (to) => ({ path: '/instellingen/beveiliging', query: to.query, hash: to.hash }) },
     {
       // MCP connector (ADR 0019): /oauth/authorize sends a visitor without a session here. The global guard has
       // already signed the owner in (with 2FA); now reopen the authorize URL as a real page load, so the session

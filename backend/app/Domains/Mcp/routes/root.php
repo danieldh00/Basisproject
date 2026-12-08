@@ -10,6 +10,7 @@
 use App\Domains\Auth\RequireConfirmedTwoFactor;
 use App\Domains\Mcp\DashboardServer;
 use App\Domains\Mcp\RedirectToSpaSignIn;
+use App\Domains\Team\RestrictMembers;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
 use Laravel\Mcp\Server\Http\Controllers\OAuthRegisterController;
@@ -20,9 +21,11 @@ use Laravel\Passport\Http\Controllers\AuthorizationController;
 use Laravel\Passport\Http\Controllers\DenyAuthorizationController;
 use Laravel\Passport\Http\Middleware\CheckToken;
 
-Mcp::web('/mcp', DashboardServer::class)->middleware([
+Mcp::web('/mcp', DashboardServer::class)->name('mcp')->middleware([
     'auth:api',
     CheckToken::using(Registrar::OAUTH_SCOPE),
+    // Members and builders pass (route name `mcp`); each tool decides by role and filters per project (ADR 0028).
+    RestrictMembers::class,
     RequireConfirmedTwoFactor::class,
     'throttle:mcp',
 ]);
@@ -38,10 +41,10 @@ Route::post('oauth/token', [AccessTokenController::class, 'issueToken'])
     ->name('passport.token');
 
 Route::get('oauth/authorize', [AuthorizationController::class, 'authorize'])
-    ->middleware(['web', RedirectToSpaSignIn::class, 'throttle:30,1,oauth-authorize'])
+    ->middleware(['web', RedirectToSpaSignIn::class, RestrictMembers::class, 'throttle:30,1,oauth-authorize'])
     ->name('passport.authorizations.authorize');
 
-Route::middleware(['web', 'auth:web', RequireConfirmedTwoFactor::class, 'throttle:30,1,oauth-authorize'])->group(function (): void {
+Route::middleware(['web', 'auth:web', RestrictMembers::class, RequireConfirmedTwoFactor::class, 'throttle:30,1,oauth-authorize'])->group(function (): void {
     Route::post('oauth/authorize', [ApproveAuthorizationController::class, 'approve'])->name('passport.authorizations.approve');
     Route::delete('oauth/authorize', [DenyAuthorizationController::class, 'deny'])->name('passport.authorizations.deny');
 });

@@ -62,7 +62,7 @@ final class IdeaApiTest extends TestCase
         $data = $this->owner()->getJson("/api/ideas/{$idea->id}")->assertOk()->json('data');
         $this->assertIsArray($data);
         $this->assertSame(
-            ['id', 'code', 'title', 'description', 'status', 'project', 'converted_at', 'archived_at', 'created_at', 'updated_at'],
+            ['id', 'code', 'title', 'description', 'status', 'project', 'tags', 'converted_at', 'archived_at', 'created_at', 'updated_at'],
             array_keys($data),
         );
         $this->assertIsString($data['created_at']);
@@ -125,6 +125,20 @@ final class IdeaApiTest extends TestCase
         $response->assertJsonPath('data.project.code', $project->code);
         $this->assertSame('planned', $project->status->value);
         $this->getJson('/api/projects')->assertOk()->assertJsonCount(1, 'data');
+    }
+
+    public function test_convert_carries_the_tags_of_the_idea_to_the_project(): void
+    {
+        $idea = $this->idea(['title' => 'Boodschappen']);
+        $this->owner()->patchJson("/api/ideas/{$idea->id}", ['tags' => ['thuis', 'ooit']])->assertOk();
+
+        $response = $this->postJson("/api/ideas/{$idea->id}/convert")->assertCreated();
+
+        $projectId = $response->json('data.project.id');
+        $this->assertIsString($projectId);
+        $this->getJson("/api/projects/{$projectId}")->assertOk()
+            ->assertJsonPath('data.tags.0.name', 'ooit')
+            ->assertJsonPath('data.tags.1.name', 'thuis');
     }
 
     public function test_convert_twice_or_archived_is_409_and_creates_nothing(): void

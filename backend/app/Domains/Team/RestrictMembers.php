@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Domains\Team;
+
+use App\Domains\Project\ProjectMembers;
+use App\Models\User;
+use Closure;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Deny by default for members and builders (ADR 0026): a member only reaches the routes in ALLOWED, and on a route with a
+ * {project} parameter only the projects shared with them (others are a 404, as if they did not exist). Every other
+ * route, also one added later, is owner-only. Runs on the whole `api` group and on the MCP routes.
+ * Also signs out a blocked account.
+ */
+final class RestrictMembers
+{
+    /**
+     * The MCP connector (ADR 0028): approving a connection for their own account, and /mcp itself. Each tool checks the
+     * role and the projects of the user; the owner-only tools are not even listed for them.
+     */
+    public const array CONNECTOR = [
+        'mcp',
+        'oauth.pending',
+        'passport.authorizations.authorize',
+        'passport.authorizations.approve',
+        'passport.authorizations.deny',
+    ];
+
+    /** Route names a builder may call in the SPA: only its own account. Its work goes through MCP. */
+    public const array BUILDER_ALLOWED = [
+        'account.me',
+        'status',
+        'invitations.accept',
+        ...self::CONNECTOR,
+    ];
+
+    /** Route names a member may call. Keep this list short: everything else stays the owner's. */
+    public const array ALLOWED = [
+        'account.me',
+        'status',
+        'projects.index',
+        'projects.show',
+        'tasks.index',
+        'tasks.store',
+        'invitations.accept',
+        ...self::CONNECTOR,
+    ];
+
+    public function __construct(private readonly ProjectMembers $members) {}
+
+    /**
+     * @param  Closure(Request): Response  $next
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        // Assumption: user() reads the session via the default guard (web, started by statefulApi before this runs).
+        // A guest passes here and auth:sanctum stops them. A future route with another guard (bearer tokens) must
+        // run this middleware after its own auth, or a member would pass as a "guest". /mcp does exactly that: it runs
+        // after auth:api, so the default guard is already api and user() is the token's user. Keep that order.
+        $user = $request->user();
+        if (! $user instanceof User) {
+            return $next($request);
+        }
+
+        if ($user->blocked_at !== null) {
+            return $this->signOut($request);
+        }
+        if ($user->isOwner()) {
+            return $next($request);
+        }
+
+        $allowed = $user->role === UserRole::Builder ? self::BUILDER_ALLOWED : self::ALLOWED;
+        if (! $request->routeIs(...$allowed)) {
+            return new JsonResponse(['message' => __('team.owner_only'), 'code' => 'owner_only'], 403);
+        }
+
+        // Fail closed: a {project} that is not a plain id (for example a bound model added later) is refused,
+        // instead of silently skipping the membership check.
+        $project = $request->route('project');
+        if ($project !== null && (! is_string($project) || ! $this->members->isMember($user->id, $project))) {
+            return new JsonResponse(['message' => __('team.not_found')], 404);
+        }
+
+        return $next($request);
+    }
+
+    private function signOut(Request $request): JsonResponse
+    {
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+        }
+
+        return new JsonResponse(['message' => __('team.blocked'), 'code' => 'blocked'], 401);
+    }
+}

@@ -3,6 +3,7 @@
 namespace App\Domains\Auth\Console;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use Illuminate\Validation\Rules\Password;
 
 /**
  * Creates the single owner account. Registration is off (ADR 0009), so this server CLI command is the only way in.
- * Refuses once any account exists: there is exactly one user and replacing it is not a CLI shortcut.
+ * Refuses once any account exists: the owner invites further accounts in the app (ADR 0026), never via the CLI.
  */
 final class CreateOwnerCommand extends Command
 {
@@ -21,12 +22,12 @@ final class CreateOwnerCommand extends Command
         {--name=Eigenaar : Display name}
         {--password-stdin : Read the password from the first line of stdin (scripts) instead of asking}';
 
-    protected $description = 'Maak het enige account (de eigenaar) aan; daarna inloggen en 2FA instellen';
+    protected $description = 'Maak het eerste account (de eigenaar) aan; daarna inloggen en 2FA instellen';
 
     public function handle(AuditLog $audit): int
     {
         if (User::query()->exists()) {
-            $this->error('Er bestaat al een account. Dit dashboard heeft precies één gebruiker.');
+            $this->error('Er bestaat al een account. De eigenaar nodigt verdere gebruikers uit in de app.');
 
             return self::FAILURE;
         }
@@ -61,13 +62,14 @@ final class CreateOwnerCommand extends Command
             if (User::query()->exists()) {
                 return null;
             }
-            $user = User::query()->create(['name' => $name, 'email' => $email, 'password' => $password]);
+            $user = (new User)->forceFill(['name' => $name, 'email' => $email, 'password' => $password, 'role' => UserRole::Owner]);
+            $user->save();
             $audit->record('owner.created', $user->id, ['via' => 'cli']);
 
             return $user;
         });
         if ($user === null) {
-            $this->error('Er bestaat al een account. Dit dashboard heeft precies één gebruiker.');
+            $this->error('Er bestaat al een account. De eigenaar nodigt verdere gebruikers uit in de app.');
 
             return self::FAILURE;
         }

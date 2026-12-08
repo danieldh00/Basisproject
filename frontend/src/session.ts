@@ -1,4 +1,4 @@
-import { readonly, ref } from 'vue'
+import { computed, readonly, ref } from 'vue'
 
 import { fetchMe, logout as apiLogout, type Me } from './api/auth'
 import { ApiError } from './api/errors'
@@ -19,6 +19,12 @@ let reloadsSent = 0
 let reloadApplied = 0
 
 export const session = readonly({ user, loaded })
+
+/** A member only sees projects (ADR 0026); everything else is the owner's. The backend enforces the same. */
+export const isMember = computed(() => user.value?.role === 'member')
+
+/** A builder (AI builder's account) only sees its own account; its work goes through MCP (ADR 0026). */
+export const isBuilder = computed(() => user.value?.role === 'builder')
 
 /** Reloads the user from the API. A 401 means "not signed in"; other errors propagate. */
 export async function refreshSession(client?: ApiClient): Promise<Me | null> {
@@ -68,7 +74,7 @@ export function forgetUser(): void {
   user.value = null
 }
 
-/** The API says 2FA is missing although the local session thinks otherwise: align it, so /beveiliging offers the setup. */
+/** The API says 2FA is missing although the local session thinks otherwise: align it, so /instellingen/beveiliging offers the setup. */
 export function markTwoFactorMissing(): void {
   if (user.value !== null) {
     user.value = { ...user.value, two_factor_enabled: false }

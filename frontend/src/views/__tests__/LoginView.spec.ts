@@ -15,7 +15,7 @@ async function mountAt(path: string, routes: Routes) {
     history: createMemoryHistory(),
     routes: [
       { path: '/', name: 'home', component: stub },
-      { path: '/beveiliging', name: 'security', component: stub },
+      { path: '/instellingen/beveiliging', name: 'security', component: stub },
       { path: '/projecten', name: 'projects', component: stub },
       { path: '/inloggen', name: 'login', component: LoginView },
     ],

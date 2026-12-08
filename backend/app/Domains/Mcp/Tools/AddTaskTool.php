@@ -4,6 +4,7 @@ namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpInput;
+use App\Domains\Mcp\McpRoles;
 use App\Domains\Project\ProjectWork;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -19,6 +20,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Voegt een taak toe aan het eind van de takenlijst van een project.')]
 final class AddTaskTool extends Tool
 {
+    /** Owner only: members and builders get the report tools (ADR 0028). */
+    public function shouldRegister(): bool
+    {
+        return McpRoles::owner();
+    }
+
     public function handle(Request $request, ProjectWork $work, McpAudit $audit): Response
     {
         $input = $request->validate([
