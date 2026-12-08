@@ -59,7 +59,8 @@ final class RestrictMembers
     {
         // Assumption: user() reads the session via the default guard (web, started by statefulApi before this runs).
         // A guest passes here and auth:sanctum stops them. A future route with another guard (bearer tokens) must
-        // run this middleware after its own auth, or a member would pass as a "guest".
+        // run this middleware after its own auth, or a member would pass as a "guest". /mcp does exactly that: it runs
+        // after auth:api, so the default guard is already api and user() is the token's user. Keep that order.
         $user = $request->user();
         if (! $user instanceof User) {
             return $next($request);
