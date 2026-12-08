@@ -48,6 +48,7 @@ jobs:
             summary comment. Count as blocking only issues that would be wrong to merge.
           claude_args: |
             --model claude-opus-5-5
+            --max-turns 40
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
             --json-schema '{"type":"object","properties":{"blocking_issues":{"type":"integer","minimum":0},"summary":{"type":"string"}},"required":["blocking_issues","summary"]}'
 
