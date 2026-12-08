@@ -403,6 +403,11 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => '#5'])
             ->assertHasErrors(['vraag open voor de melder']);
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question', 'pr_number' => null]);
+
+        DB::table('reports')->where('id', $report->id)->update(['pr_number' => 5]);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'PR open'])
+            ->assertHasErrors(['vraag open voor de melder']);
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question']);
     }
 
     public function test_pr_references(): void
