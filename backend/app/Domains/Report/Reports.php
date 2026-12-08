@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  * projects shared with them. A refused rule throws ReportException; nothing is written then.
  *
  * Rules: a new report starts as accepted. Never back to accepted, except the owner reopening a final report and a
- * comment of the reporter (or the owner) on an open question. Building only from accepted, as one atomic update (two builders cannot both
+ * comment of the reporter on an open question. Building only from accepted, as one atomic update (two builders cannot both
  * pick it up). Done needs a version, rejected a reason; both are final. Each status change is also a comment.
  */
 final class Reports
@@ -88,7 +88,7 @@ final class Reports
 
         $codes = $this->projectCodes($reports->pluck('project_id')->unique()->values()->all());
         $comments = ReportComment::query()->selectRaw('report_id, count(*) as total')->whereIn('report_id', $reports->pluck('id'))
-            ->groupBy('report_id')->pluck('total', 'report_id');
+            ->where('kind', 'comment')->groupBy('report_id')->pluck('total', 'report_id');
 
         return array_values($reports->map(function (Report $report) use ($codes, $comments): array {
             $count = $comments[$report->id] ?? 0;
@@ -198,7 +198,7 @@ final class Reports
     }
 
     /**
-     * Adds a comment. A comment of the reporter (or the owner) on an open question puts the report back to accepted:
+     * Adds a comment. A comment of the reporter on an open question puts the report back to accepted:
      * the question has been answered.
      */
     public function comment(User $user, Report $report, string $body): Report
@@ -209,8 +209,9 @@ final class Reports
                 throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
             }
             $this->addComment($locked, $user, 'comment', $body);
-            // The question was for the reporter: only their answer (or the owner's) ends it, not a remark of another member.
-            if ($locked->status === ReportStatus::Question && ($user->id === $locked->reporter_id || $user->isOwner())) {
+            // The question was for the reporter: only their answer ends it. Not a remark of another member, and not the
+            // owner working as builder (asking the question as a comment right after "vraag open" must not close it).
+            if ($locked->status === ReportStatus::Question && $user->id === $locked->reporter_id) {
                 $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
             }
             $locked->touch();

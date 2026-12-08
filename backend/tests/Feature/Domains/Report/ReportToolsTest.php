@@ -280,6 +280,8 @@ final class ReportToolsTest extends TestCase
 
         DashboardServer::actingAs($colleague)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Ik heb dit ook.'])
             ->assertSee('vraag open');
+        DashboardServer::actingAs($this->owner)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Welke knop precies?'])
+            ->assertSee('vraag open');
         DashboardServer::actingAs($this->member)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Antwoord.'])
             ->assertSee('akkoord');
     }
