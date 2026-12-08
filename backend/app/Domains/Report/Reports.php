@@ -365,8 +365,9 @@ final class Reports
             $updated = Report::query()->whereKey($report->id)->where('status', ReportStatus::Accepted->value)
                 ->update(['status' => ReportStatus::Building->value, 'updated_at' => now()]);
             if ($updated !== 1) {
+                // The model casts status, so value() already returns the enum.
                 $value = Report::query()->whereKey($report->id)->value('status');
-                $current = ReportStatus::tryFrom(is_string($value) ? $value : '');
+                $current = $value instanceof ReportStatus ? $value : ReportStatus::tryFrom(is_string($value) ? $value : '');
                 $key = match (true) {
                     $current === ReportStatus::Question => 'answer_question_first',
                     $current?->isFinal() === true => 'final',
