@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('add-attachment')]
-#[Description('Zet een mockup bij een melding als volgende optie (A, B, C …): titel, verplicht een afbeelding (png, jpg of webp, base64, max. 5 MB) en optioneel een link naar een claude.ai-artifact. De status gaat naar "vraag open"; de melder kiest.')]
+#[Description('Zet een mockup bij een melding als volgende optie (A, B, C …): titel, verplicht een afbeelding (png, jpg of webp, base64, max. 5 MB) en optioneel een link naar een artifact op claude.ai of claude.com. De status gaat naar "vraag open"; de melder kiest.')]
 final class AddAttachmentTool extends Tool
 {
     use ReportToolSupport;
@@ -74,7 +74,7 @@ final class AddAttachmentTool extends Tool
             'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
             'title' => $schema->string()->max(80)->description('Korte titel van de optie')->required(),
             'image' => $schema->string()->description('Schermafbeelding van de mockup als base64 (png, jpg of webp, max. 5 MB)')->required(),
-            'artifact_url' => $schema->string()->max(300)->description('Optioneel: link naar het claude.ai-artifact'),
+            'artifact_url' => $schema->string()->max(300)->description('Optioneel: link naar het artifact (https://claude.ai/… of https://claude.com/…)'),
         ];
     }
 }

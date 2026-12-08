@@ -390,6 +390,21 @@ final class ReportToolsTest extends TestCase
         ])->assertHasErrors(['niet met je gedeeld']);
     }
 
+    public function test_no_pr_while_a_question_is_open_and_artifact_links_are_checked(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, [
+            'request' => $report->code, 'title' => 'Optie', 'image' => $this->png(), 'artifact_url' => 'https://evil.example/artifact/x',
+        ])->assertHasErrors(['claude.ai of claude.com']);
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, [
+            'request' => $report->code, 'title' => 'Optie', 'image' => $this->png(), 'artifact_url' => 'https://claude.ai/artifact/abc123',
+        ])->assertHasNoErrors();
+
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => '#5'])
+            ->assertHasErrors(['vraag open voor de melder']);
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question', 'pr_number' => null]);
+    }
+
     public function test_pr_references(): void
     {
         $this->assertSame(['number' => 12, 'url' => null], LinkPrTool::parsePr('#12'));

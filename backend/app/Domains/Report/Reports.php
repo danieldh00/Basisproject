@@ -289,7 +289,8 @@ final class Reports
     }
 
     /**
-     * Links a pull request (number or github.com URL) and moves accepted/building to PR open.
+     * Links a pull request (number or github.com URL) and moves accepted/building to PR open. Refused while a question
+     * to the reporter is open: linking would close it silently.
      */
     public function linkPr(User $user, Report $report, int $number, ?string $url): Report
     {
@@ -301,6 +302,9 @@ final class Reports
             $locked = $this->lock($report);
             if ($locked->status->isFinal()) {
                 throw new ReportException('final', ['status' => $locked->status->label()]);
+            }
+            if ($locked->status === ReportStatus::Question) {
+                throw new ReportException('answer_question_first');
             }
             if ($locked->pr_number === $number && $locked->pr_url === $url && $locked->status === ReportStatus::PrOpen) {
                 return $locked; // Same PR again: nothing changes, so a retry stays idempotent.
