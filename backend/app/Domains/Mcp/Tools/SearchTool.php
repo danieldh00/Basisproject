@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\McpInput;
+use App\Domains\Mcp\McpRoles;
 use App\Domains\Search\GlobalSearch;
 use App\Domains\Tag\TagName;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -19,6 +20,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 #[Description('Zoekt in projecten, taken en ideeën op naam, titel, beschrijving of code (PRJ-0003, IDE-0007), ook bij een tikfout. Optioneel alleen items met alle opgegeven tags. Gearchiveerde items alleen met archived = true.')]
 final class SearchTool extends Tool
 {
+    /** Owner only: members and builders get the report tools (ADR 0028). */
+    public function shouldRegister(): bool
+    {
+        return McpRoles::owner();
+    }
+
     public function handle(Request $request, GlobalSearch $search): Response
     {
         $tags = $request->get('tags');

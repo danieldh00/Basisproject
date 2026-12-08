@@ -12,6 +12,8 @@ Browser ─ Cloudflare (Access + Tunnel) ─ apps01 (Docker)
                                            └─ db: PostgreSQL (eigen rol, geen superuser)
 ```
 
+Access is in de app uit te zetten (ADR 0027); dan is de eigen inlog met verplichte 2FA de enige poort.
+
 Docker-inrichting en deploy: `ops/README.md` en ADR 0005. Twee stacks op apps01 (test volgt `master`,
 productie volgt releases), images uit GHCR, updates via servertaken en een systemd-timer.
 

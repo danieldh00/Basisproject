@@ -4,6 +4,7 @@ namespace App\Domains\Mcp\Tools;
 
 use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpInput;
+use App\Domains\Mcp\McpRoles;
 use App\Domains\Project\ProjectStatus;
 use App\Domains\Project\ProjectWork;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -21,6 +22,12 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[Description('Wijzigt status, handmatige voortgang en/of beschrijving van een project. Velden die je weglaat blijven gelijk. Heeft het project taken, dan volgt de getoonde voortgang de taken.')]
 final class UpdateProjectTool extends Tool
 {
+    /** Owner only: members and builders get the report tools (ADR 0028). */
+    public function shouldRegister(): bool
+    {
+        return McpRoles::owner();
+    }
+
     public function handle(Request $request, ProjectWork $work, McpAudit $audit): Response
     {
         $input = $request->validate([

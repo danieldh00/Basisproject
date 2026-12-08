@@ -8,6 +8,13 @@ use App\Domains\Mcp\Tools\CreateIdeaTool;
 use App\Domains\Mcp\Tools\GetProjectTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
+use App\Domains\Mcp\Tools\Reports\AddAttachmentTool;
+use App\Domains\Mcp\Tools\Reports\CommentRequestTool;
+use App\Domains\Mcp\Tools\Reports\CreateRequestTool;
+use App\Domains\Mcp\Tools\Reports\GetRequestTool;
+use App\Domains\Mcp\Tools\Reports\LinkPrTool;
+use App\Domains\Mcp\Tools\Reports\ListOpenRequestsTool;
+use App\Domains\Mcp\Tools\Reports\SetRequestStatusTool;
 use App\Domains\Mcp\Tools\SearchTool;
 use App\Domains\Mcp\Tools\SetTaskDoneTool;
 use App\Domains\Mcp\Tools\UpdateProjectTool;
@@ -20,15 +27,20 @@ use Laravel\Mcp\Server\Attributes\Version;
  * The remote MCP server behind POST /mcp (P5, ADR 0019). Claude reads projects, tasks and ideas and writes
  * back a small, explicit set of changes. Nothing is deleted or archived through here, and GitHub issue
  * tasks stay read-only. Every write is in the audit log.
+ * Which tools a user gets depends on the role (McpRoles): the owner all, a member the report tools of a reporter, a
+ * builder those of a builder (ADR 0028).
  */
 #[Name('Dashboard')]
-#[Version('1.2.0')]
+#[Version('1.3.0')]
 #[Instructions(<<<'MD'
     Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
     Gebruik list-projects of get-project om de actuele stand te lezen vóór je iets wijzigt; zoek met search (ook op tags).
     Voor een week- of periodeoverzicht (ook in een live artifact): activity-overview, één aanroep met alles.
     Schrijven kan alleen met add-task, set-task-done, update-project en create-idea; verwijderen en archiveren gaan via het dashboard zelf.
     Taken met een GitHub-issuenummer volgen GitHub en zijn hier alleen-lezen.
+    Meldingen (bugs en wensen, code TAK-0001): list-open-requests, get-request en comment-request voor iedereen;
+    create-request voor melders; set-request-status, link-pr en add-attachment voor bouwers. Je ziet alleen je eigen projecten
+    en alleen de tools die bij je rol horen. Een nieuwe melding start op "akkoord"; "in bouw" kan alleen vanuit "akkoord".
     MD)]
 final class DashboardServer extends Server
 {
@@ -43,6 +55,13 @@ final class DashboardServer extends Server
         SetTaskDoneTool::class,
         UpdateProjectTool::class,
         CreateIdeaTool::class,
+        ListOpenRequestsTool::class,
+        GetRequestTool::class,
+        CreateRequestTool::class,
+        CommentRequestTool::class,
+        SetRequestStatusTool::class,
+        LinkPrTool::class,
+        AddAttachmentTool::class,
     ];
 
     /** @var array<int, class-string<Server\Resource>> */
