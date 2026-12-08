@@ -79,11 +79,11 @@ final class Reports
         $comments = ReportComment::query()->selectRaw('report_id, count(*) as total')->whereIn('report_id', $reports->pluck('id'))
             ->groupBy('report_id')->pluck('total', 'report_id');
 
-        return $reports->map(function (Report $report) use ($codes, $comments): array {
+        return array_values($reports->map(function (Report $report) use ($codes, $comments): array {
             $count = $comments[$report->id] ?? 0;
 
             return [...$this->summary($report, $codes), 'comments' => is_numeric($count) ? (int) $count : 0];
-        })->values()->all();
+        })->all());
     }
 
     /**
@@ -134,14 +134,14 @@ final class Reports
      */
     public function images(Report $report, int $limit): array
     {
-        return ReportAttachment::query()->select(['kind', 'label', 'mime', 'content'])->where('report_id', $report->id)
+        return array_values(ReportAttachment::query()->select(['kind', 'label', 'mime', 'content'])->where('report_id', $report->id)
             ->orderBy('created_at')->orderBy('id')->limit($limit)->get()
             ->map(static fn (ReportAttachment $attachment): array => [
                 'label' => $attachment->label,
                 'kind' => $attachment->kind,
                 'mime' => $attachment->mime,
                 'data' => (string) base64_decode($attachment->content, true),
-            ])->values()->all();
+            ])->all());
     }
 
     /**
@@ -306,7 +306,7 @@ final class Reports
             if ($count >= ReportAttachment::MAX_OPTIONS) {
                 throw new ReportException('too_many_options', ['max' => ReportAttachment::MAX_OPTIONS]);
             }
-            $label = chr(ord('A') + $count);
+            $label = 'ABCDEFGH'[$count];
             $this->storeAttachment($locked, $user, 'option', $label, $title, $artifactUrl, $image);
             $this->addComment($locked, $user, 'status', 'Optie '.$label.' toegevoegd: '.$title.'.');
             if ($locked->status !== ReportStatus::Question) {
@@ -384,7 +384,7 @@ final class Reports
     }
 
     /**
-     * @param  list<mixed>  $projectIds
+     * @param  array<mixed>  $projectIds
      * @return array<string, string>
      */
     private function projectCodes(array $projectIds): array

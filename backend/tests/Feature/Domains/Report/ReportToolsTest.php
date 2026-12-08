@@ -96,7 +96,8 @@ final class ReportToolsTest extends TestCase
         $this->assertSame(ReportStatus::Accepted, $report->status);
         $this->assertSame('wish', $report->type);
         $this->assertSame($this->member->id, $report->reporter_id);
-        $stored = (string) ReportAttachment::query()->value('content');
+        $stored = ReportAttachment::query()->value('content');
+        $this->assertIsString($stored);
         $this->assertStringNotContainsString('VERBORGEN-LADING', (string) base64_decode($stored, true));
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.report_created', 'user_id' => $this->member->id]);
     }

@@ -26,7 +26,7 @@ final class ReportImage
 
     /**
      * @return array{mime: string, width: int, height: int, size: int, content: string}|string the clean image (content is
-     *                                                                                          base64), or an error key
+     *                                                                                         base64), or an error key
      */
     public static function fromBase64(string $base64): array|string
     {
