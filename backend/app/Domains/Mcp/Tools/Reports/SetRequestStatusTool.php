@@ -46,6 +46,8 @@ final class SetRequestStatusTool extends Tool
             return Response::error((string) __('reports.status_unknown', ['statuses' => implode(', ', ReportStatus::labels())]));
         }
 
+        // Read before the locked change: with two calls at the same moment the audit "from" can be one step behind;
+        // the status lines in the conversation come from the locked row and are always exact.
         $from = $report->status;
         try {
             $report = $reports->setStatus($this->actor($request), $report, $status, McpInput::string($input, 'version'), McpInput::string($input, 'reason'));

@@ -284,6 +284,9 @@ final class Reports
             if ($locked->status->isFinal()) {
                 throw new ReportException('final', ['status' => $locked->status->label()]);
             }
+            if ($locked->pr_number === $number && $locked->pr_url === $url && $locked->status === ReportStatus::PrOpen) {
+                return $locked; // Same PR again: nothing changes, so a retry stays idempotent.
+            }
             $locked->pr_number = $number;
             $locked->pr_url = $url;
             $this->addComment($locked, $user, 'status', 'PR #'.$number.' gekoppeld'.($url !== null ? ': '.$url : '').'.');
@@ -352,8 +355,12 @@ final class Reports
         $this->addComment($report, $user, 'status', $text);
     }
 
+    /** Every caller holds the row lock, so the count cannot race. */
     private function addComment(Report $report, User $user, string $kind, string $body): void
     {
+        if (ReportComment::query()->where('report_id', $report->id)->count() >= ReportComment::MAX_LINES_PER_REPORT) {
+            throw new ReportException('too_many_lines', ['max' => ReportComment::MAX_LINES_PER_REPORT]);
+        }
         $comment = new ReportComment;
         $comment->report_id = $report->id;
         $comment->user_id = $user->id;

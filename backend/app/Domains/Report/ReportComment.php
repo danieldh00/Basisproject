@@ -27,11 +27,11 @@ final class ReportComment extends Model
 
     public const int MAX_LENGTH = 10000;
 
-    /**
-     * A cap on real comments per report: a runaway loop cannot fill the database. Status lines are bounded by the
-     * workflow itself (final statuses, at most 8 options).
-     */
+    /** A cap on real comments per report: a runaway loop cannot fill the database. */
     public const int MAX_PER_REPORT = 300;
+
+    /** A cap on all lines together (comments, status lines, choices): status changes can go back and forth. */
+    public const int MAX_LINES_PER_REPORT = 2 * self::MAX_PER_REPORT;
 
     protected $table = 'report_comments';
 

@@ -15,6 +15,7 @@ use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Report\Report;
 use App\Domains\Report\ReportAttachment;
+use App\Domains\Report\ReportComment;
 use App\Domains\Report\ReportException;
 use App\Domains\Report\ReportImage;
 use App\Domains\Report\Reports;
@@ -326,6 +327,24 @@ final class ReportToolsTest extends TestCase
 
         DashboardServer::actingAs($this->member)->tool(GetRequestTool::class, ['request' => $report->code])
             ->assertHasNoErrors()->assertSee('Optie A:')->assertSee('Optie H:')->assertSee('Schermafbeelding:');
+    }
+
+    public function test_same_pr_twice_writes_nothing_and_all_lines_are_capped(): void
+    {
+        $report = $this->report();
+        $pr = ['request' => $report->code, 'pr' => 'https://github.com/eigenaar/repo/pull/42'];
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, $pr)->assertHasNoErrors();
+        $lines = DB::table('report_comments')->where('report_id', $report->id)->count();
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, $pr)->assertHasNoErrors();
+        $this->assertSame($lines, DB::table('report_comments')->where('report_id', $report->id)->count());
+
+        DB::table('report_comments')->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid7(), 'report_id' => $report->id, 'user_id' => $this->builder->id, 'kind' => 'status',
+            'body' => 's'.$i, 'created_at' => now(),
+        ], range(1, ReportComment::MAX_LINES_PER_REPORT - $lines)));
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])
+            ->assertHasErrors(['maximum van 600 regels']);
+        $this->assertSame(ReportStatus::PrOpen, Report::query()->select(Report::COLUMNS)->findOrFail($report->id)->status);
     }
 
     public function test_pr_references(): void
