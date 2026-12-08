@@ -16,7 +16,8 @@ ze blijven in het dashboard.
   ook elke statuswijziging) en `report_attachments` (schermafbeeldingen en mockup-opties A tot H).
 - **Statussen**: `akkoord` (elke nieuwe melding, geen handmatige goedkeuring), `vraag open`, `in bouw`, `PR open`, `klaar`
   (versie verplicht) en `afgewezen` (reden verplicht). Nooit terug naar `akkoord`, behalve: een reactie van de melder op een
-  open vraag (ook de eigenaar alleen als hij zelf de melder is), en de eigenaar die een afgesloten melding heropent. `in bouw` alleen vanuit `akkoord`, als
+  open vraag (ook de eigenaar alleen als hij zelf de melder is), de eigenaar die een open vraag met de hand beëindigt (anders blijft een melding
+  van een vertrokken melder hangen), en de eigenaar die een afgesloten melding heropent. `in bouw` alleen vanuit `akkoord`, als
   één voorwaardelijke update: twee bouwsessies kunnen hem niet allebei oppakken. `link-pr` zet de status op `PR open`;
   een optie toevoegen zet hem op `vraag open`. CHECK-constraints in de database bewaken type, status, versie en reden.
 - **Tools per rol** via `shouldRegister()` (`McpRoles`): een tool die niet bij de rol hoort staat niet in `tools/list`

@@ -259,7 +259,8 @@ final class Reports
                 }
                 $locked->version = null;
                 $locked->rejection_reason = null;
-            } elseif ($to === ReportStatus::Accepted) {
+            } elseif ($to === ReportStatus::Accepted && ! ($user->isOwner() && $from === ReportStatus::Question)) {
+                // The owner may end an open question by hand: otherwise a report whose reporter left stays stuck.
                 throw new ReportException('never_accepted');
             }
 

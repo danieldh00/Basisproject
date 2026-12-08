@@ -286,6 +286,15 @@ final class ReportToolsTest extends TestCase
             ->assertSee('akkoord');
     }
 
+    public function test_only_the_owner_ends_a_question_by_hand(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])->assertHasErrors();
+        DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])->assertHasNoErrors();
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
+    }
+
     public function test_an_unshared_project_code_looks_like_an_unknown_one(): void
     {
         DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => $this->other->code])->assertHasErrors(['niet met je gedeeld']);
