@@ -364,8 +364,14 @@ final class Reports
             $updated = Report::query()->whereKey($report->id)->where('status', ReportStatus::Accepted->value)
                 ->update(['status' => ReportStatus::Building->value, 'updated_at' => now()]);
             if ($updated !== 1) {
-                $current = Report::query()->whereKey($report->id)->value('status');
-                throw new ReportException('already_taken', ['status' => ReportStatus::tryFrom(is_string($current) ? $current : '')?->label() ?? '?']);
+                $value = Report::query()->whereKey($report->id)->value('status');
+                $current = ReportStatus::tryFrom(is_string($value) ? $value : '');
+                $key = match (true) {
+                    $current === ReportStatus::Question => 'answer_question_first',
+                    $current?->isFinal() === true => 'final',
+                    default => 'already_taken',
+                };
+                throw new ReportException($key, ['status' => $current?->label() ?? '?']);
             }
             $this->addComment($report, $user, 'status', 'Status: akkoord → in bouw.');
 

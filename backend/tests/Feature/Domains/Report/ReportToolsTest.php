@@ -406,6 +406,8 @@ final class ReportToolsTest extends TestCase
             ->assertHasErrors(['vraag open voor de melder']);
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question', 'pr_number' => null]);
 
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])
+            ->assertHasErrors(['vraag open voor de melder']);
         DB::table('reports')->where('id', $report->id)->update(['pr_number' => 5]);
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'PR open'])
             ->assertHasErrors(['vraag open voor de melder']);
