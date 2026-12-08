@@ -55,6 +55,8 @@ final class ReportImage
             return 'image_dimensions';
         }
 
+        // Re-encoding drops EXIF, including Orientation: a phone photo rotated only via EXIF arrives sideways.
+        // Accepted on purpose (screenshots, no exif extension); see ADR 0028.
         $image = @imagecreatefromstring($bytes);
         if (! $image instanceof GdImage) {
             return 'image_invalid';

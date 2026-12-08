@@ -414,6 +414,19 @@ final class ReportToolsTest extends TestCase
             ->assertHasErrors(['vraag open voor de melder']);
     }
 
+    public function test_every_tool_decides_its_own_roles(): void
+    {
+        // A new tool without shouldRegister() would be visible to every member and builder.
+        $tools = (new \ReflectionClass(DashboardServer::class))->getProperty('tools')->getDefaultValue();
+        $this->assertIsArray($tools);
+        $this->assertNotEmpty($tools);
+        foreach ($tools as $tool) {
+            $this->assertIsString($tool);
+            $this->assertTrue(class_exists($tool));
+            $this->assertSame($tool, (new \ReflectionMethod($tool, 'shouldRegister'))->getDeclaringClass()->getName(), $tool.' mist shouldRegister()');
+        }
+    }
+
     public function test_pr_references(): void
     {
         $this->assertSame(['number' => 12, 'url' => null], LinkPrTool::parsePr('#12'));
