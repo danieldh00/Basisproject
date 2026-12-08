@@ -377,13 +377,14 @@ final class Reports
     {
         $text = 'Status: '.$report->status->label().' → '.$to->label().($note !== null && $note !== '' ? ' ('.$note.')' : '').'.';
         $report->status = $to;
-        $this->addComment($report, $user, 'status', $text);
+        // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
+        $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
     }
 
     /** Every caller holds the row lock, so the count cannot race. */
-    private function addComment(Report $report, User $user, string $kind, string $body): void
+    private function addComment(Report $report, User $user, string $kind, string $body, bool $capped = true): void
     {
-        if (ReportComment::query()->where('report_id', $report->id)->count() >= ReportComment::MAX_LINES_PER_REPORT) {
+        if ($capped && ReportComment::query()->where('report_id', $report->id)->count() >= ReportComment::MAX_LINES_PER_REPORT) {
             throw new ReportException('too_many_lines', ['max' => ReportComment::MAX_LINES_PER_REPORT]);
         }
         $comment = new ReportComment;

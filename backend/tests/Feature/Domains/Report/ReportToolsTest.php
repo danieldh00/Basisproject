@@ -374,6 +374,8 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])
             ->assertHasErrors(['maximum van 600 regels']);
         $this->assertSame(ReportStatus::PrOpen, Report::query()->select(Report::COLUMNS)->findOrFail($report->id)->status);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'afgewezen', 'reason' => 'Dubbel'])
+            ->assertHasNoErrors();
     }
 
     public function test_archived_project_takes_no_reports_and_long_lists_say_so(): void

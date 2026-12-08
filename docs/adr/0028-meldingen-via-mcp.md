@@ -29,7 +29,7 @@ ze blijven in het dashboard.
   laat ze de pagina `/koppelen` openen. Elk account koppelt zijn eigen connector met eigen tokens, los in te trekken.
 - **Afbeeldingen**: base64 via MCP, hoogstens 5 MB per afbeelding en bij `create-request` samen 5 MB (een aanroep is één HTTP-body, `post_max_size` 8M). Het type komt uit de bytes (`getimagesizefromstring`), alleen PNG,
   JPEG en WebP, met grenzen op afmetingen en pixels (16 MP, ruim binnen een memory_limit van 256M) vóór het decoderen. Daarna opnieuw gecodeerd met de PHP-extensie
-  gd: EXIF, metadata en verstopte bytes verdwijnen. Opslag als base64 in de database (geen volume, gaat mee in elke
+  gd: EXIF, metadata en verstopte bytes verdwijnen (ook de EXIF-oriëntatie: een alleen via EXIF gedraaide telefoonfoto komt gekanteld binnen; bewust buiten scope, het gaat om schermafbeeldingen). Opslag als base64 in de database (geen volume, gaat mee in elke
   back-up). Geen HTML-upload; een link naar een claude.ai-artifact mag als extra bij een optie.
 - **Audit**: elke schrijfactie via MCP geeft `mcp.report_created|report_commented|report_status_changed|report_pr_linked|report_option_added`
   met alleen id's.
