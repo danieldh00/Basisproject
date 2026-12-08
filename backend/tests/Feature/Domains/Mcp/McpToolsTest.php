@@ -7,17 +7,21 @@ use App\Domains\Mcp\DashboardServer;
 use App\Domains\Mcp\Tools\ActivityOverviewTool;
 use App\Domains\Mcp\Tools\AddTaskTool;
 use App\Domains\Mcp\Tools\CreateIdeaTool;
+use App\Domains\Mcp\Tools\CreateProjectTool;
 use App\Domains\Mcp\Tools\GetProjectTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
 use App\Domains\Mcp\Tools\SearchTool;
 use App\Domains\Mcp\Tools\SetTaskDoneTool;
 use App\Domains\Mcp\Tools\UpdateProjectTool;
+use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\Project;
+use App\Domains\Project\SyncGithubIssuesJob;
 use App\Domains\Project\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -53,8 +57,52 @@ final class McpToolsTest extends TestCase
     {
         DashboardServer::actingAs($this->owner)->tools()->assertRegistered([
             ListProjectsTool::class, GetProjectTool::class, ListIdeasTool::class, ActivityOverviewTool::class, AddTaskTool::class,
-            SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class, SearchTool::class,
+            SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class, SearchTool::class, CreateProjectTool::class,
         ]);
+    }
+
+    public function test_create_project_uses_defaults_and_is_audited(): void
+    {
+        DashboardServer::actingAs($this->owner)->tool(CreateProjectTool::class, ['name' => '  Dashboard  ', 'description' => ''])
+            ->assertOk()->assertSee(['PRJ-', 'Dashboard', 'planned']);
+
+        $project = Project::query()->where('name', 'Dashboard')->sole();
+        $this->assertSame('planned', $project->status->value);
+        $this->assertSame('normal', $project->priority->value);
+        $this->assertNull($project->description);
+        $this->assertDatabaseHas('audit_log', ['event' => 'mcp.project_created', 'user_id' => $this->owner->id]);
+    }
+
+    public function test_create_project_with_all_fields_starts_github_jobs(): void
+    {
+        Queue::fake();
+
+        DashboardServer::actingAs($this->owner)->tool(CreateProjectTool::class, [
+            'name' => 'Lijsten', 'description' => 'Boodschappen', 'status' => 'active', 'priority' => 'high',
+            'progress' => 20, 'github_repo' => 'voorbeeld/lijsten',
+        ])->assertOk()->assertSee(['Lijsten', 'voorbeeld/lijsten']);
+
+        $this->assertDatabaseHas('projects', ['name' => 'Lijsten', 'status' => 'active', 'priority' => 'high', 'progress' => 20]);
+        Queue::assertPushed(SyncGithubIssuesJob::class);
+        Queue::assertPushed(FetchGithubActivityJob::class);
+    }
+
+    public function test_create_project_rejects_invalid_input(): void
+    {
+        foreach ([
+            ['name' => ''],
+            ['name' => Str::repeat('x', 201)],
+            ['name' => 'Ok', 'status' => 'onbekend'],
+            ['name' => 'Ok', 'priority' => 'dringend'],
+            ['name' => 'Ok', 'progress' => 101],
+            ['name' => 'Ok', 'github_repo' => 'geen repo'],
+            ['name' => 'Ok', 'github_repo' => 'iemand/..'],
+        ] as $arguments) {
+            DashboardServer::actingAs($this->owner)->tool(CreateProjectTool::class, $arguments)->assertHasErrors();
+        }
+
+        $this->assertSame(0, Project::query()->count());
+        $this->assertDatabaseMissing('audit_log', ['event' => 'mcp.project_created']);
     }
 
     public function test_list_projects_filters_by_status_and_skips_archived(): void

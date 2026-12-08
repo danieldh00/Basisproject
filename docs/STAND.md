@@ -139,6 +139,8 @@ Bijwerken na elke gemergde PR.
   `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
   Volgt: scherm Meldingen (optie C, inbox met gesprek). Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
   zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
+- MCP-tool `create-project` (geen migratie, aanvulling ADR 0019): de eigenaar kan via Claude een project aanmaken,
+  met dezelfde regels als de SPA (`ProjectWork::create`). Audit `mcp.project_created`.
 
 ## Volgende
 
