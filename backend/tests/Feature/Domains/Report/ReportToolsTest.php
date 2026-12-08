@@ -376,6 +376,20 @@ final class ReportToolsTest extends TestCase
         $this->assertSame(ReportStatus::PrOpen, Report::query()->select(Report::COLUMNS)->findOrFail($report->id)->status);
     }
 
+    public function test_archived_project_takes_no_reports_and_long_lists_say_so(): void
+    {
+        DB::table('reports')->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid7(), 'project_id' => $this->shared->id, 'reporter_id' => $this->member->id, 'type' => 'bug',
+            'priority' => 'normal', 'title' => 't'.$i, 'body' => 'b', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now(),
+        ], range(1, 101)));
+        DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, [])->assertSee('"truncated":true');
+
+        DB::table('projects')->where('id', $this->shared->id)->update(['archived_at' => now()]);
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Te laat', 'description' => 'y',
+        ])->assertHasErrors(['niet met je gedeeld']);
+    }
+
     public function test_pr_references(): void
     {
         $this->assertSame(['number' => 12, 'url' => null], LinkPrTool::parsePr('#12'));

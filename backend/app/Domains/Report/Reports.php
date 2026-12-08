@@ -186,8 +186,10 @@ final class Reports
         }
 
         return DB::transaction(function () use ($user, $projectId, $data, $screenshots): Report {
-            // Lock the project row: the cap below holds also for parallel calls.
-            $this->projects->lockForUpdate($projectId);
+            // Lock the project row: the cap below holds also for parallel calls. An archived project takes no reports.
+            if (! $this->projects->lockActive($projectId)) {
+                throw new ReportException('project_not_found');
+            }
             if (Report::query()->where('project_id', $projectId)->whereIn('status', ReportStatus::OPEN)->count() >= Report::MAX_OPEN_PER_PROJECT) {
                 throw new ReportException('too_many_open', ['max' => Report::MAX_OPEN_PER_PROJECT]);
             }

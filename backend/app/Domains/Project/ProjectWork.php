@@ -112,10 +112,13 @@ final class ProjectWork
         return ProjectResource::make($project);
     }
 
-    /** Locks the project row until the end of the transaction, so caps per project hold for parallel calls. */
-    public function lockForUpdate(string $projectId): void
+    /**
+     * Locks the project row until the end of the transaction, so caps per project hold for parallel calls.
+     * Returns false when the project does not exist or is archived (nothing new is added to an archived project).
+     */
+    public function lockActive(string $projectId): bool
     {
-        Project::query()->whereKey($projectId)->lockForUpdate()->value('id');
+        return Project::query()->whereKey($projectId)->whereNull('archived_at')->lockForUpdate()->value('id') !== null;
     }
 
     /**

@@ -25,6 +25,9 @@ final class ListOpenRequestsTool extends Tool
 {
     use ReportToolSupport;
 
+    /** Rows per answer; a project can hold up to 500 open reports. */
+    private const int MAX_ROWS = 100;
+
     public function shouldRegister(): bool
     {
         return McpRoles::anyone();
@@ -68,7 +71,12 @@ final class ListOpenRequestsTool extends Tool
             }
         }
 
-        return Response::json(['requests' => $reports->list($this->actor($request), $statuses, $since, $projectId)]);
+        // One extra row tells whether the list was cut off, so the caller knows to filter.
+        $list = $reports->list($this->actor($request), $statuses, $since, $projectId, self::MAX_ROWS + 1);
+        $truncated = count($list) > self::MAX_ROWS;
+
+        return Response::json(['requests' => array_slice($list, 0, self::MAX_ROWS), 'truncated' => $truncated]
+            + ($truncated ? ['note' => 'Meer dan '.self::MAX_ROWS.' meldingen: filter op project, status of since.'] : []));
     }
 
     /**
