@@ -266,7 +266,7 @@ final class Reports
                 throw new ReportException('never_accepted');
             }
 
-            if ($to === ReportStatus::PrOpen && $from === ReportStatus::Question) {
+            if (($to === ReportStatus::PrOpen || $to === ReportStatus::Done) && $from === ReportStatus::Question) {
                 throw new ReportException('answer_question_first'); // same rule as linkPr: never close a question silently
             }
             if ($to === ReportStatus::PrOpen && $locked->pr_number === null) {

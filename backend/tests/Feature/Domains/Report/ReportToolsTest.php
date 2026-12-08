@@ -410,6 +410,8 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'PR open'])
             ->assertHasErrors(['vraag open voor de melder']);
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'klaar', 'version' => '1.0.0'])
+            ->assertHasErrors(['vraag open voor de melder']);
     }
 
     public function test_pr_references(): void
