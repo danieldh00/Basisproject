@@ -223,6 +223,9 @@ final class ReportToolsTest extends TestCase
 
         DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, ['since' => $cutoff])
             ->assertSee('Nieuw')->assertDontSee('"Oud"');
+        $withOffset = now()->subMinutes(30)->setTimezone('+01:00')->toIso8601String();
+        DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, ['since' => $withOffset])
+            ->assertSee('Nieuw')->assertDontSee('"Oud"');
         DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, ['status' => 'onbekend'])->assertHasErrors(['Onbekende status']);
     }
 

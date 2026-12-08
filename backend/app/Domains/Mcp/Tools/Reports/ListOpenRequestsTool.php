@@ -52,7 +52,8 @@ final class ListOpenRequestsTool extends Tool
         $sinceText = McpInput::string($input, 'since');
         if ($sinceText !== null && $sinceText !== '') {
             try {
-                $since = CarbonImmutable::parse($sinceText, 'Europe/Amsterdam');
+                // UTC: the query binds the moment without its offset, so it must already be in the database time zone.
+                $since = CarbonImmutable::parse($sinceText, 'Europe/Amsterdam')->utc();
             } catch (Throwable) {
                 return Response::error('Ongeldige datum bij since. Gebruik bijvoorbeeld 2026-12-07T21:00:00+01:00.');
             }
