@@ -26,6 +26,9 @@ final class GetRequestTool extends Tool
     /** Images per answer: every screenshot and every option a report can hold, so no option is ever left out. */
     private const int MAX_IMAGES = ReportAttachment::MAX_SCREENSHOTS + ReportAttachment::MAX_OPTIONS;
 
+    /** Raw image bytes per answer: decoded, re-encoded and wrapped in JSON this stays well under the 256M memory limit. */
+    private const int MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+
     public function shouldRegister(): bool
     {
         return McpRoles::anyone();
@@ -40,9 +43,13 @@ final class GetRequestTool extends Tool
         }
 
         $responses = [Response::json(['request' => $reports->detail($report)])];
-        foreach ($reports->images($report, self::MAX_IMAGES) as $image) {
+        $images = $reports->images($report, self::MAX_IMAGES, self::MAX_IMAGE_BYTES);
+        foreach ($images['images'] as $image) {
             $responses[] = Response::text($image['kind'] === 'option' ? 'Optie '.$image['label'].':' : 'Schermafbeelding:');
             $responses[] = Response::image($image['data'], $image['mime']);
+        }
+        if ($images['skipped'] > 0) {
+            $responses[] = Response::text($images['skipped'].' afbeelding(en) niet meegestuurd: samen te groot voor één antwoord. Ze staan wel in de lijst attachments en in het dashboard.');
         }
 
         return new ResponseFactory($responses);

@@ -139,20 +139,34 @@ final class Reports
     }
 
     /**
-     * The images of a report, oldest first, with their raw bytes.
+     * The images of a report, oldest first, with their raw bytes, within a byte budget: options go first (the reporter
+     * chooses from them), then screenshots. What does not fit is counted in "skipped"; the detail still lists it.
      *
-     * @return list<array{label: string|null, kind: string, mime: string, data: string}>
+     * @return array{images: list<array{label: string|null, kind: string, mime: string, data: string}>, skipped: int}
      */
-    public function images(Report $report, int $limit): array
+    public function images(Report $report, int $limit, int $maxBytes): array
     {
-        return array_values(ReportAttachment::query()->select(['kind', 'label', 'mime', 'content'])->where('report_id', $report->id)
-            ->orderBy('created_at')->orderBy('id')->limit($limit)->get()
+        $all = ReportAttachment::query()->select(['id', 'kind', 'size'])->where('report_id', $report->id)
+            ->orderBy('created_at')->orderBy('id')->limit($limit)->get();
+        $chosen = [];
+        $budget = $maxBytes;
+        foreach ($all->sortBy(static fn (ReportAttachment $attachment): int => $attachment->kind === 'option' ? 0 : 1) as $attachment) {
+            if ($attachment->size <= $budget) {
+                $chosen[] = $attachment->id;
+                $budget -= $attachment->size;
+            }
+        }
+
+        $images = ReportAttachment::query()->select(['kind', 'label', 'mime', 'content'])->whereIn('id', $chosen)
+            ->orderBy('created_at')->orderBy('id')->get()
             ->map(static fn (ReportAttachment $attachment): array => [
                 'label' => $attachment->label,
                 'kind' => $attachment->kind,
                 'mime' => $attachment->mime,
                 'data' => (string) base64_decode($attachment->content, true),
-            ])->all());
+            ])->all();
+
+        return ['images' => array_values($images), 'skipped' => $all->count() - count($chosen)];
     }
 
     /**

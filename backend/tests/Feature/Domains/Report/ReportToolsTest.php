@@ -334,6 +334,21 @@ final class ReportToolsTest extends TestCase
             ->assertHasNoErrors()->assertSee('Optie A:')->assertSee('Optie H:')->assertSee('Schermafbeelding:');
     }
 
+    public function test_get_request_keeps_options_and_skips_screenshots_over_the_byte_budget(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Zwaar', 'description' => 'x',
+            'screenshots' => [$this->png(), $this->png()],
+        ])->assertHasNoErrors();
+        $report = Report::query()->select(Report::COLUMNS)->where('title', 'Zwaar')->firstOrFail();
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, ['request' => $report->code, 'title' => 'Optie', 'image' => $this->png()])->assertHasNoErrors();
+        // Pretend the screenshots are large: 2 x 12 MB does not fit the 20 MB answer, the option always does.
+        DB::table('report_attachments')->where('report_id', $report->id)->where('kind', 'screenshot')->update(['size' => 12 * 1024 * 1024]);
+
+        DashboardServer::actingAs($this->member)->tool(GetRequestTool::class, ['request' => $report->code])
+            ->assertHasNoErrors()->assertSee('Optie A:')->assertSee('Schermafbeelding:')->assertSee('1 afbeelding(en) niet meegestuurd');
+    }
+
     public function test_same_pr_twice_writes_nothing_and_all_lines_are_capped(): void
     {
         $report = $this->report();
