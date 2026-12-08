@@ -293,6 +293,11 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])->assertHasErrors();
         DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])->assertHasNoErrors();
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])->assertHasErrors();
+        DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])->assertHasNoErrors();
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
     }
 
     public function test_an_unshared_project_code_looks_like_an_unknown_one(): void
