@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  * projects shared with them. A refused rule throws ReportException; nothing is written then.
  *
  * Rules: a new report starts as accepted. Never back to accepted, except the owner reopening a final report and a
- * reporter's comment on an open question. Building only from accepted, as one atomic update (two builders cannot both
+ * comment of the reporter (or the owner) on an open question. Building only from accepted, as one atomic update (two builders cannot both
  * pick it up). Done needs a version, rejected a reason; both are final. Each status change is also a comment.
  */
 final class Reports
@@ -34,6 +34,14 @@ final class Reports
     public function visibleProjectIds(User $user): ?array
     {
         return $user->isOwner() ? null : $this->members->projectIdsOf($user->id);
+    }
+
+    /** Whether the user may see the project; a project that is not shared counts as not existing (ADR 0026). */
+    public function canSeeProject(User $user, string $projectId): bool
+    {
+        $projects = $this->visibleProjectIds($user);
+
+        return $projects === null || in_array($projectId, $projects, true);
     }
 
     /** The report behind TAK-0001 or an id, if the user may see it. */
@@ -156,8 +164,7 @@ final class Reports
     public function create(User $user, string $projectId, array $data, array $screenshots): Report
     {
         $this->refuseBuilder($user);
-        $projects = $this->visibleProjectIds($user);
-        if ($projects !== null && ! in_array($projectId, $projects, true)) {
+        if (! $this->canSeeProject($user, $projectId)) {
             throw new ReportException('project_not_found');
         }
         if (count($screenshots) > ReportAttachment::MAX_SCREENSHOTS) {
@@ -191,8 +198,8 @@ final class Reports
     }
 
     /**
-     * Adds a comment. A comment of anyone but a builder on an open question puts the report back to accepted: the
-     * question has been answered.
+     * Adds a comment. A comment of the reporter (or the owner) on an open question puts the report back to accepted:
+     * the question has been answered.
      */
     public function comment(User $user, Report $report, string $body): Report
     {
@@ -202,7 +209,8 @@ final class Reports
                 throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
             }
             $this->addComment($locked, $user, 'comment', $body);
-            if ($locked->status === ReportStatus::Question && $user->role !== UserRole::Builder) {
+            // The question was for the reporter: only their answer (or the owner's) ends it, not a remark of another member.
+            if ($locked->status === ReportStatus::Question && ($user->id === $locked->reporter_id || $user->isOwner())) {
                 $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
             }
             $locked->touch();

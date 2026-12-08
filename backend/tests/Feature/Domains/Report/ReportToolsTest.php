@@ -21,6 +21,8 @@ use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -263,5 +265,60 @@ final class ReportToolsTest extends TestCase
         $data = 'IHDR'.pack('NNCCCCC', $width, $height, 8, 2, 0, 0, 0);
 
         return "\x89PNG\r\n\x1a\n".pack('N', 13).$data.pack('N', crc32($data));
+    }
+
+    public function test_only_the_reporter_ends_a_question(): void
+    {
+        $report = $this->report();
+        $colleague = User::factory()->member()->withTwoFactor()->create(['email' => 'collega@example.com']);
+        app(ProjectMembers::class)->sync($colleague->id, [$this->shared->id]);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+
+        DashboardServer::actingAs($colleague)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Ik heb dit ook.'])
+            ->assertSee('vraag open');
+        DashboardServer::actingAs($this->member)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Antwoord.'])
+            ->assertSee('akkoord');
+    }
+
+    public function test_an_unshared_project_code_looks_like_an_unknown_one(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => $this->other->code])->assertHasErrors(['niet met je gedeeld']);
+        DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => 'PRJ-9999'])->assertHasErrors(['niet met je gedeeld']);
+    }
+
+    public function test_caps_on_options_comments_and_open_reports(): void
+    {
+        $report = $this->report();
+        for ($i = 0; $i < ReportAttachment::MAX_OPTIONS; $i++) {
+            DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, ['request' => $report->code, 'title' => 'Optie', 'image' => $this->png()])->assertHasNoErrors();
+        }
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, ['request' => $report->code, 'title' => 'Te veel', 'image' => $this->png()])
+            ->assertHasErrors(['hoogstens 8 opties']);
+        $this->assertDatabaseHas('report_attachments', ['report_id' => $report->id, 'label' => 'H']);
+        $this->assertDatabaseMissing('report_attachments', ['report_id' => $report->id, 'label' => 'I']);
+
+        DB::table('report_comments')->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid7(), 'report_id' => $report->id, 'user_id' => $this->member->id, 'kind' => 'comment',
+            'body' => 'r'.$i, 'created_at' => now(),
+        ], range(1, 300)));
+        DashboardServer::actingAs($this->member)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Nog één'])
+            ->assertHasErrors(['maximum van 300']);
+
+        DB::table('reports')->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid7(), 'project_id' => $this->shared->id, 'reporter_id' => $this->member->id, 'type' => 'bug',
+            'priority' => 'normal', 'title' => 't'.$i, 'body' => 'b', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now(),
+        ], range(1, 499)));
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Eén te veel', 'description' => 'y',
+        ])->assertHasErrors(['500 open meldingen']);
+    }
+
+    public function test_pr_references(): void
+    {
+        $this->assertSame(['number' => 12, 'url' => null], LinkPrTool::parsePr('#12'));
+        $this->assertSame(['number' => 7, 'url' => 'https://github.com/a/b/pull/7'], LinkPrTool::parsePr('https://github.com/a/b/pull/7/'));
+        $this->assertNull(LinkPrTool::parsePr('#0'));
+        $this->assertNull(LinkPrTool::parsePr('https://gitlab.com/a/b/pull/7'));
+        $this->assertNull(LinkPrTool::parsePr('javascript:alert(1)'));
     }
 }

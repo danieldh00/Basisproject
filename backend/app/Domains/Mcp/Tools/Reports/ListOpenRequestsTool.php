@@ -62,7 +62,7 @@ final class ListOpenRequestsTool extends Tool
         $projectText = McpInput::string($input, 'project');
         if ($projectText !== null && $projectText !== '') {
             $projectId = ProjectWork::resolve($projectText);
-            if ($projectId === null) {
+            if ($projectId === null || ! $reports->canSeeProject($this->actor($request), $projectId)) {
                 return Response::error((string) __('reports.project_not_found'));
             }
         }

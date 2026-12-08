@@ -27,6 +27,9 @@ final class CreateRequestTool extends Tool
 {
     use ReportToolSupport;
 
+    /** Base64 of all screenshots together: ~5 MB of images, leaving room in the 8 MB request body. */
+    private const int MAX_SCREENSHOT_BASE64 = 7_000_000;
+
     public function shouldRegister(): bool
     {
         return McpRoles::reporter();
@@ -57,6 +60,11 @@ final class CreateRequestTool extends Tool
 
         $screenshots = [];
         $raw = $input['screenshots'] ?? [];
+        // One MCP call is one HTTP body, capped at 8 MB (post_max_size): screenshots together stay below that.
+        $total = array_sum(array_map(static fn (mixed $base64): int => is_string($base64) ? strlen($base64) : 0, is_array($raw) ? $raw : []));
+        if ($total > self::MAX_SCREENSHOT_BASE64) {
+            return Response::error('De schermafbeeldingen zijn samen te groot (hoogstens 5 MB per aanroep). Verklein ze of stuur er minder.');
+        }
         foreach (is_array($raw) ? $raw : [] as $index => $base64) {
             $image = ReportImage::fromBase64(is_string($base64) ? $base64 : '');
             if (is_string($image)) {
@@ -109,7 +117,7 @@ final class CreateRequestTool extends Tool
             'page' => $schema->string()->max(200)->description('Op welke pagina of welk scherm'),
             'device' => $schema->string()->enum(['telefoon', 'pc'])->description('Op welk apparaat'),
             'screenshots' => $schema->array()->items($schema->string())
-                ->description('Hoogstens '.ReportAttachment::MAX_SCREENSHOTS.' schermafbeeldingen als base64 (png, jpg of webp, elk max. 5 MB)'),
+                ->description('Hoogstens '.ReportAttachment::MAX_SCREENSHOTS.' schermafbeeldingen als base64 (png, jpg of webp), samen max. 5 MB'),
         ];
     }
 }

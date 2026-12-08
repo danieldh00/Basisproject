@@ -15,7 +15,7 @@ final class ReportImage
 
     /**
      * Longest side and total pixels: a small PNG can still decode into gigabytes. gd keeps ~4 bytes per pixel, so 16 MP is
-     * ~64 MB and stays within the default memory_limit of 128M; plenty for screenshots.
+     * ~64 MB and stays well within the memory_limit of 256M (ops/docker/app/php.ini); plenty for screenshots.
      */
     public const int MAX_SIDE = 8000;
 
