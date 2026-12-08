@@ -13,10 +13,13 @@ final class ReportImage
 {
     public const int MAX_BYTES = 5 * 1024 * 1024;
 
-    /** Longest side and total pixels: a small PNG can still decode into gigabytes. */
+    /**
+     * Longest side and total pixels: a small PNG can still decode into gigabytes. gd keeps ~4 bytes per pixel, so 16 MP is
+     * ~64 MB and stays within the default memory_limit of 128M; plenty for screenshots.
+     */
     public const int MAX_SIDE = 8000;
 
-    public const int MAX_PIXELS = 25_000_000;
+    public const int MAX_PIXELS = 16_000_000;
 
     private const array TYPES = [
         IMAGETYPE_PNG => 'image/png',

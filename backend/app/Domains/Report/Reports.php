@@ -198,7 +198,7 @@ final class Reports
     {
         return DB::transaction(function () use ($user, $report, $body): Report {
             $locked = $this->lock($report);
-            if (ReportComment::query()->where('report_id', $locked->id)->count() >= ReportComment::MAX_PER_REPORT) {
+            if (ReportComment::query()->where('report_id', $locked->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
                 throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
             }
             $this->addComment($locked, $user, 'comment', $body);

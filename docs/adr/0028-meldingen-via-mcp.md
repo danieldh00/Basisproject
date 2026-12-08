@@ -27,7 +27,7 @@ ze blijven in het dashboard.
 - **Koppelen**: `RestrictMembers` laat leden en bouwers door op `/mcp` (route `mcp`) en op de OAuth-toestemming; de SPA
   laat ze de pagina `/koppelen` openen. Elk account koppelt zijn eigen connector met eigen tokens, los in te trekken.
 - **Afbeeldingen**: base64 via MCP, hoogstens 5 MB. Het type komt uit de bytes (`getimagesizefromstring`), alleen PNG,
-  JPEG en WebP, met grenzen op afmetingen en pixels vóór het decoderen. Daarna opnieuw gecodeerd met de PHP-extensie
+  JPEG en WebP, met grenzen op afmetingen en pixels (16 MP, binnen een memory_limit van 128M) vóór het decoderen. Daarna opnieuw gecodeerd met de PHP-extensie
   gd: EXIF, metadata en verstopte bytes verdwijnen. Opslag als base64 in de database (geen volume, gaat mee in elke
   back-up). Geen HTML-upload; een link naar een claude.ai-artifact mag als extra bij een optie.
 - **Audit**: elke schrijfactie via MCP geeft `mcp.report_created|report_commented|report_status_changed|report_pr_linked|report_option_added`

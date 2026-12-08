@@ -22,5 +22,5 @@ return [
     'image_invalid' => 'De afbeelding is geen geldige base64 van een png, jpg of webp.',
     'image_too_large' => 'De afbeelding is groter dan 5 MB.',
     'image_type' => 'Alleen png, jpg of webp. Geen html of andere bestanden.',
-    'image_dimensions' => 'De afbeelding is te groot (hoogstens 8000 px per zijde en 25 megapixel).',
+    'image_dimensions' => 'De afbeelding is te groot (hoogstens 8000 px per zijde en 16 megapixel).',
 ];

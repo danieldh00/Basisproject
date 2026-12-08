@@ -15,6 +15,9 @@ use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Report\Report;
 use App\Domains\Report\ReportAttachment;
+use App\Domains\Report\ReportException;
+use App\Domains\Report\ReportImage;
+use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -218,5 +221,47 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, ['since' => $cutoff])
             ->assertSee('Nieuw')->assertDontSee('"Oud"');
         DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, ['status' => 'onbekend'])->assertHasErrors(['Onbekende status']);
+    }
+
+    public function test_builder_cannot_touch_reports_of_an_unshared_project(): void
+    {
+        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, [
+            'project' => $this->other->code, 'type' => 'bug', 'title' => 'Andermans melding', 'description' => 'y',
+        ])->assertHasNoErrors();
+        $code = Report::query()->select(Report::COLUMNS)->firstOrFail()->code;
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $code, 'status' => 'in bouw'])->assertHasErrors(['niet gevonden']);
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $code, 'pr' => '12'])->assertHasErrors(['niet gevonden']);
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, ['request' => $code, 'title' => 'x', 'image' => $this->png()])->assertHasErrors(['niet gevonden']);
+        DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, [])->assertDontSee('Andermans melding');
+        $this->assertDatabaseHas('reports', ['title' => 'Andermans melding', 'status' => 'accepted', 'pr_number' => null]);
+    }
+
+    public function test_the_service_refuses_a_report_from_a_builder(): void
+    {
+        $this->expectException(ReportException::class);
+        $this->expectExceptionMessage('builder_cannot_report');
+
+        app(Reports::class)->create($this->builder, $this->shared->id, [
+            'type' => 'bug', 'priority' => 'normal', 'title' => 'x', 'body' => 'y', 'page' => null, 'device' => null,
+        ], []);
+    }
+
+    public function test_image_limits(): void
+    {
+        $this->assertSame('image_too_large', ReportImage::fromBase64(base64_encode(str_repeat('a', ReportImage::MAX_BYTES + 1))));
+        // Only the header is read before decoding: a PNG that claims 5000 x 5000 pixels is refused without decoding it.
+        $this->assertSame('image_dimensions', ReportImage::fromBase64(base64_encode($this->pngHeader(5000, 5000))));
+        $this->assertSame('image_dimensions', ReportImage::fromBase64(base64_encode($this->pngHeader(9000, 10))));
+        $this->assertSame('image_invalid', ReportImage::fromBase64('geen base64!'));
+        $this->assertIsArray(ReportImage::fromBase64($this->png()));
+    }
+
+    /** A PNG signature plus an IHDR chunk for the given size, without pixel data. */
+    private function pngHeader(int $width, int $height): string
+    {
+        $data = 'IHDR'.pack('NNCCCCC', $width, $height, 8, 2, 0, 0, 0);
+
+        return "\x89PNG\r\n\x1a\n".pack('N', 13).$data.pack('N', crc32($data));
     }
 }
