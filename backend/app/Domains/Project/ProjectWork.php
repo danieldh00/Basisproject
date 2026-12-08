@@ -112,6 +112,28 @@ final class ProjectWork
         return ProjectResource::make($project);
     }
 
+    /** Locks the project row until the end of the transaction, so caps per project hold for parallel calls. */
+    public function lockForUpdate(string $projectId): void
+    {
+        Project::query()->whereKey($projectId)->lockForUpdate()->value('id');
+    }
+
+    /**
+     * "PRJ-0003 Naam" per project id, in one query; for other domains that show which project something belongs to.
+     *
+     * @param  array<mixed>  $projectIds
+     * @return array<string, string>
+     */
+    public function labels(array $projectIds): array
+    {
+        $labels = [];
+        foreach (Project::query()->select(['id', 'number', 'name'])->whereIn('id', $projectIds)->get() as $project) {
+            $labels[$project->id] = $project->code.' '.$project->name;
+        }
+
+        return $labels;
+    }
+
     /** The id of a project for an id or a code (PRJ-0003, case-insensitive), or null when unknown. */
     public static function resolve(string $reference): ?string
     {

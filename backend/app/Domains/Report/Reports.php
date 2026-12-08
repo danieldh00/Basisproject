@@ -2,8 +2,8 @@
 
 namespace App\Domains\Report;
 
-use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
+use App\Domains\Project\ProjectWork;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -21,7 +21,10 @@ use Illuminate\Support\Str;
  */
 final class Reports
 {
-    public function __construct(private readonly ProjectMembers $members) {}
+    public function __construct(
+        private readonly ProjectMembers $members,
+        private readonly ProjectWork $projects,
+    ) {}
 
     /**
      * Ids of the projects the user may see, or null for every project (the owner).
@@ -163,7 +166,7 @@ final class Reports
 
         return DB::transaction(function () use ($user, $projectId, $data, $screenshots): Report {
             // Lock the project row: the cap below holds also for parallel calls.
-            Project::query()->whereKey($projectId)->lockForUpdate()->value('id');
+            $this->projects->lockForUpdate($projectId);
             if (Report::query()->where('project_id', $projectId)->whereIn('status', ReportStatus::OPEN)->count() >= Report::MAX_OPEN_PER_PROJECT) {
                 throw new ReportException('too_many_open', ['max' => Report::MAX_OPEN_PER_PROJECT]);
             }
@@ -389,12 +392,7 @@ final class Reports
      */
     private function projectCodes(array $projectIds): array
     {
-        $codes = [];
-        foreach (Project::query()->select(['id', 'number', 'name'])->whereIn('id', $projectIds)->get() as $project) {
-            $codes[$project->id] = $project->code.' '.$project->name;
-        }
-
-        return $codes;
+        return $this->projects->labels($projectIds);
     }
 
     /**
