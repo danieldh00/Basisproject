@@ -434,6 +434,16 @@ final class ReportToolsTest extends TestCase
         }
     }
 
+    public function test_a_closed_report_still_takes_comments(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'afgewezen', 'reason' => 'Werkt zoals bedoeld'])
+            ->assertHasNoErrors();
+        DashboardServer::actingAs($this->member)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Toch niet, zie stap 3.'])
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'rejected']);
+    }
+
     public function test_pr_references(): void
     {
         $this->assertSame(['number' => 12, 'url' => null], LinkPrTool::parsePr('#12'));

@@ -214,7 +214,8 @@ final class Reports
     }
 
     /**
-     * Adds a comment. A comment of the reporter on an open question puts the report back to accepted:
+     * Adds a comment, also on a closed report (on purpose: "still broken" after done stays possible; the owner reopens).
+     * A comment of the reporter on an open question puts the report back to accepted:
      * the question has been answered.
      */
     public function comment(User $user, Report $report, string $body): Report
@@ -261,9 +262,9 @@ final class Reports
                 }
                 $locked->version = null;
                 $locked->rejection_reason = null;
-            } elseif ($to === ReportStatus::Accepted && ! ($user->isOwner() && in_array($from, [ReportStatus::Question, ReportStatus::Building], true))) {
+            } elseif ($to === ReportStatus::Accepted && ! ($user->isOwner() && in_array($from, [ReportStatus::Question, ReportStatus::Building, ReportStatus::PrOpen], true))) {
                 // The owner may end an open question by hand (the reporter left) or hand back a report a builder
-                // session dropped halfway ("in bouw"): otherwise either stays stuck.
+                // session dropped halfway ("in bouw") or whose PR was closed unmerged: otherwise it stays stuck.
                 throw new ReportException('never_accepted');
             }
 
