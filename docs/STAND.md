@@ -137,7 +137,8 @@ Bijwerken na elke gemergde PR.
   akkoord → in bouw → PR open → klaar/afgewezen, schermafbeeldingen en mockup-opties (A, B, C), opnieuw opgeslagen met gd.
   Tools per rol: lid `create-request`, `list-open-requests`, `get-request`, `comment-request`; bouwer de leestools plus
   `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
-  Volgt: scherm Meldingen (optie C, inbox met gesprek).
+  Volgt: scherm Meldingen (optie C, inbox met gesprek). Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
+  zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
 
 ## Volgende
 
