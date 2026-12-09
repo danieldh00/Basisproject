@@ -39,6 +39,8 @@ const screenshotsLeft = computed(() => {
   if (current === null || current.status === 'klaar' || current.status === 'afgewezen' || !(current.mine || isOwner.value)) return 0
   return Math.max(0, MAX_SCREENSHOTS - current.attachments.filter((attachment) => attachment.kind === 'screenshot').length)
 })
+/** The owner's reply answers a question a builder asked (ADR 0041). */
+const ownerAnswers = computed(() => isOwner.value && report.value?.open_question?.owner_answers === true)
 /** The reporter answers in the question block; a second reply box below would only confuse. */
 const answersAbove = computed(() => report.value?.open_question != null && report.value.mine)
 
@@ -75,7 +77,7 @@ async function onChoose(option: ReportAttachment): Promise<void> {
     class="card conversation"
     aria-labelledby="report-heading"
   >
-    <div class="head">
+    <div class="panel-head">
       <h2
         id="report-heading"
         ref="heading"
@@ -137,7 +139,7 @@ async function onChoose(option: ReportAttachment): Promise<void> {
       <ReportComposer
         v-if="!answersAbove"
         :report-id="report.id"
-        :answers-question="questionOpen && report.mine"
+        :answers-question="questionOpen && (report.mine || ownerAnswers)"
         @changed="onChanged"
       />
       <ReportOwnerActions
@@ -158,7 +160,7 @@ async function onChoose(option: ReportAttachment): Promise<void> {
   min-width: 0;
 }
 
-.head {
+.panel-head {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;

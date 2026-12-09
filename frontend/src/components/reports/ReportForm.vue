@@ -71,7 +71,7 @@ async function onSubmit(): Promise<void> {
     class="card new-report"
     aria-labelledby="new-report-heading"
   >
-    <div class="head">
+    <div class="panel-head">
       <h2 id="new-report-heading">
         Nieuwe melding
       </h2>
@@ -271,7 +271,7 @@ async function onSubmit(): Promise<void> {
   padding: 20px;
 }
 
-.head {
+.panel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;

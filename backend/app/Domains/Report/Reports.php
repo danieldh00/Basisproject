@@ -172,6 +172,8 @@ final class Reports
                 'asked_by_role' => $role($question['asker']->user_id),
                 'via' => $question['asker']->via,
                 'asked_at' => $question['asker']->created_at->toIso8601String(),
+                // The owner's reply also answers a question someone else (a builder) opened (ADR 0041).
+                'owner_answers' => $role($question['opener']->user_id) !== UserRole::Owner->value,
             ],
             'comments' => $comments->map(static fn (ReportComment $comment): array => [
                 'id' => $comment->id,
@@ -217,7 +219,7 @@ final class Reports
      * and no comment = no text (the reporter chooses an option). A reason on the status line itself wins. Null when no question is open.
      *
      * @param  Collection<int, ReportComment>  $comments  the conversation, oldest first
-     * @return array{asker: ReportComment, comment: ReportComment|null, body: string|null}|null
+     * @return array{asker: ReportComment, opener: ReportComment, comment: ReportComment|null, body: string|null}|null
      */
     private function openQuestion(Report $report, Collection $comments): ?array
     {
@@ -239,7 +241,7 @@ final class Reports
         }
         if ($reason !== null) {
             // A reason given with the status change is the question itself.
-            return ['asker' => $lines[$opened], 'comment' => null, 'body' => $reason];
+            return ['asker' => $lines[$opened], 'opener' => $lines[$opened], 'comment' => null, 'body' => $reason];
         }
         $start = 0;
         foreach ($lines->slice(0, $opened)->reverse() as $index => $line) {
@@ -255,7 +257,27 @@ final class Reports
             }
         }
 
-        return ['asker' => $question ?? $lines[$opened], 'comment' => $question, 'body' => $question?->body];
+        return ['asker' => $question ?? $lines[$opened], 'opener' => $lines[$opened], 'comment' => $question, 'body' => $question?->body];
+    }
+
+    /**
+     * Whether a comment of this user answers the open question: the reporter always; the owner when someone else put
+     * the report on "vraag open" (a builder asked; the owner's reply is the answer or decision).
+     */
+    private function answersQuestion(Report $report, User $user): bool
+    {
+        if ($user->id === $report->reporter_id) {
+            return true;
+        }
+        if (! $user->isOwner()) {
+            return false;
+        }
+        $pattern = self::statusLinePattern(ReportStatus::Question);
+        $opener = ReportComment::query()->select(['user_id', 'body'])->where('report_id', $report->id)->where('kind', 'status')
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->first(static fn (ReportComment $line): bool => preg_match($pattern, $line->body) === 1);
+
+        return $opener !== null && $opener->user_id !== $user->id;
     }
 
     /** A conversation line that is no status change: an option, a later screenshot or a rewritten report. */
@@ -352,8 +374,8 @@ final class Reports
 
     /**
      * Adds a comment, also on a closed report (on purpose: "still broken" after done stays possible; the owner reopens).
-     * A comment of the reporter on an open question puts the report back to accepted:
-     * the question has been answered.
+     * A comment of the reporter on an open question puts the report back to accepted: the question has been answered.
+     * So does a comment of the owner on a question a builder asked: the owner decides, the builder goes on (ADR 0041).
      */
     public function comment(User $user, Report $report, string $body): Report
     {
@@ -361,9 +383,10 @@ final class Reports
             $locked = $this->lock($report);
             $this->refuseWhenFull($locked);
             $this->addComment($locked, $user, 'comment', $body);
-            // The question was for the reporter: only their answer ends it. Not a remark of another member, and not the
-            // owner working as builder (asking the question as a comment right after "vraag open" must not close it).
-            if ($locked->status === ReportStatus::Question && $user->id === $locked->reporter_id) {
+            // The reporter's answer ends the question, and so does the owner's answer or decision on a question a
+            // builder asked. A remark of another member does not, and neither does the owner working as builder: asking
+            // the question as a comment right after their own "vraag open" must not close it.
+            if ($locked->status === ReportStatus::Question && $this->answersQuestion($locked, $user)) {
                 $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
             }
             $locked->touch();

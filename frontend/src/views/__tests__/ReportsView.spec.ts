@@ -68,7 +68,7 @@ describe('ReportsView', () => {
     const report = makeReport({
       status: 'vraag open',
       waiting_on: 'you',
-      open_question: { body: 'Welke knop bedoel je?', asked_by: 'Daniël', asked_by_role: 'owner', via: 'mcp', asked_at: '2026-12-08T11:00:00+00:00' },
+      open_question: { body: 'Welke knop bedoel je?', asked_by: 'Daniël', asked_by_role: 'owner', via: 'mcp', asked_at: '2026-12-08T11:00:00+00:00', owner_answers: false },
       comments: [
         { id: '0193a1c2-7d4e-7f00-8c00-000000000011', kind: 'comment', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Welke knop bedoel je?', created_at: '2026-12-08T11:00:00+00:00' },
         { id: '0193a1c2-7d4e-7f00-8c00-000000000012', kind: 'status', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Status: akkoord → vraag open.', created_at: '2026-12-08T11:00:01+00:00' },
@@ -105,7 +105,7 @@ describe('ReportsView', () => {
       mine: false,
       waiting_on: 'reporter',
       reporter: 'Compagnon',
-      open_question: { body: 'Welke knop?', asked_by: 'AquaTech-bouwer', asked_by_role: 'builder', via: 'mcp', asked_at: '2026-12-08T11:00:00+00:00' },
+      open_question: { body: 'Welke knop?', asked_by: 'AquaTech-bouwer', asked_by_role: 'builder', via: 'mcp', asked_at: '2026-12-08T11:00:00+00:00', owner_answers: true },
     })
     const { wrapper } = await mountAt(
       `/meldingen/${report.id}`,
@@ -116,7 +116,26 @@ describe('ReportsView', () => {
     expect(block.get('h3').text()).toBe('Open vraag aan Compagnon')
     expect(block.text()).toContain('AquaTech-bouwer (bouwaccount (Claude))')
     expect(block.text()).toContain('Wacht op antwoord van Compagnon.')
+    expect(block.text()).toContain('Of beslis zelf')
     expect(block.find('textarea').exists()).toBe(false)
+    expect(wrapper.get('#report-reply-hint').text()).toContain('beantwoordt de open vraag')
+  })
+
+  it('keeps a question the owner asked open for the reporter only', async () => {
+    const report = makeReport({
+      status: 'vraag open',
+      mine: false,
+      waiting_on: 'reporter',
+      reporter: 'Compagnon',
+      open_question: { body: 'Welke knop?', asked_by: 'Daniël', asked_by_role: 'owner', via: 'dashboard', asked_at: '2026-12-08T11:00:00+00:00', owner_answers: false },
+    })
+    const { wrapper } = await mountAt(
+      `/meldingen/${report.id}`,
+      { 'GET /api/reports': [200, { data: [summaryOf(report)] }], [`GET /api/reports/${report.id}`]: [200, { data: report }] },
+      'owner',
+    )
+    expect(wrapper.get('.open-question').text()).not.toContain('Of beslis zelf')
+    expect(wrapper.find('#report-reply-hint').exists()).toBe(false)
   })
 
   it('shows an empty state, and loads closed reports on request', async () => {
@@ -132,7 +151,7 @@ describe('ReportsView', () => {
 
   it('lets the reporter choose an option, which answers the question', async () => {
     const options = [makeOption('A'), makeOption('B')]
-    const question = { body: null, asked_by: 'Bouwer', asked_by_role: 'builder' as const, via: 'mcp' as const, asked_at: '2026-12-08T11:00:00+00:00' }
+    const question = { body: null, asked_by: 'Bouwer', asked_by_role: 'builder' as const, via: 'mcp' as const, asked_at: '2026-12-08T11:00:00+00:00', owner_answers: true }
     const report = makeReport({ status: 'vraag open', waiting_on: 'you', open_question: question, attachments: options })
     const chosen = { ...report, status: 'akkoord' as const, waiting_on: null, open_question: null, comments: [{ id: '0193a1c2-7d4e-7f00-8c00-000000000001', kind: 'comment' as const, author: 'Compagnon', author_role: 'member' as const, via: 'dashboard' as const, body: 'Ik kies optie B: Variant B.', created_at: '2026-12-08T12:00:00+00:00' }] }
     const { calls, wrapper } = await mountAt(`/meldingen/${report.id}`, {

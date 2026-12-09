@@ -4,11 +4,13 @@ import { computed, ref } from 'vue'
 import { authorNote, commentOnReport, type ReportDetail } from '@/api/reports'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
+import { session } from '@/session'
 
 /**
  * The open question of a report, on top of the conversation (ADR 0033): to whom it is addressed, who asked it (and
  * whether through Claude), the question itself and, for the reporter, the answer box. Answering is a reply: the report
- * goes back to akkoord. Everyone else sees that it waits for the reporter.
+ * goes back to akkoord. Everyone else sees that it waits for the reporter; the owner also reads that their own reply
+ * below answers a question a builder asked (ADR 0041).
  */
 const props = defineProps<{ report: ReportDetail; hasOptions: boolean }>()
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
@@ -22,6 +24,9 @@ const asker = computed(() => {
   const note = authorNote(asked.asked_by_role, asked.via)
   return `${asked.asked_by ?? 'Onbekend'}${note ? ` (${note})` : ''}`
 })
+
+/** The owner's reply in the box below ends the question too, when a builder asked it. */
+const ownerAnswers = computed(() => session.user?.role === 'owner' && question.value?.owner_answers === true)
 
 const answer = ref('')
 const { busy, error, fieldError, attempt } = useSubmit()
@@ -109,6 +114,9 @@ async function onSubmit(): Promise<void> {
       class="waiting"
     >
       Wacht op antwoord van {{ reporterName }}.
+      <template v-if="ownerAnswers">
+        Of beslis zelf: je reactie hieronder telt als antwoord en de bouwer pakt de melding weer op.
+      </template>
     </p>
   </section>
 </template>

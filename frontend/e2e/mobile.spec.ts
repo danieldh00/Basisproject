@@ -48,6 +48,16 @@ test.describe('phone layout', () => {
     await expect(board).toBeVisible()
   })
 
+  test('shows the report number and the close button of an opened report', async ({ page }) => {
+    await mockApi(page)
+    const project = '/projecten/0193a1c2-7d4e-7f00-8b00-000000000003'
+    await page.goto(`${project}/melding/0193a1c2-7d4e-7f00-8c00-000000000001`)
+    // The page-head rule for an open panel must not hide the panel's own heading (number) or close button.
+    await expect(page.getByRole('heading', { level: 2, name: /^TAK-0012/ })).toBeVisible()
+    await page.getByRole('link', { name: 'Melding sluiten' }).click()
+    await expect(page).toHaveURL(new RegExp(`${project}$`))
+  })
+
   test('shows one board column at a time, starting at Bezig when something is in progress', async ({ page }) => {
     await mockApi(page)
     await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001')

@@ -72,6 +72,8 @@ export const openQuestionSchema = z.object({
   asked_by_role: roleSchema,
   via: viaSchema,
   asked_at: utcTimestamp,
+  /** The owner's reply answers it too: someone else (a builder) opened the question (ADR 0041). */
+  owner_answers: z.boolean(),
 })
 
 export const reportDetailSchema = z.object({
