@@ -3,7 +3,6 @@
 namespace App\Domains\Mcp\Tools\Tasks;
 
 use App\Domains\Mcp\McpInput;
-use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\ProjectWork;
 use App\Models\User;
@@ -44,11 +43,8 @@ trait TaskToolSupport
     private function projectFrom(Request $request, string $reference): string|Response
     {
         $within = $this->visibleProjects($request);
-        $projectId = ProjectWork::resolve($reference, $within);
-        // An archived project is finished work: for a builder it does not exist (a code or id would still resolve it).
-        if ($projectId !== null && $within !== null && Project::query()->whereKey($projectId)->whereNotNull('archived_at')->exists()) {
-            $projectId = null;
-        }
+        // An archived project is finished work: for a builder it does not exist, not even by code or id.
+        $projectId = ProjectWork::resolve($reference, $within, activeOnly: $within !== null);
         if ($projectId !== null) {
             return $projectId;
         }

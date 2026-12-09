@@ -13,6 +13,7 @@ use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\Task;
 use App\Domains\Project\TaskComment;
+use App\Domains\Project\TaskQueries;
 use App\Domains\Project\TaskStatus;
 use App\Domains\Report\Reports;
 use App\Models\User;
@@ -207,5 +208,18 @@ final class TaskToolsTest extends TestCase
         $card = Task::query()->where('report_id', $report->id)->sole();
         DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $card->id, 'pr' => '3'])
             ->assertHasErrors([__('tasks.report_managed')]);
+    }
+
+    public function test_list_marks_a_cut_off_list(): void
+    {
+        foreach (['Een', 'Twee', 'Drie'] as $title) {
+            $this->task($this->shared, $title);
+        }
+        $queries = app(TaskQueries::class);
+
+        $cut = $queries->list($this->shared->id, [$this->shared->id], null, 2);
+        $this->assertTrue($cut['truncated']);
+        $this->assertCount(2, $cut['tasks']);
+        $this->assertFalse($queries->list($this->shared->id, [$this->shared->id], null, 3)['truncated']);
     }
 }

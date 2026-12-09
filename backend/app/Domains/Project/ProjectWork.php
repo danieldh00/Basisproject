@@ -332,15 +332,18 @@ final class ProjectWork
      * Two candidates give null, so a vague name never picks the wrong project. $within limits the candidates
      * (a member's shared projects), so a project someone may not see never makes their name ambiguous.
      *
+     * With $activeOnly an archived project is unknown for a code or id too (a name never matches one).
+     *
      * @param  list<string>|null  $within  project ids to choose from; null = every project
      */
-    public static function resolve(string $reference, ?array $within = null): ?string
+    public static function resolve(string $reference, ?array $within = null, bool $activeOnly = false): ?string
     {
         $reference = trim($reference);
+        $projects = Project::query()->when($activeOnly, fn ($query) => $query->whereNull('archived_at'));
         if (preg_match('/^PRJ-?(\d{1,9})(?:\s|$)/i', $reference, $match) === 1) { // also "PRJ-0003 Naam" from the choices
-            $id = Project::query()->where('number', (int) $match[1])->value('id');
+            $id = $projects->where('number', (int) $match[1])->value('id');
         } elseif (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $reference) === 1) {
-            $id = Project::query()->whereKey(strtolower($reference))->value('id');
+            $id = $projects->whereKey(strtolower($reference))->value('id');
         } else {
             return self::resolveName($reference, $within);
         }
