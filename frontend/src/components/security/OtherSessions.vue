@@ -30,7 +30,7 @@ async function submit(): Promise<void> {
     <div class="form">
       <p class="hint">
         Kwijt je een apparaat of heb je "Ingelogd blijven" aangezet op een apparaat dat niet van jou is? Log dan overal
-        elders uit. Dit apparaat blijft ingelogd. Koppelingen met Claude blijven werken; die trek je in onder Instellingen → AI-koppeling.
+        elders uit. Dit apparaat blijft ingelogd tot de sessie verloopt; zet daarna bij het inloggen opnieuw "Ingelogd blijven" aan. Koppelingen met Claude blijven werken; die trek je in onder Instellingen → AI-koppeling.
       </p>
       <p
         v-if="error"
