@@ -3,6 +3,7 @@
 namespace App\Domains\Project;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -26,15 +27,21 @@ final class TaskArchive
 
     /**
      * Puts an archived task back on the board, still done. Restoring touches updated_at, so the hourly job leaves it
-     * on the board for another day.
+     * on the board for another day. A full board refuses it (422), under the same project lock as adding a task.
      */
     public function restore(string $projectId, string $taskId): Task
     {
-        $task = Task::findForApi($projectId, $taskId);
-        $task->archived_at = null;
-        $task->touch();
+        return DB::transaction(function () use ($projectId, $taskId): Task {
+            DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
+            $task = Task::findForApi($projectId, $taskId);
+            if ($task->archived_at !== null && Task::countOnBoard($projectId) >= Task::MAX_PER_PROJECT) {
+                throw ValidationException::withMessages(['task' => __('tasks.limit', ['max' => Task::MAX_PER_PROJECT])]);
+            }
+            $task->archived_at = null;
+            $task->touch();
 
-        return $task;
+            return $task;
+        });
     }
 
     /** Archives every done task on the board of a project ("Alle afgeronde archiveren"); returns how many. */

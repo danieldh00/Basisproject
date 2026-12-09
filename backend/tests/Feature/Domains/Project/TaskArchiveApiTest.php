@@ -131,6 +131,21 @@ final class TaskArchiveApiTest extends TestCase
         $this->postJson("/api/projects/{$project->id}/tasks", ['title' => 'Nieuw'])->assertCreated();
     }
 
+    public function test_a_full_board_refuses_putting_a_task_back(): void
+    {
+        $project = $this->project();
+        $this->owner();
+        $archived = (string) Str::uuid();
+        $rows = [['id' => $archived, 'project_id' => $project->id, 'title' => 'Archief', 'position' => 0, 'done_at' => now(), 'archived_at' => now(), 'created_at' => now(), 'updated_at' => now()]];
+        for ($i = 1; $i <= 500; $i++) {
+            $rows[] = ['id' => (string) Str::uuid(), 'project_id' => $project->id, 'title' => "Taak {$i}", 'position' => $i, 'done_at' => null, 'archived_at' => null, 'created_at' => now(), 'updated_at' => now()];
+        }
+        DB::table('project_tasks')->insert($rows);
+
+        $this->deleteJson("/api/projects/{$project->id}/tasks/{$archived}/archive")->assertUnprocessable()->assertJsonValidationErrors('task');
+        $this->assertNotNull(DB::table('project_tasks')->where('id', $archived)->value('archived_at'));
+    }
+
     public function test_members_cannot_archive_and_other_projects_are_not_found(): void
     {
         $project = $this->project();
