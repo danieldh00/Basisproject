@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
-import { taskStatuses, taskStatusLabels, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
+import { waitingLabel } from '@/api/reports'
+import { taskStatuses, taskStatusLabels, type ReportCard, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
+import ReportStatusPill from '@/components/reports/ReportStatusPill.vue'
 
 import type { TaskChange } from './task-board'
 
@@ -11,6 +14,9 @@ import type { TaskChange } from './task-board'
  * place (title, description, status, section, delete); the selects are also the keyboard way to move a card.
  * GitHub issue tasks follow GitHub (ADR 0017): no title, description, done or delete here; their open column can
  * change. `readonly` (members, ADR 0026): no checkbox, no editing, no dragging.
+ * A report card (ADR 0033) shows its code, the report status and for whom an open question waits; its title opens the
+ * report with the conversation beside the board (also for members, who answer there). It follows its report: no
+ * checkbox and no editing; dragging only moves it between sections.
  */
 const props = defineProps<{
   task: Task
@@ -18,6 +24,9 @@ const props = defineProps<{
   /** The small heading above the title: a section name, a status label or nothing. */
   kicker: string | null
   repo: string | null
+  /** Card details when this task shows a report, else null. */
+  report?: ReportCard | null
+  projectId: string
   busy: boolean
   readonly?: boolean
 }>()
@@ -30,6 +39,13 @@ const emit = defineEmits<{
 }>()
 
 const fromGithub = computed(() => props.task.github_issue_number !== null)
+const fromReport = computed(() => props.task.report_id !== null)
+/** The title without the "TAK-0002 · " the code already shows above it. */
+const reportTitle = computed(() => {
+  const code = props.report?.code
+  return code !== undefined && props.task.title.startsWith(`${code} · `) ? props.task.title.slice(code.length + 3) : props.task.title
+})
+const waiting = computed(() => (props.report ? waitingLabel(props.report) : null))
 const issueUrl = computed(() =>
   props.repo === null || props.task.github_issue_number === null
     ? null
@@ -85,6 +101,7 @@ async function onSave(): Promise<void> {
     class="task-card"
     :class="{ done: task.done, editing, [`status-${task.status}`]: true }"
     :draggable="!readonly && !editing && !busy"
+    :data-report="report?.code"
     :data-task-id="task.id"
     @dragstart="emit('dragstart', $event)"
     @dragend="emit('dragend')"
@@ -184,6 +201,37 @@ async function onSave(): Promise<void> {
         </button>
       </div>
     </form>
+    <template v-else-if="fromReport">
+      <div class="top">
+        <span class="code">{{ report?.code ?? 'Melding' }}</span>
+        <ReportStatusPill
+          v-if="report"
+          class="report-status"
+          :status="report.status"
+        />
+      </div>
+      <h4 class="title">
+        <RouterLink
+          :to="{ name: 'project-report', params: { id: projectId, reportId: task.report_id } }"
+          :aria-label="`Melding openen: ${task.title}`"
+        >
+          {{ reportTitle }}
+        </RouterLink>
+      </h4>
+      <p
+        v-if="waiting"
+        class="waiting-on"
+        :class="{ you: report?.waiting_on === 'you' }"
+      >
+        {{ waiting }}
+      </p>
+      <p
+        v-if="kicker"
+        class="report-kicker"
+      >
+        {{ kicker }}
+      </p>
+    </template>
     <template v-else>
       <div class="top">
         <span
@@ -341,6 +389,50 @@ async function onSave(): Promise<void> {
   font: inherit;
   text-align: left;
   cursor: text;
+}
+
+.title a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: inherit;
+  text-decoration: none;
+}
+
+.title a:hover {
+  text-decoration: underline;
+}
+
+.code {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.report-status {
+  margin-left: auto;
+}
+
+.waiting-on {
+  align-self: flex-start;
+  margin: 0 0 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f5f5f4;
+  color: #44403c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.waiting-on.you {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.report-kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
 }
 
 .done .title {

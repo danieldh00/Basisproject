@@ -168,6 +168,10 @@ Bijwerken na elke gemergde PR.
   in. Een gebruiker verwijderen werkt zacht: sessies, koppelingen en lidmaatschappen gaan weg, de naam blijft in logboek
   en meldingen. De eigenaar kan niet verwijderd worden. Sanctum negeert Bearer-tokens. Vervolg: bij het aanmaken onder
   de rijlock ook rol, blokkering en verwijdering controleren.
+- Meldingen als kaartje (migratie 0022, ADR 0033): elke melding is een taak op het bord van zijn project, status volgt de
+  melding; openen toont het gesprek naast het bord (`/projecten/:id/taken/melding/:reportId`). Blok "Open vraag aan …"
+  met vraagsteller, "via Claude" (`report_comments.via`) en antwoordveld; inbox toont "Wacht op jou/melder". MCP
+  `set-task-status`. Vervolg: teller in menu + mail aan melder bij open vraag.
 
 ## Volgende
 

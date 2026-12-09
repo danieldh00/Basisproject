@@ -18,6 +18,7 @@ const issueTask: Task = {
   done_at: null,
   position: 1,
   github_issue_number: 3,
+  report_id: null,
   created_at: '2026-12-06T10:00:00Z',
   updated_at: '2026-12-06T10:00:00Z',
 }

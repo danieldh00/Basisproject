@@ -41,6 +41,16 @@ const router = createRouter({
           component: () => import('../components/projects/ProjectPanel.vue'),
           props: true,
         },
+        {
+          // An opened report card on the board (ADR 0033): the board stays, the report with its conversation beside it.
+          path: ':id([0-9a-f-]{36})/taken/melding/:reportId([0-9a-f-]{36})',
+          name: 'project-report',
+          component: () => import('../components/reports/ReportConversation.vue'),
+          props: (route) => ({
+            id: String(route.params.reportId),
+            closeTo: { name: 'project-tasks', params: { id: String(route.params.id) } },
+          }),
+        },
       ],
     },
     {

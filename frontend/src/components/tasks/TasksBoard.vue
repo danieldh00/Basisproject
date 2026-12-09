@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
@@ -15,6 +15,7 @@ import {
   updateSection,
   taskStatusLabels,
   updateTask,
+  type ReportCard,
   type Task,
   type TaskSection,
   type TaskStatus,
@@ -32,12 +33,14 @@ import { columnsOf, prefixedCount, sectionNames, statusColumnsOf, type TaskChang
  * tasks, so the project's progress follows. A failed action shows one message for the board.
  * `readonly` (members, ADR 0026): read and add tasks only.
  */
-const props = defineProps<{ project: Project; readonly?: boolean }>()
+const props = defineProps<{ project: Project; readonly?: boolean; version?: number }>()
 const emit = defineEmits<{ changed: [] }>()
 const projectId = computed(() => props.project.id)
 
 const tasks = ref<Task[] | null>(null)
 const sections = ref<TaskSection[]>([])
+/** Card details of the reports on this board (ADR 0033), by report id. */
+const reports = ref<Record<string, ReportCard>>({})
 const loadError = ref<string | null>(null)
 const actionError = ref<string | null>(null)
 const busyIds = ref(new Set<string>())
@@ -163,6 +166,7 @@ async function load(): Promise<void> {
     const list = await listTasks(projectId.value)
     tasks.value = list.tasks
     sections.value = list.sections
+    reports.value = list.reports
     loadError.value = null
   } catch (e) {
     loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
@@ -178,6 +182,12 @@ onMounted(async () => {
   }
   await load()
 })
+
+// The opened report changed (answered, new status): its card follows, so reload the board.
+watch(
+  () => props.version,
+  () => load(),
+)
 
 /** Runs one action; API errors land in one message, the task list is reloaded after a failure. */
 async function act(action: () => Promise<void>, taskId: string | null = null): Promise<void> {
@@ -255,6 +265,8 @@ function onDrop(column: BoardColumn, beforeId: string | null): Promise<void> {
     if (status === task.status) return Promise.resolve()
     // A closed issue stays done and an open one cannot be ticked off here: GitHub decides (same as the card's choices).
     if (task.github_issue_number !== null && (task.done || status === 'done')) return Promise.resolve()
+    // A report card's column follows the report (ADR 0033).
+    if (task.report_id !== null) return Promise.resolve()
     return act(async () => {
       replaceTask(await updateTask(projectId.value, task.id, { status }))
     }, task.id)
@@ -518,6 +530,8 @@ function onDismiss(): void {
           :sections="sections"
           :index="column.index"
           :repo="project.github_repo"
+          :reports="reports"
+          :project-id="project.id"
           :busy-ids="busyIds"
           :dragging="dragged !== null"
           :readonly="readonly"
@@ -539,6 +553,12 @@ function onDismiss(): void {
       class="hint"
     >
       Taken met een #nummer volgen GitHub: sluit of heropen het issue daar. Bezig, wacht en een sectie kiezen kan hier wel.
+    </p>
+    <p
+      v-if="tasks?.some((t) => t.report_id !== null)"
+      class="hint"
+    >
+      Taken met een TAK-code zijn meldingen: open het kaartje voor het gesprek. Hun kolom volgt de status van de melding.
     </p>
   </section>
 </template>

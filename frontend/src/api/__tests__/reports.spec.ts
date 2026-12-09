@@ -6,6 +6,9 @@ import { makeOption, makeReport, summaryOf } from '@/components/reports/__tests_
 import { ApiContractError } from '../errors'
 import {
   attachmentUrl,
+  authorNote,
+  reportCardRoute,
+  waitingLabel,
   chooseOption,
   commentOnReport,
   createReport,
@@ -46,10 +49,26 @@ describe('reports api', () => {
     await expect(fetchReport(report.id, client)).rejects.toBeInstanceOf(ApiContractError)
   })
 
-  it('knows what waits for the user', () => {
-    expect(waitsFor({ status: 'vraag open', mine: true })).toBe(true)
-    expect(waitsFor({ status: 'vraag open', mine: false })).toBe(false)
-    expect(waitsFor({ status: 'akkoord', mine: true })).toBe(false)
+  it('knows what waits for the user and for whom a question waits', () => {
+    expect(waitsFor({ waiting_on: 'you' })).toBe(true)
+    expect(waitsFor({ waiting_on: 'reporter' })).toBe(false)
+    expect(waitsFor({ waiting_on: null })).toBe(false)
+    expect(waitingLabel({ waiting_on: 'you', reporter: 'Compagnon' })).toBe('Wacht op jou')
+    expect(waitingLabel({ waiting_on: 'reporter', reporter: 'Compagnon' })).toBe('Wacht op Compagnon')
+    expect(waitingLabel({ waiting_on: 'reporter', reporter: null })).toBe('Wacht op de melder')
+    expect(waitingLabel({ waiting_on: null, reporter: 'Compagnon' })).toBeNull()
+  })
+
+  it('says when a line was placed by a Claude', () => {
+    expect(authorNote('builder', 'mcp')).toBe('bouwaccount (Claude)')
+    expect(authorNote('owner', 'mcp')).toBe('via Claude')
+    expect(authorNote('member', 'dashboard')).toBeNull()
+    expect(authorNote(null, null)).toBeNull()
+  })
+
+  it('links a report to its card on the board', () => {
+    const report = makeReport()
+    expect(reportCardRoute(report)).toEqual({ name: 'project-report', params: { id: report.project_id, reportId: report.id } })
   })
 
   it('only links to claude.ai artifacts and github.com PRs', () => {

@@ -26,6 +26,8 @@ export const screens: Screen[] = [
   { name: 'reports', path: '/meldingen', view: 'src/views/ReportsView.vue' },
   { name: 'report', path: '/meldingen/0193a1c2-7d4e-7f00-8c00-000000000001', view: 'src/views/ReportsView.vue' },
   { name: 'report-new', path: '/meldingen/nieuw', view: 'src/views/ReportsView.vue' },
+  { name: 'project-report', path: '/projecten/0193a1c2-7d4e-7f00-8b00-000000000003/taken/melding/0193a1c2-7d4e-7f00-8c00-000000000001', view: 'src/views/ProjectsView.vue' },
+  { name: 'project-report-board', path: '/projecten/0193a1c2-7d4e-7f00-8b00-000000000003/taken', view: 'src/views/ProjectsView.vue' },
   { name: 'search', path: '/zoeken?q=thuis', view: 'src/views/SearchView.vue' },
   { name: 'tags', path: '/instellingen/tags', view: 'src/views/TagsView.vue' },
   { name: 'tag-edit', path: '/instellingen/tags/0193a1c2-7d4e-7f00-8f00-000000000001', view: 'src/views/TagsView.vue' },

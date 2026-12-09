@@ -49,6 +49,6 @@ trait ReportHttp
      */
     private function detail(Reports $reports, User $user, Report $report): array
     {
-        return [...$reports->detail($report), 'mine' => $report->reporter_id === $user->id];
+        return $reports->detail($report, $user);
     }
 }
