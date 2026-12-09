@@ -18,6 +18,11 @@ final class ReportActionController
     {
         $user = $this->user($request);
         $data = $request->validated();
+        $projectId = $request->string('project')->toString();
+        // Before decoding any image: no work for a project the user cannot see (create() checks again under lock).
+        if (! $reports->canSeeProject($user, $projectId)) {
+            return $this->refused(new ReportException('project_not_found'));
+        }
         $raw = is_array($data['screenshots'] ?? null) ? $data['screenshots'] : [];
         $total = array_sum(array_map(static fn (mixed $base64): int => is_string($base64) ? strlen($base64) : 0, $raw));
         if ($total > StoreReportRequest::MAX_SCREENSHOT_BASE64) {
@@ -35,7 +40,7 @@ final class ReportActionController
         $page = $request->validated('page');
         $device = $request->validated('device');
         try {
-            $report = $reports->create($user, $request->string('project')->toString(), [
+            $report = $reports->create($user, $projectId, [
                 'type' => $request->string('type')->toString(),
                 'priority' => is_string($request->validated('priority')) ? $request->validated('priority') : 'normal',
                 'title' => $request->string('title')->trim()->toString(),

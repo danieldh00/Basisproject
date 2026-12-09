@@ -229,6 +229,11 @@ final class ReportApiTest extends TestCase
         $this->actingAs($this->builder)->getJson('/api/reports')->assertForbidden();
         $this->getJson("/api/reports/{$id}")->assertForbidden();
         $this->postJson("/api/reports/{$id}/comments", ['body' => 'x'])->assertForbidden();
+        $option = $this->addOptions($id, 1)['A'];
+        $this->actingAs($this->builder)->getJson("/api/reports/{$id}/attachments/{$option}")->assertForbidden();
+        $this->postJson("/api/reports/{$id}/choice", ['attachment' => $option])->assertForbidden();
+        $this->postJson("/api/reports/{$id}/status", ['status' => 'accepted'])->assertForbidden();
+        $this->postJson('/api/reports', ['project' => $this->shared->id, 'type' => 'bug', 'title' => 'x', 'body' => 'y'])->assertForbidden();
     }
 
     public function test_invalid_input_is_refused(): void
