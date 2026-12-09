@@ -3,6 +3,7 @@
 namespace App\Domains\Project;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Reads tasks across the board for builders (ADR 0037): the open tasks of the projects someone may see, and one task
@@ -70,13 +71,18 @@ final class TaskQueries
     }
 
     /**
-     * One task with its project, section and conversation. Throws ModelNotFoundException for a task outside the project.
+     * One task with its project, section and conversation. Throws ModelNotFoundException for a task outside the project
+     * and ValidationException for a report card.
      *
      * @return array<string, mixed>
      */
     public function find(string $projectId, string $taskId): array
     {
         $task = Task::findForApi($projectId, $taskId);
+        if ($task->report_id !== null) {
+            // A report card's conversation and status live at the report (ADR 0033); an empty list here would mislead.
+            throw ValidationException::withMessages(['task' => __('tasks.report_task')]);
+        }
         $sections = $task->section_id === null ? [] : $this->sectionNames([$task->section_id]);
 
         return [

@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools\Tasks;
 
 use App\Domains\Mcp\McpInput;
+use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\ProjectWork;
 use App\Models\User;
@@ -11,7 +12,8 @@ use Laravel\Mcp\Response;
 
 /**
  * Shared steps of the task tools for builders (ADR 0037): the acting user, the projects they may see, and a project
- * reference resolved within those projects. A project outside them is "not found", as if it did not exist.
+ * reference resolved within those projects. A project outside them, or for a builder an archived one, is "not found",
+ * as if it did not exist.
  */
 trait TaskToolSupport
 {
@@ -43,6 +45,10 @@ trait TaskToolSupport
     {
         $within = $this->visibleProjects($request);
         $projectId = ProjectWork::resolve($reference, $within);
+        // An archived project is finished work: for a builder it does not exist (a code or id would still resolve it).
+        if ($projectId !== null && $within !== null && Project::query()->whereKey($projectId)->whereNotNull('archived_at')->exists()) {
+            $projectId = null;
+        }
         if ($projectId !== null) {
             return $projectId;
         }

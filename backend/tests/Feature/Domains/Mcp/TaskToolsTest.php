@@ -131,6 +131,8 @@ final class TaskToolsTest extends TestCase
         $card = Task::query()->where('report_id', $report->id)->sole();
         DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => 'AquaTech', 'task' => $card->id, 'text' => 'x'])
             ->assertHasErrors([__('tasks.report_comments')]);
+        DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => 'AquaTech', 'task' => $card->id])
+            ->assertHasErrors([__('tasks.report_task')]);
 
         $secret = $this->task($this->other, 'Geheim');
         DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => $this->other->code, 'task' => $secret->id, 'text' => 'x'])
@@ -162,6 +164,21 @@ final class TaskToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(SetTaskStatusTool::class, ['project' => 'AquaTech', 'task' => $secret->id, 'status' => 'done'])
             ->assertHasErrors(['Taak niet gevonden']);
         $this->assertNull($secret->refresh()->done_at);
+    }
+
+    public function test_archived_project_is_not_found_for_a_builder(): void
+    {
+        $task = $this->task($this->shared, 'Oud werk');
+        Project::query()->whereKey($this->shared->id)->update(['archived_at' => now()]);
+
+        DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => $this->shared->code, 'task' => $task->id])
+            ->assertHasErrors(['Project niet gevonden']);
+        DashboardServer::actingAs($this->builder)->tool(SetTaskStatusTool::class, ['project' => $this->shared->id, 'task' => $task->id, 'status' => 'done'])
+            ->assertHasErrors(['Project niet gevonden']);
+        DashboardServer::actingAs($this->builder)->tool(ListTasksTool::class, [])->assertOk()->assertDontSee('Oud werk');
+        // The owner still reaches an archived project by its code, as with the other owner tools.
+        DashboardServer::actingAs($this->owner)->tool(GetTaskTool::class, ['project' => $this->shared->code, 'task' => $task->id])
+            ->assertOk()->assertSee('Oud werk');
     }
 
     public function test_link_task_pr_sets_the_pr_and_moves_an_open_task_to_doing(): void

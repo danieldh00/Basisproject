@@ -15,7 +15,8 @@ PR te koppelen.
 ## Besluit
 
 - **Vijf tools voor eigenaar en bouwer** (`McpRoles::builder()`), altijd binnen de projecten van de gebruiker (bouwer:
-  `project_members`; eigenaar: alles). Een project of taak buiten die projecten is "niet gevonden".
+  `project_members`; eigenaar: alles). Een project of taak buiten die projecten is "niet gevonden", en voor een bouwer
+  ook een gearchiveerd project (afgerond werk), ook als hij het op code of id noemt.
   - `list-tasks`: open taken (of één status) van één project of van alle eigen projecten, in bordvolgorde, max. 100,
     toelichting ingekort tot 300 tekens.
   - `get-task`: één taak met volledige toelichting, sectie, PR en reacties.
@@ -23,7 +24,7 @@ PR te koppelen.
     open kolommen, kaartje van een melding volgt de melding).
   - `comment-task`: reactie bij een taak (vraag, voortgang). Max. 300 per taak.
   - `link-task-pr`: PR-nummer of GitHub-link; een open taak gaat naar "bezig".
-- **Kaartjes van meldingen vallen erbuiten**: `list-tasks` laat ze weg, reageren en PR koppelen worden geweigerd met een
+- **Kaartjes van meldingen vallen erbuiten**: `list-tasks` laat ze weg, `get-task`, reageren en PR koppelen worden geweigerd met een
   verwijzing naar de melding-tools. Zo heeft een melding één gesprek en één status.
 - **Een taak op het bord is goedgekeurd werk**: de eigenaar zet hem er zelf op; er is geen akkoordstap zoals bij meldingen.
   Twijfelt de bouwer, dan stelt hij een vraag (`comment-task`) en zet de taak op "wacht".
