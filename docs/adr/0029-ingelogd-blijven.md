@@ -24,7 +24,7 @@ blijven" moet beperkt en intrekbaar zijn.
 - **Intrekken**:
   - knop **"Overal elders uitloggen"** (Instellingen → Beveiliging, voor elke gebruiker): nieuw remember-token (alle
     cookies ongeldig) en de andere sessies beëindigd; dit apparaat blijft ingelogd. Geen wachtwoordbevestiging (het
-    vermindert alleen toegang), wel een limiet van 5 per minuut. Audit `auth.other_sessions_ended`.
+    vermindert alleen toegang), wel een limiet van 5 per minuut. Werkt alleen met de sessiedriver `database` (productie); bij een andere driver weigert de route met 503 in plaats van een vals succes. Audit `auth.other_sessions_ended`.
   - **wachtwoord wijzigen** maakt elke cookie ongeldig (de wachtwoordhash zit erin);
   - **uitloggen** vernieuwt het remember-token (Laravel-standaard) en meldt dus ook andere apparaten af die alleen nog
     via de cookie ingelogd zijn;

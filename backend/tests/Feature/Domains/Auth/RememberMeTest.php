@@ -7,7 +7,9 @@ use App\Models\User;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -79,18 +81,50 @@ final class RememberMeTest extends TestCase
 
     public function test_ending_other_sessions_withdraws_every_remember_cookie(): void
     {
+        config(['session.driver' => 'database']);
         $user = User::factory()->withTwoFactor()->create();
         $cookie = $this->rememberCookie($this->signIn($user, remember: true));
         $this->assertNotNull($cookie);
 
-        $this->postJson('/api/account/sessions/end-others')->assertOk()->assertJsonStructure(['ended_sessions']);
-        $this->getJson('/api/me')->assertOk();
+        $this->postJson('/api/account/sessions/end-others')->assertOk();
         $this->assertTrue(AuditEntry::query()->where('event', 'auth.other_sessions_ended')->where('user_id', $user->id)->exists());
 
         $this->startNewBrowserSession();
         $this->withUnencryptedCookie($cookie->getName(), (string) $cookie->getValue())
             ->getJson('/api/me')
             ->assertUnauthorized();
+    }
+
+    public function test_ending_other_sessions_keeps_the_own_session_and_those_of_others(): void
+    {
+        config(['session.driver' => 'database']);
+        $user = User::factory()->withTwoFactor()->create();
+        $other = User::factory()->withTwoFactor()->create();
+        $ownSession = Str::random(40);
+        $this->insertSession($ownSession, $user->id);
+        $this->insertSession(Str::random(40), $user->id);
+        $this->insertSession(Str::random(40), $user->id);
+        $othersSession = Str::random(40);
+        $this->insertSession($othersSession, $other->id);
+
+        $this->actingAs($user)
+            ->withCookie((string) config('session.cookie'), $ownSession)
+            ->postJson('/api/account/sessions/end-others')
+            ->assertOk()
+            ->assertJsonPath('ended_sessions', 2);
+
+        $this->assertSame([$ownSession], DB::table('sessions')->where('user_id', $user->id)->pluck('id')->all());
+        $this->assertTrue(DB::table('sessions')->where('id', $othersSession)->exists());
+    }
+
+    public function test_without_database_sessions_nothing_is_changed_and_it_says_so(): void
+    {
+        $user = User::factory()->withTwoFactor()->create();
+        $token = $user->getRememberToken();
+
+        $this->actingAs($user)->postJson('/api/account/sessions/end-others')->assertStatus(503);
+
+        $this->assertSame($token, $user->fresh()?->getRememberToken());
     }
 
     public function test_a_password_change_withdraws_the_remember_cookie(): void
@@ -114,7 +148,16 @@ final class RememberMeTest extends TestCase
 
     public function test_a_member_may_end_their_own_other_sessions(): void
     {
+        config(['session.driver' => 'database']);
         $this->actingAs(User::factory()->member()->withTwoFactor()->create())
+            ->postJson('/api/account/sessions/end-others')
+            ->assertOk();
+    }
+
+    public function test_a_builder_may_end_their_own_other_sessions(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->actingAs(User::factory()->builder()->withTwoFactor()->create())
             ->postJson('/api/account/sessions/end-others')
             ->assertOk();
     }
@@ -143,9 +186,20 @@ final class RememberMeTest extends TestCase
         return $response->getCookie($guard->getRecallerName(), decrypt: false);
     }
 
+    private function insertSession(string $id, string $userId): void
+    {
+        DB::table('sessions')->insert([
+            'id' => $id, 'user_id' => $userId, 'ip_address' => '127.0.0.1', 'user_agent' => 'test',
+            'payload' => '', 'last_activity' => time(),
+        ]);
+    }
+
     /** As if the browser was closed and the session expired: only the cookies remain. */
     private function startNewBrowserSession(): void
     {
+        if (config('session.driver') === 'database') {
+            DB::table('sessions')->delete();
+        }
         $this->flushSession();
         $this->app['auth']->forgetGuards();
     }
