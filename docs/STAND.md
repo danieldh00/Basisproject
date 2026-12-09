@@ -152,6 +152,10 @@ Bijwerken na elke gemergde PR.
   beveiliging trekt de cookie op alle apparaten in en sluit de andere sessies; MCP-koppelingen blijven bewust geldig.
   Eigen icoon (oranje tegel met kolommen en vonk) in plaats van het Vue-favicon. Vervolg: één `EndSessions`-klasse voor
   deze route en de noodrem, eigen LoginRequest die `remember` valideert.
+- Mobiele weergave (geen migratie, ADR 0032): onder 720 px zit het hoofdmenu achter een knop "Menu: <scherm>" en toont
+  het projectbord één kolom tegelijk met statusknoppen; onder 1024 px is een open zijpaneel het hele scherm en brengt
+  sluiten je terug op dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Vervolg: takenbord (PR 67) hetzelfde
+  kolompatroon, menu sluiten met Escape, unittests menuknop en kolomkeuze.
 
 ## Volgende
 
