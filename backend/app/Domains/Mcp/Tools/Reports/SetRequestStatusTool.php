@@ -66,9 +66,9 @@ final class SetRequestStatusTool extends Tool
     {
         return [
             'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
-            'status' => $schema->string()->description('Nieuwe status: vraag open, in bouw, PR open, klaar of afgewezen')->required(),
+            'status' => $schema->string()->description('Nieuwe status: vraag open, in bouw, PR open, klaar, afgewezen, of akkoord (alleen terugzetten vanuit in bouw of PR open)')->required(),
             'version' => $schema->string()->max(40)->description('Versienummer, verplicht bij klaar'),
-            'reason' => $schema->string()->max(1000)->description('Reden, verplicht bij afgewezen'),
+            'reason' => $schema->string()->max(1000)->description('Reden, verplicht bij afgewezen en bij terugzetten naar akkoord'),
         ];
     }
 }
