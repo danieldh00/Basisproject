@@ -30,7 +30,7 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX project_task_sections_name_unique ON project_task_sections (project_id, lower(name))');
 
         Schema::table('project_tasks', function (Blueprint $table) {
-            $table->foreignUuid('section_id')->nullable()->after('project_id')->constrained('project_task_sections')->nullOnDelete();
+            $table->foreignUuid('section_id')->nullable()->constrained('project_task_sections')->nullOnDelete();
             $table->index('section_id');
             $table->string('stage', 10)->default('todo');
             $table->text('description')->nullable();

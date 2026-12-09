@@ -17,7 +17,7 @@ final class TaskSectionRequest extends FormRequest
         $creating = $this->isMethod('POST');
 
         return [
-            'name' => [$creating ? 'required' : 'sometimes', 'required', 'string', 'max:100'],
+            'name' => [...($creating ? [] : ['sometimes']), 'required', 'string', 'max:100'],
             // An update must change something: name, position or both.
             'position' => [$creating ? 'sometimes' : 'required_without:name', 'integer', 'between:0,1000'],
         ];
