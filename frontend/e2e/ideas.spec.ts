@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
-import { isPhone, mainMenu, showList } from './support/phone'
+import { isPhone, mainMenu } from './support/phone'
 
 /** Core flow P2: capture, filter, edit, convert into a project, archive with undo, restore. */
 test('captures ideas in a row from the menu', async ({ page }) => {
@@ -44,8 +44,7 @@ test('edits an idea and converts it into a project', async ({ page }, testInfo) 
   await expect(page.getByLabel('Status', { exact: true })).toHaveCount(0)
   await page.getByRole('complementary').getByRole('link', { name: /PRJ-0007/ }).click()
   await expect(page).toHaveURL(/\/projecten\/[0-9a-f-]{36}$/)
-  await showList(page, testInfo)
-  await expect(page.getByRole('region', { name: /^Gepland/ }).getByText('Back-up van de NAS ook naar een tweede locatie')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Back-up van de NAS ook naar een tweede locatie' })).toBeVisible()
 })
 
 test('archives an idea, offers undo and restores from the archive', async ({ page }) => {

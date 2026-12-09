@@ -57,6 +57,34 @@ final class ReportTasks
         return $cards;
     }
 
+    /**
+     * Open reports per project and how many of them wait for the viewer (an open question on a report they filed), for
+     * the projects overview (ADR 0036). One query, however many projects.
+     *
+     * @param  list<string>  $projectIds
+     * @return array{open: array<string, int>, waiting: array<string, int>, waiting_ids: list<string>}
+     */
+    public function overviewFor(User $viewer, array $projectIds): array
+    {
+        $result = ['open' => [], 'waiting' => [], 'waiting_ids' => []];
+        if ($projectIds === []) {
+            return $result;
+        }
+        $reports = Report::query()->select(['id', 'project_id', 'reporter_id', 'status'])
+            ->whereIn('project_id', $projectIds)
+            ->whereIn('status', ReportStatus::OPEN)
+            ->get();
+        foreach ($reports as $report) {
+            $result['open'][$report->project_id] = ($result['open'][$report->project_id] ?? 0) + 1;
+            if (Reports::waitingOn($report, $viewer) === 'you') {
+                $result['waiting'][$report->project_id] = ($result['waiting'][$report->project_id] ?? 0) + 1;
+                $result['waiting_ids'][] = $report->id;
+            }
+        }
+
+        return $result;
+    }
+
     /** Id of the report's card, for a link to it on the board. */
     public function taskIdOf(Report $report): ?string
     {

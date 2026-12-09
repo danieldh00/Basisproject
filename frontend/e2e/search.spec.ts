@@ -18,7 +18,7 @@ test('finds a project from the header field and opens it with the keyboard', asy
   await field.press('Enter')
 
   await expect(page).toHaveURL(/\/projecten\/0193a1c2-7d4e-7f00-8b00-000000000002$/)
-  await expect(page.getByRole('complementary')).toContainText('PRJ-0002')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Thuisnetwerk')
 })
 
 test('shows all results on Enter and filters them on a tag', async ({ page }) => {
@@ -40,7 +40,7 @@ test('filters the board on a tag and manages tags', async ({ page }, testInfo) =
   await mockApi(page)
   await page.goto('/projecten')
   await page.getByRole('group', { name: 'Filter op tag' }).getByRole('button', { name: 'werk' }).click()
-  await expect(page.locator('.project-card')).toHaveCount(1)
+  await expect(page.locator('.project-row')).toHaveCount(1)
 
   await page.getByRole('link', { name: 'Tags beheren' }).click()
   await page.getByRole('link', { name: /werk/ }).click()

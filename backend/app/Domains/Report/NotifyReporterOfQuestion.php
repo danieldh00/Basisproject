@@ -51,7 +51,7 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
         $question = $reports->detail($report, $reporter)['open_question'] ?? null;
         $body = is_array($question) && is_string($question['body'] ?? null) ? $question['body'] : null;
         $askedBy = is_array($question) && is_string($question['asked_by'] ?? null) ? $question['asked_by'] : null;
-        $link = rtrim(config()->string('app.url'), '/').'/projecten/'.$report->project_id.'/taken/melding/'.$report->id;
+        $link = rtrim(config()->string('app.url'), '/').'/projecten/'.$report->project_id.'/melding/'.$report->id;
 
         Mail::to($reporter->email)->send(new OpenQuestionMail($report->code, $report->title, $body, $askedBy, $link));
     }

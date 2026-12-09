@@ -23,7 +23,7 @@ test('opens an active project on the board', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('link', { name: /Dashboard-fundament/ }).click()
   await expect(page).toHaveURL(/\/projecten\/0193a1c2-7d4e-7f00-8b00-000000000001$/)
-  await expect(page.getByRole('heading', { name: 'PRJ-0001 bewerken' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Dashboard-fundament' })).toBeVisible()
 })
 
 test('says so when there are no active projects', async ({ page }) => {

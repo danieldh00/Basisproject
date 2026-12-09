@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Project\ArchiveProjectController;
+use App\Domains\Project\ListProjectSummariesController;
 use App\Domains\Project\ListProjectsController;
 use App\Domains\Project\RestoreProjectController;
 use App\Domains\Project\ShowProjectController;
@@ -13,6 +14,7 @@ Route::middleware(['auth:sanctum'])->prefix('projects')->name('projects.')->grou
     // Each group gets its own counter (third parameter); without a prefix all groups share one per user.
     Route::middleware('throttle:120,1,projects-read')->group(function (): void {
         Route::get('/', ListProjectsController::class)->name('index');
+        Route::get('/summaries', ListProjectSummariesController::class)->name('summaries');
         Route::get('/{project}', ShowProjectController::class)->whereUuid('project')->name('show');
     });
     Route::middleware('throttle:60,1,projects-write')->group(function (): void {

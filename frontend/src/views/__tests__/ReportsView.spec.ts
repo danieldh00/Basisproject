@@ -27,12 +27,12 @@ async function mountAt(path: string, routes: Routes, role: 'owner' | 'member' = 
       },
       // The opened card on a project's board (ADR 0033), here without the board around it.
       {
-        path: '/projecten/:id/taken/melding/:reportId',
+        path: '/projecten/:id/melding/:reportId',
         name: 'project-report',
         component: ReportConversation,
         props: (route) => ({ id: String(route.params.reportId) }),
       },
-      { path: '/projecten/:id/taken', name: 'project-tasks', component: { template: '<p>bord</p>' } },
+      { path: '/projecten/:id', name: 'project', component: { template: '<p>bord</p>' } },
     ],
   })
   await router.push(path)
@@ -61,7 +61,7 @@ describe('ReportsView', () => {
     expect(groups[0]?.get('.waiting-on').text()).toBe('Wacht op jou')
     expect(groups[1]?.get('.waiting-on').text()).toBe('Wacht op Compagnon')
     expect(wrapper.get('h1').text()).toContain('1 wacht op jou')
-    expect(groups[0]?.get('a').attributes('href')).toBe(`/projecten/${waiting.project_id}/taken/melding/${waiting.id}`)
+    expect(groups[0]?.get('a').attributes('href')).toBe(`/projecten/${waiting.project_id}/melding/${waiting.id}`)
   })
 
   it('shows the open question on top, with the asker and an answer box for the reporter', async () => {

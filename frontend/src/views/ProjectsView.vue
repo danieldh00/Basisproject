@@ -1,89 +1,77 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { listActivity, type ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
-import { fetchProject, listProjects, restoreProject, type Project } from '@/api/projects'
+import {
+  listProjects,
+  listProjectSummaries,
+  projectStatuses,
+  projectStatusLabels,
+  restoreProject,
+  type Project,
+  type ProjectStatus,
+  type ProjectSummary,
+} from '@/api/projects'
 import { withAllTags } from '@/api/tags'
 import { isMember } from '@/session'
 import ArchivedProjects from '@/components/projects/ArchivedProjects.vue'
-import { removeProject, upsertProject } from '@/components/projects/board'
-import ProjectBoard from '@/components/projects/ProjectBoard.vue'
+import { lastArchived } from '@/components/projects/archived'
+import { upsertProject } from '@/components/projects/board'
+import ProjectRow from '@/components/projects/ProjectRow.vue'
 import TagFilter from '@/components/tags/TagFilter.vue'
-import TasksBoard from '@/components/tasks/TasksBoard.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
 /**
- * Projects board (P1, design C) with the create/edit panel as child route (design "Bewerken A").
- * The board keeps its list while the panel opens and closes; saves update it in place.
- * On `/projecten/:id/taken` the board area shows that project's task board instead (ADR 0031).
+ * Projects overview (ADR 0036, design A "lijst met rijen"): every project as one row with its task figures and most
+ * important open tasks. A row opens the project page with its task board. Creating a project opens the panel beside the
+ * list (child route `/projecten/nieuw`). Filters: status (done hidden by default) and tags.
  */
 const route = useRoute()
 const router = useRouter()
 
 const projects = ref<Project[] | null>(null)
-/** GitHub activity per project id (ADR 0022); empty until loaded, and stays empty if that call fails. */
+/** Task figures per project id; empty until loaded, and stays empty if that call fails (rows show less). */
+const summaries = ref<ReadonlyMap<string, ProjectSummary>>(new Map())
+/** GitHub activity per project id (ADR 0022), owner only. */
 const activity = ref<ReadonlyMap<string, ActivitySummary>>(new Map())
 const loadError = ref<string | null>(null)
 const showArchive = ref(false)
 const tagFilter = ref<string[]>([])
-/** Last archived project, for the undo message. */
-const lastArchived = ref<Project | null>(null)
+/** Statuses shown; "Afgerond" is hidden until chosen, so the list starts with the work that is still going. */
+const statusFilter = ref<ProjectStatus[]>(['active', 'planned', 'on_hold'])
 const undo = useSubmit()
-/** Bumped when the archive changes elsewhere (archive, undo), so an open archive list reloads. */
+/** Bumped when the archive changes elsewhere (undo, restore), so an open archive list reloads. */
 const archiveVersion = ref(0)
 
-const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
-/** A report card opened on the board (ADR 0033): the board stays, the report takes the panel's place. */
-const reportOpen = computed(() => route.name === 'project-report')
-const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new' || route.name === 'project-tasks' || reportOpen.value)
-const visible = computed(() => withAllTags(projects.value ?? [], tagFilter.value))
-const tasksOpen = computed(() => route.name === 'project-tasks' || reportOpen.value)
-/** Bumped when the opened report changes, so the board reloads its cards (status, who has to act). */
-const boardVersion = ref(0)
-/** An archived project opened via a direct link is not on the board; fetched once for the task board. */
-const fetchedProject = ref<Project | null>(null)
-const tasksProject = computed<Project | null>(() => {
-  if (!tasksOpen.value || selectedId.value === null) return null
-  return projects.value?.find((p) => p.id === selectedId.value) ?? (fetchedProject.value?.id === selectedId.value ? fetchedProject.value : null)
+const panelOpen = computed(() => route.name === 'project-new')
+const withStatus = computed(() => (projects.value ?? []).filter((project) => statusFilter.value.includes(project.status)))
+const visible = computed(() => withAllTags(withStatus.value, tagFilter.value))
+const statusCounts = computed(() => {
+  const counts = new Map<ProjectStatus, number>()
+  for (const project of projects.value ?? []) counts.set(project.status, (counts.get(project.status) ?? 0) + 1)
+  return counts
 })
 
-watch(
-  [tasksOpen, selectedId, () => projects.value === null],
-  async () => {
-    const id = selectedId.value
-    if (!tasksOpen.value || id === null || projects.value === null || tasksProject.value !== null) return
-    try {
-      const fetched = await fetchProject(id)
-      if (selectedId.value === id) fetchedProject.value = fetched
-    } catch {
-      // The panel beside it shows the load error.
-    }
-  },
-  { immediate: true },
-)
+function toggleStatus(status: ProjectStatus): void {
+  statusFilter.value = statusFilter.value.includes(status)
+    ? statusFilter.value.filter((shown) => shown !== status)
+    : projectStatuses.filter((shown) => shown === status || statusFilter.value.includes(shown))
+}
 
-/** Tasks changed on the task board: reload the project so its progress and the card's count follow. */
-async function onTasksChanged(): Promise<void> {
-  const id = selectedId.value
-  if (id === null) return
-  try {
-    const fresh = await fetchProject(id)
-    if (fetchedProject.value?.id === id) fetchedProject.value = fresh
-    if (fresh.archived_at === null) projects.value = upsertProject(projects.value ?? [], fresh)
-  } catch {
-    // The task change itself succeeded; the board catches up on the next change or reload.
-  }
+function loadSummaries(): void {
+  listProjectSummaries()
+    .then((map) => (summaries.value = map))
+    .catch(() => undefined)
 }
 
 onMounted(async () => {
-  // In parallel with the projects; the badges are extra, so a failure here never blocks the board.
-  // GitHub activity is for the owner only (ADR 0026): a member would only get a 403.
+  // In parallel with the projects; figures and badges are extra, so a failure there never blocks the list.
+  loadSummaries()
   if (!isMember.value) {
     listActivity()
-      // Keep what the panel already loaded: it can arrive first on a direct link and is never older.
-      .then((map) => (activity.value = new Map([...map, ...activity.value])))
+      .then((map) => (activity.value = map))
       .catch(() => undefined)
   }
   try {
@@ -95,35 +83,16 @@ onMounted(async () => {
 
 async function onSaved(project: Project): Promise<void> {
   lastArchived.value = null
-  if (fetchedProject.value?.id === project.id) fetchedProject.value = project
-  // An archived project opened via a direct link can be edited, but it does not belong on the board.
-  if (project.archived_at === null) projects.value = upsertProject(projects.value ?? [], project)
-  // Like ideas: a new project that the tag filter would hide clears the filter, so it stays in view.
-  if (route.name === 'project-new' && withAllTags([project], tagFilter.value).length === 0) tagFilter.value = []
-  // Another or no repository: the card must not keep the badges of the previous one.
-  const shown = activity.value.get(project.id)
-  if (shown !== undefined && shown.github_repo !== project.github_repo) {
-    const next = new Map(activity.value)
-    next.delete(project.id)
-    activity.value = next
-  }
-  if (route.name === 'project-new') await router.replace({ name: 'project', params: { id: project.id } })
-}
-
-async function onArchived(project: Project): Promise<void> {
-  projects.value = removeProject(projects.value ?? [], project.id)
-  lastArchived.value = project
-  archiveVersion.value += 1
-  await router.push({ name: 'projects' })
-}
-
-/** The panel loaded fresh activity for one project: keep its card in step. */
-function onActivity(summary: ActivitySummary): void {
-  activity.value = new Map(activity.value).set(summary.project_id, summary)
+  projects.value = upsertProject(projects.value ?? [], project)
+  // A new project that a filter would hide clears that filter, so it stays in view.
+  if (withAllTags([project], tagFilter.value).length === 0) tagFilter.value = []
+  if (!statusFilter.value.includes(project.status)) toggleStatus(project.status)
+  await router.push({ name: 'project', params: { id: project.id } })
 }
 
 function onRestored(project: Project): void {
   projects.value = upsertProject(projects.value ?? [], project)
+  loadSummaries()
 }
 
 async function onUndo(): Promise<void> {
@@ -185,31 +154,9 @@ async function onUndo(): Promise<void> {
 
   <div
     class="layout"
-    :class="{ 'with-panel': panelOpen, 'with-tasks': tasksOpen }"
+    :class="{ 'with-panel': panelOpen }"
   >
-    <div
-      v-if="tasksOpen"
-      class="board-area"
-    >
-      <TasksBoard
-        v-if="tasksProject"
-        :key="tasksProject.id"
-        :project="tasksProject"
-        :version="boardVersion"
-        :readonly="isMember"
-        @changed="onTasksChanged"
-      />
-      <p
-        v-else
-        class="hint"
-      >
-        Taken laden…
-      </p>
-    </div>
-    <div
-      v-else
-      class="board-area"
-    >
+    <div class="list-area">
       <p
         v-if="loadError"
         class="form-error"
@@ -228,11 +175,29 @@ async function onUndo(): Promise<void> {
           v-if="projects.length === 0 && !panelOpen"
           class="hint"
         >
-          Nog geen projecten. Begin met <RouterLink :to="{ name: 'project-new' }">
-            een nieuw project
-          </RouterLink>.
+          Nog geen projecten.<template v-if="!isMember">
+            Begin met <RouterLink :to="{ name: 'project-new' }">
+              een nieuw project
+            </RouterLink>.
+          </template>
         </p>
-        <div class="tag-row">
+        <div class="filter-row">
+          <div
+            class="status-filter"
+            role="group"
+            aria-label="Status tonen"
+          >
+            <button
+              v-for="status in projectStatuses"
+              :key="status"
+              type="button"
+              class="chip"
+              :aria-pressed="statusFilter.includes(status)"
+              @click="toggleStatus(status)"
+            >
+              {{ projectStatusLabels[status] }} <span class="chip-count">{{ statusCounts.get(status) ?? 0 }}</span>
+            </button>
+          </div>
           <TagFilter
             v-model="tagFilter"
             :items="projects"
@@ -249,13 +214,24 @@ async function onUndo(): Promise<void> {
           v-if="projects.length > 0 && visible.length === 0"
           class="hint"
         >
-          Geen projecten met deze tags.
+          Geen projecten met deze status of tags.
         </p>
-        <ProjectBoard
-          :projects="visible"
-          :selected-id="selectedId"
-          :activity="activity"
-        />
+        <ul
+          v-else
+          class="rows"
+          aria-label="Projecten"
+        >
+          <li
+            v-for="project in visible"
+            :key="project.id"
+          >
+            <ProjectRow
+              :project="project"
+              :summary="summaries.get(project.id) ?? null"
+              :activity="activity.get(project.id) ?? null"
+            />
+          </li>
+        </ul>
       </template>
       <ArchivedProjects
         v-if="showArchive"
@@ -267,13 +243,9 @@ async function onUndo(): Promise<void> {
       <component
         :is="Component"
         v-if="Component"
-        :key="reportOpen ? route.fullPath : undefined"
-        :projects="reportOpen ? undefined : projects"
+        :projects="projects"
         class="panel-area"
-        @changed="boardVersion++"
         @saved="onSaved"
-        @archived="onArchived"
-        @activity="onActivity"
       />
     </RouterView>
   </div>
@@ -314,29 +286,15 @@ async function onUndo(): Promise<void> {
   gap: 20px;
 }
 
-.board-area {
+.list-area {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 16px;
   min-width: 0;
 }
 
-/* Narrow screens: the panel comes first, so it is what the owner sees after tapping a card.
-   On the task board the tasks are the point, so the panel follows them. */
 .panel-area {
   order: -1;
-}
-
-.with-tasks .panel-area {
-  order: 0;
-}
-
-/* main.css hides the board behind an open panel on a phone (ADR 0032); the task board is the point of its route,
-   so it stays and the project panel follows below it. */
-@media (width < 1024px) {
-  .layout.with-tasks > .board-area {
-    display: flex;
-  }
 }
 
 @media (width >= 1024px) {
@@ -346,23 +304,47 @@ async function onUndo(): Promise<void> {
     align-items: start;
   }
 
-  /* The task board needs the width; the panel beside it only holds the project details. */
-  .layout.with-tasks {
-    grid-template-columns: minmax(0, 1fr) 340px;
-  }
-
   .panel-area {
     order: 0;
     position: sticky;
     top: 16px;
   }
 }
-.tag-row {
+
+.filter-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px 16px;
+  gap: 8px 16px;
+}
+
+.status-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-inverse-bg);
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+}
+
+.chip-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
 }
 
 .manage-tags {
@@ -371,5 +353,14 @@ async function onUndo(): Promise<void> {
   min-height: 32px;
   margin-left: auto;
   font-size: 0.875rem;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 </style>

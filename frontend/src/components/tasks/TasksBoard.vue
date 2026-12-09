@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import type { Project } from '@/api/projects'
@@ -29,7 +28,7 @@ import { columnsOf, prefixedCount, sectionNames, statusColumnsOf, type TaskChang
 /**
  * Task board of one project (ADR 0031): every task is its own card. Two views of the same cards: per status
  * (Te doen, Bezig, Wacht, Klaar; the section is the small heading on the card) or per section (the status is the
- * heading). Sits on the full width of the page next to the project panel. Emits `changed` after every change to
+ * heading). Sits on the full width of the project page (ADR 0036). Emits `changed` after every change to
  * tasks, so the project's progress follows. A failed action shows one message for the board.
  * `readonly` (members, ADR 0026): read and add tasks only.
  */
@@ -349,19 +348,13 @@ function onDismiss(): void {
   >
     <div class="board-head">
       <h2 id="takenbord-titel">
-        {{ project.name }} · taken
+        Takenbord
       </h2>
       <span
         v-if="tasks && tasks.length > 0"
         class="hint"
       >{{ doneCount }}/{{ tasks.length }} afgerond</span>
       <div class="head-actions">
-        <RouterLink
-          :to="{ name: 'project', params: { id: project.id } }"
-          class="btn btn-secondary link-btn"
-        >
-          Projectbord
-        </RouterLink>
         <button
           v-if="!addingSection && !readonly"
           type="button"
@@ -590,11 +583,6 @@ h2 {
   margin-left: auto;
 }
 
-.link-btn {
-  display: inline-flex;
-  align-items: center;
-  text-decoration: none;
-}
 
 .views {
   display: inline-flex;

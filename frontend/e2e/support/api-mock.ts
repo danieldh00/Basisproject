@@ -233,6 +233,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   await mockSearch(page, state)
   // Registered after the projects mock, so these routes win for /api/projects/activity and …/:id/activity.
   await mockActivity(page, state)
+  await mockSummaries(page, state)
   await mockIdeas(page, state)
   await mockTasks(page, state)
   await mockDashboard(page, state)
@@ -366,6 +367,44 @@ async function mockActivity(page: Page, state: MockState): Promise<void> {
     if (project === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
     return route.fulfill({ json: { data: project.github_repo === null ? null : full(project) } })
   })
+}
+
+/**
+ * Mocked projects overview (ADR 0036), computed from the in-memory tasks like the backend: open tasks per status, open
+ * report cards, and the first three open tasks (bezig, wacht, te doen, each in board order). Registered after the
+ * projects mock, so it wins for /api/projects/summaries.
+ */
+async function mockSummaries(page: Page, state: MockState): Promise<void> {
+  const rank: Record<MockTask['status'], number> = { doing: 1, waiting: 2, todo: 3, done: 4 }
+  await page.route(/\/api\/projects\/summaries$/, (route) =>
+    route.fulfill({
+      json: {
+        data: state.projects
+          .filter((project) => project.archived_at === null)
+          .map((project) => {
+            const open = (state.tasks[project.id] ?? []).filter((task) => !task.done)
+            const count = (status: MockTask['status']) => open.filter((task) => task.status === status).length
+            return {
+              project_id: project.id,
+              todo: count('todo'),
+              doing: count('doing'),
+              waiting: count('waiting'),
+              reports_open: open.filter((task) => task.report_id !== null).length,
+              waiting_on_you: 0,
+              top_tasks: [...open]
+                .sort((left, right) => rank[left.status] - rank[right.status] || left.position - right.position)
+                .slice(0, 3)
+                .map((task) => ({
+                  id: task.id,
+                  title: task.title,
+                  status: task.status,
+                  report: task.report_id === null ? null : { id: task.report_id, code: task.title.slice(0, 8), waiting_on: null },
+                })),
+            }
+          }),
+      },
+    }),
+  )
 }
 
 /** Mocked projects API (ADR 0014): list, show, create, update, archive and restore on `state.projects`. */
