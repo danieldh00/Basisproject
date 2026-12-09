@@ -11,7 +11,7 @@ import { projectRouter } from './project-routes'
 
 const task = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000901', section_id: null, title: 'Back-up', description: null, status: 'todo', done: false, done_at: null, position: 0,
-  github_issue_number: null, report_id: null, created_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z',
+  github_issue_number: null, report_id: null, pr_number: null, pr_url: null, comment_count: 0, created_at: '2026-12-06T10:00:00Z', updated_at: '2026-12-06T10:00:00Z',
 }
 
 async function mountAt(path: string, routes: Routes) {

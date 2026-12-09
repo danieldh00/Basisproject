@@ -6,6 +6,8 @@ import { waitingLabel } from '@/api/reports'
 import { taskStatuses, taskStatusLabels, type ReportCard, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
 import ReportStatusPill from '@/components/reports/ReportStatusPill.vue'
 
+import TaskConversation from './TaskConversation.vue'
+
 import type { TaskChange } from './task-board'
 
 /**
@@ -17,6 +19,8 @@ import type { TaskChange } from './task-board'
  * A report card (ADR 0033) shows its code, the report status and for whom an open question waits; its title opens the
  * report with the conversation beside the board (also for members, who answer there). It follows its report: no
  * checkbox and no editing; dragging only moves it between sections.
+ * A builder can work on an ordinary task too (ADR 0037): its linked PR shows next to the title row, the number of
+ * replies as well, and the open card holds the conversation with a reply box.
  */
 const props = defineProps<{
   task: Task
@@ -46,6 +50,13 @@ const reportTitle = computed(() => {
   return code !== undefined && props.task.title.startsWith(`${code} · `) ? props.task.title.slice(code.length + 3) : props.task.title
 })
 const waiting = computed(() => (props.report ? waitingLabel(props.report) : null))
+/** The PR link: its own URL, or the pull request in the project's repository. */
+const prUrl = computed(() =>
+  props.task.pr_url ?? (props.repo === null || props.task.pr_number === null ? null : `https://github.com/${props.repo}/pull/${String(props.task.pr_number)}`),
+)
+/** Replies placed from this card since the board loaded; the count comes from the server on the next load. */
+const addedComments = ref(0)
+const commentCount = computed(() => props.task.comment_count + addedComments.value)
 const issueUrl = computed(() =>
   props.repo === null || props.task.github_issue_number === null
     ? null
@@ -106,8 +117,8 @@ async function onSave(): Promise<void> {
     @dragstart="emit('dragstart', $event)"
     @dragend="emit('dragend')"
   >
-    <form
-      v-if="editing"
+    <template v-if="editing">
+      <form
       class="edit"
       novalidate
       @submit.prevent="onSave"
@@ -201,6 +212,13 @@ async function onSave(): Promise<void> {
         </button>
       </div>
     </form>
+      <TaskConversation
+        v-if="!fromReport"
+        :project-id="projectId"
+        :task-id="task.id"
+        @added="addedComments++"
+      />
+    </template>
     <template v-else-if="fromReport">
       <div class="top">
         <span class="code">{{ report?.code ?? 'Melding' }}</span>
@@ -250,6 +268,25 @@ async function onSave(): Promise<void> {
           v-else-if="fromGithub"
           class="issue"
         >#{{ task.github_issue_number }}</span>
+        <span
+          v-if="commentCount > 0"
+          class="meta"
+          :class="{ first: !fromGithub }"
+        >{{ commentCount }} {{ commentCount === 1 ? 'reactie' : 'reacties' }}</span>
+        <a
+          v-if="prUrl"
+          class="meta"
+          :class="{ first: !fromGithub && commentCount === 0 }"
+          :href="prUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="`Pull request #${String(task.pr_number)} openen`"
+        >PR #{{ task.pr_number }}</a>
+        <span
+          v-else-if="task.pr_number !== null"
+          class="meta"
+          :class="{ first: !fromGithub && commentCount === 0 }"
+        >PR #{{ task.pr_number }}</span>
       </div>
       <div class="main">
         <input
@@ -349,6 +386,24 @@ async function onSave(): Promise<void> {
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-text-muted);
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.meta.first {
+  margin-left: auto;
+}
+
+a.meta {
+  color: var(--color-accent);
 }
 
 .main {
