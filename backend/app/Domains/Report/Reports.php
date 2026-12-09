@@ -7,6 +7,7 @@ use App\Domains\Project\ProjectWork;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -191,10 +192,10 @@ final class Reports
      * status line, or after it). A builder asks either way: comment then status, or status then comment. Only options
      * and no comment = no text (the reporter chooses an option). Null when no question is open.
      *
-     * @param  \Illuminate\Support\Collection<int, ReportComment>  $comments  the conversation, oldest first
+     * @param  Collection<int, ReportComment>  $comments  the conversation, oldest first
      * @return array{asker: ReportComment, comment: ReportComment|null}|null
      */
-    private function openQuestion(Report $report, \Illuminate\Support\Collection $comments): ?array
+    private function openQuestion(Report $report, Collection $comments): ?array
     {
         if ($report->status !== ReportStatus::Question) {
             return null;
@@ -210,8 +211,7 @@ final class Reports
             return null;
         }
         $start = 0;
-        for ($index = $opened - 1; $index >= 0; $index--) {
-            $line = $lines[$index];
+        foreach ($lines->slice(0, $opened)->reverse() as $index => $line) {
             if ($line->kind === 'status' && ! str_starts_with($line->body, 'Optie ')) {
                 $start = $index + 1;
                 break;
