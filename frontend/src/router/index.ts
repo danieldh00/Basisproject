@@ -48,6 +48,25 @@ const router = createRouter({
       ],
     },
     {
+      // Meldingen (ADR 0029): inbox with the conversation beside it; owner and members.
+      path: '/meldingen',
+      name: 'reports',
+      component: () => import('../views/ReportsView.vue'),
+      children: [
+        {
+          path: 'nieuw',
+          name: 'report-new',
+          component: () => import('../components/reports/ReportForm.vue'),
+        },
+        {
+          path: ':id([0-9a-f-]{36})',
+          name: 'report',
+          component: () => import('../components/reports/ReportConversation.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
       // Full results of the header search (ADR 0024).
       path: '/zoeken',
       name: 'search',
