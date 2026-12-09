@@ -28,17 +28,23 @@ return new class extends Migration
         });
         DB::statement("ALTER TABLE report_comments ADD CONSTRAINT report_comments_via_check CHECK (via IN ('dashboard', 'mcp'))");
 
+        // Same rule as ProjectWork::addReportCard(): a full board (500 tasks, Task::MAX_PER_PROJECT at the time of
+        // writing) gets no more cards; those reports stay reachable through the inbox.
         DB::statement(<<<'SQL'
             INSERT INTO project_tasks (id, project_id, report_id, title, stage, done_at, position, created_at, updated_at)
-            SELECT gen_random_uuid(), r.project_id, r.id,
-                   'TAK-' || lpad(r.number::text, 4, '0') || ' · ' || r.title,
-                   CASE r.status WHEN 'question' THEN 'waiting' WHEN 'building' THEN 'doing' WHEN 'pr_open' THEN 'doing' ELSE 'todo' END,
-                   CASE WHEN r.status IN ('done', 'rejected') THEN r.updated_at END,
-                   COALESCE((SELECT max(t.position) FROM project_tasks t WHERE t.project_id = r.project_id), -1)
-                       + row_number() OVER (PARTITION BY r.project_id ORDER BY r.number),
-                   r.created_at, now()
-            FROM reports r
-            WHERE NOT EXISTS (SELECT 1 FROM project_tasks t WHERE t.report_id = r.id)
+            SELECT gen_random_uuid(), n.project_id, n.id, n.title, n.stage, n.done_at, n.base + n.rank, n.created_at, now()
+            FROM (
+                SELECT r.project_id, r.id, r.created_at,
+                       'TAK-' || lpad(r.number::text, 4, '0') || ' · ' || r.title AS title,
+                       CASE r.status WHEN 'question' THEN 'waiting' WHEN 'building' THEN 'doing' WHEN 'pr_open' THEN 'doing' ELSE 'todo' END AS stage,
+                       CASE WHEN r.status IN ('done', 'rejected') THEN r.updated_at END AS done_at,
+                       COALESCE((SELECT max(t.position) FROM project_tasks t WHERE t.project_id = r.project_id), -1) AS base,
+                       (SELECT count(*) FROM project_tasks t WHERE t.project_id = r.project_id) AS existing,
+                       row_number() OVER (PARTITION BY r.project_id ORDER BY r.number) AS rank
+                FROM reports r
+                WHERE NOT EXISTS (SELECT 1 FROM project_tasks t WHERE t.report_id = r.id)
+            ) AS n
+            WHERE n.existing + n.rank <= 500
             SQL);
 
         DB::statement(<<<'SQL'
