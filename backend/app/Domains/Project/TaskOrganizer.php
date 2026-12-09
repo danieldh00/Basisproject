@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Sections and order of a project's task list (ADR 0029): create, rename and remove sections, move a task to a
+ * Sections and order of a project's task list (ADR 0031): create, rename and remove sections, move a task to a
  * place (section + before which task), and the one-off conversion of title prefixes ("woning: …") into sections.
  * Every write takes the same project-row lock as ProjectWork::addTask() and GithubIssueSync, so positions,
  * limits and the sync never interleave.
@@ -122,7 +122,7 @@ final class TaskOrganizer
     }
 
     /**
-     * Turns "prefix: rest" titles of tasks without a section into sections (ADR 0029). Matching an existing
+     * Turns "prefix: rest" titles of tasks without a section into sections (ADR 0031). Matching an existing
      * section is case-insensitive; the first spelling names a new section. GitHub tasks keep their title (GitHub
      * owns it) and are left alone. Returns how many tasks moved and how many sections were made.
      *

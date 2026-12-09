@@ -1,7 +1,7 @@
 import { taskStatuses, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
 
 /**
- * Pure helpers for the task board (ADR 0029): columns per section and the prefix check that mirrors the
+ * Pure helpers for the task board (ADR 0031): columns per section and the prefix check that mirrors the
  * backend's TaskOrganizer::splitPrefix, so the board only offers the conversion when it would do something.
  */
 export interface TaskColumnData {

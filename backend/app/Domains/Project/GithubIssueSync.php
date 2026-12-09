@@ -117,7 +117,7 @@ final class GithubIssueSync
                 }
                 $task->title = $issue->title;
                 // Keep the first closing time; GitHub reports the latest close. Opening or closing resets the
-                // board status (ADR 0029), like ticking a task off in the app does; an open issue keeps "bezig".
+                // board status (ADR 0031), like ticking a task off in the app does; an open issue keeps "bezig".
                 $wasDone = $task->done_at !== null;
                 $task->done_at = $issue->closedAt === null ? null : ($task->done_at ?? $issue->closedAt);
                 if ($wasDone !== ($task->done_at !== null)) {

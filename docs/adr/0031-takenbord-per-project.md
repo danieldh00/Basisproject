@@ -1,4 +1,4 @@
-# ADR 0029: Takenbord per project
+# ADR 0031: Takenbord per project
 
 - Status: geaccepteerd (mockup optie C gekozen door Daniël 2026-12-07; "elke taak een eigen kaartje" 2026-12-09)
 - Datum: 2026-12-09

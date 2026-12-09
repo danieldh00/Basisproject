@@ -17,7 +17,7 @@ import { useSubmit } from '@/composables/useSubmit'
 /**
  * Projects board (P1, design C) with the create/edit panel as child route (design "Bewerken A").
  * The board keeps its list while the panel opens and closes; saves update it in place.
- * On `/projecten/:id/taken` the board area shows that project's task board instead (ADR 0029).
+ * On `/projecten/:id/taken` the board area shows that project's task board instead (ADR 0031).
  */
 const route = useRoute()
 const router = useRouter()

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { mockExternalSources } from './external-mock'
+import { mockReports } from './reports-mock'
 
 export const owner = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
@@ -227,6 +228,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   await mockTasks(page, state)
   await mockDashboard(page, state)
   await mockExternalSources(page)
+  await mockReports(page)
   await page.route('**/sanctum/csrf-cookie', (route) =>
     route.fulfill({ status: 204, headers: { 'set-cookie': 'XSRF-TOKEN=e2e; Path=/; SameSite=Lax' } }),
   )

@@ -26,7 +26,7 @@ import TaskColumn from './TaskColumn.vue'
 import { columnsOf, prefixedCount, sectionNames, statusColumnsOf, type TaskChange } from './task-board'
 
 /**
- * Task board of one project (ADR 0029): every task is its own card. Two views of the same cards: per status
+ * Task board of one project (ADR 0031): every task is its own card. Two views of the same cards: per status
  * (Te doen, Bezig, Wacht, Klaar; the section is the small heading on the card) or per section (the status is the
  * heading). Sits on the full width of the page next to the project panel. Emits `changed` after every change to
  * tasks, so the project's progress follows. A failed action shows one message for the board.
@@ -341,9 +341,11 @@ function onDismiss(): void {
           + Sectie
         </button>
         <PromptButton
+          v-if="!readonly"
           :project="project"
           :tasks="tasks === null ? null : ordered"
           :sections="sections"
+          :loading="tasks === null && loadError === null"
         />
       </div>
     </div>

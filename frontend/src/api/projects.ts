@@ -34,7 +34,7 @@ export const projectSchema = z.object({
   manual_progress: z.number().int().min(0).max(100),
   progress_from_tasks: z.boolean(),
   tasks_done: z.number().int().min(0),
-  /** Open tasks with status "Bezig" on the task board (ADR 0029). */
+  /** Open tasks with status "Bezig" on the task board (ADR 0031). */
   tasks_doing: z.number().int().min(0),
   tasks_total: z.number().int().min(0),
   github_repo: z.string().regex(githubRepoPattern).nullable(),

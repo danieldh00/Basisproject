@@ -32,7 +32,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028).
  */
 #[Name('Dashboard')]
-#[Version('1.4.0')]
+#[Version('1.4.1')]
 #[Instructions(<<<'MD'
     Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
     Gebruik list-projects of get-project om de actuele stand te lezen vóór je iets wijzigt; zoek met search (ook op tags).

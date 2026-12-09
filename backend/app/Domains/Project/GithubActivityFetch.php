@@ -5,6 +5,7 @@ namespace App\Domains\Project;
 use App\Domains\Github\GithubActivityClient;
 use App\Domains\Github\GithubSyncError;
 use App\Domains\Github\GithubSyncFailed;
+use App\Domains\Github\GithubVersionFile;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -13,12 +14,12 @@ use Illuminate\Support\Facades\Log;
 /**
  * Fetches the GitHub activity of one project and stores it (ADR 0022). Each part (commits, pull requests, CI,
  * release) is read on its own: a part GitHub refuses for lack of a permission is marked unavailable and the rest
- * still shows. A repository that is gone, or GitHub being unreachable or rate limited, fails the whole run: the error
+ * still shows; without a GitHub release the version comes from a manifest file (GithubVersionFile). A repository that is gone, or GitHub being unreachable or rate limited, fails the whole run: the error
  * is stored and the previous data stays. Never throws for GitHub problems.
  */
 final class GithubActivityFetch
 {
-    public function __construct(private readonly GithubActivityClient $client) {}
+    public function __construct(private readonly GithubActivityClient $client, private readonly GithubVersionFile $versionFile) {}
 
     public function fetch(Project $project): ?GithubSyncError
     {
@@ -67,11 +68,12 @@ final class GithubActivityFetch
         $commits = $this->part('commits', $unavailable, fn () => $this->client->commits($token, $repo, $branch));
         $pulls = $this->part('pulls', $unavailable, fn () => $this->client->openPulls($token, $repo));
         $ci = $this->part('ci', $unavailable, fn () => $this->client->ciState($token, $repo, $branch));
-        $release = $this->part('release', $unavailable, fn () => $this->client->latestRelease($token, $repo));
+        $release = $this->part('release', $unavailable, fn () => $this->client->latestRelease($token, $repo) ?? $this->declaredVersion($token, $repo, $branch));
         // A refused compare only hides the "+ N"; the release itself is known, so it is not marked unavailable.
         $ignored = [];
-        $ahead = $release === null ? null
-            : $this->part('compare', $ignored, fn () => $this->client->commitsAhead($token, $repo, $release['tag'], $branch));
+        $base = $release === null ? null : (array_key_exists('base', $release) ? $release['base'] : $release['tag']);
+        $ahead = $base === null ? null
+            : $this->part('compare', $ignored, fn () => $this->client->commitsAhead($token, $repo, $base, $branch));
 
         return [
             'default_branch' => $branch,
@@ -87,6 +89,32 @@ final class GithubActivityFetch
             'commits_since_release' => $ahead,
             'unavailable' => array_values(array_unique($unavailable)),
         ];
+    }
+
+    /**
+     * The version a manifest file declares (no GitHub release), in the release shape: the tag is the version, the
+     * link points at the file, the time and the base for "commits after" are the commit that last changed it.
+     *
+     * @return array{tag: string, url: string, at: string|null, base: string|null}|null
+     *
+     * @throws GithubSyncFailed
+     */
+    private function declaredVersion(string $token, string $repo, string $branch): ?array
+    {
+        try {
+            $found = $this->versionFile->find($token, $repo, $branch);
+        } catch (GithubSyncFailed $e) {
+            // Only a fallback: a failing manifest read gives "no version", not a failed run. A rate limit still stops
+            // the run (the next request would fail as well), and a refused permission marks the part as unavailable.
+            if ($e->stopsRun()) {
+                throw $e;
+            }
+            Log::info('GitHub version file not readable', ['repo' => $repo, 'reason' => $e->getMessage()]);
+
+            return null;
+        }
+
+        return $found === null ? null : ['tag' => $found['version'], 'url' => $found['url'], 'at' => $found['at'], 'base' => $found['sha']];
     }
 
     /**

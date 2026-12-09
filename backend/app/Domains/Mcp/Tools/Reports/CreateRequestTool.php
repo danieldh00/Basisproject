@@ -48,9 +48,9 @@ final class CreateRequestTool extends Tool
             'screenshots' => ['nullable', 'array', 'max:'.ReportAttachment::MAX_SCREENSHOTS],
             'screenshots.*' => ['string', 'max:7100000'],
         ]);
-        $projectId = ProjectWork::resolve(McpInput::string($input, 'project') ?? '');
+        $projectId = ProjectWork::resolve(McpInput::string($input, 'project') ?? '', $reports->visibleProjectIds($this->actor($request)));
         if ($projectId === null) {
-            return Response::error((string) __('reports.project_not_found'));
+            return $this->projectNotFound($request, $reports);
         }
         $title = McpInput::string($input, 'title') ?? '';
         $body = McpInput::string($input, 'description') ?? '';
@@ -109,7 +109,7 @@ final class CreateRequestTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectcode (PRJ-0003)')->required(),
+            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech") of projectcode (PRJ-0003)')->required(),
             'type' => $schema->string()->enum(['bug', 'wens'])->description('bug of wens')->required(),
             'title' => $schema->string()->max(200)->description('Korte samenvatting')->required(),
             'description' => $schema->string()->max(10000)->description('Wat gebeurt er, wat verwacht je, hoe reproduceer je het')->required(),

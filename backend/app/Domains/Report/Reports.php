@@ -36,6 +36,16 @@ final class Reports
         return $user->isOwner() ? null : $this->members->projectIdsOf($user->id);
     }
 
+    /**
+     * The projects the user may report on, as "PRJ-0003 Naam", for a "project not found" answer.
+     *
+     * @return list<string>
+     */
+    public function projectChoices(User $user): array
+    {
+        return $this->projects->choices($this->visibleProjectIds($user));
+    }
+
     /** Whether the user may see the project; a project that is not shared counts as not existing (ADR 0026). */
     public function canSeeProject(User $user, string $projectId): bool
     {
@@ -90,10 +100,14 @@ final class Reports
         $comments = ReportComment::query()->selectRaw('report_id, count(*) as total')->whereIn('report_id', $reports->pluck('id'))
             ->where('kind', 'comment')->groupBy('report_id')->pluck('total', 'report_id');
 
-        return array_values($reports->map(function (Report $report) use ($codes, $comments): array {
+        return array_values($reports->map(function (Report $report) use ($codes, $comments, $user): array {
             $count = $comments[$report->id] ?? 0;
 
-            return [...$this->summary($report, $codes), 'comments' => is_numeric($count) ? (int) $count : 0];
+            return [
+                ...$this->summary($report, $codes),
+                'comments' => is_numeric($count) ? (int) $count : 0,
+                'mine' => $report->reporter_id === $user->id,
+            ];
         })->all());
     }
 
@@ -222,9 +236,7 @@ final class Reports
     {
         return DB::transaction(function () use ($user, $report, $body): Report {
             $locked = $this->lock($report);
-            if (ReportComment::query()->where('report_id', $locked->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
-                throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
-            }
+            $this->refuseWhenFull($locked);
             $this->addComment($locked, $user, 'comment', $body);
             // The question was for the reporter: only their answer ends it. Not a remark of another member, and not the
             // owner working as builder (asking the question as a comment right after "vraag open" must not close it).
@@ -359,6 +371,52 @@ final class Reports
         });
     }
 
+    /**
+     * The reporter (or the owner) picks a mockup option in the dashboard: one comment "Ik kies optie B: …" and the open
+     * question goes back to accepted, in one transaction.
+     */
+    public function chooseOption(User $user, Report $report, string $attachmentId): Report
+    {
+        return DB::transaction(function () use ($user, $report, $attachmentId): Report {
+            $locked = $this->lock($report);
+            if ($user->id !== $locked->reporter_id && ! $user->isOwner()) {
+                throw new ReportException('choose_not_allowed');
+            }
+            if ($locked->status !== ReportStatus::Question) {
+                throw new ReportException('no_open_question');
+            }
+            $option = ReportAttachment::query()->select(['label', 'title'])->where('report_id', $locked->id)
+                ->where('kind', 'option')->whereKey($attachmentId)->first();
+            if ($option === null) {
+                throw new ReportException('option_not_found');
+            }
+            $this->refuseWhenFull($locked);
+            $this->addComment($locked, $user, 'comment', 'Ik kies optie '.$option->label.': '.$option->title.'.');
+            $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
+            $locked->save();
+
+            return $locked;
+        });
+    }
+
+    /**
+     * The raw image of one attachment of a report, or null when it does not belong to that report.
+     *
+     * @return array{mime: string, data: string}|null
+     */
+    public function image(Report $report, string $attachmentId): ?array
+    {
+        $attachment = ReportAttachment::query()->select(['mime', 'content'])->where('report_id', $report->id)
+            ->whereKey($attachmentId)->first();
+        if ($attachment === null) {
+            return null;
+        }
+
+        $data = base64_decode($attachment->content, true);
+
+        return $data === false ? null : ['mime' => $attachment->mime, 'data' => $data];
+    }
+
     /** Accepted → building in one conditional update, so only one builder session wins. */
     private function startBuilding(User $user, Report $report): Report
     {
@@ -475,5 +533,13 @@ final class Reports
             'created_at' => $report->created_at->toIso8601String(),
             'updated_at' => $report->updated_at->toIso8601String(),
         ];
+    }
+
+    /** Refuses a new comment once the report holds the maximum; call it with the report locked. */
+    private function refuseWhenFull(Report $report): void
+    {
+        if (ReportComment::query()->where('report_id', $report->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
+            throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
+        }
     }
 }

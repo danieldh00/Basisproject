@@ -137,11 +137,17 @@ Bijwerken na elke gemergde PR.
   akkoord → in bouw → PR open → klaar/afgewezen, schermafbeeldingen en mockup-opties (A, B, C), opnieuw opgeslagen met gd.
   Tools per rol: lid `create-request`, `list-open-requests`, `get-request`, `comment-request`; bouwer de leestools plus
   `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
-  Volgt: scherm Meldingen (optie C, inbox met gesprek). Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
+  Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
   zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
+- Scherm Meldingen (geen migratie, ADR 0029): `/meldingen` als inbox met "Wacht op jou" bovenaan en het gesprek ernaast,
+  opties groot met "Kies deze optie", reageren, zelf melden (met schermafbeeldingen). Lid en eigenaar; de eigenaar wijst af
+  of zet terug op akkoord. API `/api/reports` op dezelfde service als de MCP-tools.
 - MCP-tool `create-project` (geen migratie, aanvulling ADR 0019): de eigenaar kan via Claude een project aanmaken,
   met dezelfde regels als de SPA (`ProjectWork::create`). Audit `mcp.project_created`.
-- Takenbord per project (migratie 0020, ADR 0029): `/projecten/:id/taken` op volle breedte naast het projectpaneel, elke
+- Herstel MCP en GitHub (geen migratie, aanvullingen ADR 0019 en 0022): projecten op naam of reponaam in alle
+  MCP-tools, "niet gevonden" noemt de projecten van de gebruiker; live versie uit `config.yaml`/`package.json` als een
+  repo geen releases heeft; "Prompt genereren" toont de prompt altijd en heeft een tweede kopieermethode.
+- Takenbord per project (migratie 0020, ADR 0031): `/projecten/:id/taken` op volle breedte naast het projectpaneel, elke
   taak een eigen kaartje met kopje en optionele toelichting. Status per taak los van het project (Te doen, Bezig, Wacht,
   Klaar), weergave per status of per sectie, slepen tussen kolommen, secties met eenmalige omzetting van voorvoegsels
   ("woning:"). Projectkaart toont "n bezig". Leden lezen en voegen toe. MCP `add-task` met sectie, toelichting en status.

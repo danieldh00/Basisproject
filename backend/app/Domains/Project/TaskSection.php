@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A named group in a project's task list (ADR 0029), such as "Woning" or "Meterkast schuur".
+ * A named group in a project's task list (ADR 0031), such as "Woning" or "Meterkast schuur".
  *
  * @property string $id
  * @property string $project_id

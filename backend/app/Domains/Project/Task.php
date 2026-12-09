@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A task of a project (P1b, ADR 0016; board and status ADR 0029). Open tasks have done_at null.
+ * A task of a project (P1b, ADR 0016; board and status ADR 0031). Open tasks have done_at null.
  *
  * @property string $id
  * @property string $project_id

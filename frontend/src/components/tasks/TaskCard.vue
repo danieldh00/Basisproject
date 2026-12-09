@@ -6,7 +6,7 @@ import { taskStatuses, taskStatusLabels, type Task, type TaskSection, type TaskS
 import type { TaskChange } from './task-board'
 
 /**
- * One task as its own card on the board (ADR 0029): a small heading (the section in the status view, the status in
+ * One task as its own card on the board (ADR 0031): a small heading (the section in the status view, the status in
  * the section view), the title, an optional description and the issue link. Clicking the title opens editing in
  * place (title, description, status, section, delete); the selects are also the keyboard way to move a card.
  * GitHub issue tasks follow GitHub (ADR 0017): no title, description, done or delete here; their open column can

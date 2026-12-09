@@ -14,7 +14,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Sections in the task list, moving tasks and the prefix conversion (ADR 0029).
+ * Sections in the task list, moving tasks and the prefix conversion (ADR 0031).
  */
 final class TaskSectionApiTest extends TestCase
 {

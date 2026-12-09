@@ -5,7 +5,7 @@ namespace App\Domains\Project;
 use Carbon\CarbonImmutable;
 
 /**
- * Status of a task on the task board (ADR 0029), independent of the project status. Done is stored as done_at;
+ * Status of a task on the task board (ADR 0031), independent of the project status. Done is stored as done_at;
  * the other three are the column `stage` of an open task. Labels are Dutch in the SPA.
  */
 enum TaskStatus: string

@@ -23,7 +23,7 @@ Route::middleware(['auth:sanctum'])->prefix('projects/{project}/tasks')->name('t
     });
 });
 
-// Sections of the task list (ADR 0029); same limits as the tasks themselves.
+// Sections of the task list (ADR 0031); same limits as the tasks themselves.
 Route::middleware(['auth:sanctum', 'throttle:120,1,tasks-write'])->prefix('projects/{project}/task-sections')->name('task-sections.')->group(function (): void {
     Route::post('/', [TaskSectionController::class, 'store'])->whereUuid('project')->name('store');
     Route::patch('/{section}', [TaskSectionController::class, 'update'])->whereUuid(['project', 'section'])->name('update');

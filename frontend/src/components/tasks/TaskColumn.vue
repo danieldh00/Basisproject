@@ -7,7 +7,7 @@ import TaskCard from './TaskCard.vue'
 import type { TaskChange } from './task-board'
 
 /**
- * One column of the task board (ADR 0029): a status (Te doen, Bezig, Wacht, Klaar) or a section, with its cards,
+ * One column of the task board (ADR 0031): a status (Te doen, Bezig, Wacht, Klaar) or a section, with its cards,
  * older cards folded away, and an inline "Taak toevoegen". In the section view the name is a button to rename the
  * section, move it left or right or remove it, and a bar shows its progress. Drag and drop: dropping on a card
  * reports that card, dropping elsewhere reports the end of the column.

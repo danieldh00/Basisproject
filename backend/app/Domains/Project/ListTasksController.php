@@ -5,7 +5,7 @@ namespace App\Domains\Project;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The tasks of a project in list order, with its sections (ADR 0029).
+ * The tasks of a project in list order, with its sections (ADR 0031).
  */
 final class ListTasksController
 {

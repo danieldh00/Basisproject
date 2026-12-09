@@ -64,7 +64,7 @@ final class UpdateProjectTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectcode (PRJ-0003) of id')->required(),
+            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
             'status' => $schema->string()->enum(array_column(ProjectStatus::cases(), 'value'))
                 ->description('planned = gepland, active = actief, on_hold = gepauzeerd, done = afgerond'),
             'progress' => $schema->integer()->min(0)->max(100)->description('Handmatige voortgang in procenten'),

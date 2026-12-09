@@ -210,19 +210,90 @@ final class ProjectWork
         return $existing ?? app(TaskOrganizer::class)->addSection($projectId, $name)['id'];
     }
 
-    /** The id of a project for an id or a code (PRJ-0003, case-insensitive), or null when unknown. */
-    public static function resolve(string $reference): ?string
+    /**
+     * "PRJ-0003 Naam" of the non-archived projects (optionally only $within), in board order: the choices a chat client
+     * gets back when it named a project that was not found.
+     *
+     * @param  list<string>|null  $within
+     * @return list<string>
+     */
+    public function choices(?array $within, int $limit = 20): array
+    {
+        $projects = Project::inBoardOrder(Project::query()->select(['id', 'number', 'name', 'status', 'priority']))
+            ->whereNull('archived_at')
+            ->when($within !== null, fn ($query) => $query->whereIn('id', $within ?? []))
+            ->limit($limit)
+            ->get();
+
+        return array_values($projects->map(fn (Project $project): string => $project->code.' '.$project->name)->all());
+    }
+
+    /**
+     * "PRJ-0003 Naam" of one project: written tools echo it, so a name that matched an unexpected project shows at once.
+     */
+    public function label(string $projectId): string
+    {
+        $project = Project::query()->select(['id', 'number', 'name'])->findOrFail($projectId);
+
+        return $project->code.' '.$project->name;
+    }
+
+    /**
+     * The id of a project for an id, a code (PRJ-0003, case-insensitive, also with the name after it) or a name, or null when unknown or ambiguous.
+     * A name is what people say in a chat ("AquaTech", "aquatech hub"): it matches a non-archived project by its name or
+     * repository name, ignoring case, spaces and punctuation; failing that, the one project whose name contains it.
+     * Two candidates give null, so a vague name never picks the wrong project. $within limits the candidates
+     * (a member's shared projects), so a project someone may not see never makes their name ambiguous.
+     *
+     * @param  list<string>|null  $within  project ids to choose from; null = every project
+     */
+    public static function resolve(string $reference, ?array $within = null): ?string
     {
         $reference = trim($reference);
-        if (preg_match('/^PRJ-(\d{1,9})$/i', $reference, $match) === 1) {
+        if (preg_match('/^PRJ-?(\d{1,9})(?:\s|$)/i', $reference, $match) === 1) { // also "PRJ-0003 Naam" from the choices
             $id = Project::query()->where('number', (int) $match[1])->value('id');
         } elseif (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $reference) === 1) {
             $id = Project::query()->whereKey(strtolower($reference))->value('id');
         } else {
-            return null;
+            return self::resolveName($reference, $within);
         }
 
-        return is_string($id) ? $id : null;
+        return is_string($id) && ($within === null || in_array($id, $within, true)) ? $id : null;
+    }
+
+    /**
+     * @param  list<string>|null  $within
+     */
+    private static function resolveName(string $name, ?array $within): ?string
+    {
+        $wanted = self::normalizeName($name);
+        if (mb_strlen($wanted) < 2) {
+            return null;
+        }
+        $projects = Project::query()->select(['id', 'name', 'github_repo'])
+            ->whereNull('archived_at')
+            ->when($within !== null, fn ($query) => $query->whereIn('id', $within ?? []))
+            ->limit(1000)
+            ->get();
+
+        $exact = $projects->filter(fn (Project $project): bool => self::normalizeName($project->name) === $wanted);
+        if ($exact->isEmpty()) {
+            $exact = $projects->filter(fn (Project $project): bool => $project->github_repo !== null
+                && self::normalizeName(substr($project->github_repo, (int) strpos($project->github_repo, '/') + 1)) === $wanted);
+        }
+        if ($exact->isEmpty() && mb_strlen($wanted) >= 3) {
+            $exact = $projects->filter(fn (Project $project): bool => str_contains(self::normalizeName($project->name), $wanted));
+        }
+
+        $first = $exact->first();
+
+        return $exact->count() === 1 && $first instanceof Project ? $first->id : null;
+    }
+
+    /** Lower case without spaces and punctuation: "Aqua-Tech hub" and "aquatechhub" compare equal. */
+    private static function normalizeName(string $name): string
+    {
+        return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($name));
     }
 
     /** GitHub is the source of an issue task's title and state (ADR 0017); only its place in the list is ours. */

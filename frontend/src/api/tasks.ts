@@ -7,7 +7,7 @@ import { api, type ApiClient } from './http'
  */
 const utcTimestamp = z.iso.datetime()
 
-/** Status on the task board (ADR 0029), independent of the project status. */
+/** Status on the task board (ADR 0031), independent of the project status. */
 export const taskStatuses = ['todo', 'doing', 'waiting', 'done'] as const
 export type TaskStatus = (typeof taskStatuses)[number]
 
@@ -34,7 +34,7 @@ export const taskSchema = z.object({
 
 export type Task = z.infer<typeof taskSchema>
 
-/** A named group in the task list (ADR 0029), such as "Woning". */
+/** A named group in the task list (ADR 0031), such as "Woning". */
 export const taskSectionSchema = z.object({
   id: z.uuid(),
   name: z.string().min(1).max(100),

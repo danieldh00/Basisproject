@@ -30,7 +30,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * @property-read string $code
  * @property-read int $tasks_count only after withTaskCounts()
  * @property-read int $tasks_done_count only after withTaskCounts()
- * @property-read int $tasks_doing_count only after withTaskCounts(): open tasks with status "bezig" (ADR 0029)
+ * @property-read int $tasks_doing_count only after withTaskCounts(): open tasks with status "bezig" (ADR 0031)
  */
 final class Project extends Model
 {

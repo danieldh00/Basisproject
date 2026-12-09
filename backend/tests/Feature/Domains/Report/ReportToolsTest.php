@@ -306,6 +306,20 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => 'PRJ-9999'])->assertHasErrors(['niet met je gedeeld']);
     }
 
+    public function test_a_member_names_the_project_and_gets_its_projects_when_not_found(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => '  gedeeld ', 'type' => 'wens', 'title' => 'Op naam gemeld', 'description' => 'y',
+        ])->assertOk()->assertHasNoErrors();
+        $this->assertDatabaseHas('reports', ['title' => 'Op naam gemeld', 'project_id' => $this->shared->id]);
+        DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => 'Gedeeld'])->assertSee('Op naam gemeld');
+
+        // The name of an unshared project is unknown to the member, and the answer lists only the shared projects.
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+            'project' => 'Privé', 'type' => 'bug', 'title' => 'x', 'description' => 'y',
+        ])->assertHasErrors(['niet met je gedeeld', $this->shared->code.' Gedeeld'])->assertDontSee($this->other->code);
+    }
+
     public function test_caps_on_options_comments_and_open_reports(): void
     {
         $report = $this->report();

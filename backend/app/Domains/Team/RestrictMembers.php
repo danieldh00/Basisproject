@@ -46,6 +46,13 @@ final class RestrictMembers
         'projects.show',
         'tasks.index',
         'tasks.store',
+        // Meldingen (ADR 0029): reading, filing, replying and choosing an option. Not reports.status (owner only).
+        'reports.index',
+        'reports.show',
+        'reports.attachment',
+        'reports.store',
+        'reports.comment',
+        'reports.choose',
         'invitations.accept',
         ...self::CONNECTOR,
     ];

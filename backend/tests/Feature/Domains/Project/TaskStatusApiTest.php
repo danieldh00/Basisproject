@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
- * Status and description of a task on the task board (ADR 0029), independent of the project status.
+ * Status and description of a task on the task board (ADR 0031), independent of the project status.
  */
 final class TaskStatusApiTest extends TestCase
 {

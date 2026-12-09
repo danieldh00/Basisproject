@@ -6,7 +6,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
 /**
- * Task sections of a project (ADR 0029): add, rename/move, remove. Removing keeps the tasks, without a section.
+ * Task sections of a project (ADR 0031): add, rename/move, remove. Removing keeps the tasks, without a section.
  */
 final class TaskSectionController
 {

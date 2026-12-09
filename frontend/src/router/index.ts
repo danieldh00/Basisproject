@@ -33,7 +33,7 @@ const router = createRouter({
           props: true,
         },
         {
-          // Task board of one project (ADR 0029): the board area shows its sections, the panel stays beside it.
+          // Task board of one project (ADR 0031): the board area shows its sections, the panel stays beside it.
           path: ':id([0-9a-f-]{36})/taken',
           name: 'project-tasks',
           component: () => import('../components/projects/ProjectPanel.vue'),
@@ -50,6 +50,25 @@ const router = createRouter({
           path: ':id([0-9a-f-]{36})',
           name: 'idea',
           component: () => import('../components/ideas/IdeaPanel.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
+      // Meldingen (ADR 0029): inbox with the conversation beside it; owner and members.
+      path: '/meldingen',
+      name: 'reports',
+      component: () => import('../views/ReportsView.vue'),
+      children: [
+        {
+          path: 'nieuw',
+          name: 'report-new',
+          component: () => import('../components/reports/ReportForm.vue'),
+        },
+        {
+          path: ':id([0-9a-f-]{36})',
+          name: 'report',
+          component: () => import('../components/reports/ReportConversation.vue'),
           props: true,
         },
       ],

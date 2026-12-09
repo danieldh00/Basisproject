@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The task board per project (ADR 0029).
+ * The task board per project (ADR 0031).
  * - Sections: named groups such as "Woning" with their own order. A task without a section has section_id null.
  *   Deleting a section keeps its tasks (section_id becomes null). Names are unique per project regardless of case.
  * - stage: where an open task stands (todo, doing, waiting), independent of the project status. Done stays
