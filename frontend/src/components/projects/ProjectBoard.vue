@@ -154,7 +154,8 @@ watch(
 @media (width < 720px) {
   .column-picker {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
     gap: 4px;
     padding: 4px;
     border-radius: var(--radius-md);

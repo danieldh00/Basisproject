@@ -17,7 +17,10 @@ export async function mainMenu(page: Page): Promise<Locator> {
 
 /** Brings a board column into view: on a phone via the status buttons, on a wide screen it already is. */
 export async function showColumn(page: Page, status: string): Promise<void> {
-  const picker = page.getByRole('group', { name: 'Kolom tonen' })
+  // The picker is in the DOM at every width once the board has loaded (hidden by CSS on a wide screen); wait for that
+  // first, so a board that is still loading is not mistaken for a wide screen.
+  const picker = page.locator('[role="group"][aria-label="Kolom tonen"]')
+  await picker.waitFor({ state: 'attached' })
   if (await picker.isVisible()) await picker.getByRole('button', { name: new RegExp(`^${status}`) }).click()
 }
 
