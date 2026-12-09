@@ -26,7 +26,7 @@ gebeurt, reageren en een mockup-optie kiezen; de eigenaar wil overzicht en kan e
 - **Veilig tonen**: alle tekst (titel, beschrijving, reacties, optietitels) als tekst (`{{ }}`), nooit `v-html`.
   Links alleen naar `https://claude.ai`/`claude.com` (artifact) en `https://github.com` (PR). Afbeeldingen komen van
   `/api/reports/{id}/attachments/{id}` met het opgeslagen type (altijd opnieuw gecodeerd PNG, JPEG of WebP), `nosniff`,
-  `Content-Security-Policy: default-src 'none'; sandbox` en `Cache-Control: private`.
+  `Content-Security-Policy: default-src 'none'; sandbox` en `Cache-Control: private`. Caddy zet zijn algemene CSP alleen als de app er geen meestuurt (`?Content-Security-Policy`), zodat deze strengere header ook in productie de browser bereikt.
 - **Audit**: `reports.created`, `reports.commented`, `reports.option_chosen`, `reports.status_changed`, alleen met id's.
 - Geen migratie.
 
