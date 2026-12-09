@@ -273,14 +273,14 @@ async function onSave(): Promise<void> {
           class="issue"
         >#{{ task.github_issue_number }}</span>
         <span
-          v-if="commentCount > 0"
+          v-if="!readonly && commentCount > 0"
           class="meta"
           :class="{ first: !fromGithub }"
         >{{ commentCount }} {{ commentCount === 1 ? 'reactie' : 'reacties' }}</span>
         <a
           v-if="prUrl"
           class="meta"
-          :class="{ first: !fromGithub && commentCount === 0 }"
+          :class="{ first: !fromGithub && (readonly || commentCount === 0) }"
           :href="prUrl"
           target="_blank"
           rel="noopener noreferrer"
@@ -289,7 +289,7 @@ async function onSave(): Promise<void> {
         <span
           v-else-if="task.pr_number !== null"
           class="meta"
-          :class="{ first: !fromGithub && commentCount === 0 }"
+          :class="{ first: !fromGithub && (readonly || commentCount === 0) }"
         >PR #{{ task.pr_number }}</span>
       </div>
       <div class="main">

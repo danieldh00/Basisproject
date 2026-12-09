@@ -44,10 +44,7 @@ final class CommentTaskTool extends Tool
         if ($projectId instanceof Response) {
             return $projectId;
         }
-        $text = McpInput::string($input, 'text') ?? '';
-        if ($text === '') {
-            return Response::error('Geef een reactie (text) mee.');
-        }
+        $text = McpInput::string($input, 'text') ?? ''; // trimmed; `required` already refuses blank text
 
         try {
             $comment = $comments->add($projectId, self::taskId($input), $this->actor($request)->id, $text, 'mcp');
