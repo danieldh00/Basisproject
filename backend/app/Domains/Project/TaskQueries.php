@@ -30,7 +30,8 @@ final class TaskQueries
     {
         $query = Task::query()->select(Task::COLUMNS)->whereNull('report_id');
         if ($projectId !== null) {
-            $query->where('project_id', $projectId);
+            // Defence in depth: the caller resolved the project within $within already.
+            $query->where('project_id', $projectId)->when($within !== null, fn (Builder $tasks) => $tasks->whereIn('project_id', $within ?? []));
         } else {
             $query->whereIn('project_id', Project::query()->select('id')->whereNull('archived_at')
                 ->when($within !== null, fn (Builder $projects) => $projects->whereIn('id', $within ?? [])));
