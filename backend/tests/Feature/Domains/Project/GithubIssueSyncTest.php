@@ -105,6 +105,37 @@ final class GithubIssueSyncTest extends TestCase
         Http::assertSent(fn (Request $r): bool => str_contains($r->url(), 'since='));
     }
 
+    public function test_board_status_stays_while_open_and_resets_on_close_or_reopen(): void
+    {
+        $project = $this->project();
+        Http::fakeSequence(self::ISSUES_URL)
+            ->push([self::issue(7, 'Sync bouwen')])
+            ->push([self::issue(7, 'Sync bouwen (v2)')])
+            ->push([self::issue(7, 'Sync bouwen (v2)', 'closed', '2026-12-06T12:00:00Z')])
+            ->push([self::issue(7, 'Sync bouwen (v2)')]);
+
+        $this->sync($project);
+        Task::query()->update(['stage' => 'doing']);
+
+        // Still open on GitHub: the board column is ours and stays.
+        $this->travel(5)->minutes();
+        $this->sync($project);
+        $this->assertSame('doing', Task::query()->sole()->stage);
+
+        // Closed: done, and the open column resets.
+        $this->travel(5)->minutes();
+        $this->sync($project);
+        $this->assertSame('todo', Task::query()->sole()->stage);
+        $this->assertNotNull(Task::query()->sole()->done_at);
+
+        Task::query()->update(['stage' => 'waiting']);
+        // Reopened: back to Te doen.
+        $this->travel(5)->minutes();
+        $this->sync($project);
+        $this->assertSame('todo', Task::query()->sole()->stage);
+        $this->assertNull(Task::query()->sole()->done_at);
+    }
+
     public function test_pages_are_followed_until_a_short_page(): void
     {
         $full = array_map(fn (int $n): array => self::issue($n, "Issue {$n}"), range(1, 100));

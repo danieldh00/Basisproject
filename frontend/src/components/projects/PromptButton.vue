@@ -2,7 +2,7 @@
 import { nextTick, ref } from 'vue'
 
 import type { Project } from '@/api/projects'
-import type { Task } from '@/api/tasks'
+import type { Task, TaskSection } from '@/api/tasks'
 
 import { buildProjectPrompt } from './prompt'
 
@@ -14,7 +14,7 @@ import { buildProjectPrompt } from './prompt'
  * the await; the selected field remains the fallback). Without a task list (it failed to load) the prompt says so instead of listing no tasks.
  * The root uses `display: contents`, so the button sits in the parent's header row and the rest wraps below.
  */
-const props = defineProps<{ project: Project; tasks: readonly Task[] | null; loading?: boolean }>()
+const props = defineProps<{ project: Project; tasks: readonly Task[] | null; sections?: readonly TaskSection[]; loading?: boolean }>()
 
 /** Result of the last copy, read out by the live region. */
 const copyStatus = ref('')
@@ -69,7 +69,7 @@ function startWrite(text: string): Promise<void> | null {
 }
 
 async function onGenerate(): Promise<void> {
-  const text = buildProjectPrompt(props.project, props.tasks)
+  const text = buildProjectPrompt(props.project, props.tasks, props.sections ?? [])
   const write = startWrite(text)
   prompt.value = text
   await finishCopy(write)

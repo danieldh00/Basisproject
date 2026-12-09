@@ -1,0 +1,407 @@
+<script setup lang="ts">
+import { computed, nextTick, ref } from 'vue'
+
+import { taskStatuses, taskStatusLabels, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
+
+import type { TaskChange } from './task-board'
+
+/**
+ * One task as its own card on the board (ADR 0031): a small heading (the section in the status view, the status in
+ * the section view), the title, an optional description and the issue link. Clicking the title opens editing in
+ * place (title, description, status, section, delete); the selects are also the keyboard way to move a card.
+ * GitHub issue tasks follow GitHub (ADR 0017): no title, description, done or delete here; their open column can
+ * change. `readonly` (members, ADR 0026): no checkbox, no editing, no dragging.
+ */
+const props = defineProps<{
+  task: Task
+  sections: readonly TaskSection[]
+  /** The small heading above the title: a section name, a status label or nothing. */
+  kicker: string | null
+  repo: string | null
+  busy: boolean
+  readonly?: boolean
+}>()
+const emit = defineEmits<{
+  toggle: []
+  save: [change: TaskChange]
+  remove: []
+  dragstart: [event: DragEvent]
+  dragend: []
+}>()
+
+const fromGithub = computed(() => props.task.github_issue_number !== null)
+const issueUrl = computed(() =>
+  props.repo === null || props.task.github_issue_number === null
+    ? null
+    : `https://github.com/${props.repo}/issues/${String(props.task.github_issue_number)}`,
+)
+/** A closed issue stays done; an open one may move between the open columns only. */
+const statusChoices = computed(() =>
+  fromGithub.value ? (props.task.done ? [] : taskStatuses.filter((s) => s !== 'done')) : [...taskStatuses],
+)
+
+const editing = ref(false)
+const draftTitle = ref('')
+const draftDescription = ref('')
+const draftStatus = ref<TaskStatus>('todo')
+const draftSection = ref<string>('')
+const titleField = ref<HTMLInputElement | null>(null)
+const statusField = ref<HTMLSelectElement | null>(null)
+const sectionField = ref<HTMLSelectElement | null>(null)
+const opener = ref<HTMLButtonElement | null>(null)
+
+async function startEdit(): Promise<void> {
+  draftTitle.value = props.task.title
+  draftDescription.value = props.task.description ?? ''
+  draftStatus.value = props.task.status
+  draftSection.value = props.task.section_id ?? ''
+  editing.value = true
+  await nextTick()
+  ;(fromGithub.value ? (statusField.value ?? sectionField.value) : titleField.value)?.focus()
+}
+
+async function stopEdit(): Promise<void> {
+  editing.value = false
+  await nextTick()
+  opener.value?.focus()
+}
+
+async function onSave(): Promise<void> {
+  const title = draftTitle.value.trim()
+  if (!fromGithub.value && title === '') return
+  const description = draftDescription.value.trim()
+  emit('save', {
+    title: fromGithub.value || title === props.task.title ? null : title,
+    description: fromGithub.value || description === (props.task.description ?? '') ? undefined : description === '' ? null : description,
+    status: draftStatus.value === props.task.status ? null : draftStatus.value,
+    sectionId: draftSection.value === '' ? null : draftSection.value,
+  })
+  await stopEdit()
+}
+</script>
+
+<template>
+  <li
+    class="task-card"
+    :class="{ done: task.done, editing, [`status-${task.status}`]: true }"
+    :draggable="!readonly && !editing && !busy"
+    :data-task-id="task.id"
+    @dragstart="emit('dragstart', $event)"
+    @dragend="emit('dragend')"
+  >
+    <form
+      v-if="editing"
+      class="edit"
+      novalidate
+      @submit.prevent="onSave"
+      @keydown.esc.prevent="stopEdit"
+    >
+      <template v-if="!fromGithub">
+        <label class="field">
+          <span class="label">Taak</span>
+          <input
+            ref="titleField"
+            v-model="draftTitle"
+            class="input"
+            type="text"
+            maxlength="500"
+            autocomplete="off"
+          >
+        </label>
+        <label class="field">
+          <span class="label">Toelichting (optioneel)</span>
+          <textarea
+            v-model="draftDescription"
+            class="input"
+            rows="3"
+            maxlength="5000"
+          />
+        </label>
+      </template>
+      <p
+        v-else
+        class="hint"
+      >
+        {{ task.title }} (titel en status open/gesloten volgen GitHub)
+      </p>
+      <div class="selects">
+        <label
+          v-if="statusChoices.length > 0"
+          class="field"
+        >
+          <span class="label">Status</span>
+          <select
+            ref="statusField"
+            v-model="draftStatus"
+            class="input"
+          >
+            <option
+              v-for="status in statusChoices"
+              :key="status"
+              :value="status"
+            >{{ taskStatusLabels[status] }}</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="label">Sectie</span>
+          <select
+            ref="sectionField"
+            v-model="draftSection"
+            class="input"
+          >
+            <option value="">Zonder sectie</option>
+            <option
+              v-for="section in sections"
+              :key="section.id"
+              :value="section.id"
+            >{{ section.name }}</option>
+          </select>
+        </label>
+      </div>
+      <div class="actions">
+        <button
+          type="submit"
+          class="btn btn-primary"
+          :disabled="busy || (!fromGithub && draftTitle.trim() === '')"
+        >
+          Opslaan
+        </button>
+        <button
+          type="button"
+          class="btn btn-secondary"
+          @click="stopEdit"
+        >
+          Annuleren
+        </button>
+        <button
+          v-if="!fromGithub"
+          type="button"
+          class="btn-link danger"
+          :disabled="busy"
+          @click="emit('remove')"
+        >
+          Verwijderen
+        </button>
+      </div>
+    </form>
+    <template v-else>
+      <div class="top">
+        <span
+          v-if="kicker"
+          class="kicker"
+        >{{ kicker }}</span>
+        <a
+          v-if="issueUrl"
+          class="issue"
+          :href="issueUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="`GitHub-issue #${String(task.github_issue_number)} openen`"
+        >#{{ task.github_issue_number }}</a>
+        <span
+          v-else-if="fromGithub"
+          class="issue"
+        >#{{ task.github_issue_number }}</span>
+      </div>
+      <div class="main">
+        <input
+          v-if="!readonly"
+          :id="`task-${task.id}`"
+          type="checkbox"
+          class="check"
+          :checked="task.done"
+          :disabled="busy || fromGithub"
+          :aria-label="`Afgerond: ${task.title}`"
+          @change="emit('toggle')"
+        >
+        <h4 class="title">
+          <button
+            v-if="!readonly"
+            ref="opener"
+            type="button"
+            :aria-label="`Bewerken: ${task.title}`"
+            @click="startEdit"
+          >
+            {{ task.title }}
+          </button>
+          <span v-else>{{ task.title }}</span>
+        </h4>
+      </div>
+      <p
+        v-if="task.description"
+        class="description"
+      >
+        {{ task.description }}
+      </p>
+    </template>
+  </li>
+</template>
+
+<style scoped>
+.task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.status-doing {
+  border-left-color: var(--color-accent);
+}
+
+.status-waiting {
+  border-left-color: var(--color-text-muted);
+}
+
+.done {
+  border-left-color: var(--color-border);
+}
+
+.task-card[draggable='true'] {
+  cursor: grab;
+}
+
+.task-card.editing {
+  padding: 10px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 18px;
+}
+
+.top:empty {
+  display: none;
+}
+
+.kicker {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.issue {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 10px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.title > * {
+  display: block;
+  padding: 10px 0;
+}
+
+.title button {
+  width: 100%;
+  min-height: var(--target-min);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+.done .title {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.description {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+textarea.input {
+  resize: vertical;
+  min-height: 72px;
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.danger {
+  margin-left: auto;
+  color: var(--color-danger);
+}
+</style>

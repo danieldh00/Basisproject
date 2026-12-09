@@ -152,6 +152,11 @@ Bijwerken na elke gemergde PR.
   beveiliging trekt de cookie op alle apparaten in en sluit de andere sessies; MCP-koppelingen blijven bewust geldig.
   Eigen icoon (oranje tegel met kolommen en vonk) in plaats van het Vue-favicon. Vervolg: één `EndSessions`-klasse voor
   deze route en de noodrem, eigen LoginRequest die `remember` valideert.
+- Takenbord per project (migratie 0020, ADR 0031): `/projecten/:id/taken` op volle breedte naast het projectpaneel, elke
+  taak een eigen kaartje met kopje en optionele toelichting. Status per taak los van het project (Te doen, Bezig, Wacht,
+  Klaar), weergave per status of per sectie, slepen tussen kolommen, secties met eenmalige omzetting van voorvoegsels
+  ("woning:"). Projectkaart toont "n bezig". Leden lezen en voegen toe. MCP `add-task` met sectie, toelichting en status.
+  Vervolg: eigen mobiele weergave van het bord; MCP-tool om de status van een bestaande taak te zetten.
 - Mobiele weergave (geen migratie, ADR 0032): onder 720 px zit het hoofdmenu achter een knop "Menu: <scherm>" en toont
   het projectbord één kolom tegelijk met statusknoppen; onder 1024 px is een open zijpaneel het hele scherm en brengt
   sluiten je terug op dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Vervolg: takenbord (PR 67) hetzelfde

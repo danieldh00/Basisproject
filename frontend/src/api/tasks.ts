@@ -7,9 +7,23 @@ import { api, type ApiClient } from './http'
  */
 const utcTimestamp = z.iso.datetime()
 
+/** Status on the task board (ADR 0031), independent of the project status. */
+export const taskStatuses = ['todo', 'doing', 'waiting', 'done'] as const
+export type TaskStatus = (typeof taskStatuses)[number]
+
+export const taskStatusLabels: Record<TaskStatus, string> = {
+  todo: 'Te doen',
+  doing: 'Bezig',
+  waiting: 'Wacht',
+  done: 'Klaar',
+}
+
 export const taskSchema = z.object({
   id: z.uuid(),
+  section_id: z.uuid().nullable(),
   title: z.string().min(1).max(500),
+  description: z.string().max(5000).nullable(),
+  status: z.enum(taskStatuses),
   done: z.boolean(),
   done_at: utcTimestamp.nullable(),
   position: z.number().int().min(0),
@@ -20,25 +34,100 @@ export const taskSchema = z.object({
 
 export type Task = z.infer<typeof taskSchema>
 
+/** A named group in the task list (ADR 0031), such as "Woning". */
+export const taskSectionSchema = z.object({
+  id: z.uuid(),
+  name: z.string().min(1).max(100),
+  position: z.number().int().min(0),
+})
+
+export type TaskSection = z.infer<typeof taskSectionSchema>
+
+export interface TaskList {
+  tasks: Task[]
+  sections: TaskSection[]
+}
+
 export interface TaskUpdate {
   title?: string
+  description?: string | null
   done?: boolean
+  status?: TaskStatus
   position?: number
 }
 
+export interface NewTask {
+  title: string
+  sectionId?: string | null
+  description?: string | null
+  status?: TaskStatus
+}
+
 const oneSchema = z.object({ data: taskSchema }).transform((answer) => answer.data)
-const listSchema = z.object({ data: z.array(taskSchema) }).transform((answer) => answer.data)
+const listSchema = z
+  .object({ data: z.array(taskSchema), sections: z.array(taskSectionSchema) })
+  .transform((answer): TaskList => ({ tasks: answer.data, sections: answer.sections }))
+const sectionSchema = z.object({ data: taskSectionSchema }).transform((answer) => answer.data)
+const conversionSchema = z
+  .object({ data: z.object({ tasks: z.number().int().min(0), sections: z.number().int().min(0) }) })
+  .transform((answer) => answer.data)
 
 function base(projectId: string): string {
   return `/api/projects/${encodeURIComponent(projectId)}/tasks`
 }
 
-export function listTasks(projectId: string, client: ApiClient = api): Promise<Task[]> {
+function sectionBase(projectId: string): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/task-sections`
+}
+
+export function listTasks(projectId: string, client: ApiClient = api): Promise<TaskList> {
   return client.request(base(projectId), { schema: listSchema })
 }
 
-export function createTask(projectId: string, title: string, client: ApiClient = api): Promise<Task> {
-  return client.request(base(projectId), { method: 'POST', body: { title }, schema: oneSchema })
+/** Adds a task at the end of the list, or at the end of a section, optionally with a status and a body. */
+export function createTask(projectId: string, task: NewTask, client: ApiClient = api): Promise<Task> {
+  const body: Record<string, unknown> = { title: task.title, section_id: task.sectionId ?? null }
+  if (task.description) body.description = task.description
+  if (task.status) body.status = task.status
+  return client.request(base(projectId), { method: 'POST', body, schema: oneSchema })
+}
+
+/** Puts a task in a section (null = without section), before another task or at the end of that section. */
+export function moveTask(
+  projectId: string,
+  taskId: string,
+  sectionId: string | null,
+  beforeId: string | null = null,
+  client: ApiClient = api,
+): Promise<Task> {
+  return client.request(`${base(projectId)}/${encodeURIComponent(taskId)}/move`, {
+    method: 'POST',
+    body: { section_id: sectionId, before_id: beforeId },
+    schema: oneSchema,
+  })
+}
+
+/** One-off: "woning: switch plaatsen" becomes task "switch plaatsen" in section "Woning". */
+export function sectionsFromPrefixes(projectId: string, client: ApiClient = api): Promise<{ tasks: number; sections: number }> {
+  return client.request(`${base(projectId)}/sections-from-prefixes`, { method: 'POST', schema: conversionSchema })
+}
+
+export function createSection(projectId: string, name: string, client: ApiClient = api): Promise<TaskSection> {
+  return client.request(sectionBase(projectId), { method: 'POST', body: { name }, schema: sectionSchema })
+}
+
+export function updateSection(
+  projectId: string,
+  sectionId: string,
+  input: { name?: string; position?: number },
+  client: ApiClient = api,
+): Promise<TaskSection> {
+  return client.request(`${sectionBase(projectId)}/${encodeURIComponent(sectionId)}`, { method: 'PATCH', body: input, schema: sectionSchema })
+}
+
+/** Removes a section; its tasks stay, without a section. */
+export function deleteSection(projectId: string, sectionId: string, client: ApiClient = api): Promise<void> {
+  return client.request(`${sectionBase(projectId)}/${encodeURIComponent(sectionId)}`, { method: 'DELETE' })
 }
 
 export function updateTask(projectId: string, taskId: string, input: TaskUpdate, client: ApiClient = api): Promise<Task> {

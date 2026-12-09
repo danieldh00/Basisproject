@@ -30,6 +30,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * @property-read string $code
  * @property-read int $tasks_count only after withTaskCounts()
  * @property-read int $tasks_done_count only after withTaskCounts()
+ * @property-read int $tasks_doing_count only after withTaskCounts(): open tasks with status "bezig" (ADR 0031)
  */
 final class Project extends Model
 {
@@ -81,6 +82,7 @@ final class Project extends Model
         return self::query()->select(self::COLUMNS)->withCount([
             'tasks',
             'tasks as tasks_done_count' => fn (Builder $q) => $q->whereNotNull('done_at'),
+            'tasks as tasks_doing_count' => fn (Builder $q) => $q->whereNull('done_at')->where('stage', TaskStatus::Doing->value),
         ]);
     }
 

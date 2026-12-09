@@ -11,7 +11,7 @@ use App\Domains\Tag\TagLinks;
 final class ProjectResource
 {
     /**
-     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_doing: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
      */
     public static function make(Project $project): array
     {
@@ -37,7 +37,7 @@ final class ProjectResource
 
     /**
      * @param  list<array{id: string, name: string, color: string}>  $tags
-     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_doing: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
      */
     private static function shape(Project $project, array $tags): array
     {
@@ -52,6 +52,7 @@ final class ProjectResource
             'manual_progress' => $project->progress,
             'progress_from_tasks' => $project->tasks_count > 0,
             'tasks_done' => $project->tasks_done_count,
+            'tasks_doing' => $project->tasks_doing_count,
             'tasks_total' => $project->tasks_count,
             'github_repo' => $project->github_repo,
             'github_synced_at' => $project->github_synced_at?->utc()->toIso8601ZuluString(),

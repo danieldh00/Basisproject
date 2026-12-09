@@ -92,7 +92,7 @@ final class GithubIssueSync
             }
             $complete = true;
             $existing = Task::query()
-                ->select(['id', 'project_id', 'title', 'done_at', 'github_issue_number'])
+                ->select(['id', 'project_id', 'title', 'stage', 'done_at', 'github_issue_number'])
                 ->where('project_id', $projectId)
                 ->whereNotNull('github_issue_number')
                 ->lockForUpdate()
@@ -116,8 +116,13 @@ final class GithubIssueSync
                     $count++;
                 }
                 $task->title = $issue->title;
-                // Keep the first closing time; GitHub reports the latest close.
+                // Keep the first closing time; GitHub reports the latest close. Opening or closing resets the
+                // board status (ADR 0031), like ticking a task off in the app does; an open issue keeps "bezig".
+                $wasDone = $task->done_at !== null;
                 $task->done_at = $issue->closedAt === null ? null : ($task->done_at ?? $issue->closedAt);
+                if ($wasDone !== ($task->done_at !== null)) {
+                    $task->stage = TaskStatus::Todo->value;
+                }
                 if (! $task->exists || $task->isDirty()) {
                     $task->save();
                 }

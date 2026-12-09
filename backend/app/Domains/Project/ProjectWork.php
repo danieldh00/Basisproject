@@ -4,7 +4,6 @@ namespace App\Domains\Project;
 
 use App\Domains\Tag\TagLinks;
 use App\Domains\Tag\TagName;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +17,8 @@ final class ProjectWork
 {
     /** A chat client asks for small lists; the board in the SPA has its own (larger) limit. */
     public const int LIST_LIMIT = 100;
+
+    public function __construct(private readonly TaskOrganizer $organizer) {}
 
     /**
      * Non-archived projects in board order, optionally one status.
@@ -38,7 +39,7 @@ final class ProjectWork
     /**
      * One project (archived included) with its tasks in list order, or null when unknown.
      *
-     * @return array<string, mixed>|null the ProjectResource shape plus `tasks`
+     * @return array<string, mixed>|null the ProjectResource shape plus `sections` and `tasks`
      */
     public function find(string $reference): ?array
     {
@@ -48,8 +49,13 @@ final class ProjectWork
         }
 
         $tasks = Task::forProject($id)->limit(Task::MAX_PER_PROJECT)->get();
+        $sections = TaskSection::forProject($id)->limit(TaskSection::MAX_PER_PROJECT)->get();
 
-        return [...ProjectResource::make(Project::findForApi($id)), 'tasks' => array_values($tasks->map(TaskResource::make(...))->all())];
+        return [
+            ...ProjectResource::make(Project::findForApi($id)),
+            'sections' => array_values($sections->map(TaskSectionResource::make(...))->all()),
+            'tasks' => array_values($tasks->map(TaskResource::make(...))->all()),
+        ];
     }
 
     /**
@@ -98,34 +104,46 @@ final class ProjectWork
     }
 
     /**
-     * Adds a task at the end of the project's list. Throws ValidationException at the task limit.
+     * Adds a task at the end of the project's list, or at the end of a section, with a status. Throws ValidationException at the
+     * task limit; an unknown section of this project is a 404.
      *
-     * @return array{id: string, title: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
      */
-    public function addTask(string $projectId, string $title): array
+    public function addTask(string $projectId, string $title, ?string $sectionId = null, ?string $description = null, TaskStatus $status = TaskStatus::Todo): array
     {
-        // Same project-row lock as GithubIssueSync::apply(), so the limit and positions stay consistent.
-        $taskId = DB::transaction(function () use ($projectId, $title): string {
+        // Same project-row lock as GithubIssueSync::apply(), so the limit and positions stay consistent. Creating and
+        // moving to the end of the section share one transaction, so the lock is held until the task is in place.
+        return DB::transaction(function () use ($projectId, $title, $sectionId, $description, $status): array {
             DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
             if (Task::query()->where('project_id', $projectId)->count() >= Task::MAX_PER_PROJECT) {
                 throw ValidationException::withMessages(['title' => __('tasks.limit', ['max' => Task::MAX_PER_PROJECT])]);
             }
 
+            if ($sectionId !== null) {
+                TaskSection::findForApi($projectId, $sectionId);
+            }
+
             $task = new Task(['title' => $title]);
             $task->project_id = $projectId;
+            $task->section_id = $sectionId;
+            $task->description = $description;
+            $status->applyTo($task);
             $task->position = Task::nextPosition($projectId);
             $task->save();
+            if ($sectionId !== null) {
+                // A new task goes to the end of its own section, not to the end of the whole list
+                // (renumbers the project's tasks; at most 500, in one statement).
+                return $this->organizer->moveTask($projectId, $task->id, $sectionId, null);
+            }
 
-            return $task->id;
+            return TaskResource::make(Task::findForApi($projectId, $task->id));
         });
-
-        return TaskResource::make(Task::findForApi($projectId, $taskId));
     }
 
     /**
      * Marks a task done or open. GitHub issue tasks are refused (ValidationException): GitHub is their source.
      *
-     * @return array{id: string, title: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
      */
     public function setTaskDone(string $projectId, string $taskId, bool $done): array
     {
@@ -183,6 +201,16 @@ final class ProjectWork
         }
 
         return $labels;
+    }
+
+    /**
+     * The section id for a name, made when the project has none by that name yet (MCP add-task).
+     */
+    public function sectionByName(string $projectId, string $name): string
+    {
+        $existing = TaskSection::idByName($projectId, $name);
+
+        return $existing ?? $this->organizer->addSection($projectId, $name)['id'];
     }
 
     /**
@@ -282,10 +310,8 @@ final class ProjectWork
     /** Sets done_at; marking a done task done again keeps the original time. */
     public static function applyDone(Task $task, bool $done): void
     {
-        if ($done && $task->done_at === null) {
-            $task->done_at = CarbonImmutable::now();
-        } elseif (! $done) {
-            $task->done_at = null;
+        if ($done !== ($task->done_at !== null)) {
+            ($done ? TaskStatus::Done : TaskStatus::Todo)->applyTo($task);
         }
     }
 }

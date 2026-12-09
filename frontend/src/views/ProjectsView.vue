@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { listActivity, type ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
-import { listProjects, restoreProject, type Project } from '@/api/projects'
+import { fetchProject, listProjects, restoreProject, type Project } from '@/api/projects'
 import { withAllTags } from '@/api/tags'
 import { isMember } from '@/session'
 import ArchivedProjects from '@/components/projects/ArchivedProjects.vue'
 import { removeProject, upsertProject } from '@/components/projects/board'
 import ProjectBoard from '@/components/projects/ProjectBoard.vue'
 import TagFilter from '@/components/tags/TagFilter.vue'
+import TasksBoard from '@/components/tasks/TasksBoard.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
 /**
  * Projects board (P1, design C) with the create/edit panel as child route (design "Bewerken A").
  * The board keeps its list while the panel opens and closes; saves update it in place.
+ * On `/projecten/:id/taken` the board area shows that project's task board instead (ADR 0031).
  */
 const route = useRoute()
 const router = useRouter()
@@ -33,8 +35,43 @@ const undo = useSubmit()
 const archiveVersion = ref(0)
 
 const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
-const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new')
+const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new' || route.name === 'project-tasks')
 const visible = computed(() => withAllTags(projects.value ?? [], tagFilter.value))
+const tasksOpen = computed(() => route.name === 'project-tasks')
+/** An archived project opened via a direct link is not on the board; fetched once for the task board. */
+const fetchedProject = ref<Project | null>(null)
+const tasksProject = computed<Project | null>(() => {
+  if (!tasksOpen.value || selectedId.value === null) return null
+  return projects.value?.find((p) => p.id === selectedId.value) ?? (fetchedProject.value?.id === selectedId.value ? fetchedProject.value : null)
+})
+
+watch(
+  [tasksOpen, selectedId, () => projects.value === null],
+  async () => {
+    const id = selectedId.value
+    if (!tasksOpen.value || id === null || projects.value === null || tasksProject.value !== null) return
+    try {
+      const fetched = await fetchProject(id)
+      if (selectedId.value === id) fetchedProject.value = fetched
+    } catch {
+      // The panel beside it shows the load error.
+    }
+  },
+  { immediate: true },
+)
+
+/** Tasks changed on the task board: reload the project so its progress and the card's count follow. */
+async function onTasksChanged(): Promise<void> {
+  const id = selectedId.value
+  if (id === null) return
+  try {
+    const fresh = await fetchProject(id)
+    if (fetchedProject.value?.id === id) fetchedProject.value = fresh
+    if (fresh.archived_at === null) projects.value = upsertProject(projects.value ?? [], fresh)
+  } catch {
+    // The task change itself succeeded; the board catches up on the next change or reload.
+  }
+}
 
 onMounted(async () => {
   // In parallel with the projects; the badges are extra, so a failure here never blocks the board.
@@ -54,6 +91,7 @@ onMounted(async () => {
 
 async function onSaved(project: Project): Promise<void> {
   lastArchived.value = null
+  if (fetchedProject.value?.id === project.id) fetchedProject.value = project
   // An archived project opened via a direct link can be edited, but it does not belong on the board.
   if (project.archived_at === null) projects.value = upsertProject(projects.value ?? [], project)
   // Like ideas: a new project that the tag filter would hide clears the filter, so it stays in view.
@@ -143,9 +181,30 @@ async function onUndo(): Promise<void> {
 
   <div
     class="layout"
-    :class="{ 'with-panel': panelOpen }"
+    :class="{ 'with-panel': panelOpen, 'with-tasks': tasksOpen }"
   >
-    <div class="board-area">
+    <div
+      v-if="tasksOpen"
+      class="board-area"
+    >
+      <TasksBoard
+        v-if="tasksProject"
+        :key="tasksProject.id"
+        :project="tasksProject"
+        :readonly="isMember"
+        @changed="onTasksChanged"
+      />
+      <p
+        v-else
+        class="hint"
+      >
+        Taken laden…
+      </p>
+    </div>
+    <div
+      v-else
+      class="board-area"
+    >
       <p
         v-if="loadError"
         class="form-error"
@@ -255,9 +314,22 @@ async function onUndo(): Promise<void> {
   min-width: 0;
 }
 
-/* Narrow screens: the panel comes first, so it is what the owner sees after tapping a card. */
+/* Narrow screens: the panel comes first, so it is what the owner sees after tapping a card.
+   On the task board the tasks are the point, so the panel follows them. */
 .panel-area {
   order: -1;
+}
+
+.with-tasks .panel-area {
+  order: 0;
+}
+
+/* main.css hides the board behind an open panel on a phone (ADR 0032); the task board is the point of its route,
+   so it stays and the project panel follows below it. */
+@media (width < 1024px) {
+  .layout.with-tasks > .board-area {
+    display: flex;
+  }
 }
 
 @media (width >= 1024px) {
@@ -265,6 +337,11 @@ async function onUndo(): Promise<void> {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 400px;
     align-items: start;
+  }
+
+  /* The task board needs the width; the panel beside it only holds the project details. */
+  .layout.with-tasks {
+    grid-template-columns: minmax(0, 1fr) 340px;
   }
 
   .panel-area {

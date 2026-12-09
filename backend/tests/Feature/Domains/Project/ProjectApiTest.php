@@ -63,7 +63,7 @@ final class ProjectApiTest extends TestCase
         $data = $this->owner()->getJson("/api/projects/{$project->id}")->assertOk()->json('data');
         $this->assertIsArray($data);
         $this->assertSame(
-            ['id', 'code', 'name', 'description', 'status', 'priority', 'progress', 'manual_progress', 'progress_from_tasks', 'tasks_done', 'tasks_total', 'github_repo', 'github_synced_at', 'github_sync_attempted_at', 'github_sync_error', 'tags', 'archived_at', 'created_at', 'updated_at'],
+            ['id', 'code', 'name', 'description', 'status', 'priority', 'progress', 'manual_progress', 'progress_from_tasks', 'tasks_done', 'tasks_doing', 'tasks_total', 'github_repo', 'github_synced_at', 'github_sync_attempted_at', 'github_sync_error', 'tags', 'archived_at', 'created_at', 'updated_at'],
             array_keys($data),
         );
         $this->assertIsString($data['created_at']);

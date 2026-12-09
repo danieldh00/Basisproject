@@ -170,6 +170,44 @@ final class McpToolsTest extends TestCase
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.task_added', 'user_id' => $this->owner->id]);
     }
 
+    public function test_add_task_with_a_section_reuses_or_creates_it(): void
+    {
+        $project = $this->project();
+        $this->task($project, 'Los');
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'Switch plaatsen', 'section' => 'Woning'])->assertOk();
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'AP plaatsen', 'section' => 'woning'])->assertOk();
+
+        $this->assertSame(1, DB::table('project_task_sections')->where('project_id', $project->id)->count());
+        $sectionId = DB::table('project_task_sections')->where('project_id', $project->id)->value('id');
+        $this->assertSame(2, Task::query()->where('section_id', $sectionId)->count());
+        DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => $project->code])->assertOk()->assertSee('Woning');
+    }
+
+    public function test_add_task_with_a_status_and_a_description(): void
+    {
+        $project = $this->project();
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'Kabels', 'status' => 'doing', 'description' => 'Cat6 trekken'])
+            ->assertOk()->assertSee('"status":"doing"');
+        $this->assertDatabaseHas('project_tasks', ['project_id' => $project->id, 'stage' => 'doing', 'description' => 'Cat6 trekken']);
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'x', 'status' => 'done'])->assertHasErrors();
+    }
+
+    public function test_add_task_at_the_limit_leaves_no_new_section_behind(): void
+    {
+        $project = $this->project();
+        $now = now();
+        Task::query()->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid(), 'project_id' => $project->id, 'title' => "Taak {$i}", 'position' => $i,
+            'created_at' => $now, 'updated_at' => $now,
+        ], range(1, Task::MAX_PER_PROJECT)));
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'Te veel', 'section' => 'Nieuw'])
+            ->assertHasErrors();
+        $this->assertSame(0, DB::table('project_task_sections')->where('project_id', $project->id)->count());
+    }
+
     public function test_set_task_done_marks_and_reopens(): void
     {
         $project = $this->project();
