@@ -11,6 +11,7 @@ use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -28,6 +29,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Fail loudly on lazy loading (N+1), silently discarded attributes and missing attributes.
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        // The SPA signs in with cookies only; there is no personal_access_tokens table. Without this a bearer token on
+        // /api (for example a builder token sent to the wrong address, ADR 0034) made Sanctum query that table: a 500.
+        Sanctum::getAccessTokenFromRequestUsing(static fn (): ?string => null);
 
         // Behind Cloudflare Tunnel and the web container: trust only the configured proxies, so the
         // client IP used for rate limiting comes from X-Forwarded-For as set by the web container.

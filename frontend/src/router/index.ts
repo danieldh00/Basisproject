@@ -149,6 +149,12 @@ const router = createRouter({
               component: () => import('../components/koppelingen/GithubPanel.vue'),
               props: { callback: 'installed' },
             },
+            {
+              // Bouwtokens (ADR 0034): long-lived AI-koppeling tokens for builder accounts.
+              path: 'bouwtokens',
+              name: 'bouwtokens',
+              component: () => import('../components/koppelingen/BuilderTokensPanel.vue'),
+            },
           ],
         },
         {

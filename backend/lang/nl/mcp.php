@@ -9,4 +9,8 @@ return [
     'search_needs_term' => 'Geef een zoekterm van minstens 2 tekens of een of meer tags.',
     'no_pending' => 'Er wacht geen koppelverzoek. Start het koppelen opnieuw vanuit Claude.',
     'client_not_found' => 'Deze AI-koppeling bestaat niet (meer) of is al ingetrokken.',
+    'builder_token_invalid' => 'Dit bouwtoken is onbekend, ingetrokken of verlopen. Maak in het dashboard een nieuw token aan (Instellingen → Koppelingen → Bouwtokens).',
+    'builder_token_not_found' => 'Dit bouwtoken bestaat niet (meer) of is al ingetrokken.',
+    'builder_token_limit' => 'Deze bouwer heeft al het maximum aan actieve bouwtokens. Trek er eerst één in.',
+    'builder_token_not_builder' => 'Kies een gebruiker met de rol bouwer die niet geblokkeerd is.',
 ];
