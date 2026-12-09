@@ -23,6 +23,8 @@ description: Rond een branch af tot een mergeklare PR: checks lokaal, changes-fr
    `docs/GITHUB-INSTELLINGEN.md`. `docs/STAND.md` wordt bijgewerkt na de merge.
 4. PR-tekst in het Nederlands volgens `.github/pull_request_template.md`: wat en waarom, pakketcode
    (bijv. P0.4), checklist eerlijk ingevuld, nieuwe dependencies onderbouwd.
-5. Na openen: wacht op CI en de Claude-reviews op de head-commit. Los reviewdraadjes op met een fix of
-   een onderbouwd antwoord. Auto-merge alleen bij groene CI en geslaagde reviews.
+5. Na openen: wacht op CI en de Claude-reviews. Fix alleen blokkerende bevindingen (bug, beveiliging,
+   kapotte build/tests, harde regel). Overige draadjes: kort antwoord en oplossen, geen fix-push. Na een
+   geslaagde review slaat de workflow latere pushes over (labels `claude-review-ok`/`claude-security-ok`,
+   ADR 0038); zet die labels nooit zelf. Auto-merge bij groene CI en geslaagde reviews.
 6. Na merge: `docs/STAND.md` bijwerken (gedaan, volgende pakketten).
