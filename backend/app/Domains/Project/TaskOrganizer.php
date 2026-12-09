@@ -172,8 +172,9 @@ final class TaskOrganizer
             return null;
         }
         $prefix = trim($match[1]);
-        // "http://…", "10:30 overleg" and " : x" (only spaces before the colon) are not prefixes.
-        if ($prefix === '' || preg_match('/^\d+$/', $prefix) === 1 || str_starts_with($match[2], '//')) {
+        // "http://…", "10:30 overleg", "overleg om 14:30" (a clock time) and " : x" (only spaces) are not prefixes.
+        $clockTime = preg_match('/\d$/', $prefix) === 1 && preg_match('/^\d/', $match[2]) === 1;
+        if ($prefix === '' || $clockTime || preg_match('/^\d+$/', $prefix) === 1 || str_starts_with($match[2], '//')) {
             return null;
         }
 

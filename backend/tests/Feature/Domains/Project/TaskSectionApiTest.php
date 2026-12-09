@@ -165,6 +165,8 @@ final class TaskSectionApiTest extends TestCase
         $this->assertSame(['woning', 'vezel patchen'], TaskOrganizer::splitPrefix('woning: vezel patchen'));
         $this->assertNull(TaskOrganizer::splitPrefix('https://example.org'));
         $this->assertNull(TaskOrganizer::splitPrefix('10:30 overleg'));
+        $this->assertNull(TaskOrganizer::splitPrefix('Overleg om 14:30 met Piet'));
+        $this->assertSame(['Fase 2', 'opleveren'], TaskOrganizer::splitPrefix('Fase 2: opleveren'));
         $this->assertNull(TaskOrganizer::splitPrefix('woning:'));
         $this->assertNull(TaskOrganizer::splitPrefix(' : alleen spaties'));
         $this->assertNull(TaskOrganizer::splitPrefix(str_repeat('x', 41).': te lang'));

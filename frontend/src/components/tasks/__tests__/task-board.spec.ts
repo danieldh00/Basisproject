@@ -50,6 +50,8 @@ describe('prefixOf', () => {
     ['meterkast schuur:  AP plaatsen', 'meterkast schuur'],
     ['link woning-schuur testen', null],
     ['10:30 overleg', null],
+    ['Overleg om 14:30 met Piet', null],
+    ['Fase 2: opleveren', 'Fase 2'],
     ['zie https://example.org', null],
     ['woning:', null],
     [' : alleen spaties', null],

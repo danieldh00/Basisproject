@@ -69,7 +69,9 @@ export function prefixOf(title: string): string | null {
   if (match === null) return null
   const [, prefix = '', rest = ''] = match
   const name = prefix.trim()
-  if (name === '' || /^\d+$/.test(name) || rest.startsWith('//')) return null
+  // A clock time ("overleg om 14:30") is not a prefix.
+  const clockTime = /\d$/.test(name) && /^\d/.test(rest)
+  if (name === '' || clockTime || /^\d+$/.test(name) || rest.startsWith('//')) return null
   return name
 }
 
