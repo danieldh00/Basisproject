@@ -288,6 +288,19 @@ describe('TasksBoard', () => {
     expect(localStorage.getItem('takenbord-weergave')).toBe('section')
   })
 
+  it('ignores dropping an issue task on Klaar or a closed one on an open column', async () => {
+    const issue = task(1, { github_issue_number: 4 })
+    const closed = task(2, { github_issue_number: 5, status: 'done', done: true, done_at: '2026-12-07T11:00:00Z' })
+    const calls = stubFetch({ [`GET ${base}`]: [200, { data: [issue, closed], sections: [] }] })
+    const wrapper = await mountBoard('status')
+    await wrapper.get(`[data-task-id="${issue.id}"]`).trigger('dragstart')
+    await wrapper.findAll('.column')[3]?.trigger('drop')
+    await wrapper.get(`[data-task-id="${closed.id}"]`).trigger('dragstart')
+    await wrapper.findAll('.column')[0]?.trigger('drop')
+    await flushPromises()
+    expect(calls.some((c) => c.startsWith('PATCH'))).toBe(false)
+  })
+
   it('shows a load error', async () => {
     stubFetch({ [`GET ${base}`]: [500, { message: 'Kapot' }] })
     const wrapper = await mountBoard()

@@ -240,6 +240,8 @@ function onDrop(column: BoardColumn, beforeId: string | null): Promise<void> {
   if (status !== null) {
     // Status view: dropping changes the status; the order within a status follows the list order.
     if (status === task.status) return Promise.resolve()
+    // A closed issue stays done and an open one cannot be ticked off here: GitHub decides (same as the card's choices).
+    if (task.github_issue_number !== null && (task.done || status === 'done')) return Promise.resolve()
     return act(async () => {
       replaceTask(await updateTask(projectId.value, task.id, { status }))
     }, task.id)

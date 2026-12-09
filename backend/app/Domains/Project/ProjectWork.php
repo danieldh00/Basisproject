@@ -18,6 +18,8 @@ final class ProjectWork
     /** A chat client asks for small lists; the board in the SPA has its own (larger) limit. */
     public const int LIST_LIMIT = 100;
 
+    public function __construct(private readonly TaskOrganizer $organizer) {}
+
     /**
      * Non-archived projects in board order, optionally one status.
      *
@@ -129,8 +131,9 @@ final class ProjectWork
             $task->position = Task::nextPosition($projectId);
             $task->save();
             if ($sectionId !== null) {
-                // A new task goes to the end of its own section, not to the end of the whole list.
-                return app(TaskOrganizer::class)->moveTask($projectId, $task->id, $sectionId, null);
+                // A new task goes to the end of its own section, not to the end of the whole list
+                // (renumbers the project's tasks; at most 500, in one statement).
+                return $this->organizer->moveTask($projectId, $task->id, $sectionId, null);
             }
 
             return TaskResource::make(Task::findForApi($projectId, $task->id));
@@ -207,7 +210,7 @@ final class ProjectWork
     {
         $existing = TaskSection::idByName($projectId, $name);
 
-        return $existing ?? app(TaskOrganizer::class)->addSection($projectId, $name)['id'];
+        return $existing ?? $this->organizer->addSection($projectId, $name)['id'];
     }
 
     /**
