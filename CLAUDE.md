@@ -35,7 +35,7 @@ Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecom
 - Claude-reviews: één echte review per PR (ADR 0038). Alleen blokkerende bevindingen fixen, overige draadjes kort
   beantwoorden en mergen; geen fix-review-lus. Labels `claude-review-ok`/`claude-security-ok` nooit zelf zetten.
 - Versies en releasenotes maakt alleen de release-workflow (tags + GitHub Releases, `docs/RELEASE.md`). Nooit met de hand taggen.
-- Besluiten vastleggen in `docs/adr/`. Na elke gemergde PR `docs/STAND.md` bijwerken.
+- Besluiten vastleggen in `docs/adr/`. `docs/STAND.md` bijwerken in dezelfde PR, vóór de merge; nooit een aparte PR alleen voor STAND.
 
 ## Domeinbegrippen
 
