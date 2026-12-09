@@ -214,9 +214,10 @@ h1 {
   cursor: pointer;
 }
 
+/* 24px: minimum target size (WCAG 2.5.8), checked by the e2e layout test. */
 .remember input {
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   margin: 0;
   accent-color: var(--color-accent);
 }
