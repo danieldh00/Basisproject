@@ -31,6 +31,7 @@ jobs:
       contents: read
     outputs:
       app_version: ${{ steps.version.outputs.app_version }}
+      apk_refresh: ${{ steps.version.outputs.apk_refresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -42,13 +43,17 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="0.0.0-${GITHUB_SHA::12}"; fi
           echo "app_version=$v" >>"$GITHUB_OUTPUT"
+          # Busts the cached `apk upgrade` layer once a day, so new Alpine fixes reach the image (Trivy gate).
+          echo "apk_refresh=$(date -u +%F)" >>"$GITHUB_OUTPUT"
 
       - name: Build app image (local)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ops/docker/app/Dockerfile
-          build-args: APP_VERSION=${{ steps.version.outputs.app_version }}
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.app_version }}
+            APK_REFRESH=${{ steps.version.outputs.apk_refresh }}
           tags: smoke/app:ci
           load: true
           cache-from: type=gha,scope=app
@@ -58,6 +63,7 @@ jobs:
         with:
           context: .
           file: ops/docker/web/Dockerfile
+          build-args: APK_REFRESH=${{ steps.version.outputs.apk_refresh }}
           tags: smoke/web:ci
           load: true
           cache-from: type=gha,scope=web
@@ -132,7 +138,9 @@ jobs:
         with:
           context: .
           file: ops/docker/app/Dockerfile
-          build-args: APP_VERSION=${{ needs.images.outputs.app_version }}
+          build-args: |
+            APP_VERSION=${{ needs.images.outputs.app_version }}
+            APK_REFRESH=${{ needs.images.outputs.apk_refresh }}
           labels: ${{ steps.meta-app.outputs.labels }}
           outputs: type=image,name=${{ env.APP_IMAGE }},push-by-digest=true,name-canonical=true,push=true
           sbom: true
@@ -144,6 +152,7 @@ jobs:
         with:
           context: .
           file: ops/docker/web/Dockerfile
+          build-args: APK_REFRESH=${{ needs.images.outputs.apk_refresh }}
           labels: ${{ steps.meta-web.outputs.labels }}
           outputs: type=image,name=${{ env.WEB_IMAGE }},push-by-digest=true,name-canonical=true,push=true
           sbom: true

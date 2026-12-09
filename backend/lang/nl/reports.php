@@ -1,8 +1,11 @@
 <?php
 
 return [
+    'project_choices' => 'Je projecten: :projects.',
+    'no_projects' => 'Er zijn nog geen projecten met je gedeeld.',
     'not_found' => 'Melding niet gevonden. Gebruik een code (TAK-0012) uit list-open-requests.',
-    'project_not_found' => 'Project niet gevonden of niet met je gedeeld. Gebruik een projectcode (PRJ-0003).',
+    'project_not_found' => 'Project niet gevonden of niet met je gedeeld. Gebruik de projectnaam of de projectcode (PRJ-0003); bij twee projecten met een vergelijkbare naam de code.',
+    'project_unavailable' => 'Dit project is niet (meer) beschikbaar voor meldingen. Kies een ander project.',
     'builder_cannot_report' => 'Een bouwer maakt geen meldingen; de melder doet dat zelf.',
     'status_not_allowed' => 'De status wijzig je door te reageren; de bouwer zet de rest.',
     'status_unknown' => 'Onbekende status. Kies uit: :statuses.',
@@ -25,4 +28,8 @@ return [
     'image_too_large' => 'De afbeelding is groter dan 5 MB.',
     'image_type' => 'Alleen png, jpg of webp. Geen html of andere bestanden.',
     'image_dimensions' => 'De afbeelding is te groot (hoogstens 8000 px per zijde en 16 megapixel).',
+    'choose_not_allowed' => 'Alleen de melder (of de eigenaar) kiest een optie.',
+    'no_open_question' => 'Er staat geen vraag open bij deze melding.',
+    'option_not_found' => 'Deze optie hoort niet bij de melding.',
+    'screenshots_too_large' => 'De schermafbeeldingen zijn samen te groot (hoogstens 5 MB). Verklein ze of stuur er minder.',
 ];

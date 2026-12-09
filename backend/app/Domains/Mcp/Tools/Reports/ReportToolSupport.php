@@ -32,6 +32,15 @@ trait ReportToolSupport
         return $reports->find($this->actor($request), $reference) ?? Response::error((string) __('reports.not_found'));
     }
 
+    /** "Project not found", with the projects the user may choose from, so the client can try again by itself. */
+    private function projectNotFound(Request $request, Reports $reports): Response
+    {
+        $choices = $reports->projectChoices($this->actor($request));
+        $list = $choices === [] ? (string) __('reports.no_projects') : (string) __('reports.project_choices', ['projects' => implode(', ', $choices)]);
+
+        return Response::error(__('reports.project_not_found').' '.$list);
+    }
+
     private function refused(ReportException $exception): Response
     {
         return Response::error($exception->text());

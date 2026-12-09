@@ -114,6 +114,7 @@ function onDelete(task: Task): Promise<void> {
         v-if="!readonly"
         :project="project"
         :tasks="tasks === null ? null : ordered"
+        :loading="tasks === null && loadError === null"
       />
     </div>
 

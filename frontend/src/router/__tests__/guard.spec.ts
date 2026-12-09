@@ -44,6 +44,8 @@ describe('authGuard', () => {
     expect(await authGuard(route('ideas', '/ideeen'))).toEqual({ name: 'projects' })
     expect(await authGuard(route('users', '/instellingen/gebruikers'))).toEqual({ name: 'projects' })
     expect(await authGuard(route('project', '/projecten/x'))).toBe(true)
+    expect(await authGuard(route('reports', '/meldingen'))).toBe(true)
+    expect(await authGuard(route('report', '/meldingen/x'))).toBe(true)
     expect(await authGuard(route('security', '/instellingen/beveiliging'))).toBe(true)
     expect(await authGuard(route('connect', '/koppelen'))).toBe(true)
   })
@@ -51,6 +53,7 @@ describe('authGuard', () => {
   it('keeps a builder on its own account only', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'builder' }] }))
     expect(await authGuard(route('projects', '/projecten'))).toEqual({ name: 'security' })
+    expect(await authGuard(route('reports', '/meldingen'))).toEqual({ name: 'security' })
     expect(await authGuard(route('security', '/instellingen/beveiliging'))).toBe(true)
     expect(await authGuard(route('connect', '/koppelen'))).toBe(true)
     expect(await authGuard(route('connect-start', '/koppelen/start'))).toBe(true)

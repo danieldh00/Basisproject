@@ -19,18 +19,23 @@ const items: readonly NavItem[] = [
   { label: 'Overzicht', to: { name: 'home' } },
   { label: 'Projecten', to: { name: 'projects' } },
   { label: 'Ideeën', to: { name: 'ideas' } },
+  { label: 'Meldingen', to: { name: 'reports' } },
   // The collection screens are no child route of the overview, so this item is also active on its sub-paths.
   { label: 'Bronnen', to: { name: 'external-sources' }, prefix: '/bronnen/' },
   // Koppelingen, bron-instellingen and account security live under Instellingen (ADR 0025), with its own side menu.
   { label: 'Instellingen', to: { name: 'settings' }, prefix: '/instellingen/' },
 ]
 
-/** A member sees only Projecten and their own account (ADR 0026). */
+/** A member sees only Projecten, Meldingen and their own account (ADR 0026, ADR 0029). */
 const visibleItems = computed(() =>
   isBuilder.value
     ? [{ label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' }]
     : isMember.value
-    ? [{ label: 'Projecten', to: { name: 'projects' } }, { label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' }]
+    ? [
+        { label: 'Projecten', to: { name: 'projects' } },
+        { label: 'Meldingen', to: { name: 'reports' } },
+        { label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' },
+      ]
     : items,
 )
 

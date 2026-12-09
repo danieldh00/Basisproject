@@ -39,3 +39,13 @@ verkeer, en de andere apps op de server zijn vanuit het dashboard niet bereikbaa
   mag.
 - De gegevens lopen hooguit 10 minuten achter.
 - Open PR's worden tot 100 geteld (één pagina); meer toont het scherm als "100+".
+
+## Aanvulling 2026-12-09: versie zonder releases
+
+Niet elk project maakt GitHub-releases: sommige verhogen alleen een versie in een bestand op de default branch (een Home
+Assistant-add-on in `config.yaml`, een app in `package.json`). Zonder release leest `GithubVersionFile` daarom de versie
+uit zo'n manifest: hoogstens drie mappen diep, zonder `node_modules`, `vendor`, tests en docs; `config.yaml` eerst (dat is
+de versie die gebruikers krijgen), daarna `package.json`, `composer.json` en `pyproject.toml`, ondiepste eerst, hoogstens
+vier bestanden gelezen. `0.0.0` telt als plaatshouder. Tijd en "commits erna" komen van de laatste commit die het bestand
+wijzigde. Het scherm noemt het "versie" in plaats van "release" en linkt naar het bestand. Geen migratie: dezelfde
+kolommen als een release. Kost per project per ronde enkele extra verzoeken (boom, bestanden, één commit, compare).
