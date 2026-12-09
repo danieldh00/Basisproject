@@ -89,6 +89,10 @@ final class TaskOrganizer
                 if ($before->section_id !== $sectionId) {
                     throw ValidationException::withMessages(['before_id' => __('tasks.before_other_section')]);
                 }
+                if ($before->id === $task->id) {
+                    // Dropped in front of itself: nothing moves.
+                    return TaskResource::make($task);
+                }
             }
 
             $ordered = Task::forProject($projectId)->get(['id', 'section_id'])

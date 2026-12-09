@@ -55,8 +55,9 @@ final class TaskStatusApiTest extends TestCase
             ->assertJsonPath('data.status', 'todo')->assertJsonPath('data.description', null);
         $this->postJson("/api/projects/{$project->id}/tasks", ['title' => 'Meterkast', 'status' => 'doing', 'description' => '  Groepen tellen  '])
             ->assertCreated()->assertJsonPath('data.status', 'doing')->assertJsonPath('data.description', 'Groepen tellen');
-        $this->postJson("/api/projects/{$project->id}/tasks", ['title' => 'Klaar', 'status' => 'done'])->assertCreated()
-            ->assertJsonPath('data.status', 'done')->assertJsonPath('data.done', true);
+        // A new task cannot start ticked off (also not for members, who may only add).
+        $this->postJson("/api/projects/{$project->id}/tasks", ['title' => 'Klaar', 'status' => 'done'])
+            ->assertUnprocessable()->assertJsonValidationErrors('status');
     }
 
     public function test_status_moves_through_the_board_and_done_follows_done_at(): void
@@ -130,7 +131,8 @@ final class TaskStatusApiTest extends TestCase
         $this->task($project, ['status' => 'doing']);
         $this->task($project, ['status' => 'doing']);
         $this->task($project, ['status' => 'waiting']);
-        $this->task($project, ['status' => 'done']);
+        $done = $this->task($project);
+        $this->patchJson("/api/projects/{$project->id}/tasks/{$done}", ['status' => 'done'])->assertOk();
 
         $this->getJson("/api/projects/{$project->id}")->assertOk()
             ->assertJsonPath('data.tasks_doing', 2)->assertJsonPath('data.tasks_done', 1)->assertJsonPath('data.tasks_total', 4);
@@ -146,5 +148,7 @@ final class TaskStatusApiTest extends TestCase
         $id = $this->task($project, ['status' => 'waiting', 'description' => 'Melding van een lid']);
         $this->patchJson("/api/projects/{$project->id}/tasks/{$id}", ['status' => 'doing'])->assertForbidden();
         $this->assertDatabaseHas('project_tasks', ['id' => $id, 'stage' => 'waiting']);
+        $this->postJson("/api/projects/{$project->id}/tasks", ['title' => 'Meteen klaar', 'status' => 'done'])
+            ->assertUnprocessable()->assertJsonValidationErrors('status');
     }
 }

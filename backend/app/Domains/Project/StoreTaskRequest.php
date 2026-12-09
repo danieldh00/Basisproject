@@ -16,7 +16,8 @@ final class StoreTaskRequest extends FormRequest
             'title' => ['required', 'string', 'max:500'],
             'section_id' => ['sometimes', 'nullable', 'uuid'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
-            'status' => ['sometimes', Rule::enum(TaskStatus::class)],
+            // A new task starts open; ticking it off is a separate change.
+            'status' => ['sometimes', Rule::enum(TaskStatus::class)->except([TaskStatus::Done])],
         ];
     }
 }

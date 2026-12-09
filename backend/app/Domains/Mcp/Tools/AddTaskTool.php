@@ -9,6 +9,7 @@ use App\Domains\Project\ProjectWork;
 use App\Domains\Project\TaskStatus;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -43,10 +44,15 @@ final class AddTaskTool extends Tool
         }
 
         $sectionName = trim(McpInput::string($input, 'section') ?? '');
-        $sectionId = $sectionName === '' ? null : $work->sectionByName($projectId, $sectionName);
         $description = trim(McpInput::string($input, 'description') ?? '');
         $status = TaskStatus::tryFrom(McpInput::string($input, 'status') ?? '') ?? TaskStatus::Todo;
-        $task = $work->addTask($projectId, McpInput::string($input, 'title') ?? '', $sectionId, $description === '' ? null : $description, $status);
+        $title = McpInput::string($input, 'title') ?? '';
+        // One transaction: a refused task (500 limit) leaves no new empty section behind.
+        $task = DB::transaction(function () use ($work, $projectId, $sectionName, $title, $description, $status): array {
+            $sectionId = $sectionName === '' ? null : $work->sectionByName($projectId, $sectionName);
+
+            return $work->addTask($projectId, $title, $sectionId, $description === '' ? null : $description, $status);
+        });
         $audit->record($request, 'task_added', ['project' => $projectId, 'task' => $task['id']]);
 
         return Response::json(['task' => $task]);

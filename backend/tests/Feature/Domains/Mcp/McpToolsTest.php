@@ -167,6 +167,20 @@ final class McpToolsTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'x', 'status' => 'done'])->assertHasErrors();
     }
 
+    public function test_add_task_at_the_limit_leaves_no_new_section_behind(): void
+    {
+        $project = $this->project();
+        $now = now();
+        Task::query()->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid(), 'project_id' => $project->id, 'title' => "Taak {$i}", 'position' => $i,
+            'created_at' => $now, 'updated_at' => $now,
+        ], range(1, Task::MAX_PER_PROJECT)));
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'Te veel', 'section' => 'Nieuw'])
+            ->assertHasErrors();
+        $this->assertSame(0, DB::table('project_task_sections')->where('project_id', $project->id)->count());
+    }
+
     public function test_set_task_done_marks_and_reopens(): void
     {
         $project = $this->project();

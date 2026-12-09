@@ -110,6 +110,10 @@ final class TaskSectionApiTest extends TestCase
         $this->postJson("/api/projects/{$project->id}/tasks/{$a2}/move", ['section_id' => $a, 'before_id' => $a1])->assertOk();
         $this->assertSame([$a => ['a2', 'a1'], $b => ['b1']], $this->lists($project));
 
+        // Dropped in front of itself: nothing moves.
+        $this->postJson("/api/projects/{$project->id}/tasks/{$a2}/move", ['section_id' => $a, 'before_id' => $a2])->assertOk();
+        $this->assertSame([$a => ['a2', 'a1'], $b => ['b1']], $this->lists($project));
+
         $this->postJson("/api/projects/{$project->id}/tasks/{$a1}/move", ['section_id' => $b, 'before_id' => $b1])->assertOk()
             ->assertJsonPath('data.section_id', $b);
         $this->assertSame([$a => ['a2'], $b => ['a1', 'b1']], $this->lists($project));
