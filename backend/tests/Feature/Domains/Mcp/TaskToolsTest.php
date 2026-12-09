@@ -106,7 +106,11 @@ final class TaskToolsTest extends TestCase
             ->assertOk()->assertHasNoErrors();
 
         DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => 'AquaTech', 'task' => strtoupper($task->id)])
-            ->assertOk()->assertSee(['EINDE', 'Welke kolommen?', 'AquaTech-bouwer', 'mcp']);
+            ->assertOk()->assertSee(['EINDE', 'Welke kolommen?', 'AquaTech-bouwer', 'mcp', '"comments_truncated":false']);
+        // A count above what comes back marks the older replies as left out.
+        Task::query()->whereKey($task->id)->update(['comment_count' => 150]);
+        DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => 'AquaTech', 'task' => $task->id])
+            ->assertOk()->assertSee('"comments_truncated":true');
         $secret = $this->task($this->other, 'Geheim');
         DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => 'AquaTech', 'task' => $secret->id])
             ->assertHasErrors(['Taak niet gevonden']);

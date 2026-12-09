@@ -19,7 +19,7 @@ PR te koppelen.
   ook een gearchiveerd project (afgerond werk), ook als hij het op code of id noemt.
   - `list-tasks`: open taken (of één status) van één project of van alle eigen projecten, in bordvolgorde, max. 100,
     toelichting ingekort tot 300 tekens.
-  - `get-task`: één taak met volledige toelichting, sectie, PR en reacties.
+  - `get-task`: één taak met volledige toelichting, sectie, PR en de nieuwste 100 reacties (`comments_truncated` als er oudere zijn).
   - `set-task-status`: bestond al voor de eigenaar; nu ook voor de bouwer, met dezelfde regels (GitHub-taak alleen tussen
     open kolommen, kaartje van een melding volgt de melding).
   - `comment-task`: reactie bij een taak (vraag, voortgang). Max. 300 per taak.

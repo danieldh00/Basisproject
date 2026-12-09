@@ -84,10 +84,13 @@ final class TaskQueries
             throw ValidationException::withMessages(['task' => __('tasks.report_task')]);
         }
         $sections = $task->section_id === null ? [] : $this->sectionNames([$task->section_id]);
+        $comments = $this->comments->list($projectId, $task->id);
 
         return [
             ...$this->row($task, [$projectId => $this->work->label($projectId)], $sections),
-            'comments' => $this->comments->list($projectId, $task->id),
+            'comments' => $comments,
+            // Only the newest replies come back; say so when older ones are left out.
+            'comments_truncated' => $task->comment_count > count($comments),
         ];
     }
 
