@@ -33,7 +33,7 @@ const router = createRouter({
           props: true,
         },
         {
-          // Task board of one project (ADR 0026): the board area shows its sections, the panel stays beside it.
+          // Task board of one project (ADR 0029): the board area shows its sections, the panel stays beside it.
           path: ':id([0-9a-f-]{36})/taken',
           name: 'project-tasks',
           component: () => import('../components/projects/ProjectPanel.vue'),
