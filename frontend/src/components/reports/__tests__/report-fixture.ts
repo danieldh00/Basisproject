@@ -8,6 +8,7 @@ export function makeReport(overrides: Partial<ReportDetail> = {}): ReportDetail 
   const suffix = String(counter).padStart(12, '0')
   return {
     id: `0193a1c2-7d4e-7f00-8a00-${suffix}`,
+    project_id: '0193a1c2-7d4e-7f00-8c00-000000000003',
     code: `TAK-${String(counter).padStart(4, '0')}`,
     project: 'PRJ-0003 AquaTech',
     type: 'bug',
@@ -24,6 +25,9 @@ export function makeReport(overrides: Partial<ReportDetail> = {}): ReportDetail 
     mine: true,
     body: 'Na opslaan gebeurt er niets.',
     reporter: 'Compagnon',
+    waiting_on: null,
+    task_id: '0193a1c2-7d4e-7f00-8d00-000000000001',
+    open_question: null,
     comments: [],
     attachments: [],
     ...overrides,

@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
-import { listReports, reportSummarySchema, waitsFor, type ReportDetail, type ReportFilter, type ReportSummary } from '@/api/reports'
+import { listReports, reportCardRoute, reportSummarySchema, waitsFor, type ReportDetail, type ReportFilter, type ReportSummary } from '@/api/reports'
 import ReportInbox from '@/components/reports/ReportInbox.vue'
 
 /**
@@ -61,7 +61,8 @@ function fitsFilter(status: ReportSummary['status'], active: ReportFilter): bool
 async function onCreated(report: ReportDetail): Promise<void> {
   if (filter.value === 'closed') filter.value = 'open'
   onChanged(report)
-  await router.push({ name: 'report', params: { id: report.id } })
+  // The report lives on as a card on its project's board (ADR 0033).
+  await router.push(reportCardRoute(report))
 }
 </script>
 

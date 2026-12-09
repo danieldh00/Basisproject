@@ -24,6 +24,7 @@ final class Reports
     public function __construct(
         private readonly ProjectMembers $members,
         private readonly ProjectWork $projects,
+        private readonly ReportTasks $tasks,
     ) {}
 
     /**
@@ -100,13 +101,18 @@ final class Reports
         $comments = ReportComment::query()->selectRaw('report_id, count(*) as total')->whereIn('report_id', $reports->pluck('id'))
             ->where('kind', 'comment')->groupBy('report_id')->pluck('total', 'report_id');
 
-        return array_values($reports->map(function (Report $report) use ($codes, $comments, $user): array {
+        $reporters = User::query()->whereIn('id', $reports->pluck('reporter_id')->filter()->unique()->values())->pluck('name', 'id');
+
+        return array_values($reports->map(function (Report $report) use ($codes, $comments, $user, $reporters): array {
             $count = $comments[$report->id] ?? 0;
+            $reporter = $report->reporter_id === null ? null : ($reporters[$report->reporter_id] ?? null);
 
             return [
                 ...$this->summary($report, $codes),
                 'comments' => is_numeric($count) ? (int) $count : 0,
                 'mine' => $report->reporter_id === $user->id,
+                'reporter' => is_string($reporter) ? $reporter : null,
+                'waiting_on' => self::waitingOn($report, $user),
             ];
         })->all());
     }
@@ -116,24 +122,38 @@ final class Reports
      *
      * @return array<string, mixed>
      */
-    public function detail(Report $report): array
+    public function detail(Report $report, User $viewer): array
     {
         $comments = ReportComment::query()->select(ReportComment::COLUMNS)->where('report_id', $report->id)
             ->orderBy('created_at')->orderBy('id')->get();
         $attachments = ReportAttachment::query()->select(ReportAttachment::META_COLUMNS)->where('report_id', $report->id)
             ->orderBy('created_at')->orderBy('id')->get();
         $userIds = $comments->pluck('user_id')->merge($attachments->pluck('user_id'))->push($report->reporter_id)->filter()->unique()->values();
-        $names = User::query()->whereIn('id', $userIds)->pluck('name', 'id');
-        $name = static fn (?string $id): ?string => $id === null ? null : (is_string($names[$id] ?? null) ? $names[$id] : null);
+        $users = User::query()->select(['id', 'name', 'role'])->whereIn('id', $userIds)->get()->keyBy('id');
+        $name = static fn (?string $id): ?string => $id === null ? null : $users->get($id)?->name;
+        $role = static fn (?string $id): ?string => $id === null ? null : $users->get($id)?->role->value;
+        $question = $this->openQuestion($report, $comments);
 
         return [
             ...$this->summary($report, $this->projectCodes([$report->project_id])),
             'body' => $report->body,
             'reporter' => $name($report->reporter_id),
+            'mine' => $report->reporter_id === $viewer->id,
+            'waiting_on' => self::waitingOn($report, $viewer),
+            'task_id' => $this->tasks->taskIdOf($report),
+            'open_question' => $question === null ? null : [
+                'body' => $question['comment']?->body,
+                'asked_by' => $name($question['asker']->user_id),
+                'asked_by_role' => $role($question['asker']->user_id),
+                'via' => $question['asker']->via,
+                'asked_at' => $question['asker']->created_at->toIso8601String(),
+            ],
             'comments' => $comments->map(static fn (ReportComment $comment): array => [
                 'id' => $comment->id,
                 'kind' => $comment->kind,
                 'author' => $name($comment->user_id),
+                'author_role' => $role($comment->user_id),
+                'via' => $comment->via,
                 'body' => $comment->body,
                 'created_at' => $comment->created_at->toIso8601String(),
             ])->values()->all(),
@@ -150,6 +170,61 @@ final class Reports
                 'created_at' => $attachment->created_at->toIso8601String(),
             ])->values()->all(),
         ];
+    }
+
+    /**
+     * Who has to act on an open question: `you` when the viewer filed the report (they answer), `reporter` for everyone
+     * else. Null when no question is open (ADR 0033).
+     */
+    public static function waitingOn(Report $report, User $viewer): ?string
+    {
+        if ($report->status !== ReportStatus::Question) {
+            return null;
+        }
+
+        return $report->reporter_id === $viewer->id ? 'you' : 'reporter';
+    }
+
+    /**
+     * The open question of a report (ADR 0033): the status line that put it on "vraag open", and the question itself,
+     * which is the last comment of someone other than the reporter around that line (before it, back to the previous
+     * status line, or after it). A builder asks either way: comment then status, or status then comment. Only options
+     * and no comment = no text (the reporter chooses an option). Null when no question is open.
+     *
+     * @param  \Illuminate\Support\Collection<int, ReportComment>  $comments  the conversation, oldest first
+     * @return array{asker: ReportComment, comment: ReportComment|null}|null
+     */
+    private function openQuestion(Report $report, \Illuminate\Support\Collection $comments): ?array
+    {
+        if ($report->status !== ReportStatus::Question) {
+            return null;
+        }
+        $lines = $comments->values();
+        $opened = null;
+        foreach ($lines as $index => $line) {
+            if ($line->kind === 'status' && str_ends_with($line->body, '→ vraag open.')) {
+                $opened = $index;
+            }
+        }
+        if ($opened === null) {
+            return null;
+        }
+        $start = 0;
+        for ($index = $opened - 1; $index >= 0; $index--) {
+            $line = $lines[$index];
+            if ($line->kind === 'status' && ! str_starts_with($line->body, 'Optie ')) {
+                $start = $index + 1;
+                break;
+            }
+        }
+        $question = null;
+        foreach ($lines->slice($start) as $line) {
+            if ($line->kind === 'comment' && $line->user_id !== $report->reporter_id) {
+                $question = $line;
+            }
+        }
+
+        return ['asker' => $question ?? $lines[$opened], 'comment' => $question];
     }
 
     /**
@@ -222,8 +297,11 @@ final class Reports
             foreach ($screenshots as $image) {
                 $this->storeAttachment($report, $user, 'screenshot', null, null, null, $image);
             }
+            // Read back: the code (TAK-0001) comes from the identity column the database filled in.
+            $stored = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            $this->tasks->createFor($stored);
 
-            return Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            return $stored;
         });
     }
 
@@ -435,8 +513,10 @@ final class Reports
                 throw new ReportException($key, ['status' => $current?->label() ?? '?']);
             }
             $this->addComment($report, $user, 'status', 'Status: akkoord → in bouw.');
+            $building = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            $this->tasks->follow($building);
 
-            return Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            return $building;
         });
     }
 
@@ -444,6 +524,7 @@ final class Reports
     {
         $text = 'Status: '.$report->status->label().' → '.$to->label().($note !== null && $note !== '' ? ' ('.$note.')' : '').'.';
         $report->status = $to;
+        $this->tasks->follow($report);
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
     }
@@ -459,7 +540,17 @@ final class Reports
         $comment->user_id = $user->id;
         $comment->kind = $kind;
         $comment->body = $body;
+        $comment->via = self::via($user);
         $comment->save();
+    }
+
+    /**
+     * Where the user acts from: an access token (the OAuth connector, ADR 0019, or a builder token) means the AI
+     * connection (MCP); the dashboard signs in with a session and has none (ADR 0033).
+     */
+    private static function via(User $user): string
+    {
+        return $user->currentAccessToken() !== null ? 'mcp' : 'dashboard';
     }
 
     /**
@@ -511,6 +602,7 @@ final class Reports
     {
         return [
             'id' => $report->id,
+            'project_id' => $report->project_id,
             'code' => $report->code,
             'project' => $codes[$report->project_id] ?? null,
             'type' => $report->type === 'bug' ? 'bug' : 'wens',

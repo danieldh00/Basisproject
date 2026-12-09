@@ -4,6 +4,7 @@ namespace Tests\Feature\Domains\Mcp;
 
 use App\Domains\Mcp\OAuthGrants;
 use App\Domains\Project\Project;
+use App\Domains\Report\Reports;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
@@ -141,6 +142,25 @@ final class McpOAuthTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->rpc($token, 'tools/call', ['name' => 'list-projects', 'arguments' => (object) []])->assertUnauthorized();
         $this->assertSame(0, DB::table('oauth_refresh_tokens')->where('revoked', false)->count());
+    }
+
+    public function test_a_comment_through_mcp_is_marked_as_via_claude(): void
+    {
+        $owner = User::factory()->withTwoFactor()->create();
+        $project = Project::query()->create(['name' => 'Meldtest', 'status' => 'active']);
+        $report = app(Reports::class)->create($owner, $project->id, [
+            'type' => 'bug', 'priority' => 'normal', 'title' => 'Knop', 'body' => 'Werkt niet', 'page' => null, 'device' => null,
+        ], []);
+        $token = $this->connect($owner);
+
+        $this->rpc($token, 'tools/call', ['name' => 'comment-request', 'arguments' => ['request' => $report->code, 'comment' => 'Welke knop?']])
+            ->assertOk()->assertJsonPath('result.isError', false);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'body' => 'Welke knop?', 'via' => 'mcp']);
+
+        // The same user in the dashboard (session, no OAuth token) writes "dashboard".
+        $this->app['auth']->forgetGuards();
+        $this->actingAs($owner)->postJson("/api/reports/{$report->id}/comments", ['body' => 'De opslaanknop.'])->assertOk()
+            ->assertJsonPath('data.comments.1.via', 'dashboard');
     }
 
     public function test_token_without_confirmed_two_factor_is_refused(): void

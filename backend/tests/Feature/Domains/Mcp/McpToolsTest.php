@@ -13,12 +13,14 @@ use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
 use App\Domains\Mcp\Tools\SearchTool;
 use App\Domains\Mcp\Tools\SetTaskDoneTool;
+use App\Domains\Mcp\Tools\SetTaskStatusTool;
 use App\Domains\Mcp\Tools\UpdateProjectTool;
 use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\Project;
 use App\Domains\Project\ProjectWork;
 use App\Domains\Project\SyncGithubIssuesJob;
 use App\Domains\Project\Task;
+use App\Domains\Report\Reports;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +60,7 @@ final class McpToolsTest extends TestCase
     {
         DashboardServer::actingAs($this->owner)->tools()->assertRegistered([
             ListProjectsTool::class, GetProjectTool::class, ListIdeasTool::class, ActivityOverviewTool::class, AddTaskTool::class,
-            SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class, SearchTool::class, CreateProjectTool::class,
+            SetTaskDoneTool::class, SetTaskStatusTool::class, UpdateProjectTool::class, CreateIdeaTool::class, SearchTool::class, CreateProjectTool::class,
         ]);
     }
 
@@ -229,6 +231,39 @@ final class McpToolsTest extends TestCase
             ->assertHasErrors(['#12']);
         $this->assertNull($task->refresh()->done_at);
         $this->assertDatabaseMissing('audit_log', ['event' => 'mcp.task_done_set']);
+    }
+
+    public function test_set_task_status_moves_a_task_between_columns(): void
+    {
+        $project = $this->project();
+        $task = $this->task($project, 'Verplaatsen');
+
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $task->id, 'status' => 'waiting'])
+            ->assertOk()->assertSee('"status":"waiting"');
+        $this->assertSame('waiting', $task->refresh()->stage);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $task->id, 'status' => 'done'])->assertOk();
+        $this->assertNotNull($task->refresh()->done_at);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $task->id, 'status' => 'kwijt'])
+            ->assertHasErrors();
+        $this->assertSame(2, DB::table('audit_log')->where('event', 'mcp.task_status_set')->count());
+    }
+
+    public function test_set_task_status_respects_github_and_report_tasks(): void
+    {
+        $project = $this->project();
+        $issue = $this->task($project, 'Issue', 14);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $issue->id, 'status' => 'doing'])->assertOk();
+        $this->assertSame('doing', $issue->refresh()->stage);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $issue->id, 'status' => 'done'])
+            ->assertHasErrors(['#14']);
+
+        $report = app(Reports::class)->create($this->owner, $project->id, [
+            'type' => 'wish', 'priority' => 'normal', 'title' => 'Wens', 'body' => 'Graag', 'page' => null, 'device' => null,
+        ], []);
+        $card = Task::query()->where('report_id', $report->id)->sole();
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $card->id, 'status' => 'doing'])
+            ->assertHasErrors([__('tasks.report_managed')]);
+        $this->assertSame('todo', $card->refresh()->stage);
     }
 
     public function test_task_of_another_project_is_not_found(): void

@@ -25,6 +25,14 @@ async function mountAt(path: string, routes: Routes, role: 'owner' | 'member' = 
           { path: ':id', name: 'report', component: ReportConversation, props: true },
         ],
       },
+      // The opened card on a project's board (ADR 0033), here without the board around it.
+      {
+        path: '/projecten/:id/taken/melding/:reportId',
+        name: 'project-report',
+        component: ReportConversation,
+        props: (route) => ({ id: String(route.params.reportId) }),
+      },
+      { path: '/projecten/:id/taken', name: 'project-tasks', component: { template: '<p>bord</p>' } },
     ],
   })
   await router.push(path)
@@ -42,15 +50,73 @@ describe('ReportsView', () => {
     document.body.innerHTML = ''
   })
 
-  it('puts the open question on your own report on top', async () => {
-    const waiting = makeReport({ title: 'Kies een kleur', status: 'vraag open' })
-    const other = makeReport({ title: 'Andermans melding', status: 'vraag open', mine: false })
+  it('puts the open question on your own report on top, says for whom it waits and links to the card', async () => {
+    const waiting = makeReport({ title: 'Kies een kleur', status: 'vraag open', waiting_on: 'you' })
+    const other = makeReport({ title: 'Andermans melding', status: 'vraag open', mine: false, waiting_on: 'reporter', reporter: 'Compagnon' })
     const { wrapper } = await mountAt('/meldingen', { 'GET /api/reports': [200, { data: [other, waiting].map(summaryOf) }] })
 
     const groups = wrapper.findAll('section.group')
     expect(groups.map((group) => group.get('h2').text())).toEqual(['Wacht op jou (1)', 'Overige meldingen (1)'])
     expect(groups[0]?.text()).toContain('Kies een kleur')
+    expect(groups[0]?.get('.waiting-on').text()).toBe('Wacht op jou')
+    expect(groups[1]?.get('.waiting-on').text()).toBe('Wacht op Compagnon')
     expect(wrapper.get('h1').text()).toContain('1 wacht op jou')
+    expect(groups[0]?.get('a').attributes('href')).toBe(`/projecten/${waiting.project_id}/taken/melding/${waiting.id}`)
+  })
+
+  it('shows the open question on top, with the asker and an answer box for the reporter', async () => {
+    const report = makeReport({
+      status: 'vraag open',
+      waiting_on: 'you',
+      open_question: { body: 'Welke knop bedoel je?', asked_by: 'Daniël', asked_by_role: 'owner', via: 'mcp', asked_at: '2026-12-08T11:00:00+00:00' },
+      comments: [
+        { id: '0193a1c2-7d4e-7f00-8c00-000000000011', kind: 'comment', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Welke knop bedoel je?', created_at: '2026-12-08T11:00:00+00:00' },
+        { id: '0193a1c2-7d4e-7f00-8c00-000000000012', kind: 'status', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Status: akkoord → vraag open.', created_at: '2026-12-08T11:00:01+00:00' },
+      ],
+    })
+    const answered = { ...report, status: 'akkoord' as const, waiting_on: null, open_question: null }
+    const { calls, wrapper } = await mountAt(`/meldingen/${report.id}`, {
+      'GET /api/reports': [200, { data: [summaryOf(report)] }],
+      [`GET /api/reports/${report.id}`]: [200, { data: report }],
+      [`POST /api/reports/${report.id}/comments`]: [200, { data: answered }],
+    })
+
+    const block = wrapper.get('.open-question')
+    expect(block.get('h3').text()).toBe('Open vraag aan jou')
+    expect(block.text()).toContain('Gesteld door Daniël (via Claude)')
+    expect(block.text()).toContain('Welke knop bedoel je?')
+    // The block comes before the report itself and the conversation.
+    expect(wrapper.html().indexOf('open-question')).toBeLessThan(wrapper.html().indexOf('aria-label="Gesprek"'))
+    expect(wrapper.get('.timeline .via').text()).toBe('via Claude')
+    // One answer box: the general reply box is hidden while the reporter answers above.
+    expect(wrapper.find('#report-reply').exists()).toBe(false)
+
+    await wrapper.get('#open-question-answer').setValue('De opslaanknop.')
+    await wrapper.get('.open-question form').trigger('submit')
+    await flushPromises()
+    expect(calls).toContain(`POST /api/reports/${report.id}/comments`)
+    expect(wrapper.find('.open-question').exists()).toBe(false)
+    expect(wrapper.find('#report-reply').exists()).toBe(true)
+  })
+
+  it('tells everyone else that the question waits for the reporter', async () => {
+    const report = makeReport({
+      status: 'vraag open',
+      mine: false,
+      waiting_on: 'reporter',
+      reporter: 'Compagnon',
+      open_question: { body: 'Welke knop?', asked_by: 'AquaTech-bouwer', asked_by_role: 'builder', via: 'mcp', asked_at: '2026-12-08T11:00:00+00:00' },
+    })
+    const { wrapper } = await mountAt(
+      `/meldingen/${report.id}`,
+      { 'GET /api/reports': [200, { data: [summaryOf(report)] }], [`GET /api/reports/${report.id}`]: [200, { data: report }] },
+      'owner',
+    )
+    const block = wrapper.get('.open-question')
+    expect(block.get('h3').text()).toBe('Open vraag aan Compagnon')
+    expect(block.text()).toContain('AquaTech-bouwer (bouwaccount (Claude))')
+    expect(block.text()).toContain('Wacht op antwoord van Compagnon.')
+    expect(block.find('textarea').exists()).toBe(false)
   })
 
   it('shows an empty state, and loads closed reports on request', async () => {
@@ -66,15 +132,16 @@ describe('ReportsView', () => {
 
   it('lets the reporter choose an option, which answers the question', async () => {
     const options = [makeOption('A'), makeOption('B')]
-    const report = makeReport({ status: 'vraag open', attachments: options })
-    const chosen = { ...report, status: 'akkoord' as const, comments: [{ id: '0193a1c2-7d4e-7f00-8c00-000000000001', kind: 'comment' as const, author: 'Compagnon', body: 'Ik kies optie B: Variant B.', created_at: '2026-12-08T12:00:00+00:00' }] }
+    const question = { body: null, asked_by: 'Bouwer', asked_by_role: 'builder' as const, via: 'mcp' as const, asked_at: '2026-12-08T11:00:00+00:00' }
+    const report = makeReport({ status: 'vraag open', waiting_on: 'you', open_question: question, attachments: options })
+    const chosen = { ...report, status: 'akkoord' as const, waiting_on: null, open_question: null, comments: [{ id: '0193a1c2-7d4e-7f00-8c00-000000000001', kind: 'comment' as const, author: 'Compagnon', author_role: 'member' as const, via: 'dashboard' as const, body: 'Ik kies optie B: Variant B.', created_at: '2026-12-08T12:00:00+00:00' }] }
     const { calls, wrapper } = await mountAt(`/meldingen/${report.id}`, {
       'GET /api/reports': [200, { data: [summaryOf(report)] }],
       [`GET /api/reports/${report.id}`]: [200, { data: report }],
       [`POST /api/reports/${report.id}/choice`]: [200, { data: chosen }],
     })
 
-    expect(wrapper.text()).toContain('Er wacht een keuze op je')
+    expect(wrapper.get('.open-question').text()).toContain('Kies een van de opties hieronder.')
     expect(wrapper.findAll('.option img').map((img) => img.attributes('src'))).toEqual(
       options.map((option) => `/api/reports/${report.id}/attachments/${option.id}`),
     )
@@ -90,7 +157,7 @@ describe('ReportsView', () => {
   })
 
   it('shows no choice to another member and no owner actions', async () => {
-    const report = makeReport({ status: 'vraag open', mine: false, attachments: [makeOption('A')] })
+    const report = makeReport({ status: 'vraag open', mine: false, waiting_on: 'reporter', attachments: [makeOption('A')] })
     const { wrapper } = await mountAt(`/meldingen/${report.id}`, {
       'GET /api/reports': [200, { data: [summaryOf(report)] }],
       [`GET /api/reports/${report.id}`]: [200, { data: report }],
@@ -157,7 +224,7 @@ describe('ReportsView', () => {
     expect(wrapper.find('#report-reason').exists()).toBe(false)
   })
 
-  it('files a new report and opens it', async () => {
+  it('files a new report and opens its card', async () => {
     const created = makeReport({ title: 'Nieuwe knop' })
     const project = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa' }
     const { calls, router, wrapper } = await mountAt('/meldingen/nieuw', {
@@ -176,7 +243,7 @@ describe('ReportsView', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
     expect(calls).toContain('POST /api/reports')
-    expect(router.currentRoute.value.name).toBe('report')
-    expect(wrapper.text()).toContain('Nieuwe knop')
+    expect(router.currentRoute.value.name).toBe('project-report')
+    expect(router.currentRoute.value.params.reportId).toBe(created.id)
   })
 })

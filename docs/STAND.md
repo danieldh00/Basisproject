@@ -161,6 +161,10 @@ Bijwerken na elke gemergde PR.
   het projectbord één kolom tegelijk met statusknoppen; onder 1024 px is een open zijpaneel het hele scherm en brengt
   sluiten je terug op dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Vervolg: takenbord (PR 67) hetzelfde
   kolompatroon, menu sluiten met Escape, unittests menuknop en kolomkeuze.
+- Meldingen als kaartje (migratie 0021, ADR 0033): elke melding is een taak op het bord van zijn project, status volgt de
+  melding; openen toont het gesprek naast het bord (`/projecten/:id/taken/melding/:reportId`). Blok "Open vraag aan …"
+  met vraagsteller, "via Claude" (`report_comments.via`) en antwoordveld; inbox toont "Wacht op jou/melder". MCP
+  `set-task-status`. Vervolg: teller in menu + mail aan melder bij open vraag.
 
 ## Volgende
 

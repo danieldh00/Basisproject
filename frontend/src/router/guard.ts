@@ -8,7 +8,7 @@ import { refreshSession, session } from '@/session'
 const CONNECT_ROUTES: ReadonlySet<string> = new Set(['connect', 'connect-start'])
 
 /** Pages a member may open (ADR 0026); the backend refuses everything else for them anyway. */
-const MEMBER_ROUTES: ReadonlySet<string> = new Set(['projects', 'project', 'reports', 'report', 'report-new', 'security', ...CONNECT_ROUTES])
+const MEMBER_ROUTES: ReadonlySet<string> = new Set(['projects', 'project', 'project-tasks', 'project-report', 'reports', 'report', 'report-new', 'security', ...CONNECT_ROUTES])
 
 /**
  * Navigation guard (ADR 0011):

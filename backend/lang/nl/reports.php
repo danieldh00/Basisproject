@@ -19,6 +19,7 @@ return [
     'pr_invalid' => 'Geef een PR-nummer of een link als https://github.com/eigenaar/repo/pull/123.',
     'artifact_url_invalid' => 'De link moet naar een artifact op claude.ai of claude.com wijzen (https://claude.ai/…).',
     'answer_question_first' => 'Er staat nog een vraag open voor de melder. Wacht op het antwoord, of zet de status eerst terug op akkoord (alleen de eigenaar).',
+    'too_many_tasks' => 'Het takenbord van dit project heeft het maximum van :max taken. Ruim eerst wat taken op.',
     'too_many_open' => 'Dit project heeft al :max open meldingen. Rond er eerst een paar af.',
     'too_many_lines' => 'Deze melding heeft het maximum van :max regels (reacties en statuswijzigingen) bereikt.',
     'too_many_comments' => 'Deze melding heeft het maximum van :max reacties bereikt.',

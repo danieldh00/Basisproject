@@ -1,0 +1,168 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+import { authorNote, commentOnReport, type ReportDetail } from '@/api/reports'
+import { useSubmit } from '@/composables/useSubmit'
+import { formatDateTime } from '@/format'
+
+/**
+ * The open question of a report, on top of the conversation (ADR 0033): to whom it is addressed, who asked it (and
+ * whether through Claude), the question itself and, for the reporter, the answer box. Answering is a reply: the report
+ * goes back to akkoord. Everyone else sees that it waits for the reporter.
+ */
+const props = defineProps<{ report: ReportDetail; hasOptions: boolean }>()
+const emit = defineEmits<{ changed: [report: ReportDetail] }>()
+
+const question = computed(() => props.report.open_question)
+const reporterName = computed(() => props.report.reporter ?? 'de melder')
+const heading = computed(() => (props.report.mine ? 'Open vraag aan jou' : `Open vraag aan ${reporterName.value}`))
+const asker = computed(() => {
+  const asked = question.value
+  if (asked === null) return null
+  const note = authorNote(asked.asked_by_role, asked.via)
+  return `${asked.asked_by ?? 'Onbekend'}${note ? ` (${note})` : ''}`
+})
+
+const answer = ref('')
+const { busy, error, fieldError, attempt } = useSubmit()
+
+async function onSubmit(): Promise<void> {
+  const text = answer.value.trim()
+  if (text === '') return
+  const updated = await attempt(() => commentOnReport(props.report.id, text))
+  if (updated !== null) {
+    answer.value = ''
+    emit('changed', updated)
+  }
+}
+</script>
+
+<template>
+  <section
+    v-if="question"
+    class="open-question"
+    aria-labelledby="open-question-heading"
+  >
+    <h3 id="open-question-heading">
+      {{ heading }}
+    </h3>
+    <p class="asked">
+      Gesteld door {{ asker }} · <time :datetime="question.asked_at">{{ formatDateTime(question.asked_at) }}</time>
+    </p>
+    <p
+      v-if="question.body"
+      class="question"
+    >
+      {{ question.body }}
+    </p>
+    <p
+      v-else
+      class="question"
+    >
+      Kies een van de opties hieronder.
+    </p>
+    <p
+      v-if="question.body && hasOptions"
+      class="hint"
+    >
+      Er staan ook opties klaar om uit te kiezen.
+    </p>
+    <form
+      v-if="report.mine"
+      class="form answer"
+      @submit.prevent="onSubmit"
+    >
+      <label for="open-question-answer">Je antwoord</label>
+      <textarea
+        id="open-question-answer"
+        v-model="answer"
+        class="input"
+        rows="3"
+        maxlength="10000"
+        aria-describedby="open-question-answer-hint"
+      />
+      <p
+        id="open-question-answer-hint"
+        class="hint"
+      >
+        Na je antwoord gaat de melding terug naar akkoord en pakt de bouwer hem weer op.
+      </p>
+      <p
+        v-if="fieldError('body') ?? error"
+        class="form-error"
+        role="alert"
+      >
+        {{ fieldError('body') ?? error }}
+      </p>
+      <div>
+        <button
+          type="submit"
+          class="btn btn-primary"
+          :disabled="busy || answer.trim() === ''"
+        >
+          Antwoord versturen
+        </button>
+      </div>
+    </form>
+    <p
+      v-else
+      class="waiting"
+    >
+      Wacht op antwoord van {{ reporterName }}.
+    </p>
+  </section>
+</template>
+
+<style scoped>
+.open-question {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid #fdba74;
+  border-left: 4px solid #ea580c;
+  border-radius: 10px;
+  background: #fff7ed;
+}
+
+h3 {
+  margin: 0;
+  font-size: 1rem;
+  color: #9a3412;
+}
+
+.asked {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: #7c2d12;
+  overflow-wrap: anywhere;
+}
+
+.question {
+  margin: 0;
+  font-weight: 500;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hint {
+  margin: 0;
+}
+
+.answer {
+  margin-top: 4px;
+}
+
+textarea.input {
+  padding: 10px 12px;
+  resize: vertical;
+  background: var(--color-surface);
+}
+
+.waiting {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #9a3412;
+}
+</style>

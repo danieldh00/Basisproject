@@ -35,9 +35,13 @@ const undo = useSubmit()
 const archiveVersion = ref(0)
 
 const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
-const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new' || route.name === 'project-tasks')
+/** A report card opened on the board (ADR 0033): the board stays, the report takes the panel's place. */
+const reportOpen = computed(() => route.name === 'project-report')
+const panelOpen = computed(() => route.name === 'project' || route.name === 'project-new' || route.name === 'project-tasks' || reportOpen.value)
 const visible = computed(() => withAllTags(projects.value ?? [], tagFilter.value))
-const tasksOpen = computed(() => route.name === 'project-tasks')
+const tasksOpen = computed(() => route.name === 'project-tasks' || reportOpen.value)
+/** Bumped when the opened report changes, so the board reloads its cards (status, who has to act). */
+const boardVersion = ref(0)
 /** An archived project opened via a direct link is not on the board; fetched once for the task board. */
 const fetchedProject = ref<Project | null>(null)
 const tasksProject = computed<Project | null>(() => {
@@ -191,6 +195,7 @@ async function onUndo(): Promise<void> {
         v-if="tasksProject"
         :key="tasksProject.id"
         :project="tasksProject"
+        :version="boardVersion"
         :readonly="isMember"
         @changed="onTasksChanged"
       />
@@ -262,8 +267,10 @@ async function onUndo(): Promise<void> {
       <component
         :is="Component"
         v-if="Component"
-        :projects="projects"
+        :key="reportOpen ? route.fullPath : undefined"
+        :projects="reportOpen ? undefined : projects"
         class="panel-area"
+        @changed="boardVersion++"
         @saved="onSaved"
         @archived="onArchived"
         @activity="onActivity"

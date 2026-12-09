@@ -18,6 +18,7 @@ use App\Domains\Mcp\Tools\Reports\ListOpenRequestsTool;
 use App\Domains\Mcp\Tools\Reports\SetRequestStatusTool;
 use App\Domains\Mcp\Tools\SearchTool;
 use App\Domains\Mcp\Tools\SetTaskDoneTool;
+use App\Domains\Mcp\Tools\SetTaskStatusTool;
 use App\Domains\Mcp\Tools\UpdateProjectTool;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
@@ -32,13 +33,13 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028).
  */
 #[Name('Dashboard')]
-#[Version('1.4.1')]
+#[Version('1.5.0')]
 #[Instructions(<<<'MD'
     Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
     Gebruik list-projects of get-project om de actuele stand te lezen vóór je iets wijzigt; zoek met search (ook op tags).
     Voor een week- of periodeoverzicht (ook in een live artifact): activity-overview, één aanroep met alles.
-    Schrijven kan alleen met create-project, add-task, set-task-done, update-project en create-idea; verwijderen en archiveren gaan via het dashboard zelf.
-    Taken met een GitHub-issuenummer volgen GitHub en zijn hier alleen-lezen.
+    Schrijven kan alleen met create-project, add-task, set-task-done, set-task-status, update-project en create-idea; verwijderen en archiveren gaan via het dashboard zelf.
+    Taken met een GitHub-issuenummer volgen GitHub en zijn hier alleen-lezen. Elke melding staat als taak (TAK-0001 · titel) op het bord van zijn project; die taak volgt de melding.
     Meldingen (bugs en wensen, code TAK-0001): list-open-requests, get-request en comment-request voor iedereen;
     create-request voor melders; set-request-status, link-pr en add-attachment voor bouwers. Je ziet alleen je eigen projecten
     en alleen de tools die bij je rol horen. Een nieuwe melding start op "akkoord"; "in bouw" kan alleen vanuit "akkoord".
@@ -54,6 +55,7 @@ final class DashboardServer extends Server
         SearchTool::class,
         AddTaskTool::class,
         SetTaskDoneTool::class,
+        SetTaskStatusTool::class,
         UpdateProjectTool::class,
         CreateIdeaTool::class,
         CreateProjectTool::class,

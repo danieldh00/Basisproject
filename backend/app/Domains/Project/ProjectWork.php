@@ -107,7 +107,7 @@ final class ProjectWork
      * Adds a task at the end of the project's list, or at the end of a section, with a status. Throws ValidationException at the
      * task limit; an unknown section of this project is a 404.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
      */
     public function addTask(string $projectId, string $title, ?string $sectionId = null, ?string $description = null, TaskStatus $status = TaskStatus::Todo): array
     {
@@ -143,13 +143,32 @@ final class ProjectWork
     /**
      * Marks a task done or open. GitHub issue tasks are refused (ValidationException): GitHub is their source.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
      */
     public function setTaskDone(string $projectId, string $taskId, bool $done): array
     {
         $task = Task::findForApi($projectId, $taskId);
         self::refuseGithubTask($task, 'done');
         self::applyDone($task, $done);
+        $task->save();
+
+        return TaskResource::make($task);
+    }
+
+    /**
+     * Sets the board status of a task (todo, doing, waiting or done; ADR 0031). An open GitHub issue task may change
+     * between the open columns only; a report card never (its status follows the report, ADR 0033). Refusals are a
+     * ValidationException, an unknown task a ModelNotFoundException.
+     *
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
+     */
+    public function setTaskStatus(string $projectId, string $taskId, TaskStatus $status): array
+    {
+        $task = Task::findForApi($projectId, $taskId);
+        if ($status === TaskStatus::Done || $task->done_at !== null || $task->report_id !== null) {
+            self::refuseGithubTask($task, 'status');
+        }
+        $status->applyTo($task);
         $task->save();
 
         return TaskResource::make($task);
@@ -299,11 +318,17 @@ final class ProjectWork
         return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($name));
     }
 
-    /** GitHub is the source of an issue task's title and state (ADR 0017); only its place in the list is ours. */
+    /**
+     * GitHub is the source of an issue task's title and state (ADR 0017), the report of a report card's (ADR 0033);
+     * only its place on the board is ours.
+     */
     public static function refuseGithubTask(Task $task, string $field): void
     {
         if ($task->github_issue_number !== null) {
             throw ValidationException::withMessages([$field => __('tasks.github_managed', ['number' => $task->github_issue_number])]);
+        }
+        if ($task->report_id !== null) {
+            throw ValidationException::withMessages([$field => __('tasks.report_managed')]);
         }
     }
 

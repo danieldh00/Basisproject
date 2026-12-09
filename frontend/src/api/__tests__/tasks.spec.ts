@@ -28,6 +28,7 @@ const task: Task = {
   done_at: null,
   position: 0,
   github_issue_number: 12,
+  report_id: null,
   created_at: '2026-12-06T10:00:00Z',
   updated_at: '2026-12-06T10:00:00Z',
 }
@@ -39,12 +40,12 @@ describe('tasks api', () => {
   it('lists, creates, updates and deletes tasks of a project', async () => {
     const done = { ...task, status: 'done' as const, done: true, done_at: '2026-12-06T11:00:00Z' }
     const client = fakeApi({
-      [`GET ${base}`]: [200, { data: [task], sections: [section] }],
+      [`GET ${base}`]: [200, { data: [task], sections: [section], reports: {} }],
       [`POST ${base}`]: [201, { data: task }],
       [`PATCH ${base}/${task.id}`]: [200, { data: done }],
       [`DELETE ${base}/${task.id}`]: [204],
     })
-    await expect(listTasks(projectId, client)).resolves.toEqual({ tasks: [task], sections: [section] })
+    await expect(listTasks(projectId, client)).resolves.toEqual({ tasks: [task], sections: [section], reports: {} })
     await expect(createTask(projectId, { title: 'Back-up testen' }, client)).resolves.toEqual(task)
     await expect(updateTask(projectId, task.id, { done: true }, client)).resolves.toEqual(done)
     await expect(deleteTask(projectId, task.id, client)).resolves.toBeUndefined()
@@ -76,7 +77,7 @@ describe('tasks api', () => {
     ['issue number zero', { github_issue_number: 0 }],
     ['a missing done flag', { done: undefined }],
   ])('rejects an answer with %s', async (_label, change) => {
-    const client = fakeApi({ [`GET ${base}`]: [200, { data: [{ ...task, ...change }], sections: [] }] })
+    const client = fakeApi({ [`GET ${base}`]: [200, { data: [{ ...task, ...change }], sections: [], reports: {} }] })
     await expect(listTasks(projectId, client)).rejects.toBeInstanceOf(ApiContractError)
   })
 })

@@ -2,14 +2,15 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { waitsFor, type ReportSummary } from '@/api/reports'
+import { reportCardRoute, waitingLabel, waitsFor, type ReportSummary } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
 import ReportStatusPill from './ReportStatusPill.vue'
 
 /**
- * Inbox (design "Meldingen C"): what waits for you on top (an open question on your own report), the rest below,
- * most recently changed first (the order the API sends).
+ * Inbox (design "Meldingen C", ADR 0033): what waits for you on top (an open question on your own report), the rest
+ * below, most recently changed first (the order the API sends). Every row says for whom an open question waits and
+ * opens the report's card on its project's board, where the conversation lives.
  */
 const props = defineProps<{ reports: readonly ReportSummary[]; selectedId: string | null }>()
 
@@ -40,7 +41,7 @@ const groups = computed(() =>
           :key="report.id"
         >
           <RouterLink
-            :to="{ name: 'report', params: { id: report.id } }"
+            :to="reportCardRoute(report)"
             class="row"
             :class="{ selected: report.id === props.selectedId }"
             :aria-current="report.id === props.selectedId ? 'true' : undefined"
@@ -50,6 +51,11 @@ const groups = computed(() =>
               <ReportStatusPill :status="report.status" />
             </span>
             <span class="title">{{ report.title }}</span>
+            <span
+              v-if="waitingLabel(report)"
+              class="waiting-on"
+              :class="{ you: report.waiting_on === 'you' }"
+            >{{ waitingLabel(report) }}</span>
             <span class="meta">
               {{ report.type }} · {{ report.priority }}<template v-if="report.project"> · {{ report.project }}</template>
               · {{ report.comments }} {{ report.comments === 1 ? 'reactie' : 'reacties' }} · {{ formatDateTime(report.updated_at) }}
@@ -141,6 +147,21 @@ ul {
 .title {
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.waiting-on {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f5f5f4;
+  color: #44403c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.waiting-on.you {
+  background: #ffedd5;
+  color: #9a3412;
 }
 
 .meta {

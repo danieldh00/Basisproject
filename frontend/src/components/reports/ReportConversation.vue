@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import { chooseOption, fetchReport, type ReportAttachment, type ReportDetail } from '@/api/reports'
@@ -9,15 +9,17 @@ import { session } from '@/session'
 
 import ReportComposer from './ReportComposer.vue'
 import ReportFacts from './ReportFacts.vue'
+import ReportOpenQuestion from './ReportOpenQuestion.vue'
 import ReportOptions from './ReportOptions.vue'
 import ReportOwnerActions from './ReportOwnerActions.vue'
 import ReportTimeline from './ReportTimeline.vue'
 
 /**
- * One report with its conversation (design "Meldingen C", right side): the report, its screenshots, the options to
- * choose from, the conversation and a reply box. Routed (`/meldingen/:id`), so it can be linked.
+ * One report with its conversation (design "Meldingen C", right side): an open question on top (ADR 0033), the report,
+ * its screenshots, the options to choose from, the conversation and a reply box. Routed, so it can be linked: as the
+ * opened card on a project's board (`/projecten/:id/taken/melding/:reportId`) or in the Meldingen screen.
  */
-const props = defineProps<{ id: string }>()
+const props = withDefaults(defineProps<{ id: string; closeTo?: RouteLocationRaw }>(), { closeTo: () => ({ name: 'reports' }) })
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
 
 const report = ref<ReportDetail | null>(null)
@@ -29,6 +31,8 @@ const isOwner = computed(() => session.user?.role === 'owner')
 const options = computed(() => report.value?.attachments.filter((attachment) => attachment.kind === 'option') ?? [])
 const questionOpen = computed(() => report.value?.status === 'vraag open')
 const canChoose = computed(() => questionOpen.value && (report.value?.mine === true || isOwner.value))
+/** The reporter answers in the question block; a second reply box below would only confuse. */
+const answersAbove = computed(() => report.value?.open_question != null && report.value.mine)
 
 async function load(): Promise<void> {
   const id = props.id
@@ -72,7 +76,7 @@ async function onChoose(option: ReportAttachment): Promise<void> {
         <span class="code">{{ report?.code ?? 'Melding' }}</span> {{ report?.title }}
       </h2>
       <RouterLink
-        :to="{ name: 'reports' }"
+        :to="props.closeTo"
         class="close"
         aria-label="Melding sluiten"
       >
@@ -93,13 +97,11 @@ async function onChoose(option: ReportAttachment): Promise<void> {
       Melding laden…
     </p>
     <template v-else>
-      <p
-        v-if="canChoose && options.length > 0"
-        class="ask"
-        role="status"
-      >
-        Er wacht een keuze op je: kies een optie hieronder, of reageer als geen ervan past.
-      </p>
+      <ReportOpenQuestion
+        :report="report"
+        :has-options="options.length > 0"
+        @changed="onChanged"
+      />
       <ReportFacts :report="report" />
       <ReportOptions
         v-if="options.length > 0"
@@ -118,6 +120,7 @@ async function onChoose(option: ReportAttachment): Promise<void> {
       </p>
       <ReportTimeline :comments="report.comments" />
       <ReportComposer
+        v-if="!answersAbove"
         :report-id="report.id"
         :answers-question="questionOpen && report.mine"
         @changed="onChanged"
@@ -173,15 +176,6 @@ h2:focus {
   border-radius: var(--radius-sm);
   color: var(--color-text-muted);
   text-decoration: none;
-}
-
-.ask {
-  margin: 0;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #fff7ed;
-  color: #9a3412;
-  font-weight: 500;
 }
 
 </style>

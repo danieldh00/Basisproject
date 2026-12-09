@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { mockExternalSources } from './external-mock'
-import { mockReports } from './reports-mock'
+import { mockReports, reportCards, reportProjectId, reportTasks } from './reports-mock'
 
 export const owner = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
@@ -64,6 +64,7 @@ export interface MockTask {
   done_at: string | null
   position: number
   github_issue_number: number | null
+  report_id: string | null
   created_at: string
   updated_at: string
 }
@@ -190,6 +191,7 @@ export function sampleTasks(): Record<string, MockTask[]> {
     done_at: done ? stamp : null,
     position: n,
     github_issue_number: issue,
+    report_id: null,
     created_at: stamp,
     updated_at: stamp,
   })
@@ -201,6 +203,13 @@ export function sampleTasks(): Record<string, MockTask[]> {
       task(4, 'woning: switch plaatsen', false),
       task(5, 'woning: AP omzetten', false),
     ],
+    // Meldingen are cards on their project's board (ADR 0033).
+    [reportProjectId]: reportTasks.map((card, index) => ({
+      ...task(31 + index, card.title, false),
+      id: card.id,
+      report_id: card.report_id,
+      status: card.status,
+    })),
   }
 }
 
@@ -526,7 +535,9 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
     const tasks = (state.tasks[projectId] ??= [])
     const sections = (state.sections[projectId] ??= [])
     const method = request.method()
-    if (taskId === undefined && method === 'GET') return route.fulfill({ json: { data: ordered(tasks), sections } })
+    if (taskId === undefined && method === 'GET') return route.fulfill({
+        json: { data: ordered(tasks), sections, reports: Object.fromEntries(Object.entries(reportCards()).filter(([id]) => tasks.some((t) => t.report_id === id))) },
+      })
     if (taskId === 'sections-from-prefixes') {
       let moved = 0
       let made = 0
@@ -560,6 +571,7 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
         done_at: status === 'done' ? stamp : null,
         position: tasks.length,
         github_issue_number: null,
+        report_id: null,
         created_at: stamp,
         updated_at: stamp,
       }

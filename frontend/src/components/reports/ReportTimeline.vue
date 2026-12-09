@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import type { ReportComment } from '@/api/reports'
+import { authorNote, type ReportComment } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
-/** The conversation: replies as messages, status changes as quiet lines in between. Text only, never HTML. */
+/**
+ * The conversation: replies as messages, status changes as quiet lines in between. Text only, never HTML. A line placed
+ * by a Claude (builder account or through the AI connection) says so next to the name (ADR 0033).
+ */
 const props = defineProps<{ comments: readonly ReportComment[] }>()
 </script>
 
@@ -19,6 +22,10 @@ const props = defineProps<{ comments: readonly ReportComment[] }>()
       <template v-if="comment.kind === 'comment'">
         <p class="who">
           <strong>{{ comment.author ?? 'Onbekend' }}</strong>
+          <span
+            v-if="authorNote(comment.author_role, comment.via)"
+            class="via"
+          >{{ authorNote(comment.author_role, comment.via) }}</span>
           <time :datetime="comment.created_at">{{ formatDateTime(comment.created_at) }}</time>
         </p>
         <p class="body">
@@ -29,7 +36,7 @@ const props = defineProps<{ comments: readonly ReportComment[] }>()
         v-else
         class="status-line"
       >
-        {{ comment.body }} <span class="who-inline">({{ comment.author ?? 'Onbekend' }}, {{ formatDateTime(comment.created_at) }})</span>
+        {{ comment.body }} <span class="who-inline">({{ comment.author ?? 'Onbekend' }}<template v-if="authorNote(comment.author_role, comment.via)">, {{ authorNote(comment.author_role, comment.via) }}</template>, {{ formatDateTime(comment.created_at) }})</span>
       </p>
     </li>
   </ol>
@@ -62,6 +69,14 @@ const props = defineProps<{ comments: readonly ReportComment[] }>()
 .who time,
 .who-inline {
   color: var(--color-text-muted);
+}
+
+.via {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #5b21b6;
+  font-weight: 600;
 }
 
 .body {

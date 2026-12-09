@@ -11,8 +11,12 @@ export const reportStatusSchema = z.enum(reportStatuses)
 
 const utcTimestamp = z.iso.datetime({ offset: true })
 
+/** Who has to act on an open question (ADR 0033): `you` (you filed it) or `reporter` (someone else must answer). */
+export const waitingOnSchema = z.enum(['you', 'reporter']).nullable()
+
 const summaryShape = {
   id: z.uuid(),
+  project_id: z.uuid(),
   code: z.string().regex(/^TAK-\d{4,}$/),
   project: z.string().nullable(),
   type: z.enum(['bug', 'wens']),
@@ -27,14 +31,23 @@ const summaryShape = {
   created_at: utcTimestamp,
   updated_at: utcTimestamp,
   mine: z.boolean(),
+  reporter: z.string().nullable(),
+  waiting_on: waitingOnSchema,
 }
 
 export const reportSummarySchema = z.object({ ...summaryShape, comments: z.number().int() })
 
+/** Account roles as the backend sends them; a builder is the account of an AI builder (ADR 0026). */
+const roleSchema = z.enum(['owner', 'member', 'builder']).nullable()
+/** Where a line came from (ADR 0033): through the AI connection (a Claude), the dashboard, or unknown (older lines). */
+const viaSchema = z.enum(['mcp', 'dashboard']).nullable()
+
 export const reportCommentSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(['comment', 'status']),
+  kind: z.enum(['comment', 'status', 'choice']),
   author: z.string().nullable(),
+  author_role: roleSchema,
+  via: viaSchema,
   body: z.string(),
   created_at: utcTimestamp,
 })
@@ -52,10 +65,20 @@ export const reportAttachmentSchema = z.object({
   created_at: utcTimestamp,
 })
 
+/** The question that waits for the reporter (ADR 0033); `body` is null when only options were added. */
+export const openQuestionSchema = z.object({
+  body: z.string().nullable(),
+  asked_by: z.string().nullable(),
+  asked_by_role: roleSchema,
+  via: viaSchema,
+  asked_at: utcTimestamp,
+})
+
 export const reportDetailSchema = z.object({
   ...summaryShape,
   body: z.string(),
-  reporter: z.string().nullable(),
+  task_id: z.uuid().nullable(),
+  open_question: openQuestionSchema.nullable(),
   comments: z.array(reportCommentSchema),
   attachments: z.array(reportAttachmentSchema),
 })
@@ -65,6 +88,7 @@ export type ReportSummary = z.infer<typeof reportSummarySchema>
 export type ReportDetail = z.infer<typeof reportDetailSchema>
 export type ReportComment = z.infer<typeof reportCommentSchema>
 export type ReportAttachment = z.infer<typeof reportAttachmentSchema>
+export type OpenQuestion = z.infer<typeof openQuestionSchema>
 export type ReportFilter = 'open' | 'closed' | 'all'
 
 export interface ReportInput {
@@ -116,8 +140,30 @@ export function attachmentUrl(reportId: string, attachmentId: string): string {
 /**
  * Whether a report waits for this user: an open question on a report they filed (they answer or choose an option).
  */
-export function waitsFor(report: Pick<ReportSummary, 'status' | 'mine'>): boolean {
-  return report.status === 'vraag open' && report.mine
+export function waitsFor(report: Pick<ReportSummary, 'waiting_on'>): boolean {
+  return report.waiting_on === 'you'
+}
+
+/** Short text for whom an open question waits: "Wacht op jou" or "Wacht op <melder>"; null without open question. */
+export function waitingLabel(report: Pick<ReportSummary, 'waiting_on' | 'reporter'>): string | null {
+  if (report.waiting_on === 'you') return 'Wacht op jou'
+  if (report.waiting_on === 'reporter') return `Wacht op ${report.reporter ?? 'de melder'}`
+  return null
+}
+
+/**
+ * How the author of a line is introduced (ADR 0033): a builder account is an AI builder, and a line through the AI
+ * connection was placed by a Claude on behalf of that account. Null = nothing to add.
+ */
+export function authorNote(role: ReportComment['author_role'], via: ReportComment['via']): string | null {
+  if (role === 'builder') return 'bouwaccount (Claude)'
+  if (via === 'mcp') return 'via Claude'
+  return null
+}
+
+/** The address of a report's card on its project's board (ADR 0033). */
+export function reportCardRoute(report: Pick<ReportSummary, 'id' | 'project_id'>): { name: 'project-report'; params: { id: string; reportId: string } } {
+  return { name: 'project-report', params: { id: report.project_id, reportId: report.id } }
 }
 
 /** Only links to claude.ai or claude.com artifacts are shown as links (the backend only stores those). */

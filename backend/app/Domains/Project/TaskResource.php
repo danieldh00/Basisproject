@@ -8,7 +8,7 @@ namespace App\Domains\Project;
 final class TaskResource
 {
     /**
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
      */
     public static function make(Task $task): array
     {
@@ -22,6 +22,7 @@ final class TaskResource
             'done_at' => $task->done_at?->utc()->toIso8601ZuluString(),
             'position' => $task->position,
             'github_issue_number' => $task->github_issue_number,
+            'report_id' => $task->report_id,
             'created_at' => $task->created_at->utc()->toIso8601ZuluString(),
             'updated_at' => $task->updated_at->utc()->toIso8601ZuluString(),
         ];

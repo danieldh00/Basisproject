@@ -41,4 +41,4 @@ als "woning:" om taken te groeperen.
 - De volgorde binnen een statuskolom volgt de lijstvolgorde; slepen binnen dezelfde statuskolom verandert niets.
   Herschikken kan in de sectieweergave.
 - Mobiel: de kolommen scrollen zijwaarts zoals het projectbord. Een eigen mobiele weergave is een volgende stap.
-- Geen MCP-tool om de status van een bestaande taak te wijzigen; kan later naast `set-task-done`.
+- Geen MCP-tool om de status van een bestaande taak te wijzigen; kan later naast `set-task-done`. (Ingehaald door ADR 0033: `set-task-status`.)
