@@ -171,7 +171,16 @@ final class GithubVersionFile
      */
     private function lastCommit(string $token, string $repo, string $branch, string $path): ?array
     {
-        $body = $this->http->send('GET', "/repos/{$repo}/commits", $token, ['sha' => $branch, 'path' => $path, 'per_page' => 1])->json();
+        try {
+            $body = $this->http->send('GET', "/repos/{$repo}/commits", $token, ['sha' => $branch, 'path' => $path, 'per_page' => 1])->json();
+        } catch (GithubSyncFailed $e) {
+            // The time is a detail; the version found is kept. A rate limit or refused permission still counts.
+            if ($e->reason === GithubSyncError::RateLimited || ($e->reason === GithubSyncError::Unauthorized && $e->status === 403)) {
+                throw $e;
+            }
+
+            return null;
+        }
         $first = is_array($body) && array_is_list($body) ? ($body[0] ?? null) : null;
         $sha = is_array($first) ? ($first['sha'] ?? null) : null;
         $at = is_array($first) ? data_get($first, 'commit.committer.date') : null;

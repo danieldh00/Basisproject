@@ -196,6 +196,24 @@ final class GithubActivityTest extends TestCase
         $this->assertNull(ProjectGithubActivity::query()->sole()->release_tag);
     }
 
+    public function test_a_failing_commit_lookup_keeps_the_version_found(): void
+    {
+        $this->fakeGithub([], [
+            self::API.'/releases/latest' => [['message' => 'Not Found'], 404],
+            self::API.'/git/trees/*' => [['tree' => [['path' => 'package.json', 'type' => 'blob']], 'truncated' => false], 200],
+            self::API.'/contents/package.json*' => [['encoding' => 'base64', 'size' => 30, 'content' => base64_encode('{"version": "2.1.0"}')], 200],
+            self::API.'/commits?sha=master&path=*' => [['message' => 'Server Error'], 502],
+        ]);
+        $project = $this->project();
+
+        $this->assertNull($this->fetch($project));
+
+        $activity = ProjectGithubActivity::query()->sole();
+        $this->assertSame('2.1.0', $activity->release_tag);
+        $this->assertNull($activity->release_at);
+        $this->assertNull($activity->commits_since_release);
+    }
+
     public function test_ci_state_failure_beats_pending_and_points_at_the_failed_run(): void
     {
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'in_progress', null, 1), self::workflowRun(self::SHA_NEW, 'completed', 'failure', 2)]);

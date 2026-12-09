@@ -172,7 +172,8 @@ describe('ProjectTasks', () => {
     expect(button?.attributes('disabled')).toBeUndefined()
     await button?.trigger('click')
     await flushPromises()
-    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('## Open taken (0)'))
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('takenlijst kon niet geladen worden'))
+    expect(writeText).not.toHaveBeenCalledWith(expect.stringContaining('## Open taken'))
   })
 
   it('shows issue tasks read-only with a link, and syncs on request', async () => {

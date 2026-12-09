@@ -6,13 +6,13 @@ import type { Task } from '@/api/tasks'
  * One way only: the answer comes back by hand for now; a write path follows with the MCP link (P5).
  * Task lines use Markdown checkboxes so the answer can be read back in the same shape; `#n` marks a GitHub issue.
  */
-export function buildProjectPrompt(project: Project, tasks: readonly Task[]): string {
+export function buildProjectPrompt(project: Project, tasks: readonly Task[] | null): string {
   const line = (task: Task): string => {
     const issue = task.github_issue_number === null ? '' : ` (#${String(task.github_issue_number)})`
     return `- [${task.done ? 'x' : ' '}] ${task.title.replace(/\s+/g, ' ')}${issue}`
   }
-  const open = tasks.filter((t) => !t.done)
-  const done = tasks.filter((t) => t.done)
+  const open = (tasks ?? []).filter((t) => !t.done)
+  const done = (tasks ?? []).filter((t) => t.done)
   const progress = project.progress_from_tasks
     ? `${String(project.progress)}% (${String(project.tasks_done)} van ${String(project.tasks_total)} taken afgerond)`
     : `${String(project.progress)}%`
@@ -28,14 +28,18 @@ export function buildProjectPrompt(project: Project, tasks: readonly Task[]): st
     '',
     project.description?.trim() || '(geen omschrijving)',
     '',
-    `## Open taken (${String(open.length)})`,
-    '',
-    ...(open.length > 0 ? open.map(line) : ['(geen)']),
-    '',
-    `## Afgeronde taken (${String(done.length)})`,
-    '',
-    ...(done.length > 0 ? done.map(line) : ['(geen)']),
-    '',
+    ...(tasks === null
+      ? ['## Taken', '', '_De takenlijst kon niet geladen worden; vraag de actuele taken op via get-project._', '']
+      : [
+          `## Open taken (${String(open.length)})`,
+          '',
+          ...(open.length > 0 ? open.map(line) : ['(geen)']),
+          '',
+          `## Afgeronde taken (${String(done.length)})`,
+          '',
+          ...(done.length > 0 ? done.map(line) : ['(geen)']),
+          '',
+        ]),
     '## Opdracht',
     '',
     'Help me dit project verder te brengen. Bekijk de omschrijving en de taken hierboven en:',
