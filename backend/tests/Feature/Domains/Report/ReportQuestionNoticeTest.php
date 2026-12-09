@@ -117,4 +117,35 @@ final class ReportQuestionNoticeTest extends TestCase
         (new NotifyReporterOfQuestion($report->id))->handle(app(Reports::class));
         Mail::assertNothingSent();
     }
+
+    public function test_the_mail_waits_a_minute_and_takes_a_question_written_after_the_status(): void
+    {
+        Queue::fake();
+        $reports = app(Reports::class);
+        $report = $this->file($this->member);
+        $reports->setStatus($this->builder, $report, ReportStatus::Question, null, null);
+        Queue::assertPushed(NotifyReporterOfQuestion::class, fn (NotifyReporterOfQuestion $job): bool => $job->delay !== null);
+
+        // The builder posts the question just after the status change; the delayed job picks it up.
+        $reports->comment($this->builder, $report->refresh(), 'Welke knop bedoel je?');
+        Mail::fake();
+        (new NotifyReporterOfQuestion($report->id))->handle($reports);
+        Mail::assertSent(OpenQuestionMail::class, fn (OpenQuestionMail $mail): bool => $mail->question === 'Welke knop bedoel je?');
+    }
+
+    public function test_nothing_is_sent_to_a_reporter_who_no_longer_sees_the_project_or_was_deleted(): void
+    {
+        Queue::fake();
+        $report = $this->ask($this->file($this->member));
+        Mail::fake();
+
+        app(ProjectMembers::class)->sync($this->member->id, []);
+        (new NotifyReporterOfQuestion($report->id))->handle(app(Reports::class));
+        Mail::assertNothingSent();
+
+        app(ProjectMembers::class)->sync($this->member->id, [$this->project->id]);
+        $this->member->forceFill(['deleted_at' => now()])->save();
+        (new NotifyReporterOfQuestion($report->id))->handle(app(Reports::class));
+        Mail::assertNothingSent();
+    }
 }
