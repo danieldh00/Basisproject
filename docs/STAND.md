@@ -147,6 +147,11 @@ Bijwerken na elke gemergde PR.
 - Herstel MCP en GitHub (geen migratie, aanvullingen ADR 0019 en 0022): projecten op naam of reponaam in alle
   MCP-tools, "niet gevonden" noemt de projecten van de gebruiker; live versie uit `config.yaml`/`package.json` als een
   repo geen releases heeft; "Prompt genereren" toont de prompt altijd en heeft een tweede kopieermethode.
+- Ingelogd blijven en eigen favicon (geen migratie, ADR 0030): vinkje "Ingelogd blijven" bij inloggen (alleen met
+  bevestigde 2FA, 30 dagen, verschuift niet, `AUTH_REMEMBER_MINUTES`). Knop "Overal elders uitloggen" onder Account en
+  beveiliging trekt de cookie op alle apparaten in en sluit de andere sessies; MCP-koppelingen blijven bewust geldig.
+  Eigen icoon (oranje tegel met kolommen en vonk) in plaats van het Vue-favicon. Vervolg: één `EndSessions`-klasse voor
+  deze route en de noodrem, eigen LoginRequest die `remember` valideert.
 
 ## Volgende
 
