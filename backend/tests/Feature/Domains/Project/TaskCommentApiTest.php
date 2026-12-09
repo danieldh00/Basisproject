@@ -81,13 +81,19 @@ final class TaskCommentApiTest extends TestCase
             ->assertJsonValidationErrors(['comment' => __('tasks.report_comments')]);
     }
 
-    public function test_members_are_refused(): void
+    public function test_members_and_builders_are_refused(): void
     {
         $member = User::factory()->member()->withTwoFactor()->create();
         app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
 
         $this->actingAs($member)->getJson($this->url())->assertForbidden();
         $this->actingAs($member)->postJson($this->url(), ['body' => 'x'])->assertForbidden();
+
+        // A builder works on tasks through MCP only; the SPA route stays closed for them too.
+        $builder = User::factory()->builder()->withTwoFactor()->create();
+        app(ProjectMembers::class)->sync($builder->id, [$this->project->id]);
+        $this->actingAs($builder)->getJson($this->url())->assertForbidden();
+        $this->actingAs($builder)->postJson($this->url(), ['body' => 'x'])->assertForbidden();
     }
 
     public function test_guest_gets_401(): void
