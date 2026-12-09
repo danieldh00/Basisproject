@@ -137,4 +137,23 @@ describe('AppHeader', () => {
     expect(wrapper.get('.menu-toggle').attributes('aria-expanded')).toBe('false')
     expect(wrapper.get('.menu-toggle').text()).toContain('Menu: Ideeën')
   })
+
+  it('shows how many questions wait on the user next to Meldingen and hides it at zero', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const calls = stubFetch({ 'GET /api/reports/waiting': [200, { data: { count: 2 } }] })
+    const router = makeRouter()
+    await router.push('/projecten')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(calls).toContain('GET /api/reports/waiting')
+    const link = wrapper.findAll('.nav-link').find((item) => item.text().startsWith('Meldingen'))
+    expect(link?.get('.nav-badge').text()).toBe('2')
+    expect(link?.text()).toContain('2 vragen wachten op jou')
+
+    stubFetch({ 'GET /api/reports/waiting': [200, { data: { count: 0 } }] })
+    await router.push('/ideeen')
+    await flushPromises()
+    expect(wrapper.find('.nav-badge').exists()).toBe(false)
+  })
 })

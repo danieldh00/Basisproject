@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $done_at
  * @property int $position
  * @property int|null $github_issue_number
+ * @property string|null $report_id the report this card shows (ADR 0033); its status follows the report
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -29,7 +30,7 @@ final class Task extends Model
     protected $table = 'project_tasks';
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'created_at', 'updated_at'];
 
     /** One owner; a hard cap per project keeps lists and the prompt bounded. */
     public const int MAX_PER_PROJECT = 500;

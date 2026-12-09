@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 
-import type { Task, TaskSection } from '@/api/tasks'
+import type { ReportCard, Task, TaskSection } from '@/api/tasks'
 
 import TaskCard from './TaskCard.vue'
 import type { TaskChange } from './task-board'
@@ -29,6 +29,9 @@ const props = defineProps<{
   sections: readonly TaskSection[]
   index: number
   repo: string | null
+  /** Card details of reports (ADR 0033), by report id. */
+  reports: Readonly<Record<string, ReportCard>>
+  projectId: string
   busyIds: ReadonlySet<string>
   dragging: boolean
   readonly?: boolean
@@ -197,6 +200,8 @@ function onDrop(event: DragEvent): void {
         :sections="sections"
         :kicker="kicker(task)"
         :repo="repo"
+        :report="task.report_id === null ? null : (reports[task.report_id] ?? null)"
+        :project-id="projectId"
         :busy="busyIds.has(task.id)"
         :readonly="readonly"
         @toggle="emit('toggle', task)"
@@ -221,11 +226,13 @@ function onDrop(event: DragEvent): void {
       <ul class="cards">
         <TaskCard
           v-for="task in folded"
-          :key="task.id"
-        :task="task"
+            :key="task.id"
+          :task="task"
           :sections="sections"
           :kicker="kicker(task)"
           :repo="repo"
+          :report="task.report_id === null ? null : (reports[task.report_id] ?? null)"
+          :project-id="projectId"
           :busy="busyIds.has(task.id)"
           :readonly="readonly"
           @toggle="emit('toggle', task)"

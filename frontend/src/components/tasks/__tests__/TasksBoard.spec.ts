@@ -22,6 +22,7 @@ function task(n: number, overrides: Partial<Task> = {}): Task {
     done_at: null,
     position: n,
     github_issue_number: null,
+    report_id: null,
     created_at: '2026-12-07T10:00:00Z',
     updated_at: '2026-12-07T10:00:00Z',
     ...overrides,
@@ -43,7 +44,10 @@ function recordBodies(routes: Routes): unknown[] {
 
 async function mountBoard(view: 'status' | 'section' = 'section', readonly = false) {
   localStorage.setItem('takenbord-weergave', view)
-  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/projecten/:id', name: 'project', component: { template: '<div />' } }] })
+  const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/projecten/:id', name: 'project', component: { template: '<div />' } },
+    { path: '/projecten/:id/melding/:reportId', name: 'project-report', component: { template: '<div />' } },
+  ] })
   const wrapper = mount(TasksBoard, { props: { project, readonly }, global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
   return wrapper
@@ -66,10 +70,14 @@ describe('TasksBoard', () => {
           task(4, { done: true, done_at: '2026-12-07T11:00:00Z' }),
         ],
         sections: [woning],
+        reports: {},
       }],
     })
     localStorage.clear()
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/projecten/:id', name: 'project', component: { template: '<div />' } }] })
+    const router = createRouter({ history: createMemoryHistory(), routes: [
+    { path: '/projecten/:id', name: 'project', component: { template: '<div />' } },
+    { path: '/projecten/:id/melding/:reportId', name: 'project-report', component: { template: '<div />' } },
+  ] })
     const wrapper = mount(TasksBoard, { props: { project }, global: { plugins: [router] }, attachTo: document.body })
     await flushPromises()
 
@@ -83,7 +91,7 @@ describe('TasksBoard', () => {
 
   it('adds a task with the status of its column', async () => {
     const calls = recordBodies({
-      [`GET ${base}`]: [200, { data: [], sections: [] }],
+      [`GET ${base}`]: [200, { data: [], sections: [], reports: {} }],
       [`POST ${base}`]: [201, { data: task(5, { status: 'waiting' }) }],
     })
     const wrapper = await mountBoard('status')
@@ -99,7 +107,7 @@ describe('TasksBoard', () => {
   it('changes the status and description from the edit form', async () => {
     const open = task(1)
     const bodies = recordBodies({
-      [`GET ${base}`]: [200, { data: [open], sections: [] }],
+      [`GET ${base}`]: [200, { data: [open], sections: [], reports: {} }],
       [`PATCH ${base}/${open.id}`]: [200, { data: { ...open, status: 'doing', description: 'Notitie' } }],
     })
     const wrapper = await mountBoard('status')
@@ -114,7 +122,7 @@ describe('TasksBoard', () => {
   })
 
   it('lets a member read and add, but not tick off, edit or drag', async () => {
-    stubFetch({ [`GET ${base}`]: [200, { data: [task(1)], sections: [woning] }] })
+    stubFetch({ [`GET ${base}`]: [200, { data: [task(1)], sections: [woning], reports: {} }] })
     const wrapper = await mountBoard('section', true)
 
     expect(wrapper.find('.task-card input[type="checkbox"]').exists()).toBe(false)
@@ -127,7 +135,7 @@ describe('TasksBoard', () => {
 
   it('shows a column per section with progress and folds done tasks away', async () => {
     stubFetch({
-      [`GET ${base}`]: [200, { data: [task(1), task(2, { section_id: woning.id }), task(3, { section_id: woning.id, done: true })], sections: [woning] }],
+      [`GET ${base}`]: [200, { data: [task(1), task(2, { section_id: woning.id }), task(3, { section_id: woning.id, done: true })], sections: [woning], reports: {} }],
     })
     const wrapper = await mountBoard()
 
@@ -139,7 +147,7 @@ describe('TasksBoard', () => {
   it('adds a task to a section', async () => {
     const created = task(4, { section_id: woning.id, title: 'Switch' })
     const calls = stubFetch({
-      [`GET ${base}`]: [200, { data: [], sections: [woning] }],
+      [`GET ${base}`]: [200, { data: [], sections: [woning], reports: {} }],
       [`POST ${base}`]: [201, { data: created }],
     })
     const wrapper = await mountBoard()
@@ -154,7 +162,7 @@ describe('TasksBoard', () => {
 
   it('offers the prefix conversion, runs it, and remembers a no', async () => {
     const calls = stubFetch({
-      [`GET ${base}`]: [200, { data: [task(1, { title: 'woning: switch' })], sections: [] }],
+      [`GET ${base}`]: [200, { data: [task(1, { title: 'woning: switch' })], sections: [], reports: {} }],
       [`POST ${base}/sections-from-prefixes`]: [200, { data: { tasks: 1, sections: 1 } }],
     })
     const wrapper = await mountBoard()
@@ -173,7 +181,7 @@ describe('TasksBoard', () => {
   it('moves a task to another section from the edit form', async () => {
     const loose = task(1)
     const calls = stubFetch({
-      [`GET ${base}`]: [200, { data: [loose], sections: [woning] }],
+      [`GET ${base}`]: [200, { data: [loose], sections: [woning], reports: {} }],
       [`POST ${base}/${loose.id}/move`]: [200, { data: { ...loose, section_id: woning.id } }],
     })
     const wrapper = await mountBoard()
@@ -187,7 +195,7 @@ describe('TasksBoard', () => {
   })
 
   it('keeps GitHub tasks read-only but lets them move between open columns', async () => {
-    stubFetch({ [`GET ${base}`]: [200, { data: [task(1, { github_issue_number: 9 })], sections: [woning] }] })
+    stubFetch({ [`GET ${base}`]: [200, { data: [task(1, { github_issue_number: 9 })], sections: [woning], reports: {} }] })
     const wrapper = await mountBoard()
     expect(wrapper.get('.task-card input[type="checkbox"]').attributes('disabled')).toBeDefined()
     await wrapper.get('.task-card .title button').trigger('click')
@@ -200,7 +208,7 @@ describe('TasksBoard', () => {
   it('adds, renames, shifts and removes a section', async () => {
     const schuur: TaskSection = { id: '0193a1c2-7d4e-7f00-8a00-000000000701', name: 'Schuur', position: 1 }
     const calls = stubFetch({
-      [`GET ${base}`]: [200, { data: [task(1, { section_id: woning.id })], sections: [woning] }],
+      [`GET ${base}`]: [200, { data: [task(1, { section_id: woning.id })], sections: [woning], reports: {} }],
       [`POST /api/projects/${project.id}/task-sections`]: [201, { data: schuur }],
       [`PATCH /api/projects/${project.id}/task-sections/${schuur.id}`]: [200, { data: { ...schuur, name: 'Garage' } }],
       [`DELETE /api/projects/${project.id}/task-sections/${schuur.id}`]: [204],
@@ -229,7 +237,7 @@ describe('TasksBoard', () => {
   it('moves a section to the right', async () => {
     const schuur: TaskSection = { id: '0193a1c2-7d4e-7f00-8a00-000000000701', name: 'Schuur', position: 1 }
     const bodies = recordBodies({
-      [`GET ${base}`]: [200, { data: [], sections: [woning, schuur] }],
+      [`GET ${base}`]: [200, { data: [], sections: [woning, schuur], reports: {} }],
       [`PATCH /api/projects/${project.id}/task-sections/${woning.id}`]: [200, { data: { ...woning, position: 1 } }],
     })
     const wrapper = await mountBoard('section')
@@ -243,7 +251,7 @@ describe('TasksBoard', () => {
   it('ticks off and removes a task, and shows an error after a failed change', async () => {
     const open = task(1)
     const calls = stubFetch({
-      [`GET ${base}`]: [200, { data: [open, task(2)], sections: [] }],
+      [`GET ${base}`]: [200, { data: [open, task(2)], sections: [], reports: {} }],
       [`PATCH ${base}/${open.id}`]: [200, { data: { ...open, status: 'done', done: true, done_at: '2026-12-07T11:00:00Z' } }],
       [`DELETE ${base}/${task(2).id}`]: [500, { message: 'Kapot' }],
     })
@@ -263,7 +271,7 @@ describe('TasksBoard', () => {
     const first = task(1)
     const second = task(2, { section_id: woning.id })
     const calls = stubFetch({
-      [`GET ${base}`]: [200, { data: [first, second], sections: [woning] }],
+      [`GET ${base}`]: [200, { data: [first, second], sections: [woning], reports: {} }],
       [`PATCH ${base}/${first.id}`]: [200, { data: { ...first, status: 'doing' } }],
       [`POST ${base}/${first.id}/move`]: [200, { data: { ...first, section_id: woning.id } }],
     })
@@ -291,7 +299,7 @@ describe('TasksBoard', () => {
   it('ignores dropping an issue task on Klaar or a closed one on an open column', async () => {
     const issue = task(1, { github_issue_number: 4 })
     const closed = task(2, { github_issue_number: 5, status: 'done', done: true, done_at: '2026-12-07T11:00:00Z' })
-    const calls = stubFetch({ [`GET ${base}`]: [200, { data: [issue, closed], sections: [] }] })
+    const calls = stubFetch({ [`GET ${base}`]: [200, { data: [issue, closed], sections: [], reports: {} }] })
     const wrapper = await mountBoard('status')
     await wrapper.get(`[data-task-id="${issue.id}"]`).trigger('dragstart')
     await wrapper.findAll('.column')[3]?.trigger('drop')
@@ -299,6 +307,42 @@ describe('TasksBoard', () => {
     await wrapper.findAll('.column')[0]?.trigger('drop')
     await flushPromises()
     expect(calls.some((c) => c.startsWith('PATCH'))).toBe(false)
+  })
+
+  it('shows a report as a card that opens the report and follows its status', async () => {
+    const reportId = '0193a1c2-7d4e-7f00-8a00-000000000801'
+    const card = task(1, { title: 'TAK-0002 · Knop werkt niet', report_id: reportId, status: 'waiting' })
+    const calls = stubFetch({
+      [`GET ${base}`]: [200, {
+        data: [card],
+        sections: [],
+        reports: { [reportId]: { id: reportId, code: 'TAK-0002', status: 'vraag open', waiting_on: 'reporter', reporter: 'Compagnon', mine: false } },
+      }],
+    })
+    const wrapper = await mountBoard('status')
+
+    const shown = wrapper.get(`[data-task-id="${card.id}"]`)
+    expect(shown.get('.code').text()).toBe('TAK-0002')
+    expect(shown.get('.pill').text()).toBe('vraag open')
+    expect(shown.get('.waiting-on').text()).toBe('Wacht op Compagnon')
+    expect(shown.get('.title').text()).toBe('Knop werkt niet')
+    expect(shown.get('.title a').attributes('href')).toBe(`/projecten/${project.id}/melding/${reportId}`)
+    expect(shown.find('input[type="checkbox"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Taken met een TAK-code zijn meldingen')
+
+    // Dropping it on another status column does nothing: the report decides.
+    await shown.trigger('dragstart')
+    await wrapper.findAll('.column')[1]?.trigger('drop')
+    await flushPromises()
+    expect(calls.some((c) => c.startsWith('PATCH'))).toBe(false)
+  })
+
+  it('reloads the cards when the opened report changed', async () => {
+    const calls = stubFetch({ [`GET ${base}`]: [200, { data: [], sections: [], reports: {} }] })
+    const wrapper = await mountBoard('status')
+    await wrapper.setProps({ version: 1 })
+    await flushPromises()
+    expect(calls.filter((c) => c === `GET ${base}`)).toHaveLength(2)
   })
 
   it('shows a load error', async () => {
@@ -310,7 +354,7 @@ describe('TasksBoard', () => {
   it('picks one column for the phone: Bezig when something is in progress, the new section after adding one', async () => {
     const created: TaskSection = { id: '0193a1c2-7d4e-7f00-8a00-000000000799', name: 'Schuur', position: 1 }
     stubFetch({
-      [`GET ${base}`]: [200, { data: [task(1), task(2, { status: 'doing' })], sections: [woning] }],
+      [`GET ${base}`]: [200, { data: [task(1), task(2, { status: 'doing' })], sections: [woning], reports: {} }],
       [`POST /api/projects/${project.id}/task-sections`]: [201, { data: created }],
     })
     const wrapper = await mountBoard('status')

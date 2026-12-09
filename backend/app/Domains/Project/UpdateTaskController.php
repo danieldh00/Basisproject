@@ -17,7 +17,8 @@ final class UpdateTaskController
             }
         }
         $status = $request->has('status') ? $request->enum('status', TaskStatus::class) : null;
-        if ($status !== null && ($status === TaskStatus::Done || $model->done_at !== null)) {
+        if ($status !== null && ($status === TaskStatus::Done || $model->done_at !== null || $model->report_id !== null)) {
+            // A report card's column follows the report entirely (ADR 0033); an issue's open column is ours.
             ProjectWork::refuseGithubTask($model, 'status');
         }
 

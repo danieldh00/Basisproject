@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { api, type ApiClient } from './http'
+import { reportStatusSchema, waitingOnSchema } from './reports'
 
 /**
  * Client for the tasks of a project (P1b, ADR 0016). Every answer is validated against the backend contract.
@@ -28,6 +29,8 @@ export const taskSchema = z.object({
   done_at: utcTimestamp.nullable(),
   position: z.number().int().min(0),
   github_issue_number: z.number().int().positive().nullable(),
+  /** The report this card shows (ADR 0033); its status follows the report. */
+  report_id: z.uuid().nullable(),
   created_at: utcTimestamp,
   updated_at: utcTimestamp,
 })
@@ -43,9 +46,23 @@ export const taskSectionSchema = z.object({
 
 export type TaskSection = z.infer<typeof taskSectionSchema>
 
+/** What the card of a report shows (ADR 0033): code, report status and who has to act on an open question. */
+export const reportCardSchema = z.object({
+  id: z.uuid(),
+  code: z.string().regex(/^TAK-\d{4,}$/),
+  status: reportStatusSchema,
+  waiting_on: waitingOnSchema,
+  reporter: z.string().nullable(),
+  mine: z.boolean(),
+})
+
+export type ReportCard = z.infer<typeof reportCardSchema>
+
 export interface TaskList {
   tasks: Task[]
   sections: TaskSection[]
+  /** Card details per report id. */
+  reports: Record<string, ReportCard>
 }
 
 export interface TaskUpdate {
@@ -65,8 +82,8 @@ export interface NewTask {
 
 const oneSchema = z.object({ data: taskSchema }).transform((answer) => answer.data)
 const listSchema = z
-  .object({ data: z.array(taskSchema), sections: z.array(taskSectionSchema) })
-  .transform((answer): TaskList => ({ tasks: answer.data, sections: answer.sections }))
+  .object({ data: z.array(taskSchema), sections: z.array(taskSectionSchema), reports: z.record(z.uuid(), reportCardSchema) })
+  .transform((answer): TaskList => ({ tasks: answer.data, sections: answer.sections, reports: answer.reports }))
 const sectionSchema = z.object({ data: taskSectionSchema }).transform((answer) => answer.data)
 const conversionSchema = z
   .object({ data: z.object({ tasks: z.number().int().min(0), sections: z.number().int().min(0) }) })

@@ -156,12 +156,27 @@ Bijwerken na elke gemergde PR.
   taak een eigen kaartje met kopje en optionele toelichting. Status per taak los van het project (Te doen, Bezig, Wacht,
   Klaar), weergave per status of per sectie, slepen tussen kolommen, secties met eenmalige omzetting van voorvoegsels
   ("woning:"). Projectkaart toont "n bezig". Leden lezen en voegen toe. MCP `add-task` met sectie, toelichting en status.
-  Vervolg: MCP-tool om de status van een bestaande taak te zetten. Mobiele weergave van het bord: zie hieronder.
+  Status van een bestaande taak via MCP: `set-task-status` (zie meldingen als kaartje). Mobiele weergave: zie hieronder.
 - Mobiele weergave (geen migratie, ADR 0032): onder 720 px zit het hoofdmenu achter een knop "Menu: <scherm>" en toont
   het projectbord één kolom tegelijk met statusknoppen; onder 1024 px is een open zijpaneel het hele scherm en brengt
   sluiten je terug op dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Sinds PR 72 toont ook het takenbord
   op de telefoon één kolom tegelijk met knoppen (titel + aantal, begint op Bezig of Te doen, een nieuwe sectie komt in
   beeld) en sluit het menu met Escape (focus terug op de knop); unittests voor menuknop en kolomkeuze.
+- Bouwtokens en gebruikers verwijderen (PR 73, migratie 0021, ADR 0034): de eigenaar maakt in Koppelingen → Bouwtokens een
+  token voor een gebruiker met rol bouwer. Het token begint met `dhb_`; alleen de hash wordt opgeslagen. Het is één keer
+  zichtbaar, samen met een `.mcp.json`-blok. Het werkt als Bearer op `/mcp` naast OAuth en vraagt geen 2FA. Je ziet
+  "laatst gebruikt" en kunt optioneel een vervaldatum zetten. Blokkeren, 2FA resetten en verwijderen trekken het token
+  in. Een gebruiker verwijderen werkt zacht: sessies, koppelingen en lidmaatschappen gaan weg, de naam blijft in logboek
+  en meldingen. De eigenaar kan niet verwijderd worden. Sanctum negeert Bearer-tokens. Vervolg: bij het aanmaken onder
+  de rijlock ook rol, blokkering en verwijdering controleren.
+- Meldingen als kaartje (migratie 0022, ADR 0033): elke melding is een taak op het bord van zijn project, status volgt de
+  melding; openen toont het gesprek naast het bord (`/projecten/:id/taken/melding/:reportId`). Blok "Open vraag aan …"
+  met vraagsteller, "via Claude" (`report_comments.via`) en antwoordveld; inbox toont "Wacht op jou/melder". MCP
+  `set-task-status` (open taak op todo/doing/waiting; afronden en heropenen blijft `set-task-done`).
+- Melding bij open vraag (geen migratie, ADR 0035): teller bij Meldingen in het menu (aantal "wacht op jou", `GET
+  /api/reports/waiting`) en een mail aan de melder ongeveer een minuut na "vraag open", met de vraag en een link naar het
+  kaartje. Een bouwer zet "in bouw" of "PR open" terug naar "akkoord" met een verplichte reden (bijvoorbeeld PR gesloten
+  zonder merge); de reden staat in de statusregel van het gesprek.
 
 ## Volgende
 

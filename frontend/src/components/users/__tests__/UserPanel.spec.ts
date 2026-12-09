@@ -73,4 +73,37 @@ describe('UserPanel', () => {
 
     expect(wrapper.find('#confirm-password').exists()).toBe(true)
   })
+
+  it('deletes an account only after a second click and tells the list', async () => {
+    const calls = stubFetch({ [`DELETE /api/users/${member.id}`]: [204] })
+    const router = makeRouter()
+    await router.push(`/instellingen/gebruikers/${member.id}`)
+    const wrapper = mount(UserPanel, { props: { user: member, projects: [] }, global: { plugins: [router] } })
+    const button = (text: string) => wrapper.findAll('button').find((item) => item.text() === text)
+
+    await button('Verwijderen')?.trigger('click')
+    expect(calls).not.toContain(`DELETE /api/users/${member.id}`)
+    expect(wrapper.text()).toContain('niet ongedaan maken')
+
+    await button('Definitief verwijderen')?.trigger('click')
+    await flushPromises()
+
+    expect(calls).toContain(`DELETE /api/users/${member.id}`)
+    expect(wrapper.emitted('deleted')?.[0]).toEqual([member.id])
+    expect(router.currentRoute.value.name).toBe('users')
+  })
+
+  it('cancelling the delete question sends nothing', async () => {
+    const calls = stubFetch({})
+    const router = makeRouter()
+    await router.push(`/instellingen/gebruikers/${member.id}`)
+    const wrapper = mount(UserPanel, { props: { user: member, projects: [] }, global: { plugins: [router] } })
+    const button = (text: string) => wrapper.findAll('button').find((item) => item.text() === text)
+
+    await button('Verwijderen')?.trigger('click')
+    await button('Annuleren')?.trigger('click')
+
+    expect(button('Verwijderen')).toBeDefined()
+    expect(calls).toEqual([])
+  })
 })

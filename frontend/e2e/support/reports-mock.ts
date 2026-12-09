@@ -1,8 +1,14 @@
 import type { Page } from '@playwright/test'
 
-/** Meldingen for the screen checks (ADR 0029): one question waiting for the visitor with two options, one other. */
+/**
+ * Meldingen for the screen checks (ADR 0029, 0033): one question waiting for the visitor with two options, one other.
+ * Both are cards on the board of PRJ-0003 (see sampleTasks).
+ */
+export const reportProjectId = '0193a1c2-7d4e-7f00-8b00-000000000003'
+
 const base = {
-  project: 'PRJ-0003 AquaTech',
+  project_id: reportProjectId,
+  project: 'PRJ-0003 Zonnepanelen monitoren',
   page: 'Offertes',
   device: 'pc',
   pr: null,
@@ -36,9 +42,19 @@ const waiting = {
   mine: true,
   body: 'De knop valt weg tussen de andere knoppen. Graag opvallender, en ook op de telefoon goed te raken.',
   reporter: 'Compagnon',
+  waiting_on: 'you',
+  task_id: '0193a1c2-7d4e-7f00-8f00-000000000031',
+  open_question: {
+    body: 'Welke variant heeft je voorkeur? En moet de knop op de telefoon onderaan vast blijven staan?',
+    asked_by: 'AquaTech-bouwer',
+    asked_by_role: 'builder',
+    via: 'mcp',
+    asked_at: '2026-12-08T10:31:00+00:00',
+  },
   comments: [
-    { id: '0193a1c2-7d4e-7f00-8c10-000000000001', kind: 'status', author: 'AquaTech-bouwer', body: 'Optie A toegevoegd: groene knop rechts.', created_at: '2026-12-08T10:30:00+00:00' },
-    { id: '0193a1c2-7d4e-7f00-8c10-000000000002', kind: 'comment', author: 'AquaTech-bouwer', body: 'Welke variant heeft je voorkeur?', created_at: '2026-12-08T10:31:00+00:00' },
+    { id: '0193a1c2-7d4e-7f00-8c10-000000000001', kind: 'status', author: 'AquaTech-bouwer', author_role: 'builder', via: 'mcp', body: 'Optie A toegevoegd: groene knop rechts.', created_at: '2026-12-08T10:30:00+00:00' },
+    { id: '0193a1c2-7d4e-7f00-8c10-000000000002', kind: 'comment', author: 'AquaTech-bouwer', author_role: 'builder', via: 'mcp', body: 'Welke variant heeft je voorkeur? En moet de knop op de telefoon onderaan vast blijven staan?', created_at: '2026-12-08T10:31:00+00:00' },
+    { id: '0193a1c2-7d4e-7f00-8c10-000000000003', kind: 'status', author: 'AquaTech-bouwer', author_role: 'builder', via: 'mcp', body: 'Status: akkoord → vraag open.', created_at: '2026-12-08T10:31:01+00:00' },
   ],
   attachments: [
     attachment('0193a1c2-7d4e-7f00-8c20-000000000001', 'screenshot', null, null),
@@ -58,13 +74,16 @@ const other = {
   mine: false,
   body: 'Bij een korting van 10% wijkt het totaal een cent af.',
   reporter: 'Eigenaar',
+  waiting_on: null,
+  task_id: '0193a1c2-7d4e-7f00-8f00-000000000032',
+  open_question: null,
   comments: [],
   attachments: [],
 }
 
 /** The list row of a report: everything but body, reporter and attachments, with the number of replies. */
 const summary = (report: typeof waiting | typeof other) => ({
-  id: report.id, code: report.code, project: report.project, type: report.type, priority: report.priority, status: report.status,
+  id: report.id, project_id: report.project_id, reporter: report.reporter, waiting_on: report.waiting_on, code: report.code, project: report.project, type: report.type, priority: report.priority, status: report.status,
   title: report.title, page: report.page, device: report.device, pr: report.pr, version: report.version,
   rejection_reason: report.rejection_reason, created_at: report.created_at, updated_at: report.updated_at, mine: report.mine,
   comments: report.comments.filter((comment) => comment.kind === 'comment').length,
@@ -81,9 +100,25 @@ export async function mockReports(page: Page): Promise<void> {
     if (id === undefined) {
       return route.fulfill({ json: { data: [summary(waiting), summary(other)] } })
     }
+    if (id === 'waiting') {
+      return route.fulfill({ json: { data: { count: [waiting, other].filter((item) => item.waiting_on === 'you').length } } })
+    }
     const report = [waiting, other].find((item) => item.id === id)
     return report === undefined ? route.fulfill({ status: 404, json: { message: 'Not found.' } }) : route.fulfill({ json: { data: report } })
   })
 }
 
 export const reportIds = { waiting: waiting.id, other: other.id }
+
+/** The board's card details per report id, as GET /api/projects/{id}/tasks sends them (ADR 0033). */
+export function reportCards(): Record<string, { id: string; code: string; status: string; waiting_on: string | null; reporter: string | null; mine: boolean }> {
+  return Object.fromEntries(
+    [waiting, other].map((report) => [report.id, { id: report.id, code: report.code, status: report.status, waiting_on: report.waiting_on, reporter: report.reporter, mine: report.mine }]),
+  )
+}
+
+/** The two report cards on the board of PRJ-0003. */
+export const reportTasks = [
+  { id: waiting.task_id, report_id: waiting.id, title: `${waiting.code} · ${waiting.title}`, status: 'waiting' as const },
+  { id: other.task_id, report_id: other.id, title: `${other.code} · ${other.title}`, status: 'doing' as const },
+]

@@ -22,31 +22,41 @@ test.describe('phone layout', () => {
     await expect(page.getByRole('button', { name: 'Menu: Ideeën' })).toBeVisible()
   })
 
-  test('opens a project as a full screen and returns to the board', async ({ page }) => {
+  test('shows the overview in one column and opens a project page', async ({ page }) => {
     await mockApi(page)
     await page.goto('/projecten')
-    const board = page.getByRole('region', { name: /^Actief/ })
-    await board.getByRole('link').first().click()
+    const rows = page.getByRole('list', { name: 'Projecten' })
+    await expect(rows).toBeVisible()
+    const width = await page.evaluate(() => document.documentElement.scrollWidth)
+    expect(width).toBeLessThanOrEqual(375)
+    await rows.getByRole('link', { name: /Dashboard-fundament/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Dashboard-fundament' })).toBeVisible()
+  })
+
+  test('opens the edit panel as a full screen and returns to the board', async ({ page }) => {
+    await mockApi(page)
+    await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001')
+    const board = page.getByRole('region', { name: 'Takenbord' })
+    await expect(board).toBeVisible()
+    await page.getByRole('link', { name: 'Bewerken' }).click()
 
     await expect(page.getByRole('heading', { name: /bewerken$/ })).toBeVisible()
     await expect(board).toBeHidden()
-    await expect(page.getByRole('link', { name: 'Nieuw project' })).toBeHidden()
-    await expect(page.getByRole('heading', { level: 1, name: 'Mijn projecten' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Bewerken' })).toBeHidden()
 
     await page.goBack()
     await expect(board).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Nieuw project' })).toBeVisible()
   })
 
-  test('shows one board column at a time, starting at Actief', async ({ page }) => {
+  test('shows one board column at a time, starting at Bezig when something is in progress', async ({ page }) => {
     await mockApi(page)
-    await page.goto('/projecten')
+    await page.goto('/projecten/0193a1c2-7d4e-7f00-8b00-000000000001')
     const picker = page.getByRole('group', { name: 'Kolom tonen' })
-    await expect(picker.getByRole('button', { name: /^Actief/ })).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByRole('region', { name: /^Gepland/ })).toBeHidden()
+    await expect(picker.getByRole('button', { name: /^Bezig/ })).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.getByRole('region', { name: /^Te doen/ })).toBeHidden()
 
-    await picker.getByRole('button', { name: /^Gepland/ }).click()
-    await expect(page.getByRole('region', { name: /^Gepland/ })).toBeVisible()
-    await expect(page.getByRole('region', { name: /^Actief/ })).toBeHidden()
+    await picker.getByRole('button', { name: /^Te doen/ }).click()
+    await expect(page.getByRole('region', { name: /^Te doen/ })).toBeVisible()
+    await expect(page.getByRole('region', { name: /^Bezig/ })).toBeHidden()
   })
 })

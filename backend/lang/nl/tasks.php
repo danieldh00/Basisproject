@@ -2,6 +2,7 @@
 
 return [
     'github_managed' => 'Deze taak volgt GitHub-issue #:number. Wijzig of sluit het issue op GitHub.',
+    'report_managed' => 'Deze taak hoort bij een melding: de status volgt de melding. Reageer of wijzig de status bij de melding zelf.',
     'limit' => 'Dit project heeft het maximum van :max taken.',
     'section_limit' => 'Dit project heeft het maximum van :max secties.',
     'section_exists' => 'Er is al een sectie met deze naam.',

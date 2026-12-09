@@ -75,7 +75,7 @@ final class TaskOrganizer
      * section when $beforeId is null. Positions are one sequence over the whole project, so the list order
      * (and the prompt) stays one list.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
      */
     public function moveTask(string $projectId, string $taskId, ?string $sectionId, ?string $beforeId): array
     {

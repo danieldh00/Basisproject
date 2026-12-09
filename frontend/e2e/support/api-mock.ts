@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { mockExternalSources } from './external-mock'
-import { mockReports } from './reports-mock'
+import { mockReports, reportCards, reportProjectId, reportTasks } from './reports-mock'
 
 export const owner = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
@@ -64,6 +64,7 @@ export interface MockTask {
   done_at: string | null
   position: number
   github_issue_number: number | null
+  report_id: string | null
   created_at: string
   updated_at: string
 }
@@ -190,6 +191,7 @@ export function sampleTasks(): Record<string, MockTask[]> {
     done_at: done ? stamp : null,
     position: n,
     github_issue_number: issue,
+    report_id: null,
     created_at: stamp,
     updated_at: stamp,
   })
@@ -201,6 +203,13 @@ export function sampleTasks(): Record<string, MockTask[]> {
       task(4, 'woning: switch plaatsen', false),
       task(5, 'woning: AP omzetten', false),
     ],
+    // Meldingen are cards on their project's board (ADR 0033).
+    [reportProjectId]: reportTasks.map((card, index) => ({
+      ...task(31 + index, card.title, false),
+      id: card.id,
+      report_id: card.report_id,
+      status: card.status,
+    })),
   }
 }
 
@@ -224,6 +233,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   await mockSearch(page, state)
   // Registered after the projects mock, so these routes win for /api/projects/activity and …/:id/activity.
   await mockActivity(page, state)
+  await mockSummaries(page, state)
   await mockIdeas(page, state)
   await mockTasks(page, state)
   await mockDashboard(page, state)
@@ -279,9 +289,23 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
           { ...owner, blocked_at: null, project_ids: [], created_at: '2026-12-01T10:00:00Z' },
           { id: '0193a1c2-7d4e-7f00-8a00-000000000002', name: 'Compagnon', email: 'lid@example.com', role: 'member', two_factor_enabled: true, blocked_at: null, project_ids: [state.projects[0]?.id ?? '0193a1c2-7d4e-7f00-8b00-000000000001'], created_at: '2026-12-07T19:00:00Z' },
           { id: '0193a1c2-7d4e-7f00-8a00-000000000003', name: 'Bouwer', email: 'bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: '2026-12-07T20:00:00Z', project_ids: [], created_at: '2026-12-07T19:30:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000004', name: 'Webshop-bouwer', email: 'webshop-bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: null, project_ids: [], created_at: '2026-12-09T06:00:00Z' },
         ],
       },
     }),
+  )
+  // Bouwtokens (ADR 0034): one active token with a long name, one revoked; revoking succeeds.
+  await page.route(/\/api\/builder-tokens(\/[^/?]+)?$/, (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({
+          json: {
+            data: [
+              { id: '0193a1c2-7d4e-7f00-8f00-000000000011', user_id: '0193a1c2-7d4e-7f00-8a00-000000000004', user_name: 'Webshop-bouwer', name: 'Geplande meldingentaak die elk uur van 08:00 tot 22:00 draait', hint: 'Ab12', expires_at: null, last_used_at: '2026-12-09T07:00:00Z', revoked_at: null, created_at: '2026-12-09T06:30:00Z', active: true },
+              { id: '0193a1c2-7d4e-7f00-8f00-000000000012', user_id: '0193a1c2-7d4e-7f00-8a00-000000000004', user_name: 'Webshop-bouwer', name: 'Proef', hint: 'Zz99', expires_at: null, last_used_at: null, revoked_at: '2026-12-09T06:20:00Z', created_at: '2026-12-09T06:10:00Z', active: false },
+            ],
+          },
+        }),
   )
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
   await page.route('**/api/access', (route) =>
@@ -343,6 +367,44 @@ async function mockActivity(page: Page, state: MockState): Promise<void> {
     if (project === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
     return route.fulfill({ json: { data: project.github_repo === null ? null : full(project) } })
   })
+}
+
+/**
+ * Mocked projects overview (ADR 0036), computed from the in-memory tasks like the backend: open tasks per status, open
+ * report cards, and the first three open tasks (bezig, wacht, te doen, each in board order). Registered after the
+ * projects mock, so it wins for /api/projects/summaries.
+ */
+async function mockSummaries(page: Page, state: MockState): Promise<void> {
+  const rank: Record<MockTask['status'], number> = { doing: 1, waiting: 2, todo: 3, done: 4 }
+  await page.route(/\/api\/projects\/summaries$/, (route) =>
+    route.fulfill({
+      json: {
+        data: state.projects
+          .filter((project) => project.archived_at === null)
+          .map((project) => {
+            const open = (state.tasks[project.id] ?? []).filter((task) => !task.done)
+            const count = (status: MockTask['status']) => open.filter((task) => task.status === status).length
+            return {
+              project_id: project.id,
+              todo: count('todo'),
+              doing: count('doing'),
+              waiting: count('waiting'),
+              reports_open: open.filter((task) => task.report_id !== null).length,
+              waiting_on_you: 0,
+              top_tasks: [...open]
+                .sort((left, right) => rank[left.status] - rank[right.status] || left.position - right.position)
+                .slice(0, 3)
+                .map((task) => ({
+                  id: task.id,
+                  title: task.title,
+                  status: task.status,
+                  report: task.report_id === null ? null : { id: task.report_id, code: task.title.slice(0, 8), waiting_on: null },
+                })),
+            }
+          }),
+      },
+    }),
+  )
 }
 
 /** Mocked projects API (ADR 0014): list, show, create, update, archive and restore on `state.projects`. */
@@ -526,7 +588,9 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
     const tasks = (state.tasks[projectId] ??= [])
     const sections = (state.sections[projectId] ??= [])
     const method = request.method()
-    if (taskId === undefined && method === 'GET') return route.fulfill({ json: { data: ordered(tasks), sections } })
+    if (taskId === undefined && method === 'GET') return route.fulfill({
+        json: { data: ordered(tasks), sections, reports: Object.fromEntries(Object.entries(reportCards()).filter(([id]) => tasks.some((t) => t.report_id === id))) },
+      })
     if (taskId === 'sections-from-prefixes') {
       let moved = 0
       let made = 0
@@ -560,6 +624,7 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
         done_at: status === 'done' ? stamp : null,
         position: tasks.length,
         github_issue_number: null,
+        report_id: null,
         created_at: stamp,
         updated_at: stamp,
       }

@@ -42,6 +42,10 @@ function statusLabel(user: User): string {
   return user.two_factor_enabled ? 'Actief' : 'Nog niet ingesteld'
 }
 
+function onDeleted(id: string): void {
+  users.value = (users.value ?? []).filter((user) => user.id !== id)
+}
+
 function onSaved(saved: User): void {
   const list = users.value ?? []
   const index = list.findIndex((user) => user.id === saved.id)
@@ -120,6 +124,7 @@ function onSaved(saved: User): void {
         :projects="projects"
         class="panel-area"
         @saved="onSaved"
+        @deleted="onDeleted"
       />
     </RouterView>
   </div>

@@ -57,6 +57,14 @@ export function resetTwoFactor(id: string, client: ApiClient = api): Promise<Use
   return client.request(`/api/users/${encodeURIComponent(id)}/two-factor`, { method: 'DELETE', schema: oneSchema })
 }
 
+/**
+ * Deletes a member or builder (ADR 0034): sessions, AI-koppelingen and bouwtokens end at once; reports and the log keep
+ * the name. Cannot be undone.
+ */
+export function deleteUser(id: string, client: ApiClient = api): Promise<void> {
+  return client.request(`/api/users/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
 export function acceptInvitation(
   input: { email: string; token: string; password: string; password_confirmation: string },
   client: ApiClient = api,

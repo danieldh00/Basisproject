@@ -16,6 +16,7 @@ Route::middleware(['auth:sanctum'])->prefix('users')->name('users.')->group(func
     Route::middleware(['password.confirm', 'throttle:20,1,users-write'])->group(function (): void {
         Route::post('/', StoreUserController::class)->name('store');
         Route::patch('/{user}', UpdateUserController::class)->whereUuid('user')->name('update');
+        Route::delete('/{user}', [MemberActionController::class, 'destroy'])->whereUuid('user')->name('destroy');
         Route::post('/{user}/invitation', [MemberActionController::class, 'invite'])->whereUuid('user')->name('invite');
         Route::post('/{user}/block', [MemberActionController::class, 'block'])->whereUuid('user')->name('block');
         Route::delete('/{user}/block', [MemberActionController::class, 'unblock'])->whereUuid('user')->name('unblock');
