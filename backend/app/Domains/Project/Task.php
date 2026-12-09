@@ -20,6 +20,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $position
  * @property int|null $github_issue_number
  * @property string|null $report_id the report this card shows (ADR 0033); its status follows the report
+ * @property int|null $pr_number the pull request that builds this task (ADR 0037)
+ * @property string|null $pr_url
+ * @property int $comment_count kept with every new comment (TaskComments)
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -30,13 +33,16 @@ final class Task extends Model
     protected $table = 'project_tasks';
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'pr_number', 'pr_url', 'comment_count', 'created_at', 'updated_at'];
 
     /** One owner; a hard cap per project keeps lists and the prompt bounded. */
     public const int MAX_PER_PROJECT = 500;
 
     /** @var list<string> */
     protected $fillable = ['title', 'position'];
+
+    /** A new task has no comments yet; the database default is not read back after an insert. */
+    protected $attributes = ['comment_count' => 0];
 
     /**
      * @return array<string, string>
@@ -47,6 +53,8 @@ final class Task extends Model
             'done_at' => 'immutable_datetime',
             'position' => 'integer',
             'github_issue_number' => 'integer',
+            'pr_number' => 'integer',
+            'comment_count' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

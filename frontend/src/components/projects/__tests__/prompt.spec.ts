@@ -16,7 +16,7 @@ function task(title: string, done: boolean, issue: number | null = null, section
     done_at: done ? '2026-12-06T11:00:00Z' : null,
     position: 0,
     github_issue_number: issue,
-    report_id: null,
+    report_id: null, pr_number: null, pr_url: null, comment_count: 0,
     created_at: '2026-12-06T10:00:00Z',
     updated_at: '2026-12-06T10:00:00Z',
   }

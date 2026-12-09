@@ -107,7 +107,7 @@ final class ProjectWork
      * Adds a task at the end of the project's list, or at the end of a section, with a status. Throws ValidationException at the
      * task limit; an unknown section of this project is a 404.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
      */
     public function addTask(string $projectId, string $title, ?string $sectionId = null, ?string $description = null, TaskStatus $status = TaskStatus::Todo): array
     {
@@ -143,7 +143,7 @@ final class ProjectWork
     /**
      * Marks a task done or open. GitHub issue tasks are refused (ValidationException): GitHub is their source.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
      */
     public function setTaskDone(string $projectId, string $taskId, bool $done): array
     {
@@ -160,7 +160,7 @@ final class ProjectWork
      * between the open columns only; a report card never (its status follows the report, ADR 0033). Refusals are a
      * ValidationException, an unknown task a ModelNotFoundException.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
      */
     public function setTaskStatus(string $projectId, string $taskId, TaskStatus $status): array
     {
@@ -169,6 +169,28 @@ final class ProjectWork
             self::refuseGithubTask($task, 'status');
         }
         $status->applyTo($task);
+        $task->save();
+
+        return TaskResource::make($task);
+    }
+
+    /**
+     * Links the pull request that builds a task (ADR 0037) and moves an open task to "bezig". A report card is refused
+     * (link the PR to the report, ADR 0033); a GitHub issue task may get one, its open column is ours.
+     *
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
+     */
+    public function linkTaskPr(string $projectId, string $taskId, int $number, ?string $url): array
+    {
+        $task = Task::findForApi($projectId, $taskId);
+        if ($task->report_id !== null) {
+            throw ValidationException::withMessages(['pr' => __('tasks.report_managed')]);
+        }
+        $task->pr_number = $number;
+        $task->pr_url = $url;
+        if ($task->done_at === null) {
+            TaskStatus::Doing->applyTo($task);
+        }
         $task->save();
 
         return TaskResource::make($task);
@@ -310,15 +332,18 @@ final class ProjectWork
      * Two candidates give null, so a vague name never picks the wrong project. $within limits the candidates
      * (a member's shared projects), so a project someone may not see never makes their name ambiguous.
      *
+     * With $activeOnly an archived project is unknown for a code or id too (a name never matches one).
+     *
      * @param  list<string>|null  $within  project ids to choose from; null = every project
      */
-    public static function resolve(string $reference, ?array $within = null): ?string
+    public static function resolve(string $reference, ?array $within = null, bool $activeOnly = false): ?string
     {
         $reference = trim($reference);
+        $projects = Project::query()->when($activeOnly, fn ($query) => $query->whereNull('archived_at'));
         if (preg_match('/^PRJ-?(\d{1,9})(?:\s|$)/i', $reference, $match) === 1) { // also "PRJ-0003 Naam" from the choices
-            $id = Project::query()->where('number', (int) $match[1])->value('id');
+            $id = $projects->where('number', (int) $match[1])->value('id');
         } elseif (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $reference) === 1) {
-            $id = Project::query()->whereKey(strtolower($reference))->value('id');
+            $id = $projects->whereKey(strtolower($reference))->value('id');
         } else {
             return self::resolveName($reference, $within);
         }

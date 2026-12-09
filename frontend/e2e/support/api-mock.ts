@@ -65,6 +65,9 @@ export interface MockTask {
   position: number
   github_issue_number: number | null
   report_id: string | null
+  pr_number: number | null
+  pr_url: string | null
+  comment_count: number
   created_at: string
   updated_at: string
 }
@@ -192,6 +195,10 @@ export function sampleTasks(): Record<string, MockTask[]> {
     position: n,
     github_issue_number: issue,
     report_id: null,
+    // One task shows a builder at work (ADR 0037): a linked PR and a question in its conversation.
+    pr_number: n === 3 ? 48 : null,
+    pr_url: null,
+    comment_count: n === 3 ? 1 : 0,
     created_at: stamp,
     updated_at: stamp,
   })
@@ -581,6 +588,26 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
     return route.fulfill({ json: { data: section } })
   })
 
+  // The conversation of a task (ADR 0037): a builder's question, and the owner's reply is added to it.
+  const comments: Record<string, { id: string; author: string | null; via: 'mcp' | 'dashboard'; body: string; created_at: string }[]> = {}
+  await page.route(/\/api\/projects\/[^/]+\/tasks\/[^/]+\/comments$/, async (route) => {
+    const request = route.request()
+    const taskId = new URL(request.url()).pathname.split('/')[5] ?? ''
+    const task = Object.values(state.tasks).flat().find((t) => t.id === taskId)
+    if (task === undefined) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
+    const list = (comments[taskId] ??= task.comment_count > 0
+      ? [{ id: '0193a1c2-7d4e-7f00-8f30-000000000001', author: 'AquaTech-bouwer', via: 'mcp', body: 'Moet de sync ook gesloten issues ophalen?', created_at: stamp }]
+      : [])
+    if (request.method() === 'POST') {
+      const body = request.postDataJSON() as { body: string }
+      const created = { id: `0193a1c2-7d4e-7f00-8f30-${String(list.length + 2).padStart(12, '0')}`, author: 'Daniël', via: 'dashboard' as const, body: body.body, created_at: stamp }
+      list.push(created)
+      task.comment_count = list.length
+      return route.fulfill({ status: 201, json: { data: created } })
+    }
+    return route.fulfill({ json: { data: list } })
+  })
+
   await page.route(/\/api\/projects\/[^/]+\/tasks(\/[^/?]+)?(\/move)?$/, async (route) => {
     const request = route.request()
     const [, , , projectId = '', , taskId, action] = new URL(request.url()).pathname.split('/')
@@ -624,7 +651,7 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
         done_at: status === 'done' ? stamp : null,
         position: tasks.length,
         github_issue_number: null,
-        report_id: null,
+        report_id: null, pr_number: null, pr_url: null, comment_count: 0,
         created_at: stamp,
         updated_at: stamp,
       }

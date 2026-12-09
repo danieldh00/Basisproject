@@ -22,7 +22,7 @@ function task(n: number, overrides: Partial<Task> = {}): Task {
     done_at: null,
     position: n,
     github_issue_number: null,
-    report_id: null,
+    report_id: null, pr_number: null, pr_url: null, comment_count: 0,
     created_at: '2026-12-07T10:00:00Z',
     updated_at: '2026-12-07T10:00:00Z',
     ...overrides,
@@ -200,7 +200,7 @@ describe('TasksBoard', () => {
     expect(wrapper.get('.task-card input[type="checkbox"]').attributes('disabled')).toBeDefined()
     await wrapper.get('.task-card .title button').trigger('click')
     expect(wrapper.find('.task-card input[type="text"]').exists()).toBe(false)
-    expect(wrapper.find('.task-card textarea').exists()).toBe(false)
+    expect(wrapper.find('.task-card .edit textarea').exists()).toBe(false)
     expect(wrapper.findAll('.task-card select')[0]?.findAll('option').map((o) => o.text())).toEqual(['Te doen', 'Bezig', 'Wacht'])
     expect(wrapper.find('.task-card .danger').exists()).toBe(false)
   })

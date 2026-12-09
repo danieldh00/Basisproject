@@ -4,6 +4,7 @@ use App\Domains\Project\DestroyTaskController;
 use App\Domains\Project\ListTasksController;
 use App\Domains\Project\MoveTaskController;
 use App\Domains\Project\StoreTaskController;
+use App\Domains\Project\TaskCommentController;
 use App\Domains\Project\TaskSectionController;
 use App\Domains\Project\UpdateTaskController;
 use Illuminate\Support\Facades\Route;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum'])->prefix('projects/{project}/tasks')->name('tasks.')->group(function (): void {
     Route::middleware('throttle:120,1,tasks-read')->group(function (): void {
         Route::get('/', ListTasksController::class)->whereUuid('project')->name('index');
+        // The conversation of a task (ADR 0037); owner only, as every route not in RestrictMembers::ALLOWED.
+        Route::get('/{task}/comments', [TaskCommentController::class, 'index'])->whereUuid(['project', 'task'])->name('comments.index');
     });
     // Ticking off tasks is fast work, so writes get a roomier limit than projects.
     Route::middleware('throttle:120,1,tasks-write')->group(function (): void {
@@ -19,6 +22,7 @@ Route::middleware(['auth:sanctum'])->prefix('projects/{project}/tasks')->name('t
         Route::patch('/{task}', UpdateTaskController::class)->whereUuid(['project', 'task'])->name('update');
         Route::delete('/{task}', DestroyTaskController::class)->whereUuid(['project', 'task'])->name('destroy');
         Route::post('/{task}/move', MoveTaskController::class)->whereUuid(['project', 'task'])->name('move');
+        Route::post('/{task}/comments', [TaskCommentController::class, 'store'])->whereUuid(['project', 'task'])->name('comments.store');
         Route::post('/sections-from-prefixes', [TaskSectionController::class, 'fromPrefixes'])->whereUuid('project')->name('sections-from-prefixes');
     });
 });
