@@ -111,7 +111,9 @@ describe('ReportsView', () => {
     })
     expect(wrapper.get('.body').text()).toBe('<img src=x onerror="alert(1)">')
     expect(wrapper.find('img[onerror]').exists()).toBe(false)
-    expect(wrapper.findAll('a').some((link) => (link.attributes('href') ?? '').startsWith('javascript:'))).toBe(false)
+    // Every link is an https address or a path in the app; no other scheme gets through.
+    const hrefs = wrapper.findAll('a').map((link) => link.attributes('href') ?? '')
+    expect(hrefs.filter((href) => !href.startsWith('https://') && !href.startsWith('/'))).toEqual([])
   })
 
   it('lets the owner reject with a reason', async () => {
