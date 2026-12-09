@@ -158,8 +158,10 @@ final class McpOAuthTest extends TestCase
         $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'body' => 'Welke knop?', 'via' => 'mcp']);
 
         // The same user in the dashboard (session, no OAuth token) writes "dashboard".
+        // The MCP route switched the default guard to Passport; the dashboard uses the session guard.
         $this->app['auth']->forgetGuards();
-        $this->actingAs($owner)->postJson("/api/reports/{$report->id}/comments", ['body' => 'De opslaanknop.'])->assertOk()
+        $this->app['auth']->shouldUse('web');
+        $this->actingAs($owner, 'web')->postJson("/api/reports/{$report->id}/comments", ['body' => 'De opslaanknop.'])->assertOk()
             ->assertJsonPath('data.comments.1.via', 'dashboard');
     }
 
