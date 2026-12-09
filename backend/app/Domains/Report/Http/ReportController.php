@@ -47,7 +47,7 @@ final class ReportController
             'Content-Disposition' => 'inline',
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
-            'Cache-Control' => 'private, max-age=3600',
+            'Cache-Control' => 'private, max-age=300', // short: access can be withdrawn, the image cannot
         ]);
     }
 }
