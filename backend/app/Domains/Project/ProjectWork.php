@@ -214,7 +214,7 @@ final class ProjectWork
     }
 
     /**
-     * The id of a project for an id, a code (PRJ-0003, case-insensitive) or a name, or null when unknown or ambiguous.
+     * The id of a project for an id, a code (PRJ-0003, case-insensitive, also with the name after it) or a name, or null when unknown or ambiguous.
      * A name is what people say in a chat ("AquaTech", "aquatech hub"): it matches a non-archived project by its name or
      * repository name, ignoring case, spaces and punctuation; failing that, the one project whose name contains it.
      * Two candidates give null, so a vague name never picks the wrong project. $within limits the candidates
@@ -225,7 +225,7 @@ final class ProjectWork
     public static function resolve(string $reference, ?array $within = null): ?string
     {
         $reference = trim($reference);
-        if (preg_match('/^PRJ-?(\d{1,9})$/i', $reference, $match) === 1) {
+        if (preg_match('/^PRJ-?(\d{1,9})(?:\s|$)/i', $reference, $match) === 1) { // also "PRJ-0003 Naam" from the choices
             $id = Project::query()->where('number', (int) $match[1])->value('id');
         } elseif (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $reference) === 1) {
             $id = Project::query()->whereKey(strtolower($reference))->value('id');

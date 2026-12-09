@@ -10,7 +10,8 @@ import { buildProjectPrompt } from './prompt'
  * "Prompt genereren" (P1c): builds the project and its tasks as a Markdown prompt, shows it in a text field and copies
  * it. The field always appears, so it is visible that something happened, and copying by hand stays possible when
  * the browser refuses the clipboard (no permission, document not focused, older Safari); `execCommand('copy')` on the
- * selected field is the second try. Without a task list (it failed to load) the prompt says so instead of listing no tasks.
+ * selected field is a best-effort second try (browsers that demand a user gesture, such as Safari, may refuse it after
+ * the await; the selected field remains the fallback). Without a task list (it failed to load) the prompt says so instead of listing no tasks.
  * The root uses `display: contents`, so the button sits in the parent's header row and the rest wraps below.
  */
 const props = defineProps<{ project: Project; tasks: readonly Task[] | null; loading?: boolean }>()

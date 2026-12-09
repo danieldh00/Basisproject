@@ -148,6 +148,7 @@ final class McpToolsTest extends TestCase
         $this->assertNull(ProjectWork::resolve('lijst'), 'two projects contain it');
         $this->assertNull(ProjectWork::resolve('Oud project'), 'archived projects are not matched by name');
         $this->assertNull(ProjectWork::resolve('a'));
+        $this->assertSame($aquatech->id, ProjectWork::resolve($aquatech->code.' '.$aquatech->name), 'a line from the choices');
         $this->assertNull(ProjectWork::resolve('AquaTech', [$repo->id]), 'outside the allowed projects');
         $this->assertNull(ProjectWork::resolve($aquatech->code, [$repo->id]));
 

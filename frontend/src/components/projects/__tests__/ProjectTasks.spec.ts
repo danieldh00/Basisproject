@@ -28,6 +28,7 @@ function makeTask(n: number, overrides: Partial<Task> = {}): Task {
 describe('ProjectTasks', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(document, 'execCommand')
   })
 
   it('lists open tasks before done ones and shows the count and issue numbers', async () => {
