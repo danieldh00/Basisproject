@@ -176,6 +176,12 @@ Bijwerken na elke gemergde PR.
   /api/reports/waiting`) en een mail aan de melder ongeveer een minuut na "vraag open", met de vraag en een link naar het
   kaartje. Een bouwer zet "in bouw" of "PR open" terug naar "akkoord" met een verplichte reden (bijvoorbeeld PR gesloten
   zonder merge); de reden staat in de statusregel van het gesprek.
+- Projectenoverzicht en projectpagina (PR 77, geen migratie, ADR 0036): `/projecten` toont één rij per project met
+  status, versie, aantallen te doen/bezig/wacht, open meldingen, "wacht op jou" en de drie belangrijkste open taken
+  (`GET /api/projects/summaries`, vast aantal queries). Een rij opent `/projecten/:id` met het takenbord op de volle
+  breedte; bewerken (`/bewerken`) en een melding (`/melding/:reportId`) openen als paneel ernaast. Het projectbord met
+  kolommen is weg; oude `/taken`-adressen sturen door, nieuwe mails linken naar `/melding/`. Vervolg: querytest
+  strenger (`assertSame`), optioneel `project`-filter op de summaries als het aantal projecten groeit.
 
 ## Volgende
 
