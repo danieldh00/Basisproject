@@ -35,11 +35,11 @@ final class ReportActionController
         $page = $request->validated('page');
         $device = $request->validated('device');
         try {
-            $report = $reports->create($user, (string) $request->validated('project'), [
-                'type' => (string) $request->validated('type'),
+            $report = $reports->create($user, $request->string('project')->toString(), [
+                'type' => $request->string('type')->toString(),
                 'priority' => is_string($request->validated('priority')) ? $request->validated('priority') : 'normal',
-                'title' => trim((string) $request->validated('title')),
-                'body' => trim((string) $request->validated('body')),
+                'title' => $request->string('title')->trim()->toString(),
+                'body' => $request->string('body')->trim()->toString(),
                 'page' => is_string($page) && trim($page) !== '' ? trim($page) : null,
                 'device' => is_string($device) ? $device : null,
             ], $screenshots);
@@ -56,7 +56,7 @@ final class ReportActionController
         $user = $this->user($request);
         $found = $this->visible($reports, $user, $report);
         try {
-            $updated = $reports->comment($user, $found, trim((string) $request->validated('body')));
+            $updated = $reports->comment($user, $found, $request->string('body')->trim()->toString());
         } catch (ReportException $exception) {
             return $this->refused($exception);
         }
@@ -70,11 +70,11 @@ final class ReportActionController
         $user = $this->user($request);
         $found = $this->visible($reports, $user, $report);
         try {
-            $updated = $reports->chooseOption($user, $found, (string) $request->validated('attachment'));
+            $updated = $reports->chooseOption($user, $found, $request->string('attachment')->toString());
         } catch (ReportException $exception) {
             return $this->refused($exception);
         }
-        $audit->record('reports.option_chosen', $user->id, ['report' => $found->id, 'attachment' => $request->validated('attachment')]);
+        $audit->record('reports.option_chosen', $user->id, ['report' => $found->id, 'attachment' => $request->string('attachment')->toString()]);
 
         return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
     }

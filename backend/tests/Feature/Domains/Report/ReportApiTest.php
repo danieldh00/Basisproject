@@ -69,7 +69,7 @@ final class ReportApiTest extends TestCase
      *
      * @return array<string, string>
      */
-    private function options(string $reportId, int $count = 2): array
+    private function addOptions(string $reportId, int $count = 2): array
     {
         $reports = app(Reports::class);
         $image = ReportImage::fromBase64($this->png());
@@ -143,7 +143,7 @@ final class ReportApiTest extends TestCase
     public function test_choosing_an_option_answers_the_question(): void
     {
         $id = $this->file();
-        $options = $this->options($id);
+        $options = $this->addOptions($id);
         $this->assertSame('vraag open', Report::query()->whereKey($id)->firstOrFail()->status->label());
 
         $this->actingAs($this->member)->postJson("/api/reports/{$id}/choice", ['attachment' => $options['B']])
@@ -160,7 +160,7 @@ final class ReportApiTest extends TestCase
     public function test_only_the_reporter_or_the_owner_chooses(): void
     {
         $id = $this->file();
-        $options = $this->options($id);
+        $options = $this->addOptions($id);
         $colleague = User::factory()->member()->withTwoFactor()->create(['email' => 'collega@example.com']);
         app(ProjectMembers::class)->sync($colleague->id, [$this->shared->id]);
 
@@ -169,7 +169,8 @@ final class ReportApiTest extends TestCase
         // A screenshot is no option.
         $screenshot = collect((array) $this->getJson("/api/reports/{$id}")->json('data.attachments'))->firstWhere('kind', 'screenshot');
         $this->assertIsArray($screenshot);
-        $this->actingAs($this->owner)->postJson("/api/reports/{$id}/choice", ['attachment' => (string) $screenshot['id']])
+        $this->assertIsString($screenshot['id']);
+        $this->actingAs($this->owner)->postJson("/api/reports/{$id}/choice", ['attachment' => $screenshot['id']])
             ->assertStatus(422)->assertJsonPath('code', 'option_not_found');
         $this->postJson("/api/reports/{$id}/choice", ['attachment' => $options['A']])
             ->assertOk()->assertJsonPath('data.status', 'akkoord');
@@ -178,7 +179,7 @@ final class ReportApiTest extends TestCase
     public function test_reply_of_the_reporter_ends_a_question(): void
     {
         $id = $this->file();
-        $this->options($id, 1);
+        $this->addOptions($id, 1);
         $this->actingAs($this->member)->postJson("/api/reports/{$id}/comments", ['body' => 'Geen van beide, liever groter.'])
             ->assertOk()->assertJsonPath('data.status', 'akkoord');
         $this->postJson("/api/reports/{$id}/comments", ['body' => ''])->assertStatus(422);
