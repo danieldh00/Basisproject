@@ -4,7 +4,6 @@ namespace App\Domains\Account;
 
 use App\Domains\Audit\AuditLog;
 use App\Models\User;
-use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,10 +34,7 @@ final class EndOtherSessionsController
         }
 
         // This browser's own remember cookie no longer matches; drop it so it does not keep being tried.
-        $guard = Auth::guard('web');
-        if ($guard instanceof SessionGuard) {
-            Cookie::queue(Cookie::forget($guard->getRecallerName()));
-        }
+        Cookie::queue(Cookie::forget(Auth::guard('web')->getRecallerName()));
 
         $audit->record('auth.other_sessions_ended', $user->id, ['sessions' => $sessions]);
 
