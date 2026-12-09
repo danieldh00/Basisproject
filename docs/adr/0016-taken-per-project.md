@@ -38,3 +38,8 @@ Een project bestaat in de praktijk uit taken, en die taken komen straks ook uit 
   en een opdracht om de bijgewerkte takenlijst in hetzelfde formaat terug te geven. Die gaat naar het klembord;
   lukt dat niet, dan verschijnt de tekst geselecteerd in een tekstvak.
 - Eenrichting: het antwoord verwerk je voorlopig zelf. De terugweg komt met de MCP-koppeling (P5).
+
+## Wijziging 2026-12-09: prompt genereren vervalt
+
+- De knop "Prompt genereren" is weggehaald (besluit Daniël). Een algemene projectprompt lost geen concreet ticket op,
+  en sinds de MCP-koppeling (ADR 0019) leest Claude het project en de taken zelf. Er was geen backend of migratie voor.
