@@ -170,17 +170,19 @@ Bijwerken na elke gemergde PR.
   en meldingen. De eigenaar kan niet verwijderd worden. Sanctum negeert Bearer-tokens. Vervolg: bij het aanmaken onder
   de rijlock ook rol, blokkering en verwijdering controleren.
 - Meldingen als kaartje (migratie 0022, ADR 0033): elke melding is een taak op het bord van zijn project, status volgt de
-  melding; openen toont het gesprek naast het bord (`/projecten/:id/taken/melding/:reportId`). Blok "Open vraag aan …"
+  melding; openen toont het gesprek naast het bord (`/projecten/:id/melding/:reportId`). Blok "Open vraag aan …"
   met vraagsteller, "via Claude" (`report_comments.via`) en antwoordveld; inbox toont "Wacht op jou/melder". MCP
   `set-task-status` (open taak op todo/doing/waiting; afronden en heropenen blijft `set-task-done`).
 - Melding bij open vraag (geen migratie, ADR 0035): teller bij Meldingen in het menu (aantal "wacht op jou", `GET
   /api/reports/waiting`) en een mail aan de melder ongeveer een minuut na "vraag open", met de vraag en een link naar het
   kaartje. Een bouwer zet "in bouw" of "PR open" terug naar "akkoord" met een verplichte reden (bijvoorbeeld PR gesloten
   zonder merge); de reden staat in de statusregel van het gesprek.
-- Projectenoverzicht met rijen en een pagina per project (PR 77, geen migratie, ADR 0036): `/projecten` toont één rij
-  per project met status, tags, tellingen te doen/bezig/wacht, open meldingen, "n wacht op jou" en de drie belangrijkste
-  open taken (`GET /api/projects/summaries`, vast aantal queries). `/projecten/:id` toont kop en takenbord op volle
-  breedte; bewerken en meldingen openen als paneel ernaast. Oude adressen `/projecten/:id/taken…` sturen door.
+- Projectenoverzicht en projectpagina (PR 77, geen migratie, ADR 0036): `/projecten` toont één rij per project met
+  status, versie, aantallen te doen/bezig/wacht, open meldingen, "wacht op jou" en de drie belangrijkste open taken
+  (`GET /api/projects/summaries`, vast aantal queries). Een rij opent `/projecten/:id` met het takenbord op de volle
+  breedte; bewerken (`/bewerken`) en een melding (`/melding/:reportId`) openen als paneel ernaast. Het projectbord met
+  kolommen is weg; oude `/taken`-adressen sturen door, nieuwe mails linken naar `/melding/`. Vervolg: querytest
+  strenger (`assertSame`), optioneel `project`-filter op de summaries als het aantal projecten groeit.
 
 ## Volgende
 
