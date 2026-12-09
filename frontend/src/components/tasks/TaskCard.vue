@@ -123,99 +123,99 @@ async function onSave(): Promise<void> {
   >
     <template v-if="editing">
       <form
-      class="edit"
-      novalidate
-      @submit.prevent="onSave"
-      @keydown.esc.prevent="stopEdit"
-    >
-      <template v-if="!fromGithub">
-        <label class="field">
-          <span class="label">Taak</span>
-          <input
-            ref="titleField"
-            v-model="draftTitle"
-            class="input"
-            type="text"
-            maxlength="500"
-            autocomplete="off"
-          >
-        </label>
-        <label class="field">
-          <span class="label">Toelichting (optioneel)</span>
-          <textarea
-            v-model="draftDescription"
-            class="input"
-            rows="3"
-            maxlength="5000"
-          />
-        </label>
-      </template>
-      <p
-        v-else
-        class="hint"
+        class="edit"
+        novalidate
+        @submit.prevent="onSave"
+        @keydown.esc.prevent="stopEdit"
       >
-        {{ task.title }} (titel en status open/gesloten volgen GitHub)
-      </p>
-      <div class="selects">
-        <label
-          v-if="statusChoices.length > 0"
-          class="field"
+        <template v-if="!fromGithub">
+          <label class="field">
+            <span class="label">Taak</span>
+            <input
+              ref="titleField"
+              v-model="draftTitle"
+              class="input"
+              type="text"
+              maxlength="500"
+              autocomplete="off"
+            >
+          </label>
+          <label class="field">
+            <span class="label">Toelichting (optioneel)</span>
+            <textarea
+              v-model="draftDescription"
+              class="input"
+              rows="3"
+              maxlength="5000"
+            />
+          </label>
+        </template>
+        <p
+          v-else
+          class="hint"
         >
-          <span class="label">Status</span>
-          <select
-            ref="statusField"
-            v-model="draftStatus"
-            class="input"
+          {{ task.title }} (titel en status open/gesloten volgen GitHub)
+        </p>
+        <div class="selects">
+          <label
+            v-if="statusChoices.length > 0"
+            class="field"
           >
-            <option
-              v-for="status in statusChoices"
-              :key="status"
-              :value="status"
-            >{{ taskStatusLabels[status] }}</option>
-          </select>
-        </label>
-        <label class="field">
-          <span class="label">Sectie</span>
-          <select
-            ref="sectionField"
-            v-model="draftSection"
-            class="input"
+            <span class="label">Status</span>
+            <select
+              ref="statusField"
+              v-model="draftStatus"
+              class="input"
+            >
+              <option
+                v-for="status in statusChoices"
+                :key="status"
+                :value="status"
+              >{{ taskStatusLabels[status] }}</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">Sectie</span>
+            <select
+              ref="sectionField"
+              v-model="draftSection"
+              class="input"
+            >
+              <option value="">Zonder sectie</option>
+              <option
+                v-for="section in sections"
+                :key="section.id"
+                :value="section.id"
+              >{{ section.name }}</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            :disabled="busy || (!fromGithub && draftTitle.trim() === '')"
           >
-            <option value="">Zonder sectie</option>
-            <option
-              v-for="section in sections"
-              :key="section.id"
-              :value="section.id"
-            >{{ section.name }}</option>
-          </select>
-        </label>
-      </div>
-      <div class="actions">
-        <button
-          type="submit"
-          class="btn btn-primary"
-          :disabled="busy || (!fromGithub && draftTitle.trim() === '')"
-        >
-          Opslaan
-        </button>
-        <button
-          type="button"
-          class="btn btn-secondary"
-          @click="stopEdit"
-        >
-          Annuleren
-        </button>
-        <button
-          v-if="!fromGithub"
-          type="button"
-          class="btn-link danger"
-          :disabled="busy"
-          @click="emit('remove')"
-        >
-          Verwijderen
-        </button>
-      </div>
-    </form>
+            Opslaan
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            @click="stopEdit"
+          >
+            Annuleren
+          </button>
+          <button
+            v-if="!fromGithub"
+            type="button"
+            class="btn-link danger"
+            :disabled="busy"
+            @click="emit('remove')"
+          >
+            Verwijderen
+          </button>
+        </div>
+      </form>
       <TaskConversation
         v-if="!fromReport"
         :project-id="projectId"
