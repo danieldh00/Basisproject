@@ -188,6 +188,9 @@ Bijwerken na elke gemergde PR.
   actieve projecten. Kaartjes van meldingen vallen erbuiten. Per taak een gesprek (`project_task_comments`, max 300) en
   een gekoppelde PR; de eigenaar ziet "n reacties"/"PR #n" op het kaartje en antwoordt in de geopende taak. Vervolg
   (niet urgent): SPA meldt nog niet dat reacties boven de 100 ontbreken.
+- Eén Claude-review per PR (PR 80, ADR 0038): na een geslaagde review zet de workflow `claude-review-ok` /
+  `claude-security-ok` en slaan latere pushes Claude over; alleen na een blokkerende bevinding reviewt de volgende push
+  opnieuw. De code review meldt alleen blokkerende problemen, geen nitpicks. Label weghalen = opnieuw reviewen.
 
 ## Volgende
 
