@@ -1,4 +1,7 @@
-# Claude security review on every push to a PR. Required check "Claude security review" in the master ruleset.
+# Claude security review: at most one real review per PR (docs/adr/0038). Required check
+# "Claude security review" in the master ruleset. Once a review passes, the workflow sets label
+# `claude-security-ok`; later pushes then report success without running Claude. While there are
+# findings, each push reviews again. Removing the label asks for a fresh review.
 # Runs claude-code-action with the subscription token (CLAUDE_CODE_OAUTH_TOKEN): the separate
 # claude-code-security-review action only accepts an API key. The job fails when Claude reports
 # security findings or when the review does not complete.
@@ -6,11 +9,12 @@ name: Claude security review
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, unlabeled]
 
 permissions:
   contents: read
   pull-requests: write
+  issues: write # adding the claude-security-ok label
   id-token: write
 
 concurrency:
@@ -20,17 +24,31 @@ concurrency:
 jobs:
   claude-security-review:
     name: Claude security review
+    # No label filter on the job: a skipped job counts as passed and would overwrite a failed review.
+    # Removing an unrelated label therefore runs the gate again; with the ok-label it passes at once.
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Already reviewed
+        id: gate
+        env:
+          REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'claude-security-ok') }}
+        run: |
+          if [ "$REVIEWED" = "true" ]; then
+            echo "Earlier security review passed (label claude-security-ok); no new review for this push."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.gate.outputs.skip != 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
           persist-credentials: false
 
       - name: Security review
         id: security
+        if: steps.gate.outputs.skip != 'true'
         uses: anthropics/claude-code-action@55f40d5a5f8e26ab89392273c9ba4aa91db07a19 # v1.0.295
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -50,14 +68,15 @@ jobs:
             vulnerable dependency changes.
             Report only findings you are confident are real and exploitable (high or medium severity);
             skip style issues, theoretical issues and denial of service.
-            Write findings in Dutch as inline comments, plus one short summary comment.
+            Write findings in Dutch as inline comments, plus exactly one short summary comment.
           claude_args: |
             --model claude-opus-5-5
-            --max-turns 40
+            --max-turns 30
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
             --json-schema '{"type":"object","properties":{"findings":{"type":"integer","minimum":0},"summary":{"type":"string"}},"required":["findings","summary"]}'
 
       - name: Fail on findings
+        if: steps.gate.outputs.skip != 'true'
         env:
           RESULT: ${{ steps.security.outputs.structured_output }}
         run: |
@@ -66,3 +85,10 @@ jobs:
           echo "Security findings: $findings"
           jq -r '.summary' <<<"$RESULT"
           test "$findings" -eq 0
+
+      - name: Mark as reviewed
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$PR/labels" -f "labels[]=claude-security-ok" > /dev/null
