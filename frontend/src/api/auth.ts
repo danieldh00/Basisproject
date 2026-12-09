@@ -31,7 +31,7 @@ export function fetchMe(client: ApiClient = api): Promise<Me> {
 }
 
 /**
- * First sign-in step. `remember` = "Ingelogd blijven" (ADR 0029): after the 2FA step the browser gets a cookie that keeps
+ * First sign-in step. `remember` = "Ingelogd blijven" (ADR 0030): after the 2FA step the browser gets a cookie that keeps
  * this device signed in for at most 30 days.
  */
 export function login(email: string, password: string, remember: boolean, client: ApiClient = api): Promise<LoginResult> {
@@ -45,7 +45,7 @@ export function completeTwoFactorChallenge(input: { code: string } | { recovery_
 
 const endedSessionsSchema = z.object({ ended_sessions: z.number().int().nonnegative() })
 
-/** "Overal elders uitloggen" (ADR 0029): withdraws "Ingelogd blijven" everywhere and ends the other sessions. */
+/** "Overal elders uitloggen" (ADR 0030): withdraws "Ingelogd blijven" everywhere and ends the other sessions. */
 export async function endOtherSessions(client: ApiClient = api): Promise<number> {
   const result = await client.request('/api/account/sessions/end-others', { method: 'POST', schema: endedSessionsSchema })
   return result.ended_sessions

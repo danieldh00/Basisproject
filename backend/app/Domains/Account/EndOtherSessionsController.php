@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * "Overal elders uitloggen" (ADR 0029): withdraws "Ingelogd blijven" on every device by rotating the remember token, and
+ * "Overal elders uitloggen" (ADR 0030): withdraws "Ingelogd blijven" on every device by rotating the remember token, and
  * ends the user's other sessions. The current session stays signed in. Meant for a lost or shared device.
  */
 final class EndOtherSessionsController

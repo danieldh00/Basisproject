@@ -52,7 +52,7 @@ final class FortifyServiceProvider extends ServiceProvider
             if ($user === null || ! $valid || $user->blocked_at !== null) {
                 return null;
             }
-            // "Ingelogd blijven" (ADR 0029) only once 2FA is confirmed: the remember cookie skips the 2FA step later, so
+            // "Ingelogd blijven" (ADR 0030) only once 2FA is confirmed: the remember cookie skips the 2FA step later, so
             // without confirmed 2FA it would stand for a sign-in with the password alone.
             if ($user->two_factor_confirmed_at === null) {
                 $request->merge(['remember' => false]);

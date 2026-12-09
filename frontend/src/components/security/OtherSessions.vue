@@ -5,7 +5,7 @@ import { endOtherSessions } from '@/api/auth'
 import { useSubmit } from '@/composables/useSubmit'
 
 /**
- * "Overal elders uitloggen" (ADR 0029): withdraws "Ingelogd blijven" on every device and ends the other sessions.
+ * "Overal elders uitloggen" (ADR 0030): withdraws "Ingelogd blijven" on every device and ends the other sessions.
  * This browser stays signed in for now, but has to sign in again (with 2FA) once its session expires.
  */
 const { busy, error, run } = useSubmit()

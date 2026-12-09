@@ -18,7 +18,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /**
- * "Ingelogd blijven" (ADR 0029): a remember cookie after password + 2FA, at most 30 days, and withdrawable.
+ * "Ingelogd blijven" (ADR 0030): a remember cookie after password + 2FA, at most 30 days, and withdrawable.
  */
 final class RememberMeTest extends TestCase
 {

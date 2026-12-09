@@ -8,7 +8,7 @@ Route::middleware(['auth:sanctum', 'throttle:60,1'])->group(function (): void {
     Route::get('/me', MeController::class)->name('account.me');
 });
 
-// "Overal elders uitloggen" (ADR 0029): only ever reduces access, so no password confirmation; a tight limit instead.
+// "Overal elders uitloggen" (ADR 0030): only ever reduces access, so no password confirmation; a tight limit instead.
 Route::middleware(['auth:sanctum', 'throttle:5,1,account-sessions'])->group(function (): void {
     Route::post('/account/sessions/end-others', EndOtherSessionsController::class)->name('account.sessions.end-others');
 });

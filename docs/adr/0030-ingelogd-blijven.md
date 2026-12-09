@@ -1,4 +1,4 @@
-# ADR 0029: Ingelogd blijven
+# ADR 0030: Ingelogd blijven
 
 - Status: geaccepteerd (wens Daniël 2026-12-08: "Keep me signed in moet ook een optie zijn")
 - Datum: 2026-12-09
