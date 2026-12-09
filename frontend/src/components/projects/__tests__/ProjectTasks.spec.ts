@@ -148,6 +148,20 @@ describe('ProjectTasks', () => {
     wrapper.unmount()
   })
 
+  it('falls back to the selected field right away without a Clipboard API (insecure context)', async () => {
+    vi.stubGlobal('navigator', {})
+    const execCommand = vi.fn(() => true)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    stubFetch({ [`GET ${base}`]: [200, { data: [] }] })
+    const wrapper = mount(ProjectTasks, { props: { project }, attachTo: document.body })
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Prompt genereren')?.trigger('click')
+    await flushPromises()
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(wrapper.get('[role="status"]').text()).toBe('Prompt gekopieerd naar het klembord.')
+    wrapper.unmount()
+  })
+
   it('still generates a prompt when the tasks failed to load', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     vi.stubGlobal('navigator', { clipboard: { writeText } })

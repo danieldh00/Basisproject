@@ -136,6 +136,7 @@ final class GithubActivityTest extends TestCase
             self::API.'/releases/latest' => [['message' => 'Not Found'], 404],
             self::API.'/git/trees/*' => [['tree' => [
                 ['path' => 'package.json', 'type' => 'blob'],
+                ['path' => '.circleci/config.yml', 'type' => 'blob'],
                 ['path' => 'hub/backend/package.json', 'type' => 'blob'],
                 ['path' => 'hub/backend/node_modules/x/package.json', 'type' => 'blob'],
                 ['path' => 'hub/frontend/tests/config.yaml', 'type' => 'blob'],
@@ -159,7 +160,7 @@ final class GithubActivityTest extends TestCase
         $this->assertSame('https://github.com/daniel/dashboard/blob/master/hub/backend/package.json', $activity->release_url);
         $this->assertSame('2026-12-08T20:00:00+00:00', $activity->release_at?->toIso8601String());
         $this->assertSame(2, $activity->commits_since_release);
-        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'node_modules'));
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'node_modules') || str_contains($request->url(), 'circleci'));
     }
 
     public function test_a_repository_without_release_or_manifest_has_no_version(): void

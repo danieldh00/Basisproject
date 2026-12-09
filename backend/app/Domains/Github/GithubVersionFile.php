@@ -22,8 +22,11 @@ final class GithubVersionFile
     /** Larger files are no manifest. */
     private const int MAX_BYTES = 200_000;
 
-    /** Folders whose manifests say nothing about the product. */
-    private const string SKIP = '#(^|/)(node_modules|vendor|tests?|fixtures?|examples?|docs?|\.github)/#i';
+    /** Folders whose manifests say nothing about the product; also every dot folder (.circleci/config.yml has `version: 2.1`). */
+    private const string SKIP = '#(^|/)(node_modules|vendor|tests?|fixtures?|examples?|docs?|\.[^/]+)/#i';
+
+    /** The release_url column is varchar(500). */
+    private const int MAX_URL = 500;
 
     public function __construct(private readonly GithubHttp $http) {}
 
@@ -42,12 +45,16 @@ final class GithubVersionFile
             if ($version === null) {
                 continue;
             }
+            $url = 'https://github.com/'.$repo.'/blob/'.rawurlencode($branch).'/'.implode('/', array_map(rawurlencode(...), explode('/', $path)));
+            if (strlen($url) > self::MAX_URL) {
+                continue;
+            }
             $commit = $this->lastCommit($token, $repo, $branch, $path);
 
             return [
                 'version' => $version,
                 'path' => $path,
-                'url' => 'https://github.com/'.$repo.'/blob/'.rawurlencode($branch).'/'.implode('/', array_map(rawurlencode(...), explode('/', $path))),
+                'url' => $url,
                 'at' => $commit['at'] ?? null,
                 'sha' => $commit['sha'] ?? null,
             ];
@@ -118,7 +125,8 @@ final class GithubVersionFile
     }
 
     /**
-     * The top-level version of a manifest: "version" in JSON, a non-indented `version:` (YAML) or `version =` (TOML).
+     * The top-level version of a manifest: "version" in JSON, a non-indented `version:` (YAML) or `version =` in the
+     * [project] or [tool.poetry] table (TOML).
      * Only a version number counts; 0.0.0 is a placeholder, not a release.
      */
     public static function parse(string $file, string $text): ?string
@@ -126,8 +134,10 @@ final class GithubVersionFile
         if (str_ends_with($file, '.json')) {
             $data = json_decode($text, true);
             $version = is_array($data) ? ($data['version'] ?? null) : null;
+        } elseif (str_ends_with($file, '.toml')) {
+            $version = self::tomlVersion($text);
         } else {
-            $version = preg_match('/^version\s*[:=]\s*["\']?([^"\'\s#]+)/m', $text, $match) === 1 ? $match[1] : null;
+            $version = preg_match('/^version\s*:\s*["\']?([^"\'\s#]+)/m', $text, $match) === 1 ? $match[1] : null;
         }
         if (! is_string($version) || preg_match('/^v?\d+(\.\d+){1,3}([-+][0-9A-Za-z.-]{1,40})?$/', $version) !== 1) {
             return null;
@@ -135,6 +145,21 @@ final class GithubVersionFile
         $version = ltrim($version, 'v');
 
         return $version === '0.0.0' ? null : $version;
+    }
+
+    /** `version = "…"` of pyproject.toml, only in [project] or [tool.poetry]: another table may have its own version. */
+    private static function tomlVersion(string $text): ?string
+    {
+        $table = '';
+        foreach (preg_split('/\R/', $text) ?: [] as $line) {
+            if (preg_match('/^\s*\[([^\]]+)\]\s*$/', $line, $header) === 1) {
+                $table = trim($header[1]);
+            } elseif (in_array($table, ['project', 'tool.poetry'], true) && preg_match('/^version\s*=\s*["\']([^"\']+)["\']/', $line, $match) === 1) {
+                return $match[1];
+            }
+        }
+
+        return null;
     }
 
     /**
