@@ -108,7 +108,7 @@ final class RememberMeTest extends TestCase
         $this->insertSession($othersSession, $other->id);
 
         $this->actingAs($user)
-            ->withCookie((string) config('session.cookie'), $ownSession)
+            ->withCookie(config()->string('session.cookie'), $ownSession)
             ->postJson('/api/account/sessions/end-others')
             ->assertOk()
             ->assertJsonPath('ended_sessions', 2);
