@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\PendingCommand;
 use Tests\TestCase;
 
 /**
@@ -109,7 +110,9 @@ final class TaskArchiveApiTest extends TestCase
         // Put back from the archive just now: stays another day.
         DB::table('project_tasks')->where('id', $restored)->update(['updated_at' => now()]);
 
-        $this->artisan('tasks:archive-done')->assertSuccessful();
+        $command = $this->artisan('tasks:archive-done');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertSuccessful()->run();
 
         $this->assertEqualsCanonicalizing([$fresh, $open, $restored], $this->boardIds($project));
         $this->assertNotNull(DB::table('project_tasks')->where('id', $old)->value('archived_at'));
