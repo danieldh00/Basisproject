@@ -49,7 +49,7 @@ final class AddTaskTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectcode (PRJ-0003) of id')->required(),
+            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
             'title' => $schema->string()->max(500)->description('Korte, concrete taak')->required(),
         ];
     }

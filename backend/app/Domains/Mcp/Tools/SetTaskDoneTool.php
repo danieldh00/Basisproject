@@ -55,7 +55,7 @@ final class SetTaskDoneTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectcode (PRJ-0003) of id')->required(),
+            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
             'task' => $schema->string()->format('uuid')->description('Id van de taak (uit get-project)')->required(),
             'done' => $schema->boolean()->description('true = afgerond, false = weer open')->required(),
         ];

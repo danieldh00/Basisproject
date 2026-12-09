@@ -16,6 +16,7 @@ use App\Domains\Mcp\Tools\SetTaskDoneTool;
 use App\Domains\Mcp\Tools\UpdateProjectTool;
 use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\Project;
+use App\Domains\Project\ProjectWork;
 use App\Domains\Project\SyncGithubIssuesJob;
 use App\Domains\Project\Task;
 use App\Models\User;
@@ -128,6 +129,31 @@ final class McpToolsTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => 'PRJ-9999'])
             ->assertHasErrors([__('mcp.project_not_found')]);
         DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => 'geen id'])->assertHasErrors();
+    }
+
+    public function test_a_project_is_found_by_name_or_repository_name_but_never_by_a_vague_one(): void
+    {
+        $aquatech = $this->project('AquaTech Hub');
+        $repo = Project::query()->create(['name' => 'Hardlopen', 'github_repo' => 'daniel/Hardlooptool']);
+        $this->project('Lijstjes');
+        $this->project('Lijstjes app');
+        $archived = Project::query()->create(['name' => 'Oud project']);
+        $archived->forceFill(['archived_at' => now()])->save();
+
+        $this->assertSame($aquatech->id, ProjectWork::resolve('aquatech hub'));
+        $this->assertSame($aquatech->id, ProjectWork::resolve('Aqua-Tech'), 'a unique part of the name, without punctuation');
+        $this->assertSame($aquatech->id, ProjectWork::resolve('prj'.$aquatech->number));
+        $this->assertSame($repo->id, ProjectWork::resolve('hardlooptool'), 'the repository name');
+        $this->assertSame(Project::query()->where('name', 'Lijstjes')->value('id'), ProjectWork::resolve('LIJSTJES'), 'an exact name beats a longer one');
+        $this->assertNull(ProjectWork::resolve('lijst'), 'two projects contain it');
+        $this->assertNull(ProjectWork::resolve('Oud project'), 'archived projects are not matched by name');
+        $this->assertNull(ProjectWork::resolve('a'));
+        $this->assertNull(ProjectWork::resolve('AquaTech', [$repo->id]), 'outside the allowed projects');
+        $this->assertNull(ProjectWork::resolve($aquatech->code, [$repo->id]));
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => 'AquaTech', 'title' => 'Via naam'])
+            ->assertOk()->assertSee('Via naam');
+        $this->assertDatabaseHas('project_tasks', ['project_id' => $aquatech->id, 'title' => 'Via naam']);
     }
 
     public function test_add_task_appends_and_is_audited(): void

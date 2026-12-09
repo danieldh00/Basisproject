@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'project_not_found' => 'Project niet gevonden. Gebruik een projectcode (PRJ-0003) of id uit list-projects.',
+    'project_not_found' => 'Project niet gevonden. Gebruik de projectnaam, de projectcode (PRJ-0003) of het id uit list-projects; lijkt de naam op meer projecten, gebruik dan de code.',
     'task_not_found' => 'Taak niet gevonden in dit project. Haal de taak-id op met get-project.',
     'nothing_to_change' => 'Geef minstens één van status, progress of description mee.',
     'owner_only' => 'Alleen de eigenaar van het dashboard kan projecten aanmaken.',

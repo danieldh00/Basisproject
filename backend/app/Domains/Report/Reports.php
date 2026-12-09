@@ -36,6 +36,16 @@ final class Reports
         return $user->isOwner() ? null : $this->members->projectIdsOf($user->id);
     }
 
+    /**
+     * The projects the user may report on, as "PRJ-0003 Naam", for a "project not found" answer.
+     *
+     * @return list<string>
+     */
+    public function projectChoices(User $user): array
+    {
+        return $this->projects->choices($this->visibleProjectIds($user));
+    }
+
     /** Whether the user may see the project; a project that is not shared counts as not existing (ADR 0026). */
     public function canSeeProject(User $user, string $projectId): bool
     {

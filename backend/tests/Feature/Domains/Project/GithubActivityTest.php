@@ -81,6 +81,8 @@ final class GithubActivityTest extends TestCase
             self::API.'/actions/runs*' => [['total_count' => count($runs), 'workflow_runs' => $runs], 200],
             self::API.'/releases/latest' => [['tag_name' => 'v0.3.0', 'html_url' => 'https://github.com/daniel/dashboard/releases/tag/v0.3.0', 'published_at' => '2026-12-05T12:00:00Z'], 200],
             self::API.'/compare/*' => [['ahead_by' => 4], 200],
+            // Without a release the version comes from a manifest file; by default the repository has none.
+            self::API.'/git/trees/*' => [['sha' => self::SHA_NEW, 'tree' => [], 'truncated' => false], 200],
             self::API => [['default_branch' => 'master'], 200],
         ];
         if (! $first) {
@@ -125,6 +127,52 @@ final class GithubActivityTest extends TestCase
         $this->assertSame('(geen omschrijving)', $activity->commits[1]['message']);
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/commits?sha=master') && $request->hasHeader('Authorization', 'Bearer test-token'));
         Http::assertSent(fn (Request $request): bool => str_contains($request->url(), '/compare/v0.3.0...master'));
+    }
+
+    public function test_without_a_release_the_version_comes_from_a_manifest_file(): void
+    {
+        $manifest = static fn (string $text): array => [['encoding' => 'base64', 'size' => strlen($text), 'content' => chunk_split(base64_encode($text), 60, "\n")], 200];
+        $this->fakeGithub([], [
+            self::API.'/releases/latest' => [['message' => 'Not Found'], 404],
+            self::API.'/git/trees/*' => [['tree' => [
+                ['path' => 'package.json', 'type' => 'blob'],
+                ['path' => 'hub/backend/package.json', 'type' => 'blob'],
+                ['path' => 'hub/backend/node_modules/x/package.json', 'type' => 'blob'],
+                ['path' => 'hub/frontend/tests/config.yaml', 'type' => 'blob'],
+                ['path' => 'app/config.yaml', 'type' => 'blob'],
+            ], 'truncated' => false], 200],
+            // The add-on manifest goes first, but this one has no version: the next candidate is read.
+            self::API.'/contents/app/config.yaml*' => $manifest("name: Dashboard\nslug: dashboard\n"),
+            self::API.'/contents/package.json*' => $manifest('{"name": "root", "version": "0.0.0"}'),
+            self::API.'/contents/hub/backend/package.json*' => $manifest('{"name": "hub", "version": "1.54.5"}'),
+            self::API.'/commits?sha=master&path=*' => [[
+                ['sha' => self::SHA_OLD, 'commit' => ['committer' => ['date' => '2026-12-08T20:00:00Z']]],
+            ], 200],
+            self::API.'/compare/'.self::SHA_OLD.'...master*' => [['ahead_by' => 2], 200],
+        ]);
+        $project = $this->project();
+
+        $this->assertNull($this->fetch($project));
+
+        $activity = ProjectGithubActivity::query()->sole();
+        $this->assertSame('1.54.5', $activity->release_tag, '0.0.0 is a placeholder, files under node_modules and tests are skipped');
+        $this->assertSame('https://github.com/daniel/dashboard/blob/master/hub/backend/package.json', $activity->release_url);
+        $this->assertSame('2026-12-08T20:00:00+00:00', $activity->release_at?->toIso8601String());
+        $this->assertSame(2, $activity->commits_since_release);
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'node_modules'));
+    }
+
+    public function test_a_repository_without_release_or_manifest_has_no_version(): void
+    {
+        $this->fakeGithub([], [self::API.'/releases/latest' => [['message' => 'Not Found'], 404]]);
+        $project = $this->project();
+
+        $this->assertNull($this->fetch($project));
+
+        $activity = ProjectGithubActivity::query()->sole();
+        $this->assertNull($activity->release_tag);
+        $this->assertNull($activity->commits_since_release);
+        $this->assertSame([], $activity->unavailable);
     }
 
     public function test_ci_state_failure_beats_pending_and_points_at_the_failed_run(): void
