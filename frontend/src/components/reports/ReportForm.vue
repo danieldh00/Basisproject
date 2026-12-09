@@ -44,7 +44,14 @@ function onFiles(event: Event): void {
 
 async function onSubmit(): Promise<void> {
   if (fileError.value !== null) return
-  const screenshots = await Promise.all(files.value.map((file) => readAsBase64(file)))
+  let screenshots: string[]
+  try {
+    screenshots = await Promise.all(files.value.map((file) => readAsBase64(file)))
+  } catch {
+    // The file was moved or cannot be read any more: say so instead of failing silently.
+    fileError.value = 'Een schermafbeelding kon niet worden gelezen. Kies hem opnieuw.'
+    return
+  }
   const created = await attempt(() => createReport({ ...form, page: form.page?.trim() || null, screenshots }))
   if (created !== null) emit('created', created)
 }

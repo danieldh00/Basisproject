@@ -21,6 +21,8 @@ RUN XCADDY_SETCAP=0 xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
 
 FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
 # Pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
+# APK_REFRESH (the build date, set by CI) changes daily, so a cached layer cannot keep yesterday's packages.
+ARG APK_REFRESH=""
 RUN apk upgrade --no-cache
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY ops/docker/web/Caddyfile /etc/caddy/Caddyfile

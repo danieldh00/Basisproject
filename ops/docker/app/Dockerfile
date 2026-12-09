@@ -6,6 +6,8 @@
 FROM php:8.5-fpm-alpine@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda803f5b36019802e0 AS base
 # OPcache is built into PHP 8.5; only the other extensions are compiled here. gd re-encodes uploaded screenshots (ADR 0028).
 # apk upgrade: pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
+# APK_REFRESH (the build date, set by CI) changes daily, so a cached layer cannot keep yesterday's packages.
+ARG APK_REFRESH=""
 RUN set -eux; \
     apk upgrade --no-cache; \
     apk add --no-cache icu-libs libpq libpng libjpeg-turbo libwebp; \
