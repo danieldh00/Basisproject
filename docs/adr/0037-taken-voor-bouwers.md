@@ -23,7 +23,7 @@ PR te koppelen.
   - `set-task-status`: bestond al voor de eigenaar; nu ook voor de bouwer, met dezelfde regels (GitHub-taak alleen tussen
     open kolommen, kaartje van een melding volgt de melding).
   - `comment-task`: reactie bij een taak (vraag, voortgang). Max. 300 per taak.
-  - `link-task-pr`: PR-nummer of GitHub-link; een open taak gaat naar "bezig".
+  - `link-task-pr`: PR-nummer of GitHub-link; een open taak gaat naar "bezig", ook vanuit "wacht": een PR betekent dat er weer gebouwd wordt. Wacht de bouwer daarna nog op een antwoord, dan zet hij de taak zelf terug op "wacht".
 - **Kaartjes van meldingen vallen erbuiten**: `list-tasks` laat ze weg, `get-task`, reageren en PR koppelen worden geweigerd met een
   verwijzing naar de melding-tools. Zo heeft een melding één gesprek en één status.
 - **Een taak op het bord is goedgekeurd werk**: de eigenaar zet hem er zelf op; er is geen akkoordstap zoals bij meldingen.
