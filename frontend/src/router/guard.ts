@@ -8,14 +8,14 @@ import { refreshSession, session } from '@/session'
 const CONNECT_ROUTES: ReadonlySet<string> = new Set(['connect', 'connect-start'])
 
 /** Pages a member may open (ADR 0026); the backend refuses everything else for them anyway. */
-const MEMBER_ROUTES: ReadonlySet<string> = new Set(['projects', 'project', 'security', ...CONNECT_ROUTES])
+const MEMBER_ROUTES: ReadonlySet<string> = new Set(['projects', 'project', 'reports', 'report', 'report-new', 'security', ...CONNECT_ROUTES])
 
 /**
  * Navigation guard (ADR 0011):
  * - routes are private unless `meta.public`; guests go to the sign-in page with a return path;
  * - a signed-in user without confirmed 2FA can only reach the security page (2FA is mandatory);
  * - a signed-in user who opens the sign-in page goes home;
- * - a member only reaches the project pages and their own security page (ADR 0026).
+ * - a member only reaches the project pages, the meldingen (ADR 0029) and their own security page (ADR 0026).
  * The backend enforces the same rules; this guard only keeps the UI consistent.
  */
 export async function authGuard(to: RouteLocationNormalized): Promise<true | RouteLocationRaw> {

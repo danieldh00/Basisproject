@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Domains\Report\Http;
+
+use App\Domains\Audit\AuditLog;
+use App\Domains\Report\ReportException;
+use App\Domains\Report\ReportImage;
+use App\Domains\Report\Reports;
+use App\Domains\Report\ReportStatus;
+use Illuminate\Http\JsonResponse;
+
+/** Writing in the dashboard: filing, replying, choosing an option and (owner) changing the status (ADR 0029). */
+final class ReportActionController
+{
+    use ReportHttp;
+
+    public function store(StoreReportRequest $request, Reports $reports, AuditLog $audit): JsonResponse
+    {
+        $user = $this->user($request);
+        $data = $request->validated();
+        $raw = is_array($data['screenshots'] ?? null) ? $data['screenshots'] : [];
+        $total = array_sum(array_map(static fn (mixed $base64): int => is_string($base64) ? strlen($base64) : 0, $raw));
+        if ($total > StoreReportRequest::MAX_SCREENSHOT_BASE64) {
+            return new JsonResponse(['message' => (string) __('reports.screenshots_too_large'), 'code' => 'screenshots_too_large'], 422);
+        }
+        $screenshots = [];
+        foreach (array_values($raw) as $index => $base64) {
+            $image = ReportImage::fromBase64(is_string($base64) ? $base64 : '');
+            if (is_string($image)) {
+                return new JsonResponse(['message' => 'Schermafbeelding '.($index + 1).': '.__('reports.'.$image), 'code' => $image], 422);
+            }
+            $screenshots[] = $image;
+        }
+
+        $page = $request->validated('page');
+        $device = $request->validated('device');
+        try {
+            $report = $reports->create($user, (string) $request->validated('project'), [
+                'type' => (string) $request->validated('type'),
+                'priority' => is_string($request->validated('priority')) ? $request->validated('priority') : 'normal',
+                'title' => trim((string) $request->validated('title')),
+                'body' => trim((string) $request->validated('body')),
+                'page' => is_string($page) && trim($page) !== '' ? trim($page) : null,
+                'device' => is_string($device) ? $device : null,
+            ], $screenshots);
+        } catch (ReportException $exception) {
+            return $this->refused($exception);
+        }
+        $audit->record('reports.created', $user->id, ['report' => $report->id, 'screenshots' => count($screenshots)]);
+
+        return new JsonResponse(['data' => $this->detail($reports, $user, $report)], 201);
+    }
+
+    public function comment(CommentReportRequest $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
+    {
+        $user = $this->user($request);
+        $found = $this->visible($reports, $user, $report);
+        try {
+            $updated = $reports->comment($user, $found, trim((string) $request->validated('body')));
+        } catch (ReportException $exception) {
+            return $this->refused($exception);
+        }
+        $audit->record('reports.commented', $user->id, ['report' => $found->id]);
+
+        return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
+    }
+
+    public function choose(ChooseOptionRequest $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
+    {
+        $user = $this->user($request);
+        $found = $this->visible($reports, $user, $report);
+        try {
+            $updated = $reports->chooseOption($user, $found, (string) $request->validated('attachment'));
+        } catch (ReportException $exception) {
+            return $this->refused($exception);
+        }
+        $audit->record('reports.option_chosen', $user->id, ['report' => $found->id, 'attachment' => $request->validated('attachment')]);
+
+        return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
+    }
+
+    public function status(ReportStatusRequest $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
+    {
+        $user = $this->user($request);
+        $found = $this->visible($reports, $user, $report);
+        $to = $request->validated('status') === 'rejected' ? ReportStatus::Rejected : ReportStatus::Accepted;
+        $reason = $request->validated('reason');
+        try {
+            $updated = $reports->setStatus($user, $found, $to, null, is_string($reason) ? trim($reason) : null);
+        } catch (ReportException $exception) {
+            return $this->refused($exception);
+        }
+        $audit->record('reports.status_changed', $user->id, ['report' => $found->id, 'from' => $found->status->value, 'to' => $to->value]);
+
+        return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
+    }
+}
