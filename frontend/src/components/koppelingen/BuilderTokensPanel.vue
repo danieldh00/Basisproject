@@ -34,8 +34,9 @@ const activeTokens = computed(() => (tokens.value ?? []).filter((token) => token
 const inactiveTokens = computed(() => (tokens.value ?? []).filter((token) => !token.active))
 /** Tomorrow in the browser's calendar: the earliest expiry date the server accepts. */
 const minDate = computed(() => {
+  // Tomorrow in Europe/Amsterdam, the zone the server reads the date in (sv-SE formats as YYYY-MM-DD).
   const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
-  return tomorrow.toISOString().slice(0, 10)
+  return tomorrow.toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' })
 })
 
 onMounted(async () => {

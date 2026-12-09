@@ -26,17 +26,20 @@ final class BuilderTokens
     /** "Laatst gebruikt" is written at most this often per token, not on every MCP call. */
     private const int TOUCH_EVERY_MINUTES = 5;
 
+    /** The user columns an MCP request needs (roles, 2FA check, audit). Never the password or 2FA secrets. */
+    private const array USER_COLUMNS = ['id', 'name', 'email', 'role', 'two_factor_confirmed_at', 'blocked_at', 'deleted_at', 'created_at', 'updated_at'];
+
     public function __construct(private readonly AuditLog $audit) {}
 
     /**
-     * Every token, newest first, with the builder's name. One query.
+     * Every token, active ones first and then newest first, with the builder's name. Two queries.
      *
      * @return list<array{id: string, user_id: string, user_name: string, name: string, hint: string, expires_at: string|null, last_used_at: string|null, revoked_at: string|null, created_at: string|null, active: bool}>
      */
     public function list(): array
     {
         $now = CarbonImmutable::now();
-        $tokens = BuilderToken::query()->select(BuilderToken::COLUMNS)->orderByDesc('created_at')->limit(200)->get();
+        $tokens = BuilderToken::query()->select(BuilderToken::COLUMNS)->orderByRaw('revoked_at IS NULL DESC')->orderByDesc('created_at')->limit(200)->get();
         /** @var array<string, string> $names */
         $names = User::query()->whereIn('id', $tokens->pluck('user_id')->unique()->all())->pluck('name', 'id')->all();
 
@@ -114,7 +117,7 @@ final class BuilderTokens
         if ($token === null || ! hash_equals($token->token_hash, self::hash($plain)) || ! $token->isUsable($now)) {
             return null;
         }
-        $user = User::query()->find($token->user_id);
+        $user = User::query()->select(self::USER_COLUMNS)->find($token->user_id);
         if (! $user instanceof User || $user->role !== UserRole::Builder || $user->blocked_at !== null || $user->deleted_at !== null) {
             return null;
         }

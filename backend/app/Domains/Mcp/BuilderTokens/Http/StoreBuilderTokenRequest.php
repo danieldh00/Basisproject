@@ -2,6 +2,7 @@
 
 namespace App\Domains\Mcp\BuilderTokens\Http;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -28,7 +29,7 @@ final class StoreBuilderTokenRequest extends FormRequest
             'user_id' => ['required', 'uuid', Rule::exists('users', 'id')
                 ->where('role', 'builder')->whereNull('blocked_at')->whereNull('deleted_at')],
             'name' => ['required', 'string', 'min:1', 'max:100'],
-            'expires_at' => ['nullable', 'date_format:Y-m-d', 'after:today', 'before:+11 years'],
+            'expires_at' => ['nullable', 'date_format:Y-m-d', 'after:'.CarbonImmutable::now('Europe/Amsterdam')->toDateString(), 'before:+11 years'],
         ];
     }
 
