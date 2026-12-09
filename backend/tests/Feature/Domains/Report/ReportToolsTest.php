@@ -190,6 +190,21 @@ final class ReportToolsTest extends TestCase
             ->assertHasErrors(['vanzelf']);
     }
 
+    public function test_a_report_in_building_goes_back_with_a_reason_and_the_owner_needs_none(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
+            ->assertHasErrors(['reden mee']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'Sessie gestopt'])
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'kind' => 'status', 'body' => 'Status: in bouw → akkoord (Sessie gestopt).']);
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])->assertHasNoErrors();
+        app(Reports::class)->setStatus($this->owner, $report->refresh(), ReportStatus::Accepted, null, null);
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
+    }
+
     public function test_rejecting_needs_a_reason(): void
     {
         $report = $this->report();
