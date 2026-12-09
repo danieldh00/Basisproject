@@ -567,12 +567,13 @@ final class Reports
         $text = self::statusLine($report->status, $to, $note);
         $report->status = $to;
         $this->tasks->follow($report);
-        if ($to === ReportStatus::Question && $report->reporter_id !== null && $report->reporter_id !== $user->id) {
-            // After the commit and a minute late: the question text is often written right after the status (ADR 0035).
-            NotifyReporterOfQuestion::dispatch($report->id)->afterCommit()->delay(now()->addMinute());
-        }
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
+        if ($to === ReportStatus::Question && $report->reporter_id !== null && $report->reporter_id !== $user->id) {
+            // After the last step that can fail (the unique lock is taken on dispatch), after the commit and a minute
+            // late: the question text is often written right after the status (ADR 0035).
+            NotifyReporterOfQuestion::dispatch($report->id)->afterCommit()->delay(now()->addMinute());
+        }
     }
 
     /** Every caller holds the row lock, so the count cannot race. */
