@@ -196,4 +196,101 @@ describe('TasksBoard', () => {
     expect(wrapper.findAll('.task-card select')[0]?.findAll('option').map((o) => o.text())).toEqual(['Te doen', 'Bezig', 'Wacht'])
     expect(wrapper.find('.task-card .danger').exists()).toBe(false)
   })
+
+  it('adds, renames, shifts and removes a section', async () => {
+    const schuur: TaskSection = { id: '0193a1c2-7d4e-7f00-8a00-000000000701', name: 'Schuur', position: 1 }
+    const calls = stubFetch({
+      [`GET ${base}`]: [200, { data: [task(1, { section_id: woning.id })], sections: [woning] }],
+      [`POST /api/projects/${project.id}/task-sections`]: [201, { data: schuur }],
+      [`PATCH /api/projects/${project.id}/task-sections/${schuur.id}`]: [200, { data: { ...schuur, name: 'Garage' } }],
+      [`DELETE /api/projects/${project.id}/task-sections/${schuur.id}`]: [204],
+    })
+    const wrapper = await mountBoard('status')
+    const addButton = wrapper.findAll('button').find((b) => b.text() === '+ Sectie')
+    await addButton?.trigger('click')
+    await wrapper.get('#sectie-nieuw').setValue('Schuur')
+    await wrapper.get('.new-section').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('[aria-pressed="true"]').text()).toBe('Per sectie')
+    expect(wrapper.findAll('.column-title').map((h) => h.text())).toEqual(['Woning0/1', 'Schuur0/0'])
+
+    await wrapper.get('button[aria-label="Sectie Schuur wijzigen"]').trigger('click')
+    await wrapper.get('.rename input').setValue('Garage')
+    await wrapper.get('.rename').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Garage')
+
+    await wrapper.get('button[aria-label="Sectie Garage wijzigen"]').trigger('click')
+    await wrapper.get('.rename .danger').trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`DELETE /api/projects/${project.id}/task-sections/${schuur.id}`)
+  })
+
+  it('moves a section to the right', async () => {
+    const schuur: TaskSection = { id: '0193a1c2-7d4e-7f00-8a00-000000000701', name: 'Schuur', position: 1 }
+    const bodies = recordBodies({
+      [`GET ${base}`]: [200, { data: [], sections: [woning, schuur] }],
+      [`PATCH /api/projects/${project.id}/task-sections/${woning.id}`]: [200, { data: { ...woning, position: 1 } }],
+    })
+    const wrapper = await mountBoard('section')
+    await wrapper.get('button[aria-label="Sectie Woning wijzigen"]').trigger('click')
+    expect(wrapper.get('button[aria-label="Sectie naar links"]').attributes('disabled')).toBeDefined()
+    await wrapper.get('button[aria-label="Sectie naar rechts"]').trigger('click')
+    await flushPromises()
+    expect(bodies).toEqual([{ position: 1 }])
+  })
+
+  it('ticks off and removes a task, and shows an error after a failed change', async () => {
+    const open = task(1)
+    const calls = stubFetch({
+      [`GET ${base}`]: [200, { data: [open, task(2)], sections: [] }],
+      [`PATCH ${base}/${open.id}`]: [200, { data: { ...open, status: 'done', done: true, done_at: '2026-12-07T11:00:00Z' } }],
+      [`DELETE ${base}/${task(2).id}`]: [500, { message: 'Kapot' }],
+    })
+    const wrapper = await mountBoard('status')
+    await wrapper.get(`#task-${open.id}`).trigger('change')
+    await flushPromises()
+    expect(wrapper.findAll('.column')[3]?.text()).toContain('Taak 1')
+
+    await wrapper.findAll('.task-card .title button')[0]?.trigger('click')
+    await wrapper.get('.task-card .danger').trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`DELETE ${base}/${task(2).id}`)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  })
+
+  it('drops a card on another status column or before a card in another section', async () => {
+    const first = task(1)
+    const second = task(2, { section_id: woning.id })
+    const calls = stubFetch({
+      [`GET ${base}`]: [200, { data: [first, second], sections: [woning] }],
+      [`PATCH ${base}/${first.id}`]: [200, { data: { ...first, status: 'doing' } }],
+      [`POST ${base}/${first.id}/move`]: [200, { data: { ...first, section_id: woning.id } }],
+    })
+    const wrapper = await mountBoard('status')
+    await wrapper.get(`[data-task-id="${first.id}"]`).trigger('dragstart')
+    await wrapper.findAll('.column')[1]?.trigger('drop')
+    await flushPromises()
+    expect(calls).toContain(`PATCH ${base}/${first.id}`)
+    expect(wrapper.findAll('.column')[1]?.text()).toContain('Taak 1')
+
+    // Dropping on its own status column changes nothing.
+    await wrapper.get(`[data-task-id="${first.id}"]`).trigger('dragstart')
+    await wrapper.findAll('.column')[1]?.trigger('drop')
+    await flushPromises()
+    expect(calls.filter((c) => c === `PATCH ${base}/${first.id}`)).toHaveLength(1)
+
+    await wrapper.findAll('.view-btn')[1]?.trigger('click')
+    await wrapper.get(`[data-task-id="${first.id}"]`).trigger('dragstart')
+    await wrapper.get(`[data-task-id="${second.id}"]`).trigger('drop')
+    await flushPromises()
+    expect(calls).toContain(`POST ${base}/${first.id}/move`)
+    expect(localStorage.getItem('takenbord-weergave')).toBe('section')
+  })
+
+  it('shows a load error', async () => {
+    stubFetch({ [`GET ${base}`]: [500, { message: 'Kapot' }] })
+    const wrapper = await mountBoard()
+    expect(wrapper.get('[role="alert"]').text()).toContain('Taken laden mislukt')
+  })
 })
