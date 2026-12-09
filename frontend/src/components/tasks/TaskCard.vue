@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { waitingLabel } from '@/api/reports'
@@ -57,6 +57,10 @@ const prUrl = computed(() =>
 /** Replies placed from this card since the board loaded; the count comes from the server on the next load. */
 const addedComments = ref(0)
 const commentCount = computed(() => props.task.comment_count + addedComments.value)
+// A fresh task from the server already counts the replies added here.
+watch(() => props.task.comment_count, () => {
+  addedComments.value = 0
+})
 const issueUrl = computed(() =>
   props.repo === null || props.task.github_issue_number === null
     ? null
