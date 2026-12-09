@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('set-request-status')]
-#[Description('Zet de status van een melding: "vraag open", "in bouw" (alleen vanuit akkoord; "al opgepakt" = overslaan), "PR open" (na link-pr), "klaar" (versie verplicht) of "afgewezen" (reden verplicht). Nooit naar "akkoord".')]
+#[Description('Zet de status van een melding: "vraag open", "in bouw" (alleen vanuit akkoord; "al opgepakt" = overslaan), "PR open" (na link-pr), "klaar" (versie verplicht) of "afgewezen" (reden verplicht). Terug naar "akkoord" alleen vanuit "in bouw" of "PR open" (bijvoorbeeld PR gesloten zonder merge), met een reden; die komt in het gesprek.')]
 final class SetRequestStatusTool extends Tool
 {
     use ReportToolSupport;

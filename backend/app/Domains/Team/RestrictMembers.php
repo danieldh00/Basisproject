@@ -50,6 +50,7 @@ final class RestrictMembers
         'tasks.store',
         // Meldingen (ADR 0029): reading, filing, replying and choosing an option. Not reports.status (owner only).
         'reports.index',
+        'reports.waiting',
         'reports.show',
         'reports.attachment',
         'reports.store',

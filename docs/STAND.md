@@ -171,7 +171,11 @@ Bijwerken na elke gemergde PR.
 - Meldingen als kaartje (migratie 0022, ADR 0033): elke melding is een taak op het bord van zijn project, status volgt de
   melding; openen toont het gesprek naast het bord (`/projecten/:id/taken/melding/:reportId`). Blok "Open vraag aan …"
   met vraagsteller, "via Claude" (`report_comments.via`) en antwoordveld; inbox toont "Wacht op jou/melder". MCP
-  `set-task-status`. Vervolg: teller in menu + mail aan melder bij open vraag.
+  `set-task-status` (open taak op todo/doing/waiting; afronden en heropenen blijft `set-task-done`).
+- Melding bij open vraag (geen migratie, ADR 0035): teller bij Meldingen in het menu (aantal "wacht op jou", `GET
+  /api/reports/waiting`) en een mail aan de melder ongeveer een minuut na "vraag open", met de vraag en een link naar het
+  kaartje. Een bouwer zet "in bouw" of "PR open" terug naar "akkoord" met een verplichte reden (bijvoorbeeld PR gesloten
+  zonder merge); de reden staat in de statusregel van het gesprek.
 
 ## Volgende
 

@@ -31,8 +31,7 @@ melder viel weg in het gesprek: niet te zien aan wie de vraag gesteld was, wie a
   gebruiker voor dezelfde melding is.
 - **MCP-tool `set-task-status`** (alleen eigenaar): zet een open taak op todo, doing of waiting. Niet voor afgeronde
   taken (daarvoor `set-task-done`), GitHub-taken of meldingkaartjes.
-- **Melding bij een open vraag** (volgende PR): een teller bij Meldingen in het menu (aantal "wacht op jou") plus een mail
-  aan de melder zodra de status "vraag open" wordt, met de vraag en een link naar het kaartje.
+- **Melding bij een open vraag**: uitgewerkt in ADR 0035.
 
 ## Gevolgen
 
@@ -40,5 +39,10 @@ melder viel weg in het gesprek: niet te zien aan wie de vraag gesteld was, wie a
   komt er wel, alleen zonder kaartje (bereikbaar via de inbox). De backfill in migratie 0022 volgt dezelfde regel.
 - Modulegrens: het Report-domein raakt het `Task`-model niet aan; de taakkant staat in `ProjectWork`
   (`addReportCard`, `setReportCardStatus`, `reportCardId`).
-- De heuristiek voor de vraagtekst hangt af van de statusregel-tekst; een nieuwe statusnotatie moet `openQuestion` mee
-  aanpassen (test in `ReportCardsTest`).
+- De heuristiek voor de vraagtekst hangt af van de statusregel-tekst. Statusregel en zoekpatroon komen uit één plek
+  (`Reports::statusLine` en `Reports::statusLinePattern`, net als `Reports::OPTION_PREFIX`); `ReportCardsTest` bewaakt dat
+  ze bij elkaar passen.
+- Project en Report kennen elkaar in twee richtingen: Report roept `ProjectWork` aan voor het kaartje, en
+  `ListTasksController` (Project) vraagt `ReportTasks` om de meldinggegevens per kaartje. Dat is bewust: het zijn twee
+  smalle services zonder gedeelde modellen, en een interface ertussen voegt nu alleen een laag toe. Komt er een derde
+  soort gekoppeld kaartje, dan maken we er een interface van in Project (bijvoorbeeld `LinkedCardDetails`).

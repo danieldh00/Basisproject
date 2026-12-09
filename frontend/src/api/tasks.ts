@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { api, type ApiClient } from './http'
+import { reportStatusSchema, waitingOnSchema } from './reports'
 
 /**
  * Client for the tasks of a project (P1b, ADR 0016). Every answer is validated against the backend contract.
@@ -49,8 +50,8 @@ export type TaskSection = z.infer<typeof taskSectionSchema>
 export const reportCardSchema = z.object({
   id: z.uuid(),
   code: z.string().regex(/^TAK-\d{4,}$/),
-  status: z.enum(['akkoord', 'vraag open', 'in bouw', 'PR open', 'klaar', 'afgewezen']),
-  waiting_on: z.enum(['you', 'reporter']).nullable(),
+  status: reportStatusSchema,
+  waiting_on: waitingOnSchema,
   reporter: z.string().nullable(),
   mine: z.boolean(),
 })

@@ -199,6 +199,17 @@ final class ReportCardsTest extends TestCase
             ->assertJsonPath('data.open_question.body', 'Welke knop bedoel je?');
     }
 
+    public function test_the_status_line_and_its_pattern_belong_together(): void
+    {
+        $pattern = Reports::statusLinePattern(ReportStatus::Question);
+        $this->assertSame(1, preg_match($pattern, Reports::statusLine(ReportStatus::Accepted, ReportStatus::Question, null), $plain));
+        $this->assertArrayNotHasKey(1, $plain);
+        $this->assertSame(1, preg_match($pattern, Reports::statusLine(ReportStatus::Building, ReportStatus::Question, 'Welke (linker) knop?'), $noted));
+        $this->assertSame('Welke (linker) knop?', $noted[1]);
+        $this->assertSame(0, preg_match($pattern, Reports::statusLine(ReportStatus::Question, ReportStatus::Accepted, null)));
+        $this->assertStringStartsNotWith('Status:', Reports::OPTION_PREFIX);
+    }
+
     public function test_a_member_sees_the_card_details_only_for_shared_projects(): void
     {
         $report = $this->file();
