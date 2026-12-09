@@ -18,7 +18,8 @@ final class TaskSectionRequest extends FormRequest
 
         return [
             'name' => [$creating ? 'required' : 'sometimes', 'required', 'string', 'max:100'],
-            'position' => ['sometimes', 'integer', 'between:0,1000'],
+            // An update must change something: name, position or both.
+            'position' => [$creating ? 'sometimes' : 'required_without:name', 'integer', 'between:0,1000'],
         ];
     }
 }

@@ -26,8 +26,9 @@ als "woning:" om taken te groeperen.
 - **Secties**: tabel `project_task_sections` (naam uniek per project zonder hoofdletters, eigen volgorde), `section_id`
   op de taak (een sectie weghalen houdt de taken). Eenmalige omzetting van voorvoegsels ("woning: x" wordt taak "x" in
   sectie "Woning") via `POST /tasks/sections-from-prefixes`; het bord biedt die alleen aan als er iets om te zetten is.
-- **GitHub-taken**: titel, toelichting en open/gesloten blijven van GitHub; verplaatsen tussen Te doen, Bezig en Wacht en
-  een sectie kiezen mag wel. Sluiten of heropenen op GitHub zet de bordstatus terug op Te doen.
+- **GitHub-taken**: titel en open/gesloten blijven van GitHub. Een eigen toelichting krijgen ze niet: de sync neemt de
+  issuetekst bewust niet over (lang en vrij te typen) en de details staan in de issue achter de link op het kaartje.
+  Verplaatsen tussen Te doen, Bezig en Wacht en een sectie kiezen mag wel. Sluiten of heropenen op GitHub zet de bordstatus terug op Te doen.
 - **Leden** (ADR 0026): zien het bord en voegen taken toe (ook met status en toelichting), maar vinken niet af, bewerken
   niet en slepen niet. De nieuwe routes staan niet op de ledenlijst van `RestrictMembers`, dus zijn alleen voor de eigenaar.
 - **Projectkaart** toont naast "3/5 taken" ook "2 bezig" (`tasks_doing` in de projectresource).

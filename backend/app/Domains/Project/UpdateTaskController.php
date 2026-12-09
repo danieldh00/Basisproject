@@ -9,7 +9,8 @@ final class UpdateTaskController
     public function __invoke(UpdateTaskRequest $request, string $project, string $task): JsonResponse
     {
         $model = Task::findForApi(Project::findKeyForApi($project), $task);
-        // GitHub is the source of an issue task's title, body and open/closed state; its board column is ours.
+        // GitHub is the source of an issue task's title and open/closed state; its board column is ours.
+        // No description of its own either: the issue (behind the link on the card) holds the details.
         foreach (['title', 'description', 'done'] as $field) {
             if ($request->has($field)) {
                 ProjectWork::refuseGithubTask($model, $field);
