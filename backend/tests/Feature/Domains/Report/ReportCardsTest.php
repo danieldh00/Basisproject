@@ -168,6 +168,19 @@ final class ReportCardsTest extends TestCase
             ->assertJsonPath('data.open_question.asked_by', 'AquaTech-bouwer');
     }
 
+    public function test_a_reason_with_the_status_change_is_the_question(): void
+    {
+        $report = $this->file();
+        $reports = app(Reports::class);
+        $reports->comment($this->builder, $report, 'Ik kijk ernaar.');
+        $reports->setStatus($this->builder, $report, ReportStatus::Question, null, 'Welke knop bedoel je?');
+
+        $this->actingAs($this->member)->getJson("/api/reports/{$report->id}")->assertOk()
+            ->assertJsonPath('data.waiting_on', 'you')
+            ->assertJsonPath('data.open_question.body', 'Welke knop bedoel je?')
+            ->assertJsonPath('data.open_question.asked_by', 'AquaTech-bouwer');
+    }
+
     public function test_a_member_sees_the_card_details_only_for_shared_projects(): void
     {
         $report = $this->file();

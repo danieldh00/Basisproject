@@ -143,7 +143,7 @@ final class Reports
             'waiting_on' => self::waitingOn($report, $viewer),
             'task_id' => $this->tasks->taskIdOf($report),
             'open_question' => $question === null ? null : [
-                'body' => $question['comment']?->body,
+                'body' => $question['body'],
                 'asked_by' => $name($question['asker']->user_id),
                 'asked_by_role' => $role($question['asker']->user_id),
                 'via' => $question['asker']->via,
@@ -190,10 +190,10 @@ final class Reports
      * The open question of a report (ADR 0033): the status line that put it on "vraag open", and the question itself,
      * which is the last comment of someone other than the reporter around that line (before it, back to the previous
      * status line, or after it). A builder asks either way: comment then status, or status then comment. Only options
-     * and no comment = no text (the reporter chooses an option). Null when no question is open.
+     * and no comment = no text (the reporter chooses an option). A reason on the status line itself wins. Null when no question is open.
      *
      * @param  Collection<int, ReportComment>  $comments  the conversation, oldest first
-     * @return array{asker: ReportComment, comment: ReportComment|null}|null
+     * @return array{asker: ReportComment, comment: ReportComment|null, body: string|null}|null
      */
     private function openQuestion(Report $report, Collection $comments): ?array
     {
@@ -201,14 +201,22 @@ final class Reports
             return null;
         }
         $lines = $comments->values();
+        // changeStatus() writes "Status: <from> → vraag open." or, with a reason, "… → vraag open (<reason>)."
+        $pattern = '/→ '.preg_quote(ReportStatus::Question->label(), '/').'(?: \((.*)\))?\.$/su';
         $opened = null;
+        $reason = null;
         foreach ($lines as $index => $line) {
-            if ($line->kind === 'status' && str_ends_with($line->body, '→ vraag open.')) {
+            if ($line->kind === 'status' && preg_match($pattern, $line->body, $match) === 1) {
                 $opened = $index;
+                $reason = isset($match[1]) && $match[1] !== '' ? $match[1] : null;
             }
         }
         if ($opened === null) {
             return null;
+        }
+        if ($reason !== null) {
+            // A reason given with the status change is the question itself.
+            return ['asker' => $lines[$opened], 'comment' => null, 'body' => $reason];
         }
         $start = 0;
         foreach ($lines->slice(0, $opened)->reverse() as $index => $line) {
@@ -224,7 +232,7 @@ final class Reports
             }
         }
 
-        return ['asker' => $question ?? $lines[$opened], 'comment' => $question];
+        return ['asker' => $question ?? $lines[$opened], 'comment' => $question, 'body' => $question?->body];
     }
 
     /**
