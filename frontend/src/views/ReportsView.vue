@@ -133,6 +133,7 @@ async function onCreated(report: ReportDetail): Promise<void> {
       <component
         :is="Component"
         v-if="Component"
+        :key="route.fullPath"
         class="panel-area"
         @changed="onChanged"
         @created="onCreated"

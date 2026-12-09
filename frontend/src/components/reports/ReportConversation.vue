@@ -32,6 +32,7 @@ const canChoose = computed(() => questionOpen.value && (report.value?.mine === t
 
 async function load(): Promise<void> {
   const id = props.id
+  report.value = null
   loadError.value = null
   try {
     const fetched = await fetchReport(id)

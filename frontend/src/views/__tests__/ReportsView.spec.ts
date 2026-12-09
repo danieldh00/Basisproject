@@ -137,6 +137,26 @@ describe('ReportsView', () => {
     expect(wrapper.find('.row').exists()).toBe(false)
   })
 
+  it('starts fresh when another report is opened', async () => {
+    const first = makeReport({ mine: false })
+    const second = makeReport({ title: 'Tweede', mine: false })
+    const { router, wrapper } = await mountAt(
+      `/meldingen/${first.id}`,
+      {
+        'GET /api/reports': [200, { data: [summaryOf(first), summaryOf(second)] }],
+        [`GET /api/reports/${first.id}`]: [200, { data: first }],
+        [`GET /api/reports/${second.id}`]: [200, { data: second }],
+      },
+      'owner',
+    )
+    await button(wrapper, 'Afwijzen…')[0]?.trigger('click')
+    await wrapper.get('#report-reason').setValue('Dubbel')
+    await router.push(`/meldingen/${second.id}`)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Tweede')
+    expect(wrapper.find('#report-reason').exists()).toBe(false)
+  })
+
   it('files a new report and opens it', async () => {
     const created = makeReport({ title: 'Nieuwe knop' })
     const project = { id: '0193a1c2-7d4e-7f00-8a00-0000000000aa' }

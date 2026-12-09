@@ -86,7 +86,7 @@ final class ReportActionController
         $to = $request->validated('status') === 'rejected' ? ReportStatus::Rejected : ReportStatus::Accepted;
         $reason = $request->validated('reason');
         try {
-            $updated = $reports->setStatus($user, $found, $to, null, is_string($reason) ? trim($reason) : null);
+            $updated = $reports->setStatus($user, $found, $to, null, $to === ReportStatus::Rejected && is_string($reason) ? trim($reason) : null);
         } catch (ReportException $exception) {
             return $this->refused($exception);
         }
