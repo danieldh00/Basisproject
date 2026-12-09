@@ -4,10 +4,12 @@ import { fakeApi } from '@/__tests__/fake-api'
 
 import { ApiContractError } from '../errors'
 import {
+  addTaskComment,
   createSection,
   createTask,
   deleteSection,
   deleteTask,
+  listTaskComments,
   listTasks,
   moveTask,
   sectionsFromPrefixes,
@@ -79,5 +81,23 @@ describe('tasks api', () => {
   ])('rejects an answer with %s', async (_label, change) => {
     const client = fakeApi({ [`GET ${base}`]: [200, { data: [{ ...task, ...change }], sections: [], reports: {} }] })
     await expect(listTasks(projectId, client)).rejects.toBeInstanceOf(ApiContractError)
+  })
+
+  it('reads and adds the comments of a task', async () => {
+    const comments = `${base}/${task.id}/comments`
+    const comment = { id: '0193a1c2-7d4e-7f00-8a00-000000000030', author: null, via: 'mcp', body: 'Vraag?', created_at: '2026-12-09T09:00:00Z' }
+    const client = fakeApi({
+      [`GET ${comments}`]: [200, { data: [comment] }],
+      [`POST ${comments}`]: [201, { data: { ...comment, via: 'dashboard', body: 'Antwoord' } }],
+    })
+    expect(await listTaskComments(projectId, task.id, client)).toEqual([comment])
+    expect((await addTaskComment(projectId, task.id, 'Antwoord', client)).via).toBe('dashboard')
+  })
+
+  it('rejects a comment from an unknown source', async () => {
+    const comments = `${base}/${task.id}/comments`
+    const comment = { id: '0193a1c2-7d4e-7f00-8a00-000000000030', author: 'X', via: 'mail', body: 'Vraag?', created_at: '2026-12-09T09:00:00Z' }
+    const client = fakeApi({ [`GET ${comments}`]: [200, { data: [comment] }] })
+    await expect(listTaskComments(projectId, task.id, client)).rejects.toBeInstanceOf(ApiContractError)
   })
 })
