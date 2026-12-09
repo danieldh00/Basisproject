@@ -152,16 +152,16 @@ Bijwerken na elke gemergde PR.
   beveiliging trekt de cookie op alle apparaten in en sluit de andere sessies; MCP-koppelingen blijven bewust geldig.
   Eigen icoon (oranje tegel met kolommen en vonk) in plaats van het Vue-favicon. Vervolg: één `EndSessions`-klasse voor
   deze route en de noodrem, eigen LoginRequest die `remember` valideert.
-- Takenbord per project (migratie 0020, ADR 0031): `/projecten/:id/taken` op volle breedte naast het projectpaneel, elke
+- Takenbord per project (migratie 0020, ADR 0031): sinds PR 77 op de projectpagina `/projecten/:id` (zie hieronder), elke
   taak een eigen kaartje met kopje en optionele toelichting. Status per taak los van het project (Te doen, Bezig, Wacht,
   Klaar), weergave per status of per sectie, slepen tussen kolommen, secties met eenmalige omzetting van voorvoegsels
   ("woning:"). Projectkaart toont "n bezig". Leden lezen en voegen toe. MCP `add-task` met sectie, toelichting en status.
   Status van een bestaande taak via MCP: `set-task-status` (zie meldingen als kaartje). Mobiele weergave: zie hieronder.
-- Mobiele weergave (geen migratie, ADR 0032): onder 720 px zit het hoofdmenu achter een knop "Menu: <scherm>" en toont
-  het projectbord één kolom tegelijk met statusknoppen; onder 1024 px is een open zijpaneel het hele scherm en brengt
-  sluiten je terug op dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Sinds PR 72 toont ook het takenbord
-  op de telefoon één kolom tegelijk met knoppen (titel + aantal, begint op Bezig of Te doen, een nieuwe sectie komt in
-  beeld) en sluit het menu met Escape (focus terug op de knop); unittests voor menuknop en kolomkeuze.
+- Mobiele weergave (geen migratie, ADR 0032): onder 720 px zit het hoofdmenu achter een knop "Menu: <scherm>" (sluit
+  met Escape, focus terug op de knop); onder 1024 px is een open zijpaneel het hele scherm en brengt sluiten je terug op
+  dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Het takenbord toont op de telefoon één kolom tegelijk met
+  knoppen (titel + aantal, begint op Bezig of Te doen, een nieuwe sectie komt in beeld; PR 72). Het projectbord met
+  kolommen is met PR 77 vervangen door rijen.
 - Bouwtokens en gebruikers verwijderen (PR 73, migratie 0021, ADR 0034): de eigenaar maakt in Koppelingen → Bouwtokens een
   token voor een gebruiker met rol bouwer. Het token begint met `dhb_`; alleen de hash wordt opgeslagen. Het is één keer
   zichtbaar, samen met een `.mcp.json`-blok. Het werkt als Bearer op `/mcp` naast OAuth en vraagt geen 2FA. Je ziet
@@ -177,6 +177,10 @@ Bijwerken na elke gemergde PR.
   /api/reports/waiting`) en een mail aan de melder ongeveer een minuut na "vraag open", met de vraag en een link naar het
   kaartje. Een bouwer zet "in bouw" of "PR open" terug naar "akkoord" met een verplichte reden (bijvoorbeeld PR gesloten
   zonder merge); de reden staat in de statusregel van het gesprek.
+- Projectenoverzicht met rijen en een pagina per project (PR 77, geen migratie, ADR 0036): `/projecten` toont één rij
+  per project met status, tags, tellingen te doen/bezig/wacht, open meldingen, "n wacht op jou" en de drie belangrijkste
+  open taken (`GET /api/projects/summaries`, vast aantal queries). `/projecten/:id` toont kop en takenbord op volle
+  breedte; bewerken en meldingen openen als paneel ernaast. Oude adressen `/projecten/:id/taken…` sturen door.
 
 ## Volgende
 
