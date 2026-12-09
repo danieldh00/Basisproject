@@ -49,7 +49,7 @@ final class TaskOrganizer
             }
             if ($index !== null) {
                 $ids = [];
-                foreach (TaskSection::forProject($projectId)->get(['id']) as $row) {
+                foreach (TaskSection::forProject($projectId, ['id'])->get() as $row) {
                     if ($row->id !== $section->id) {
                         $ids[] = $row->id;
                     }
@@ -95,7 +95,7 @@ final class TaskOrganizer
                 }
             }
 
-            $ordered = Task::forProject($projectId)->get(['id', 'section_id'])
+            $ordered = Task::forProject($projectId, ['id', 'section_id'])->get()
                 ->filter(fn (Task $row) => $row->id !== $task->id)->values();
             $at = $ordered->count();
             foreach ($ordered as $index => $row) {
@@ -131,7 +131,7 @@ final class TaskOrganizer
     public function sectionsFromPrefixes(string $projectId): array
     {
         return $this->locked($projectId, function () use ($projectId): array {
-            $tasks = Task::forProject($projectId)->whereNull('section_id')->whereNull('github_issue_number')->get(['id', 'title']);
+            $tasks = Task::forProject($projectId, ['id', 'title'])->whereNull('section_id')->whereNull('github_issue_number')->get();
             $made = 0;
             $moved = 0;
             $known = [];

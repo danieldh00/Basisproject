@@ -47,11 +47,12 @@ final class TaskSection extends Model
     /**
      * The sections of one project in list order.
      *
+     * @param  list<string>  $columns  only the columns the caller needs (default: the API columns)
      * @return Builder<self>
      */
-    public static function forProject(string $projectId): Builder
+    public static function forProject(string $projectId, array $columns = self::COLUMNS): Builder
     {
-        return self::query()->select(self::COLUMNS)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
+        return self::query()->select($columns)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
     }
 
     /** Loads one section of the given project, or throws ModelNotFoundException (404). */

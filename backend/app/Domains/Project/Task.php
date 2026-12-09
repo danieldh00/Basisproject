@@ -54,11 +54,12 @@ final class Task extends Model
     /**
      * The tasks of one project in list order.
      *
+     * @param  list<string>  $columns  only the columns the caller needs (default: the API columns)
      * @return Builder<self>
      */
-    public static function forProject(string $projectId): Builder
+    public static function forProject(string $projectId, array $columns = self::COLUMNS): Builder
     {
-        return self::query()->select(self::COLUMNS)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
+        return self::query()->select($columns)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
     }
 
     /** Position for a new task: after the last one. */
