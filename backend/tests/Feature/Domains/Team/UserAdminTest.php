@@ -3,6 +3,7 @@
 namespace Tests\Feature\Domains\Team;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Mcp\BuilderTokens\BuilderTokens;
 use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Models\User;
@@ -50,6 +51,7 @@ final class UserAdminTest extends TestCase
         $this->postJson("/api/users/{$member->id}/block")->assertUnauthorized();
         $this->deleteJson("/api/users/{$member->id}/block")->assertUnauthorized();
         $this->deleteJson("/api/users/{$member->id}/two-factor")->assertUnauthorized();
+        $this->deleteJson("/api/users/{$member->id}")->assertUnauthorized();
     }
 
     public function test_creating_a_member_needs_a_password_confirmation(): void
@@ -161,5 +163,57 @@ final class UserAdminTest extends TestCase
     {
         $this->confirmed()->postJson("/api/users/{$this->owner->id}/block")->assertNotFound();
         $this->confirmed()->patchJson("/api/users/{$this->owner->id}", ['name' => 'x'])->assertNotFound();
+        $this->confirmed()->deleteJson("/api/users/{$this->owner->id}")->assertNotFound();
+        $this->assertNull($this->owner->fresh()?->deleted_at);
+    }
+
+    public function test_deleting_needs_a_password_confirmation(): void
+    {
+        $member = User::factory()->member()->create();
+
+        $this->deleteJson("/api/users/{$member->id}")->assertStatus(423);
+        $this->assertNull($member->fresh()?->deleted_at);
+    }
+
+    public function test_members_cannot_delete_accounts(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $other = User::factory()->member()->create();
+
+        $this->actingAs($member)->withSession(['auth.password_confirmed_at' => time()])
+            ->deleteJson("/api/users/{$other->id}")->assertForbidden()->assertJsonPath('code', 'owner_only');
+    }
+
+    public function test_deleting_revokes_everything_but_keeps_the_name_for_history(): void
+    {
+        $member = User::factory()->builder()->withTwoFactor()->create(['name' => 'AquaTech-bouwer', 'email' => 'bouwer@example.com']);
+        app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
+        DB::table('sessions')->insert(['id' => 'sess-1', 'user_id' => $member->id, 'payload' => '', 'last_activity' => time()]);
+        $connector = $this->createConnectorToken($member->id);
+        $builderToken = app(BuilderTokens::class)->create($member, 'Taak', null, $this->owner);
+        $this->assertNotNull($builderToken);
+
+        $this->confirmed()->deleteJson("/api/users/{$member->id}")->assertNoContent();
+
+        $deleted = User::query()->findOrFail($member->id);
+        $this->assertNotNull($deleted->deleted_at);
+        $this->assertNotNull($deleted->blocked_at);
+        $this->assertSame('AquaTech-bouwer', $deleted->name);
+        $this->assertNotSame('bouwer@example.com', $deleted->email);
+        $this->assertNull($deleted->two_factor_secret);
+        $this->assertSame([], app(ProjectMembers::class)->projectIdsOf($member->id));
+        $this->assertSame(0, DB::table('sessions')->where('user_id', $member->id)->count());
+        $this->assertConnectorTokenRevoked($connector);
+        $this->assertNotNull($builderToken['token']->fresh()?->revoked_at);
+        $this->assertTrue(AuditEntry::query()->where('event', 'team.user_deleted')->where('user_id', $this->owner->id)->exists());
+
+        // Gone from the list and from every action; the address can be used for a new account.
+        $this->confirmed()->getJson('/api/users')->assertOk()->assertJsonMissing(['id' => $member->id]);
+        $this->confirmed()->deleteJson("/api/users/{$member->id}")->assertNotFound();
+        $this->confirmed()->postJson("/api/users/{$member->id}/invitation")->assertNotFound();
+        $this->confirmed()->postJson('/api/users', ['name' => 'Nieuw', 'email' => 'bouwer@example.com', 'role' => 'member', 'project_ids' => []])->assertCreated();
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/auth/login', ['email' => 'bouwer@example.com', 'password' => 'password'])->assertUnprocessable();
     }
 }

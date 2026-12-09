@@ -3,12 +3,13 @@
 namespace App\Domains\Mcp;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Mcp\BuilderTokens\BuilderAccessToken;
 use App\Models\User;
 use Laravel\Mcp\Request;
 use Laravel\Passport\AccessToken;
 
 /**
- * Writes one audit entry per MCP write (event `mcp.<action>`), with the signed-in owner and the OAuth client.
+ * Writes one audit entry per MCP write (event `mcp.<action>`), with the signed-in user and the OAuth client or builder token.
  * Context holds ids and codes only, never the text Claude sent.
  */
 final class McpAudit
@@ -22,7 +23,11 @@ final class McpAudit
     {
         $user = $request->user();
         $token = $user instanceof User ? $user->currentAccessToken() : null;
-        $clientId = $token instanceof AccessToken ? $token->oauth_client_id : null;
+        $clientId = match (true) {
+            $token instanceof AccessToken => $token->oauth_client_id,
+            $token instanceof BuilderAccessToken => 'builder-token:'.$token->tokenId,
+            default => null,
+        };
 
         $this->audit->record('mcp.'.$action, $user instanceof User ? $user->id : null, [
             ...$context,
