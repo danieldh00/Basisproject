@@ -4,7 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import type { Project } from '@/api/projects'
-import { createUser, newInvitation, resetTwoFactor, setBlocked, updateUser, type InvitableRole, type User } from '@/api/users'
+import { createUser, deleteUser, newInvitation, resetTwoFactor, setBlocked, updateUser, type InvitableRole, type User } from '@/api/users'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
@@ -14,7 +14,7 @@ import { useSubmit } from '@/composables/useSubmit'
  * An invitation link is shown once, to send to the member yourself.
  */
 const props = defineProps<{ user: User | null; projects: readonly Project[] }>()
-const emit = defineEmits<{ saved: [user: User] }>()
+const emit = defineEmits<{ saved: [user: User]; deleted: [id: string] }>()
 const router = useRouter()
 
 const name = ref(props.user?.name ?? '')
@@ -22,6 +22,8 @@ const email = ref(props.user?.email ?? '')
 const projectIds = ref<string[]>([...(props.user?.project_ids ?? [])])
 const role = ref<InvitableRole>(props.user?.role === 'builder' ? 'builder' : 'member')
 const invitationUrl = ref<string | null>(null)
+/** "Really delete?" is open: deleting cannot be undone, so it asks first. */
+const confirmingDelete = ref(false)
 const copied = ref(false)
 const saving = useSubmit()
 /** The action waiting for the password, repeated once it is confirmed. */
@@ -40,6 +42,7 @@ watch(
     projectIds.value = [...(props.user?.project_ids ?? [])]
     role.value = props.user?.role === 'builder' ? 'builder' : 'member'
     pending.value = null
+    confirmingDelete.value = false
     saving.error.value = null
     if (id !== createdId) invitationUrl.value = null
     createdId = null
@@ -108,6 +111,21 @@ async function resetTwoFactorOf(): Promise<void> {
   if (current === null) return
   await guarded(async () => {
     emit('saved', await resetTwoFactor(current.id))
+  })
+}
+
+async function remove(): Promise<void> {
+  const current = props.user
+  if (current === null) return
+  await guarded(async () => {
+    try {
+      await deleteUser(current.id)
+    } catch (e) {
+      // Already deleted in another tab: the outcome the owner wanted.
+      if (!(e instanceof ApiError && e.status === 404)) throw e
+    }
+    emit('deleted', current.id)
+    await router.replace({ name: 'users' })
   })
 }
 
@@ -320,6 +338,43 @@ async function copyLink(): Promise<void> {
         >
           {{ user.blocked_at ? 'Deblokkeren' : 'Blokkeren' }}
         </button>
+        <button
+          v-if="!confirmingDelete"
+          type="button"
+          class="btn btn-secondary danger"
+          :disabled="saving.busy.value"
+          @click="confirmingDelete = true"
+        >
+          Verwijderen
+        </button>
+        <div
+          v-else
+          class="confirm"
+          role="group"
+          aria-label="Verwijderen bevestigen"
+        >
+          <p class="status">
+            {{ user.name }} kan daarna nooit meer inloggen; sessies, AI-koppelingen en bouwtokens stoppen meteen.
+            Meldingen en het logboek houden de naam. Dit kun je niet ongedaan maken.
+          </p>
+          <span class="buttons">
+            <button
+              type="button"
+              class="btn btn-danger"
+              :disabled="saving.busy.value"
+              @click="remove"
+            >
+              Definitief verwijderen
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="confirmingDelete = false"
+            >
+              Annuleren
+            </button>
+          </span>
+        </div>
       </div>
     </template>
   </aside>
@@ -401,5 +456,21 @@ h2 {
 .hint,
 .status {
   margin: 0;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.btn-secondary.danger {
+  color: var(--color-danger);
 }
 </style>

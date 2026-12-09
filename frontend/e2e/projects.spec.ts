@@ -1,20 +1,19 @@
 import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
-import { isPhone, showColumn, showList } from './support/phone'
+import { showColumn, showList } from './support/phone'
 
 /** Core flow P1: board per status, create, edit, archive with undo, restore from the archive. */
-test('shows the board with a column per status', async ({ page }, testInfo) => {
+test('shows the board with a column per status', async ({ page }) => {
   await mockApi(page)
   await page.goto('/projecten')
   await expect(page.getByRole('heading', { level: 1, name: 'Mijn projecten' })).toBeVisible()
-  // On a phone one column at a time, picked with the status buttons (ADR 0032).
-  const phone = isPhone(testInfo)
+  // On a phone one column at a time, picked with the status buttons (ADR 0032); showColumn does nothing on a wide screen.
   for (const column of ['Gepland', 'Actief', 'Wacht', 'Afgerond']) {
-    if (phone) await page.getByRole('group', { name: 'Kolom tonen' }).getByRole('button', { name: new RegExp(`^${column}`) }).click()
+    await showColumn(page, column)
     await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${column}`) })).toBeVisible()
   }
-  if (phone) await page.getByRole('button', { name: /^Actief/ }).click()
+  await showColumn(page, 'Actief')
   await expect(page.getByRole('region', { name: /^Actief/ }).getByRole('link')).toHaveCount(2)
   await expect(page.getByText('Oude NAS uitfaseren')).toHaveCount(0)
 })
@@ -100,10 +99,12 @@ test('opens the task board, converts prefixes, adds and ticks off tasks', async 
   await expect(page).toHaveURL(/\/taken$/)
 
   const board = page.getByRole('region', { name: /· taken$/ })
+  await showColumn(page, 'Te doen')
   await expect(board.getByText('#14')).toBeVisible()
   await board.getByRole('button', { name: 'Omzetten', exact: true }).click()
   await expect(board.getByText('2 taken omgezet, 1 nieuwe secties.')).toBeVisible()
   await board.getByRole('button', { name: 'Per sectie' }).click()
+  await showColumn(page, 'Woning')
   const woning = board.getByRole('region', { name: /^Sectie Woning|^Woning/ })
   await expect(woning).toContainText('switch plaatsen')
   await expect(woning).toContainText('0/2')
@@ -135,18 +136,21 @@ test('edits and moves a task on the board', async ({ page }) => {
   await expect(schuur).toContainText('Nog geen taken.')
   await expect(board.getByRole('button', { name: 'Per sectie' })).toHaveAttribute('aria-pressed', 'true')
 
+  await showColumn(page, 'Zonder sectie')
   await board.getByRole('button', { name: 'Bewerken: GitHub-issues synchroniseren' }).click()
   await board.getByLabel('Taak', { exact: true }).fill('Issues ophalen')
   await board.getByLabel('Toelichting (optioneel)').fill('Elk kwartier')
   await board.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Wacht' })
   await board.getByRole('combobox', { name: 'Sectie' }).selectOption({ label: 'Schuur' })
   await board.getByRole('button', { name: 'Opslaan' }).click()
+  await showColumn(page, 'Schuur')
   await expect(schuur).toContainText('Issues ophalen')
   await expect(schuur).toContainText('Elk kwartier')
   await expect(schuur.locator('.kicker')).toHaveText('Wacht')
 
   // Per status: the card sits under "Wacht" with its section as the small heading.
   await board.getByRole('button', { name: 'Per status' }).click()
+  await showColumn(page, 'Wacht')
   const waiting = board.getByRole('region', { name: /^Wacht/ })
   await expect(waiting).toContainText('Issues ophalen')
   await expect(waiting.locator('.kicker')).toHaveText('Schuur')
@@ -186,6 +190,7 @@ test('links a GitHub repository and shows issue tasks read-only', async ({ page 
   await expect(page.getByLabel(/^GitHub-repository/)).toHaveValue('danieldh00/Basisproject')
 
   const tasks = page.getByRole('region', { name: /· taken$/ })
+  await showColumn(page, 'Te doen')
   await expect(tasks.getByRole('link', { name: 'GitHub-issue #14 openen' })).toHaveAttribute('href', 'https://github.com/danieldh00/Basisproject/issues/14')
   await expect(tasks.getByRole('checkbox', { name: 'Afgerond: Takenlijst per project' })).toBeDisabled()
   await tasks.getByRole('button', { name: 'Bewerken: Takenlijst per project' }).click()

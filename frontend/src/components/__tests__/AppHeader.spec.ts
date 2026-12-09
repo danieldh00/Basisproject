@@ -105,4 +105,36 @@ describe('AppHeader', () => {
     expect(router.currentRoute.value.name).toBe('home')
     expect(wrapper.get('[role="alert"]').text()).toContain('Uitloggen mislukt')
   })
+
+  it('folds the menu behind a button that names the screen and closes it with Escape (ADR 0032)', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const router = makeRouter()
+    await router.push('/projecten')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] }, attachTo: document.body })
+    const toggle = wrapper.get('.menu-toggle')
+    expect(toggle.text()).toContain('Menu: Projecten')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('nav').classes()).toContain('open')
+
+    await wrapper.get('nav').trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggle.element)
+    wrapper.unmount()
+  })
+
+  it('closes the unfolded menu after navigating', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const router = makeRouter()
+    await router.push('/projecten')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    await wrapper.get('.menu-toggle').trigger('click')
+    await router.push('/ideeen')
+    await flushPromises()
+    expect(wrapper.get('.menu-toggle').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('.menu-toggle').text()).toContain('Menu: Ideeën')
+  })
 })

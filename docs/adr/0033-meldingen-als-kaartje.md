@@ -37,7 +37,7 @@ melder viel weg in het gesprek: niet te zien aan wie de vraag gesteld was, wie a
 ## Gevolgen
 
 - Een vol bord (`Task::MAX_PER_PROJECT` taken) weigert de melding niet: een melder kan zelf geen taken opruimen. De melding
-  komt er wel, alleen zonder kaartje (bereikbaar via de inbox). De backfill in migratie 0021 let niet op die limiet; een
+  komt er wel, alleen zonder kaartje (bereikbaar via de inbox). De backfill in migratie 0022 let niet op die limiet; een
   bord kan daardoor eenmalig boven het maximum komen, nieuwe taken worden dan geweigerd tot er is opgeruimd.
 - Modulegrens: het Report-domein raakt het `Task`-model niet aan; de taakkant staat in `ProjectWork`
   (`addReportCard`, `setReportCardStatus`, `reportCardId`).

@@ -45,6 +45,7 @@ async function mountAt(path: string, routes: Routes) {
           { path: 'github', name: 'github-koppeling', component: GithubPanel },
           { path: 'github/aangemaakt', name: 'github-koppeling-aangemaakt', component: GithubPanel, props: { callback: 'created' } },
           { path: 'github/geinstalleerd', name: 'github-koppeling-geinstalleerd', component: GithubPanel, props: { callback: 'installed' } },
+          { path: 'bouwtokens', name: 'bouwtokens', component: { template: '<aside>bouwtokens</aside>' } },
         ],
       },
       { path: '/bronnen', name: 'external-sources', component: { template: '<p>bronnen</p>' } },
