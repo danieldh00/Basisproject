@@ -30,13 +30,25 @@ export function fetchMe(client: ApiClient = api): Promise<Me> {
   return client.request('/api/me', { schema: meSchema })
 }
 
-export function login(email: string, password: string, client: ApiClient = api): Promise<LoginResult> {
-  return client.request('/api/auth/login', { method: 'POST', body: { email, password }, schema: loginResultSchema })
+/**
+ * First sign-in step. `remember` = "Ingelogd blijven" (ADR 0030): after the 2FA step the browser gets a cookie that keeps
+ * this device signed in for at most 30 days.
+ */
+export function login(email: string, password: string, remember: boolean, client: ApiClient = api): Promise<LoginResult> {
+  return client.request('/api/auth/login', { method: 'POST', body: { email, password, remember }, schema: loginResultSchema })
 }
 
 /** Second sign-in step: either a TOTP code from the authenticator app or a one-time recovery code. */
 export function completeTwoFactorChallenge(input: { code: string } | { recovery_code: string }, client: ApiClient = api): Promise<void> {
   return client.request('/api/auth/two-factor-challenge', { method: 'POST', body: input })
+}
+
+const endedSessionsSchema = z.object({ ended_sessions: z.number().int().nonnegative() })
+
+/** "Overal elders uitloggen" (ADR 0030): withdraws "Ingelogd blijven" everywhere and ends the other sessions. */
+export async function endOtherSessions(client: ApiClient = api): Promise<number> {
+  const result = await client.request('/api/account/sessions/end-others', { method: 'POST', schema: endedSessionsSchema })
+  return result.ended_sessions
 }
 
 export function logout(client: ApiClient = api): Promise<void> {

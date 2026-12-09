@@ -57,6 +57,19 @@ describe('LoginView', () => {
     expect(router.currentRoute.value.fullPath).toBe('/projecten')
   })
 
+  it('sends the choice "Ingelogd blijven" along with the password', async () => {
+    const { wrapper } = await mountAt('/inloggen', {
+      'POST /api/auth/login': [200, { two_factor: true }],
+    })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    await wrapper.get('.remember input').setValue(true)
+    await signIn(wrapper)
+
+    const loginCall = fetchSpy.mock.calls.find(([url]) => typeof url === 'string' && url.endsWith('/api/auth/login'))
+    const body = loginCall?.[1]?.body
+    expect(typeof body === 'string' ? JSON.parse(body) : null).toMatchObject({ email: 'eigenaar@example.com', remember: true })
+  })
+
   it('sends an owner without 2FA straight to the security page', async () => {
     const { router, wrapper } = await mountAt('/inloggen?terug=/projecten', {
       'POST /api/auth/login': [200, { two_factor: false }],

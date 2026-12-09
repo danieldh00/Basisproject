@@ -41,6 +41,12 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // "Ingelogd blijven" (ADR 0030): the remember cookie lives at most this many minutes after the full sign-in
+            // (password + 2FA), then the user signs in again. Not sliding: using the app does not extend it.
+            // An empty, invalid or non-positive value falls back to 30 days instead of silently switching the feature off.
+            'remember' => filter_var(env('AUTH_REMEMBER_MINUTES'), FILTER_VALIDATE_INT, [
+                'options' => ['min_range' => 1, 'default' => 60 * 24 * 30],
+            ]),
         ],
 
         // Bearer tokens for the MCP connector (P5, ADR 0019), issued by Laravel Passport. Only POST /mcp uses this guard.
