@@ -303,12 +303,12 @@ final class ReportToolsTest extends TestCase
         return "\x89PNG\r\n\x1a\n".pack('N', 13).$data.pack('N', crc32($data));
     }
 
-    public function test_only_the_reporter_ends_a_question(): void
+    public function test_only_the_reporter_ends_a_question_the_owner_asked(): void
     {
         $report = $this->report();
         $colleague = User::factory()->member()->withTwoFactor()->create(['email' => 'collega@example.com']);
         app(ProjectMembers::class)->sync($colleague->id, [$this->shared->id]);
-        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
 
         DashboardServer::actingAs($colleague)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Ik heb dit ook.'])
             ->assertSee('vraag open');
@@ -316,6 +316,20 @@ final class ReportToolsTest extends TestCase
             ->assertSee('vraag open');
         DashboardServer::actingAs($this->member)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Antwoord.'])
             ->assertSee('akkoord');
+    }
+
+    public function test_the_owner_answers_a_question_a_builder_asked(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Eerst indelen of meteen verplicht?'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Nog een detail.'])
+            ->assertSee('vraag open');
+
+        DashboardServer::actingAs($this->owner)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Ga voor optie 1.'])
+            ->assertSee('akkoord');
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'user_id' => $this->owner->id, 'kind' => 'status', 'body' => 'Status: vraag open → akkoord.']);
     }
 
     public function test_only_the_owner_ends_a_question_by_hand(): void

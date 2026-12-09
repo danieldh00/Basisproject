@@ -179,7 +179,7 @@ h1 {
     display: none;
   }
 
-  .app-main:has(.layout.with-panel) .head > :not(h1, :has(h1)) {
+  .app-main:has(.layout.with-panel) > .head > :not(h1, :has(h1)) {
     display: none;
   }
 }

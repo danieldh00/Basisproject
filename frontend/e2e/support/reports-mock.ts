@@ -50,6 +50,7 @@ const waiting = {
     asked_by_role: 'builder',
     via: 'mcp',
     asked_at: '2026-12-08T10:31:00+00:00',
+    owner_answers: true,
   },
   comments: [
     { id: '0193a1c2-7d4e-7f00-8c10-000000000001', kind: 'status', author: 'AquaTech-bouwer', author_role: 'builder', via: 'mcp', body: 'Optie A toegevoegd: groene knop rechts.', created_at: '2026-12-08T10:30:00+00:00' },
