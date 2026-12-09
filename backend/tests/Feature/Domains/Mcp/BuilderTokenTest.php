@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Testing\TestResponse;
+use Tests\Feature\Domains\Report\ReportArguments;
 use Tests\TestCase;
 
 /**
@@ -171,10 +172,10 @@ final class BuilderTokenTest extends TestCase
 
     public function test_actions_are_audited_under_the_builder(): void
     {
-        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => 'Webshop', 'type' => 'bug', 'title' => 'Knop werkt niet',
             'description' => 'Na opslaan gebeurt er niets.', 'priority' => 'hoog', 'device' => 'telefoon',
-        ])->assertOk()->assertHasNoErrors();
+        ]))->assertOk()->assertHasNoErrors();
         $report = Report::query()->select(Report::COLUMNS)->sole();
         $created = $this->createToken();
 

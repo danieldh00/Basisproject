@@ -12,7 +12,9 @@ import ReportFacts from './ReportFacts.vue'
 import ReportOpenQuestion from './ReportOpenQuestion.vue'
 import ReportOptions from './ReportOptions.vue'
 import ReportOwnerActions from './ReportOwnerActions.vue'
+import ReportScreenshotAdd from './ReportScreenshotAdd.vue'
 import ReportTimeline from './ReportTimeline.vue'
+import { MAX_SCREENSHOTS } from './screenshots'
 
 /**
  * One report with its conversation (design "Meldingen C", right side): an open question on top (ADR 0033), the report,
@@ -31,6 +33,12 @@ const isOwner = computed(() => session.user?.role === 'owner')
 const options = computed(() => report.value?.attachments.filter((attachment) => attachment.kind === 'option') ?? [])
 const questionOpen = computed(() => report.value?.status === 'vraag open')
 const canChoose = computed(() => questionOpen.value && (report.value?.mine === true || isOwner.value))
+/** Screenshots that can still be added: the reporter or the owner, until done or rejected, at most 5 (ADR 0040). */
+const screenshotsLeft = computed(() => {
+  const current = report.value
+  if (current === null || current.status === 'klaar' || current.status === 'afgewezen' || !(current.mine || isOwner.value)) return 0
+  return Math.max(0, MAX_SCREENSHOTS - current.attachments.filter((attachment) => attachment.kind === 'screenshot').length)
+})
 /** The reporter answers in the question block; a second reply box below would only confuse. */
 const answersAbove = computed(() => report.value?.open_question != null && report.value.mine)
 
@@ -103,6 +111,13 @@ async function onChoose(option: ReportAttachment): Promise<void> {
         @changed="onChanged"
       />
       <ReportFacts :report="report" />
+      <ReportScreenshotAdd
+        v-if="screenshotsLeft > 0"
+        :key="report.id"
+        :report-id="report.id"
+        :remaining="screenshotsLeft"
+        @changed="onChanged"
+      />
       <ReportOptions
         v-if="options.length > 0"
         :report-id="report.id"

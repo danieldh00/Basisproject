@@ -231,6 +231,12 @@ final class ProjectWork
         }
     }
 
+    /** Renames the card of a report after the reporter changed its title (ADR 0040); no card, nothing happens. */
+    public function setReportCardTitle(string $reportId, string $title): void
+    {
+        Task::query()->where('report_id', $reportId)->update(['title' => $title, 'updated_at' => now()]);
+    }
+
     /** Id of a report's card, for a link to it on the board. */
     public function reportCardId(string $reportId): ?string
     {

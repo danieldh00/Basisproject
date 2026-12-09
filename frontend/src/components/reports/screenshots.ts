@@ -24,3 +24,15 @@ export function readAsBase64(file: Blob): Promise<string> {
     reader.readAsDataURL(file)
   })
 }
+
+/**
+ * The images on the clipboard of a paste (Ctrl+V of a screenshot). Empty when only text was pasted, so the caller can
+ * let a normal text paste go through.
+ */
+export function imagesFromClipboard(event: Pick<ClipboardEvent, 'clipboardData'>): File[] {
+  const items = Array.from(event.clipboardData?.items ?? [])
+  return items
+    .filter((item) => item.kind === 'file' && item.type.startsWith('image/'))
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null)
+}

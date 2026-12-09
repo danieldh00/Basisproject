@@ -196,6 +196,13 @@ Bijwerken na elke gemergde PR.
   "Afgeronde archiveren" doen het meteen; "Archief" toont ze met "Terugzetten". Heropenen haalt een taak terug.
   Bord, `get-project` en `list-tasks` laten het archief weg; voortgang telt het mee; het maximum van 500 niet.
 - Knop "Prompt genereren" weggehaald (geen migratie, aanvulling ADR 0016): overbodig sinds de MCP-koppeling.
+- Volledige meldingen en schermafbeeldingen (migratie 0025, ADR 0040, MCP-server 1.7.0): de invulregels staan in de
+  instructies van de koppeling en in `create-request`, met een argument per vraag (waar, rol, huidige/gewenste situatie,
+  klaar als, wat er niet bij hoort, prioriteit en waarom, plus de vragen per bug of wens). Ontbreekt er iets, dan maakt
+  de tool niets aan en noemt hij wat nog gevraagd moet worden. Minstens één schermafbeelding met beschrijving (of een
+  reden). Melders zetten later schermafbeeldingen bij hun melding (`add-request-attachment`, in het dashboard
+  "Bestand kiezen" of Ctrl+V) en passen hun melding aan met `update-request`; de status blijft staan. Afbeeldingen blijven
+  privé in het dashboard.
 
 ## Volgende
 

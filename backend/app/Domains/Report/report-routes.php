@@ -20,6 +20,7 @@ Route::middleware(['auth:sanctum'])->prefix('reports')->name('reports.')->group(
     Route::middleware('throttle:30,1,reports-write')->group(function (): void {
         Route::post('/', [ReportActionController::class, 'store'])->name('store');
         Route::post('/{report}/comments', [ReportActionController::class, 'comment'])->whereUuid('report')->name('comment');
+        Route::post('/{report}/attachments', [ReportActionController::class, 'attach'])->whereUuid('report')->name('attach');
         Route::post('/{report}/choice', [ReportActionController::class, 'choose'])->whereUuid('report')->name('choose');
         // Owner only: RestrictMembers does not list this route for members.
         Route::post('/{report}/status', [ReportActionController::class, 'status'])->whereUuid('report')->name('status');

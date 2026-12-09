@@ -56,6 +56,7 @@ final class RestrictMembers
         'reports.attachment',
         'reports.store',
         'reports.comment',
+        'reports.attach',
         'reports.choose',
         'invitations.accept',
         ...self::CONNECTOR,

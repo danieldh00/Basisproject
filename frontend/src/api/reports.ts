@@ -130,6 +130,11 @@ export function commentOnReport(id: string, body: string, client: ApiClient = ap
   return client.request(`/api/reports/${encodeURIComponent(id)}/comments`, { method: 'POST', body: { body }, schema: oneSchema })
 }
 
+/** The reporter (or the owner) adds one screenshot to an open report (ADR 0040); base64 without the data: prefix. */
+export function addScreenshot(id: string, image: string, description: string | null, client: ApiClient = api): Promise<ReportDetail> {
+  return client.request(`/api/reports/${encodeURIComponent(id)}/attachments`, { method: 'POST', body: { image, description }, schema: oneSchema })
+}
+
 export function chooseOption(id: string, attachment: string, client: ApiClient = api): Promise<ReportDetail> {
   return client.request(`/api/reports/${encodeURIComponent(id)}/choice`, { method: 'POST', body: { attachment }, schema: oneSchema })
 }
