@@ -412,7 +412,9 @@ final class Reports
             return null;
         }
 
-        return ['mime' => $attachment->mime, 'data' => (string) base64_decode($attachment->content, true)];
+        $data = base64_decode($attachment->content, true);
+
+        return $data === false ? null : ['mime' => $attachment->mime, 'data' => $data];
     }
 
     /** Accepted → building in one conditional update, so only one builder session wins. */
