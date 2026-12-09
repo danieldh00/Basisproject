@@ -25,9 +25,8 @@ final class ProjectSummaries
     {
         $memberId = $viewer->isOwner() ? null : $viewer->id;
         /** @var list<string> $projectIds */
-        $projectIds = Project::visibleTo(Project::query()->select('id'), $memberId)
+        $projectIds = Project::inBoardOrder(Project::visibleTo(Project::query()->select('id'), $memberId))
             ->whereNull('archived_at')
-            ->orderBy('number')
             ->limit(ListProjectsController::LIMIT)
             ->pluck('id')
             ->all();

@@ -1,8 +1,8 @@
 <?php
 
 use App\Domains\Project\ArchiveProjectController;
-use App\Domains\Project\ListProjectSummariesController;
 use App\Domains\Project\ListProjectsController;
+use App\Domains\Project\ListProjectSummariesController;
 use App\Domains\Project\RestoreProjectController;
 use App\Domains\Project\ShowProjectController;
 use App\Domains\Project\StoreProjectController;

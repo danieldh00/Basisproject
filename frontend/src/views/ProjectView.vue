@@ -30,10 +30,14 @@ const panelOpen = computed(() => route.name === 'project-edit' || route.name ===
 const reportOpen = computed(() => route.name === 'project-report')
 const openCount = computed(() => (project.value ? project.value.tasks_total - project.value.tasks_done : 0))
 
+// Only the newest request may set the figures: quick task changes can answer out of order.
+let summaryRequest = 0
+
 async function loadSummary(id: string): Promise<void> {
+  const request = ++summaryRequest
   try {
     const map = await listProjectSummaries()
-    if (props.id === id) summary.value = map.get(id) ?? null
+    if (props.id === id && request === summaryRequest) summary.value = map.get(id) ?? null
   } catch {
     // The figures are extra; the board itself still works.
   }

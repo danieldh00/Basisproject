@@ -8,8 +8,8 @@ use App\Domains\Report\Report;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Closure;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
