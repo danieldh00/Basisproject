@@ -47,8 +47,10 @@ final class AddTaskTool extends Tool
         $description = trim(McpInput::string($input, 'description') ?? '');
         $status = TaskStatus::tryFrom(McpInput::string($input, 'status') ?? '') ?? TaskStatus::Todo;
         $title = McpInput::string($input, 'title') ?? '';
-        // One transaction: a refused task (500 limit) leaves no new empty section behind.
+        // One transaction under the project-row lock: a refused task (500 limit) leaves no new empty
+        // section behind, and two calls with the same new section name cannot both try to create it.
         $task = DB::transaction(function () use ($work, $projectId, $sectionName, $title, $description, $status): array {
+            DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
             $sectionId = $sectionName === '' ? null : $work->sectionByName($projectId, $sectionName);
 
             return $work->addTask($projectId, $title, $sectionId, $description === '' ? null : $description, $status);
