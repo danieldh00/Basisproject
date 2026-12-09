@@ -15,6 +15,7 @@ const step = ref<'password' | 'code'>('password')
 const useRecovery = ref(false)
 const email = ref('')
 const password = ref('')
+const remember = ref(false)
 const code = ref('')
 const codeInput = useTemplateRef<HTMLInputElement>('codeInput')
 
@@ -35,7 +36,7 @@ async function finish(): Promise<void> {
 async function submitPassword(): Promise<void> {
   const result = { needsCode: false }
   const ok = await run(async () => {
-    result.needsCode = (await login(email.value, password.value)).two_factor
+    result.needsCode = (await login(email.value, password.value, remember.value)).two_factor
   })
   password.value = ''
   if (!ok) return
@@ -106,6 +107,20 @@ function toggleRecovery(): void {
         class="field-error"
       >
         {{ fieldError('password') }}
+      </p>
+      <label class="remember">
+        <input
+          v-model="remember"
+          type="checkbox"
+          aria-describedby="remember-hint"
+        >
+        Ingelogd blijven
+      </label>
+      <p
+        id="remember-hint"
+        class="hint"
+      >
+        Dit apparaat blijft 30 dagen ingelogd, ook na sluiten van de browser. Alleen op je eigen apparaat.
       </p>
       <p
         v-if="error && !fieldError('email') && !fieldError('password')"
@@ -187,5 +202,22 @@ h1 {
 
 .btn-primary {
   margin-top: 16px;
+}
+
+.remember {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--target-min);
+  margin-top: 4px;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.remember input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-accent);
 }
 </style>

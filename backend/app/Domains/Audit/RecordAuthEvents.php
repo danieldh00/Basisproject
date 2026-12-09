@@ -26,7 +26,8 @@ final class RecordAuthEvents
 
     public function subscribe(Dispatcher $events): void
     {
-        $events->listen(Login::class, fn (Login $e) => $this->audit->record('auth.login', self::id($e->user)));
+        // remember: true for a sign-in with "Ingelogd blijven" and for an automatic sign-in from its cookie (ADR 0029).
+        $events->listen(Login::class, fn (Login $e) => $this->audit->record('auth.login', self::id($e->user), ['remember' => $e->remember]));
         $events->listen(Logout::class, fn (Logout $e) => $this->audit->record('auth.logout', self::id($e->user)));
         $events->listen(Failed::class, fn (Failed $e) => $this->audit->record('auth.failed', self::id($e->user)));
 

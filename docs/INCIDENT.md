@@ -16,6 +16,7 @@ staat in een servertaak.
 | Situatie | Actie |
 |---|---|
 | Account vermoedelijk overgenomen | `dc exec app php artisan auth:revoke-sessions <email>`, wachtwoord wijzigen, `audit_log` nalopen |
+| Apparaat met "Ingelogd blijven" kwijt | in de app: Instellingen → Beveiliging → "Overal elders uitloggen" (ADR 0029); bij twijfel ook wachtwoord wijzigen |
 | Telefoon met authenticator kwijt | met herstelcode inloggen en 2FA opnieuw instellen; zonder herstelcode `auth:reset-2fa <email>` |
 | Geheim gelekt | zie `docs/beveiliging/SLEUTELBELEID.md` (kolom "Bij lek") |
 | Update maakt de site kapot | servertaak 0002 rolt zelf terug; anders `images.prev.env` → `images.env` en 0002 `--force` |
