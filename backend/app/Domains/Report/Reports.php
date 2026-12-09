@@ -51,7 +51,6 @@ final class Reports
         return $this->projects->choices($this->visibleProjectIds($user));
     }
 
-    /** Whether the user may see the project; a project that is not shared counts as not existing (ADR 0026). */
     /** How many open questions wait for this user as reporter, in projects they still see (menu counter, ADR 0035). */
     public function waitingCount(User $user): int
     {
@@ -64,6 +63,7 @@ final class Reports
         return $query->count();
     }
 
+    /** Whether the user may see the project; a project that is not shared counts as not existing (ADR 0026). */
     public function canSeeProject(User $user, string $projectId): bool
     {
         $projects = $this->visibleProjectIds($user);
