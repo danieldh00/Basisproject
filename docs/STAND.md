@@ -183,6 +183,11 @@ Bijwerken na elke gemergde PR.
   breedte; bewerken (`/bewerken`) en een melding (`/melding/:reportId`) openen als paneel ernaast. Het projectbord met
   kolommen is weg; oude `/taken`-adressen sturen door, nieuwe mails linken naar `/melding/`. Vervolg: querytest
   strenger (`assertSame`), optioneel `project`-filter op de summaries als het aantal projecten groeit.
+- Taken voor bouwers via MCP (PR 79, migratie 0023, ADR 0037, MCP-server 1.6.0): een bouwer pakt gewone taken van het
+  bord op met `list-tasks`, `get-task`, `set-task-status`, `comment-task` en `link-task-pr`, alleen binnen zijn eigen
+  actieve projecten. Kaartjes van meldingen vallen erbuiten. Per taak een gesprek (`project_task_comments`, max 300) en
+  een gekoppelde PR; de eigenaar ziet "n reacties"/"PR #n" op het kaartje en antwoordt in de geopende taak. Vervolg
+  (niet urgent): SPA meldt nog niet dat reacties boven de 100 ontbreken.
 
 ## Volgende
 
