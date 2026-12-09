@@ -43,6 +43,7 @@ jobs:
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF#refs/tags/v}"; else v="0.0.0-${GITHUB_SHA::12}"; fi
           echo "app_version=$v" >>"$GITHUB_OUTPUT"
+          # Busts the cached `apk upgrade` layer once a day, so new Alpine fixes reach the image (Trivy gate).
           echo "apk_refresh=$(date -u +%F)" >>"$GITHUB_OUTPUT"
 
       - name: Build app image (local)

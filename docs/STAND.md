@@ -144,6 +144,9 @@ Bijwerken na elke gemergde PR.
   of zet terug op akkoord. API `/api/reports` op dezelfde service als de MCP-tools.
 - MCP-tool `create-project` (geen migratie, aanvulling ADR 0019): de eigenaar kan via Claude een project aanmaken,
   met dezelfde regels als de SPA (`ProjectWork::create`). Audit `mcp.project_created`.
+- Herstel MCP en GitHub (geen migratie, aanvullingen ADR 0019 en 0022): projecten op naam of reponaam in alle
+  MCP-tools, "niet gevonden" noemt de projecten van de gebruiker; live versie uit `config.yaml`/`package.json` als een
+  repo geen releases heeft; "Prompt genereren" toont de prompt altijd en heeft een tweede kopieermethode.
 
 ## Volgende
 

@@ -49,4 +49,10 @@ describe('buildProjectPrompt', () => {
     expect(prompt).toContain('## Open taken (0)\n\n(geen)')
     expect(prompt).toContain('- Voortgang: 20%\n')
   })
+
+  it('says the task list is missing instead of claiming there are no tasks', () => {
+    const prompt = buildProjectPrompt(makeProject(), null)
+    expect(prompt).toContain('takenlijst kon niet geladen worden')
+    expect(prompt).not.toContain('## Open taken')
+  })
 })

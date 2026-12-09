@@ -53,6 +53,7 @@ describe('ProjectActivity', () => {
     expect(wrapper.text()).toContain('CI op master')
     expect(wrapper.text()).toContain('CI faalt')
     expect(wrapper.find('a[href="https://github.com/daniel/dashboard/releases/tag/v0.3.0"]').text()).toBe('v0.3.0')
+    expect(wrapper.text()).toMatch(/release \d/)
     expect(wrapper.text()).toContain('4 commits erna')
     expect(wrapper.text()).toContain('Startscherm bouwen')
     expect(wrapper.text()).toContain('#12 Activiteit tonen')
@@ -102,7 +103,7 @@ describe('ProjectActivity', () => {
     stubFetch({ [`GET ${url}`]: [200, { data: { ...full, release_tag: null, release_url: null, release_at: null, commits_since_release: null, commits: [], pulls: [], open_pulls: 0 } }] })
     const wrapper = mountPanel()
     await flushPromises()
-    expect(wrapper.text()).toContain('Geen release')
+    expect(wrapper.text()).toContain('Geen release of versie gevonden')
     expect(wrapper.text()).toContain('Geen commits')
     expect(wrapper.text()).toContain('Geen open pull requests')
   })
@@ -126,5 +127,16 @@ describe('ActivityBadges', () => {
   it('shows a full page of pull requests as 100+', () => {
     const wrapper = mount(ActivityBadges, { props: { activity: { ...base, open_pulls: 100 } } })
     expect(wrapper.text()).toContain("100+ open PR's")
+  })
+
+  it('calls a version from a manifest file a version, not a release', async () => {
+    const fileUrl = 'https://github.com/daniel/dashboard/blob/master/releases/package.json'
+    stubFetch({ [`GET ${url}`]: [200, { data: { ...full, release_tag: '1.54.5', release_url: fileUrl, commits_since_release: 0 } }] })
+    const wrapper = mountPanel()
+    await flushPromises()
+    expect(wrapper.get('a.version').attributes('href')).toBe(fileUrl)
+    expect(wrapper.text()).toContain('1.54.5')
+    expect(wrapper.text()).toMatch(/versie \d/)
+    expect(wrapper.text()).not.toMatch(/release \d/)
   })
 })
