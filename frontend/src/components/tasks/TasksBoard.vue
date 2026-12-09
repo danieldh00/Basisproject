@@ -22,7 +22,6 @@ import {
   type TaskStatus,
 } from '@/api/tasks'
 import GithubSyncStatus from '@/components/projects/GithubSyncStatus.vue'
-import PromptButton from '@/components/projects/PromptButton.vue'
 
 import TaskArchive from './TaskArchive.vue'
 import TaskColumn from './TaskColumn.vue'
@@ -153,8 +152,6 @@ function setView(next: View): void {
   }
 }
 const doneCount = computed(() => (tasks.value ?? []).filter((t) => t.done).length)
-/** Tasks in section order, for the prompt. */
-const ordered = computed(() => columns.value.flatMap((column) => [...column.open, ...column.done]))
 const linked = computed(() => {
   const repo = props.project.github_repo
   return repo === null ? null : { ...props.project, github_repo: repo }
@@ -411,13 +408,6 @@ function onDismiss(): void {
         >
           Archief
         </button>
-        <PromptButton
-          v-if="!readonly"
-          :project="project"
-          :tasks="tasks === null ? null : ordered"
-          :sections="sections"
-          :loading="tasks === null && loadError === null"
-        />
       </div>
     </div>
 

@@ -200,19 +200,6 @@ test('drags a card to another status', async ({ page }, testInfo) => {
   await expect(page.locator('.head .counts')).toContainText('2 bezig')
 })
 
-test('copies a prompt with the project and its tasks', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await mockApi(page)
-  await page.goto(DASHBOARD)
-  await page.getByRole('button', { name: 'Prompt genereren' }).click()
-  await expect(page.getByRole('status').filter({ hasText: 'Prompt gekopieerd' })).toBeVisible()
-
-  const prompt = await page.evaluate(() => navigator.clipboard.readText())
-  expect(prompt).toContain('# PRJ-0001: Dashboard-fundament')
-  expect(prompt).toContain('- [ ] Takenlijst per project (#14)')
-  expect(prompt).toContain('- [x] Laravel-API opzetten')
-})
-
 test('links a GitHub repository and shows issue tasks read-only', async ({ page }) => {
   await mockApi(page)
   await page.goto(`${DASHBOARD}/bewerken`)

@@ -195,6 +195,7 @@ Bijwerken na elke gemergde PR.
   taak gaat 24 uur na afronden vanzelf naar het archief (`tasks:archive-done`, elk uur); "Archiveren" per kaartje en
   "Afgeronde archiveren" doen het meteen; "Archief" toont ze met "Terugzetten". Heropenen haalt een taak terug.
   Bord, `get-project` en `list-tasks` laten het archief weg; voortgang telt het mee; het maximum van 500 niet.
+- Knop "Prompt genereren" weggehaald (geen migratie, aanvulling ADR 0016): overbodig sinds de MCP-koppeling.
 
 ## Volgende
 
