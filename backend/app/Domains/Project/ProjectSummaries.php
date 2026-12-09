@@ -100,7 +100,9 @@ final class ProjectSummaries
             $rank .= ' when report_id in ('.implode(',', array_fill(0, count($waitingReportIds), '?')).') then 0';
             $bindings = $waitingReportIds;
         }
-        $rank .= " when stage = 'doing' then 1 when stage = 'waiting' then 2 else 3 end";
+        $rank .= ' when stage = ? then 1 when stage = ? then 2 else 3 end';
+        $bindings[] = TaskStatus::Doing->value;
+        $bindings[] = TaskStatus::Waiting->value;
 
         $ranked = DB::table('project_tasks')
             ->select(['id', 'project_id', 'title', 'stage', 'report_id'])
