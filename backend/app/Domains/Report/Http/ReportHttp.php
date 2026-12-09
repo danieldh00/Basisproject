@@ -36,7 +36,10 @@ trait ReportHttp
             return new JsonResponse(['message' => (string) __('reports.project_unavailable'), 'code' => $exception->key], 404);
         }
 
-        return new JsonResponse(['message' => $exception->text(), 'code' => $exception->key], 422);
+        // May see the report but not do this: a refusal of rights, like owner_only.
+        $status = $exception->key === 'choose_not_allowed' ? 403 : 422;
+
+        return new JsonResponse(['message' => $exception->text(), 'code' => $exception->key], $status);
     }
 
     /**

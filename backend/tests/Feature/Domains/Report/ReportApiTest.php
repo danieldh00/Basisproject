@@ -4,6 +4,7 @@ namespace Tests\Feature\Domains\Report;
 
 use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
+use App\Domains\Report\Http\StoreReportRequest;
 use App\Domains\Report\Report;
 use App\Domains\Report\ReportImage;
 use App\Domains\Report\Reports;
@@ -166,7 +167,7 @@ final class ReportApiTest extends TestCase
         app(ProjectMembers::class)->sync($colleague->id, [$this->shared->id]);
 
         $this->actingAs($colleague)->postJson("/api/reports/{$id}/choice", ['attachment' => $options['A']])
-            ->assertStatus(422)->assertJsonPath('code', 'choose_not_allowed');
+            ->assertForbidden()->assertJsonPath('code', 'choose_not_allowed');
         // A screenshot is no option.
         $screenshot = collect((array) $this->getJson("/api/reports/{$id}")->json('data.attachments'))->firstWhere('kind', 'screenshot');
         $this->assertIsArray($screenshot);
@@ -231,6 +232,11 @@ final class ReportApiTest extends TestCase
             'project' => $this->shared->id, 'type' => 'bug', 'title' => 'x', 'body' => 'y',
             'screenshots' => [base64_encode('<html><script>alert(1)</script></html>')],
         ])->assertStatus(422)->assertJsonPath('code', 'image_type');
+        // Each one fits, together they are too large: refused before anything is decoded.
+        $half = str_repeat('A', intdiv(StoreReportRequest::MAX_SCREENSHOT_BASE64, 2) + 4);
+        $this->postJson('/api/reports', [
+            'project' => $this->shared->id, 'type' => 'bug', 'title' => 'x', 'body' => 'y', 'screenshots' => [$half, $half],
+        ])->assertStatus(422)->assertJsonPath('code', 'screenshots_too_large');
         $this->getJson('/api/reports/niet-een-id')->assertNotFound();
         $this->assertSame(0, Report::query()->count());
     }
