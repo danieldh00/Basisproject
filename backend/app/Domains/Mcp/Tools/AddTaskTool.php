@@ -40,7 +40,7 @@ final class AddTaskTool extends Tool
         $task = $work->addTask($projectId, McpInput::string($input, 'title') ?? '');
         $audit->record($request, 'task_added', ['project' => $projectId, 'task' => $task['id']]);
 
-        return Response::json(['task' => $task]);
+        return Response::json(['project' => $work->label($projectId), 'task' => $task]);
     }
 
     /**

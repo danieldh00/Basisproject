@@ -152,7 +152,7 @@ final class McpToolsTest extends TestCase
         $this->assertNull(ProjectWork::resolve($aquatech->code, [$repo->id]));
 
         DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => 'AquaTech', 'title' => 'Via naam'])
-            ->assertOk()->assertSee('Via naam');
+            ->assertOk()->assertSee('Via naam')->assertSee($aquatech->code.' '.$aquatech->name);
         $this->assertDatabaseHas('project_tasks', ['project_id' => $aquatech->id, 'title' => 'Via naam']);
     }
 

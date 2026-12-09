@@ -204,6 +204,16 @@ final class ProjectWork
     }
 
     /**
+     * "PRJ-0003 Naam" of one project: written tools echo it, so a name that matched an unexpected project shows at once.
+     */
+    public function label(string $projectId): string
+    {
+        $project = Project::query()->select(['id', 'number', 'name'])->findOrFail($projectId);
+
+        return $project->code.' '.$project->name;
+    }
+
+    /**
      * The id of a project for an id, a code (PRJ-0003, case-insensitive) or a name, or null when unknown or ambiguous.
      * A name is what people say in a chat ("AquaTech", "aquatech hub"): it matches a non-archived project by its name or
      * repository name, ignoring case, spaces and punctuation; failing that, the one project whose name contains it.
