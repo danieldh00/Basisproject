@@ -19,7 +19,7 @@ const task: Task = {
   report_id: null,
   pr_number: null,
   pr_url: null,
-  comment_count: 0,
+  comment_count: 0, archived_at: null,
   status: 'todo',
   created_at: '2026-12-09T09:00:00Z',
   updated_at: '2026-12-09T09:00:00Z',

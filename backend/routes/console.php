@@ -24,3 +24,6 @@ Schedule::command('external-sources:sync')->everyFiveMinutes()->withoutOverlappi
 // MCP connector (ADR 0019): expired and revoked tokens and codes, and registered clients that never connected.
 Schedule::command('passport:purge')->dailyAt('03:40')->withoutOverlapping(30);
 Schedule::command('mcp:prune-clients')->dailyAt('03:45')->withoutOverlapping(30);
+
+// Done tasks leave the board a day after they were done (ADR 0039).
+Schedule::command('tasks:archive-done')->hourly()->withoutOverlapping(30);

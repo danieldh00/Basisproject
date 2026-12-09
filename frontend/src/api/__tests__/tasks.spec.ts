@@ -30,7 +30,7 @@ const task: Task = {
   done_at: null,
   position: 0,
   github_issue_number: 12,
-  report_id: null, pr_number: null, pr_url: null, comment_count: 0,
+  report_id: null, pr_number: null, pr_url: null, comment_count: 0, archived_at: null,
   created_at: '2026-12-06T10:00:00Z',
   updated_at: '2026-12-06T10:00:00Z',
 }

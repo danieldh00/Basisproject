@@ -68,6 +68,7 @@ export interface MockTask {
   pr_number: number | null
   pr_url: string | null
   comment_count: number
+  archived_at: string | null
   created_at: string
   updated_at: string
 }
@@ -199,6 +200,7 @@ export function sampleTasks(): Record<string, MockTask[]> {
     pr_number: n === 3 ? 48 : null,
     pr_url: null,
     comment_count: n === 3 ? 1 : 0,
+    archived_at: null,
     created_at: stamp,
     updated_at: stamp,
   })
@@ -608,15 +610,23 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
     return route.fulfill({ json: { data: list } })
   })
 
-  await page.route(/\/api\/projects\/[^/]+\/tasks(\/[^/?]+)?(\/move)?$/, async (route) => {
+  await page.route(/\/api\/projects\/[^/]+\/tasks(\/[^/?]+)?(\/move|\/archive)?$/, async (route) => {
     const request = route.request()
     const [, , , projectId = '', , taskId, action] = new URL(request.url()).pathname.split('/')
     if (!state.projects.some((p) => p.id === projectId)) return route.fulfill({ status: 404, json: { message: 'Not found.' } })
     const tasks = (state.tasks[projectId] ??= [])
     const sections = (state.sections[projectId] ??= [])
     const method = request.method()
+    // Archive (ADR 0039): archived tasks are off the board.
+    const onBoard = tasks.filter((t) => t.archived_at === null)
+    if (taskId === 'archive') return route.fulfill({ json: { data: tasks.filter((t) => t.archived_at !== null) } })
+    if (taskId === 'archive-done') {
+      const done = onBoard.filter((t) => t.done)
+      for (const t of done) t.archived_at = stamp
+      return route.fulfill({ json: { data: { archived: done.length } } })
+    }
     if (taskId === undefined && method === 'GET') return route.fulfill({
-        json: { data: ordered(tasks), sections, reports: Object.fromEntries(Object.entries(reportCards()).filter(([id]) => tasks.some((t) => t.report_id === id))) },
+        json: { data: ordered(onBoard), sections, reports: Object.fromEntries(Object.entries(reportCards()).filter(([id]) => tasks.some((t) => t.report_id === id))) },
       })
     if (taskId === 'sections-from-prefixes') {
       let moved = 0
@@ -651,7 +661,7 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
         done_at: status === 'done' ? stamp : null,
         position: tasks.length,
         github_issue_number: null,
-        report_id: null, pr_number: null, pr_url: null, comment_count: 0,
+        report_id: null, pr_number: null, pr_url: null, comment_count: 0, archived_at: null,
         created_at: stamp,
         updated_at: stamp,
       }
@@ -670,6 +680,11 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
       renumber(rest)
       return route.fulfill({ json: { data: task } })
     }
+    if (action === 'archive') {
+      if (method === 'POST' && !task.done) return route.fulfill({ status: 422, json: { message: 'Alleen een afgeronde taak kan naar het archief.', errors: {} } })
+      task.archived_at = method === 'POST' ? stamp : null
+      return route.fulfill({ json: { data: task } })
+    }
     if (method === 'DELETE') {
       state.tasks[projectId] = tasks.filter((t) => t.id !== taskId)
       return route.fulfill({ status: 204 })
@@ -682,6 +697,7 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
       task.status = status
       task.done = status === 'done'
       task.done_at = task.done ? stamp : null
+      if (!task.done) task.archived_at = null
     }
     return route.fulfill({ json: { data: task } })
   })

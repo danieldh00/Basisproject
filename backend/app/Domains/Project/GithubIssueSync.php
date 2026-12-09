@@ -92,13 +92,13 @@ final class GithubIssueSync
             }
             $complete = true;
             $existing = Task::query()
-                ->select(['id', 'project_id', 'title', 'stage', 'done_at', 'github_issue_number'])
+                ->select(['id', 'project_id', 'title', 'stage', 'done_at', 'archived_at', 'github_issue_number'])
                 ->where('project_id', $projectId)
                 ->whereNotNull('github_issue_number')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('github_issue_number');
-            $count = Task::query()->where('project_id', $projectId)->count();
+            $count = Task::countOnBoard($projectId);
             $position = Task::nextPosition($projectId);
 
             foreach ($issues as $issue) {
@@ -122,6 +122,10 @@ final class GithubIssueSync
                 $task->done_at = $issue->closedAt === null ? null : ($task->done_at ?? $issue->closedAt);
                 if ($wasDone !== ($task->done_at !== null)) {
                     $task->stage = TaskStatus::Todo->value;
+                }
+                if ($task->done_at === null) {
+                    // A reopened issue comes back from the archive (ADR 0039).
+                    $task->archived_at = null;
                 }
                 if (! $task->exists || $task->isDirty()) {
                     $task->save();

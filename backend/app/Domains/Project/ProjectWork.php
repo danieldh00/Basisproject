@@ -48,7 +48,7 @@ final class ProjectWork
             return null;
         }
 
-        $tasks = Task::forProject($id)->limit(Task::MAX_PER_PROJECT)->get();
+        $tasks = Task::onBoard($id)->limit(Task::MAX_PER_PROJECT)->get();
         $sections = TaskSection::forProject($id)->limit(TaskSection::MAX_PER_PROJECT)->get();
 
         return [
@@ -107,7 +107,7 @@ final class ProjectWork
      * Adds a task at the end of the project's list, or at the end of a section, with a status. Throws ValidationException at the
      * task limit; an unknown section of this project is a 404.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
      */
     public function addTask(string $projectId, string $title, ?string $sectionId = null, ?string $description = null, TaskStatus $status = TaskStatus::Todo): array
     {
@@ -115,7 +115,7 @@ final class ProjectWork
         // moving to the end of the section share one transaction, so the lock is held until the task is in place.
         return DB::transaction(function () use ($projectId, $title, $sectionId, $description, $status): array {
             DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
-            if (Task::query()->where('project_id', $projectId)->count() >= Task::MAX_PER_PROJECT) {
+            if (Task::countOnBoard($projectId) >= Task::MAX_PER_PROJECT) {
                 throw ValidationException::withMessages(['title' => __('tasks.limit', ['max' => Task::MAX_PER_PROJECT])]);
             }
 
@@ -143,7 +143,7 @@ final class ProjectWork
     /**
      * Marks a task done or open. GitHub issue tasks are refused (ValidationException): GitHub is their source.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
      */
     public function setTaskDone(string $projectId, string $taskId, bool $done): array
     {
@@ -160,7 +160,7 @@ final class ProjectWork
      * between the open columns only; a report card never (its status follows the report, ADR 0033). Refusals are a
      * ValidationException, an unknown task a ModelNotFoundException.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
      */
     public function setTaskStatus(string $projectId, string $taskId, TaskStatus $status): array
     {
@@ -178,7 +178,7 @@ final class ProjectWork
      * Links the pull request that builds a task (ADR 0037) and moves an open task to "bezig". A report card is refused
      * (link the PR to the report, ADR 0033); a GitHub issue task may get one, its open column is ours.
      *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
      */
     public function linkTaskPr(string $projectId, string $taskId, int $number, ?string $url): array
     {
@@ -203,7 +203,7 @@ final class ProjectWork
     public function addReportCard(string $projectId, string $reportId, string $title, TaskStatus $status): bool
     {
         DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
-        if (Task::query()->where('project_id', $projectId)->count() >= Task::MAX_PER_PROJECT) {
+        if (Task::countOnBoard($projectId) >= Task::MAX_PER_PROJECT) {
             return false;
         }
         $task = new Task(['title' => $title]);
@@ -221,7 +221,7 @@ final class ProjectWork
     /** Moves a report's card to the column of a status; a report without card is left alone (ADR 0033). */
     public function setReportCardStatus(string $reportId, TaskStatus $status): void
     {
-        $task = Task::query()->select(['id', 'stage', 'done_at', 'updated_at'])->where('report_id', $reportId)->first();
+        $task = Task::query()->select(['id', 'stage', 'done_at', 'archived_at', 'updated_at'])->where('report_id', $reportId)->first();
         if ($task === null) {
             return;
         }

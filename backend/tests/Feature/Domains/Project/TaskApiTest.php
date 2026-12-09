@@ -53,7 +53,7 @@ final class TaskApiTest extends TestCase
             ->assertJsonPath('data.1.position', 1)
             ->json('data.0');
         $this->assertIsArray($data);
-        $this->assertSame(['id', 'section_id', 'title', 'description', 'status', 'done', 'done_at', 'position', 'github_issue_number', 'report_id', 'pr_number', 'pr_url', 'comment_count', 'created_at', 'updated_at'], array_keys($data));
+        $this->assertSame(['id', 'section_id', 'title', 'description', 'status', 'done', 'done_at', 'position', 'github_issue_number', 'report_id', 'pr_number', 'pr_url', 'comment_count', 'archived_at', 'created_at', 'updated_at'], array_keys($data));
     }
 
     public function test_progress_follows_tasks_and_falls_back_to_the_manual_value(): void

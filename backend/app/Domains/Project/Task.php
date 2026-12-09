@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $description
  * @property string $stage todo, doing or waiting; only meaningful while done_at is null (TaskStatus)
  * @property CarbonImmutable|null $done_at
+ * @property CarbonImmutable|null $archived_at off the board (ADR 0039); only set while done_at is set
  * @property int $position
  * @property int|null $github_issue_number
  * @property string|null $report_id the report this card shows (ADR 0033); its status follows the report
@@ -33,10 +34,16 @@ final class Task extends Model
     protected $table = 'project_tasks';
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'pr_number', 'pr_url', 'comment_count', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'pr_number', 'pr_url', 'comment_count', 'archived_at', 'created_at', 'updated_at'];
 
-    /** One owner; a hard cap per project keeps lists and the prompt bounded. */
+    /** One owner; a hard cap on the tasks on the board (archive not counted) keeps lists and the prompt bounded. */
     public const int MAX_PER_PROJECT = 500;
+
+    /** A done task leaves the board this long after it was done (ADR 0039). */
+    public const int ARCHIVE_AFTER_HOURS = 24;
+
+    /** The archive view shows the most recently done tasks; older ones stay in the database. */
+    public const int ARCHIVE_LIST_LIMIT = 200;
 
     /** @var list<string> */
     protected $fillable = ['title', 'position'];
@@ -51,6 +58,7 @@ final class Task extends Model
     {
         return [
             'done_at' => 'immutable_datetime',
+            'archived_at' => 'immutable_datetime',
             'position' => 'integer',
             'github_issue_number' => 'integer',
             'pr_number' => 'integer',
@@ -69,6 +77,22 @@ final class Task extends Model
     public static function forProject(string $projectId, array $columns = self::COLUMNS): Builder
     {
         return self::query()->select($columns)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
+    }
+
+    /**
+     * The tasks on the board of one project (not archived) in list order.
+     *
+     * @return Builder<self>
+     */
+    public static function onBoard(string $projectId): Builder
+    {
+        return self::forProject($projectId)->whereNull('archived_at');
+    }
+
+    /** Number of tasks on the board of a project, for the cap; the archive does not count. */
+    public static function countOnBoard(string $projectId): int
+    {
+        return self::query()->where('project_id', $projectId)->whereNull('archived_at')->count();
     }
 
     /** Position for a new task: after the last one. */

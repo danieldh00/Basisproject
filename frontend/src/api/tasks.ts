@@ -35,6 +35,8 @@ export const taskSchema = z.object({
   pr_number: z.number().int().positive().nullable(),
   pr_url: z.url().nullable(),
   comment_count: z.number().int().min(0),
+  /** Off the board (ADR 0039): archived by hand or a day after it was done. */
+  archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,
   updated_at: utcTimestamp,
 })
@@ -99,6 +101,8 @@ const oneSchema = z.object({ data: taskSchema }).transform((answer) => answer.da
 const listSchema = z
   .object({ data: z.array(taskSchema), sections: z.array(taskSectionSchema), reports: z.record(z.uuid(), reportCardSchema) })
   .transform((answer): TaskList => ({ tasks: answer.data, sections: answer.sections, reports: answer.reports }))
+const archiveListSchema = z.object({ data: z.array(taskSchema) }).transform((answer) => answer.data)
+const archivedCountSchema = z.object({ data: z.object({ archived: z.number().int().min(0) }) }).transform((answer) => answer.data.archived)
 const commentListSchema = z.object({ data: z.array(taskCommentSchema) }).transform((answer) => answer.data)
 const commentSchema = z.object({ data: taskCommentSchema }).transform((answer) => answer.data)
 const sectionSchema = z.object({ data: taskSectionSchema }).transform((answer) => answer.data)
@@ -184,4 +188,24 @@ export function updateTask(projectId: string, taskId: string, input: TaskUpdate,
 
 export function deleteTask(projectId: string, taskId: string, client: ApiClient = api): Promise<void> {
   return client.request(`${base(projectId)}/${encodeURIComponent(taskId)}`, { method: 'DELETE' })
+}
+
+/** Archived tasks of a project (ADR 0039), most recently done first (the newest 200). */
+export function listArchivedTasks(projectId: string, client: ApiClient = api): Promise<Task[]> {
+  return client.request(`${base(projectId)}/archive`, { schema: archiveListSchema })
+}
+
+/** Takes one done task off the board. */
+export function archiveTask(projectId: string, taskId: string, client: ApiClient = api): Promise<Task> {
+  return client.request(`${base(projectId)}/${encodeURIComponent(taskId)}/archive`, { method: 'POST', schema: oneSchema })
+}
+
+/** Puts an archived task back on the board; it stays done. */
+export function restoreTask(projectId: string, taskId: string, client: ApiClient = api): Promise<Task> {
+  return client.request(`${base(projectId)}/${encodeURIComponent(taskId)}/archive`, { method: 'DELETE', schema: oneSchema })
+}
+
+/** Takes every done task of the project off the board; returns how many. */
+export function archiveDoneTasks(projectId: string, client: ApiClient = api): Promise<number> {
+  return client.request(`${base(projectId)}/archive-done`, { method: 'POST', schema: archivedCountSchema })
 }

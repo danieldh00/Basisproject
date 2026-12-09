@@ -191,6 +191,10 @@ Bijwerken na elke gemergde PR.
 - Eén Claude-review per PR (PR 80, ADR 0038): na een geslaagde review zet de workflow `claude-review-ok` /
   `claude-security-ok` en slaan latere pushes Claude over; alleen na een blokkerende bevinding reviewt de volgende push
   opnieuw. De code review meldt alleen blokkerende problemen, geen nitpicks. Label weghalen = opnieuw reviewen.
+- Afgeronde taken archiveren (migratie 0024, ADR 0039): Klaar toont de laatste vijf kaartjes, de rest ingeklapt. Een
+  taak gaat 24 uur na afronden vanzelf naar het archief (`tasks:archive-done`, elk uur); "Archiveren" per kaartje en
+  "Afgeronde archiveren" doen het meteen; "Archief" toont ze met "Terugzetten". Heropenen haalt een taak terug.
+  Bord, `get-project` en `list-tasks` laten het archief weg; voortgang telt het mee; het maximum van 500 niet.
 
 ## Volgende
 
