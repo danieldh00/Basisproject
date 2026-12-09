@@ -115,6 +115,13 @@ final class ReportApiTest extends TestCase
             'project' => $this->other->id, 'type' => 'wish', 'title' => 'x', 'body' => 'y',
         ])->assertNotFound()->assertJsonPath('code', 'project_not_found')
             ->assertJsonPath('message', __('reports.project_unavailable'));
+        // An archived project of the member takes no reports either; the screen text, not the MCP one.
+        $this->shared->forceFill(['archived_at' => now()])->save();
+        $this->postJson('/api/reports', [
+            'project' => $this->shared->id, 'type' => 'wish', 'title' => 'x', 'body' => 'y',
+        ])->assertNotFound()->assertJsonPath('code', 'project_not_found')
+            ->assertJsonPath('message', __('reports.project_unavailable'));
+        $this->shared->forceFill(['archived_at' => null])->save();
 
         $report = app(Reports::class)->create($this->owner, $this->other->id, [
             'type' => 'wish', 'priority' => 'normal', 'title' => 'Geheim', 'body' => 'b', 'page' => null, 'device' => null,
