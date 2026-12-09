@@ -21,6 +21,7 @@ final class GithubVersionFileTest extends TestCase
             'json placeholder' => ['package.json', '{"version": "0.0.0"}', null],
             'json without version' => ['package.json', '{"name": "x"}', null],
             'json invalid' => ['package.json', '{', null],
+            'json absurdly long number' => ['package.json', '{"version": "1.'.str_repeat('9', 300).'"}', null],
             'yaml quoted' => ['config.yaml', "name: Lijstjes\nversion: \"0.9.4\"\nslug: x\n", '0.9.4'],
             'yaml with v and comment' => ['config.yaml', "version: v2.3.1 # release\n", '2.3.1'],
             'yaml indented only' => ['config.yaml', "image:\n  version: 1.2.3\n", null],

@@ -106,7 +106,7 @@ final class GithubActivityFetch
         } catch (GithubSyncFailed $e) {
             // Only a fallback: a failing manifest read gives "no version", not a failed run. A rate limit still stops
             // the run (the next request would fail as well), and a refused permission marks the part as unavailable.
-            if ($e->reason === GithubSyncError::RateLimited || ($e->reason === GithubSyncError::Unauthorized && $e->status === 403)) {
+            if ($e->stopsRun()) {
                 throw $e;
             }
             Log::info('GitHub version file not readable', ['repo' => $repo, 'reason' => $e->getMessage()]);

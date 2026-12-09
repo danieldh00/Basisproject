@@ -139,7 +139,7 @@ final class GithubVersionFile
         } else {
             $version = preg_match('/^version\s*:\s*["\']?([^"\'\s#]+)/m', $text, $match) === 1 ? $match[1] : null;
         }
-        if (! is_string($version) || preg_match('/^v?\d+(\.\d+){1,3}([-+][0-9A-Za-z.-]{1,40})?$/', $version) !== 1) {
+        if (! is_string($version) || preg_match('/^v?\d{1,9}(\.\d{1,9}){1,3}([-+][0-9A-Za-z.-]{1,40})?$/', $version) !== 1) {
             return null;
         }
         $version = ltrim($version, 'v');
@@ -175,7 +175,7 @@ final class GithubVersionFile
             $body = $this->http->send('GET', "/repos/{$repo}/commits", $token, ['sha' => $branch, 'path' => $path, 'per_page' => 1])->json();
         } catch (GithubSyncFailed $e) {
             // The time is a detail; the version found is kept. A rate limit or refused permission still counts.
-            if ($e->reason === GithubSyncError::RateLimited || ($e->reason === GithubSyncError::Unauthorized && $e->status === 403)) {
+            if ($e->stopsRun()) {
                 throw $e;
             }
 
