@@ -28,6 +28,7 @@ function makeTask(n: number, overrides: Partial<Task> = {}): Task {
 describe('ProjectTasks', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(document, 'execCommand')
   })
 
   it('lists open tasks before done ones and shows the count and issue numbers', async () => {
@@ -107,26 +108,73 @@ describe('ProjectTasks', () => {
     expect(failed.get('[role="alert"]').text()).toContain('Taken laden mislukt')
   })
 
-  it('copies the prompt, or shows it for copying by hand when the clipboard refuses', async () => {
+  it('shows and copies the prompt, and falls back to the selected field when the clipboard refuses', async () => {
     const writeText = vi.fn(() => Promise.resolve())
     vi.stubGlobal('navigator', { clipboard: { writeText } })
+    const execCommand = vi.fn(() => false)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
     stubFetch({ [`GET ${base}`]: [200, { data: [makeTask(1, { github_issue_number: 3 })] }] })
     const wrapper = mount(ProjectTasks, { props: { project }, attachTo: document.body })
     await flushPromises()
 
-    await wrapper.findAll('button').find((b) => b.text() === 'Prompt genereren')?.trigger('click')
+    const generate = (): Promise<void> | undefined => wrapper.findAll('button').find((b) => b.text() === 'Prompt genereren')?.trigger('click')
+    const clicked = generate()
+    // Safari only allows the write inside the click itself, so it starts before any await.
+    expect(writeText).toHaveBeenCalledTimes(1)
+    await clicked
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('- [ ] Taak 1 (#3)'))
     expect(wrapper.get('[role="status"]').text()).toBe('Prompt gekopieerd naar het klembord.')
+    // The prompt is always visible, so the click visibly did something.
+    expect(wrapper.get('textarea').element.value).toContain(`# ${project.code}: Dashboard`)
 
+    // Clipboard API refused: the selected field is copied with execCommand.
     writeText.mockImplementation(() => Promise.reject(new Error('denied')))
-    await wrapper.findAll('button').find((b) => b.text() === 'Prompt genereren')?.trigger('click')
+    execCommand.mockReturnValue(true)
+    await generate()
+    await flushPromises()
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(wrapper.get('[role="status"]').text()).toBe('Prompt gekopieerd naar het klembord.')
+
+    // Both refused: the text stays selected for copying by hand.
+    execCommand.mockReturnValue(false)
+    await generate()
     await flushPromises()
     const manual = wrapper.get('textarea').element
-    expect(manual.value).toContain(`# ${project.code}: Dashboard`)
     expect(document.activeElement).toBe(manual)
     expect(wrapper.get('[role="status"]').text()).toContain('Kopiëren lukte niet')
+
+    await wrapper.findAll('button').find((b) => b.text() === 'Sluiten')?.trigger('click')
+    expect(wrapper.find('textarea').exists()).toBe(false)
     wrapper.unmount()
+  })
+
+  it('falls back to the selected field right away without a Clipboard API (insecure context)', async () => {
+    vi.stubGlobal('navigator', {})
+    const execCommand = vi.fn(() => true)
+    Object.defineProperty(document, 'execCommand', { value: execCommand, configurable: true })
+    stubFetch({ [`GET ${base}`]: [200, { data: [] }] })
+    const wrapper = mount(ProjectTasks, { props: { project }, attachTo: document.body })
+    await flushPromises()
+    await wrapper.findAll('button').find((b) => b.text() === 'Prompt genereren')?.trigger('click')
+    await flushPromises()
+    expect(execCommand).toHaveBeenCalledWith('copy')
+    expect(wrapper.get('[role="status"]').text()).toBe('Prompt gekopieerd naar het klembord.')
+    wrapper.unmount()
+  })
+
+  it('still generates a prompt when the tasks failed to load', async () => {
+    const writeText = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    stubFetch({ [`GET ${base}`]: [500, { message: 'kapot' }] })
+    const wrapper = mount(ProjectTasks, { props: { project } })
+    await flushPromises()
+    const button = wrapper.findAll('button').find((b) => b.text() === 'Prompt genereren')
+    expect(button?.attributes('disabled')).toBeUndefined()
+    await button?.trigger('click')
+    await flushPromises()
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('takenlijst kon niet geladen worden'))
+    expect(writeText).not.toHaveBeenCalledWith(expect.stringContaining('## Open taken'))
   })
 
   it('shows issue tasks read-only with a link, and syncs on request', async () => {

@@ -84,3 +84,12 @@ bestaat. Daarom kan Claude nu ook een project aanmaken met `create-project`.
   `StoreProjectController` en de tool gedeeld (met `github_repo` starten de issuesync en het ophalen van activiteit).
 - Alleen de eigenaar: de tool is voor andere accounts verborgen (`shouldRegister`) en weigert ze ook bij aanroepen.
 - Audit `mcp.project_created`. Verwijderen en archiveren blijven alleen in het dashboard.
+
+## Wijziging 2026-12-09: projecten op naam
+
+In de praktijk noemt iemand in een chat een project bij naam ("project AquaTech"); de tools eisten de code. `ProjectWork::resolve`
+accepteert nu naast code (ook `PRJ3`) en id een naam: gelijk aan de projectnaam of de reponaam (zonder hoofdletters,
+spaties en leestekens), anders het ene project waarvan de naam het bevat. Twee kandidaten geven "niet gevonden" met de
+vraag om de code, zodat een vage naam nooit het verkeerde project kiest. Gearchiveerde projecten tellen op naam niet mee.
+Voor leden en bouwers zoekt de naam alleen binnen hun gedeelde projecten (dus een project dat ze niet zien kan hun naam
+niet dubbelzinnig maken of verraden), en "niet gevonden" bij de meldingentools noemt hun projecten.
