@@ -575,9 +575,10 @@ final class Reports
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
         if ($to === ReportStatus::Question && $report->reporter_id !== null && $report->reporter_id !== $user->id) {
-            // After the last step that can fail (the unique lock is taken on dispatch), after the commit and a minute
-            // late: the question text is often written right after the status (ADR 0035).
-            NotifyReporterOfQuestion::dispatch($report->id)->afterCommit()->delay(now()->addMinute());
+            // Dispatched only after the commit, because the unique lock is taken on dispatch and must not outlive a
+            // rollback; a minute late, because the question text is often written right after the status (ADR 0035).
+            $reportId = $report->id;
+            DB::afterCommit(fn () => NotifyReporterOfQuestion::dispatch($reportId)->delay(now()->addMinute()));
         }
     }
 

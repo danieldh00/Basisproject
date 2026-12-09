@@ -78,14 +78,18 @@ function activeByPrefix(item: NavItem): boolean {
  * value: the counter is a hint, the inbox itself stays the source.
  */
 const waitingCount = ref(0)
+/** Request counter: only the newest request may set the value (navigation and focus can overlap). */
+let waitingRequest = 0
 
 async function refreshWaiting(): Promise<void> {
+  const request = ++waitingRequest
   if (!session.user || isBuilder.value) {
     waitingCount.value = 0
     return
   }
   try {
-    waitingCount.value = await fetchWaitingCount()
+    const count = await fetchWaitingCount()
+    if (request === waitingRequest) waitingCount.value = count
   } catch {
     // Keep the last value; the inbox shows the truth.
   }
