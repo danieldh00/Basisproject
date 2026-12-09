@@ -31,9 +31,12 @@ trait ReportHttp
 
     private function refused(ReportException $exception): JsonResponse
     {
-        $status = $exception->key === 'project_not_found' ? 404 : 422;
+        if ($exception->key === 'project_not_found') {
+            // The MCP text points to project codes; on screen the project comes from a list.
+            return new JsonResponse(['message' => (string) __('reports.project_unavailable'), 'code' => $exception->key], 404);
+        }
 
-        return new JsonResponse(['message' => $exception->text(), 'code' => $exception->key], $status);
+        return new JsonResponse(['message' => $exception->text(), 'code' => $exception->key], 422);
     }
 
     /**

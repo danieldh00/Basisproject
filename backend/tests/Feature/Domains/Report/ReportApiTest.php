@@ -112,7 +112,8 @@ final class ReportApiTest extends TestCase
     {
         $this->actingAs($this->member)->postJson('/api/reports', [
             'project' => $this->other->id, 'type' => 'wish', 'title' => 'x', 'body' => 'y',
-        ])->assertNotFound()->assertJsonPath('code', 'project_not_found');
+        ])->assertNotFound()->assertJsonPath('code', 'project_not_found')
+            ->assertJsonPath('message', __('reports.project_unavailable'));
 
         $report = app(Reports::class)->create($this->owner, $this->other->id, [
             'type' => 'wish', 'priority' => 'normal', 'title' => 'Geheim', 'body' => 'b', 'page' => null, 'device' => null,

@@ -3,6 +3,7 @@
 return [
     'not_found' => 'Melding niet gevonden. Gebruik een code (TAK-0012) uit list-open-requests.',
     'project_not_found' => 'Project niet gevonden of niet met je gedeeld. Gebruik een projectcode (PRJ-0003).',
+    'project_unavailable' => 'Dit project is niet (meer) beschikbaar voor meldingen. Kies een ander project.',
     'builder_cannot_report' => 'Een bouwer maakt geen meldingen; de melder doet dat zelf.',
     'status_not_allowed' => 'De status wijzig je door te reageren; de bouwer zet de rest.',
     'status_unknown' => 'Onbekende status. Kies uit: :statuses.',

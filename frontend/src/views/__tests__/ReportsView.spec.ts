@@ -116,7 +116,7 @@ describe('ReportsView', () => {
     expect(hrefs.filter((href) => !href.startsWith('https://') && !href.startsWith('/'))).toEqual([])
   })
 
-  it('lets the owner reject with a reason', async () => {
+  it('lets the owner reject with a reason, which takes it out of the open list', async () => {
     const report = makeReport({ mine: false })
     const rejected = { ...report, status: 'afgewezen' as const, rejection_reason: 'Dubbel' }
     const { calls, wrapper } = await mountAt(
@@ -134,7 +134,7 @@ describe('ReportsView', () => {
     await flushPromises()
     expect(calls).toContain(`POST /api/reports/${report.id}/status`)
     expect(wrapper.text()).toContain('Afgewezen: Dubbel')
-    expect(wrapper.find('.row .pill').text()).toBe('afgewezen')
+    expect(wrapper.find('.row').exists()).toBe(false)
   })
 
   it('files a new report and opens it', async () => {

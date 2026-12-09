@@ -47,7 +47,15 @@ function onChanged(report: ReportDetail): void {
   const index = list.findIndex((item) => item.id === report.id)
   const comments = report.comments.filter((comment) => comment.kind === 'comment').length
   const updated: ReportSummary = reportSummarySchema.parse({ ...report, comments })
-  reports.value = index === -1 ? [updated, ...list] : [updated, ...list.slice(0, index), ...list.slice(index + 1)]
+  const rest = index === -1 ? list : [...list.slice(0, index), ...list.slice(index + 1)]
+  reports.value = fitsFilter(updated.status, filter.value) ? [updated, ...rest] : rest
+}
+
+/** Whether a report with this status belongs in the list under the active filter. */
+function fitsFilter(status: ReportSummary['status'], active: ReportFilter): boolean {
+  if (active === 'all') return true
+  const closed = status === 'klaar' || status === 'afgewezen'
+  return active === 'closed' ? closed : !closed
 }
 
 async function onCreated(report: ReportDetail): Promise<void> {
