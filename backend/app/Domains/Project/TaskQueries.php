@@ -46,8 +46,16 @@ final class TaskQueries
         $truncated = $tasks->count() > $limit;
         $tasks = $tasks->take($limit);
 
-        $labels = $this->work->labels(array_values(array_unique($tasks->pluck('project_id')->all())));
-        $sections = $this->sectionNames(array_values(array_filter(array_unique($tasks->pluck('section_id')->all()), is_string(...))));
+        $projectIds = [];
+        $sectionIds = [];
+        foreach ($tasks as $task) {
+            $projectIds[$task->project_id] = true;
+            if ($task->section_id !== null) {
+                $sectionIds[$task->section_id] = true;
+            }
+        }
+        $labels = $this->work->labels(array_keys($projectIds));
+        $sections = $this->sectionNames(array_keys($sectionIds));
 
         $rows = [];
         foreach ($tasks as $task) {
