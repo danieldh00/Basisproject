@@ -246,4 +246,53 @@ describe('ReportsView', () => {
     expect(router.currentRoute.value.name).toBe('project-report')
     expect(router.currentRoute.value.params.reportId).toBe(created.id)
   })
+  it('lets the reporter paste a screenshot with a description, and shows the description as caption', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:voorbeeld')
+    URL.revokeObjectURL = vi.fn()
+    const report = makeReport()
+    const shot = { ...makeOption('A'), kind: 'screenshot' as const, label: null, title: 'Foutmelding na opslaan' }
+    const withShot = { ...report, attachments: [shot] }
+    const { calls, wrapper } = await mountAt(`/meldingen/${report.id}`, {
+      'GET /api/reports': [200, { data: [summaryOf(report)] }],
+      [`GET /api/reports/${report.id}`]: [200, { data: report }],
+      [`POST /api/reports/${report.id}/attachments`]: [201, { data: withShot }],
+    })
+
+    expect(wrapper.get('.add-shot').text()).toContain('Nog 5 mogelijk')
+    const pasted = new File([new Uint8Array([137, 80, 78, 71])], 'image.png', { type: 'image/png' })
+    const paste = new Event('paste', { cancelable: true })
+    Object.defineProperty(paste, 'clipboardData', { value: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => pasted }] } })
+    window.dispatchEvent(paste)
+    await flushPromises()
+    expect(paste.defaultPrevented).toBe(true)
+    expect(wrapper.get('.add-shot .preview').attributes('src')).toBe('blob:voorbeeld')
+
+    await wrapper.get('#add-shot-description').setValue('Foutmelding na opslaan')
+    await wrapper.get('.add-shot').trigger('submit')
+    // FileReader answers on a later tick than a promise.
+    await vi.waitFor(() => {
+      expect(calls).toContain(`POST /api/reports/${report.id}/attachments`)
+    })
+    await flushPromises()
+
+    expect(wrapper.get('.shots .caption').text()).toBe('Foutmelding na opslaan')
+    expect(wrapper.get('.shots img').attributes('alt')).toBe('Schermafbeelding 1: Foutmelding na opslaan')
+    expect(wrapper.get('.add-shot').text()).toContain('Nog 4 mogelijk')
+  })
+
+  it('offers no screenshot upload on a closed report or a report of someone else', async () => {
+    const closed = makeReport({ status: 'klaar', version: '1.2.0' })
+    const { wrapper } = await mountAt(`/meldingen/${closed.id}`, {
+      'GET /api/reports': [200, { data: [summaryOf(closed)] }],
+      [`GET /api/reports/${closed.id}`]: [200, { data: closed }],
+    })
+    expect(wrapper.find('.add-shot').exists()).toBe(false)
+
+    const other = makeReport({ mine: false })
+    const second = await mountAt(`/meldingen/${other.id}`, {
+      'GET /api/reports': [200, { data: [summaryOf(other)] }],
+      [`GET /api/reports/${other.id}`]: [200, { data: other }],
+    })
+    expect(second.wrapper.find('.add-shot').exists()).toBe(false)
+  })
 })

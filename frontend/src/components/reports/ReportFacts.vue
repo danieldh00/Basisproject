@@ -65,12 +65,18 @@ const screenshots = computed(() => props.report.attachments.filter((attachment) 
           >
             <img
               :src="attachmentUrl(props.report.id, shot.id)"
-              :alt="`Schermafbeelding ${index + 1}`"
+              :alt="shot.title ? `Schermafbeelding ${index + 1}: ${shot.title}` : `Schermafbeelding ${index + 1}`"
               :width="shot.width"
               :height="shot.height"
               loading="lazy"
             >
           </a>
+          <p
+            v-if="shot.title"
+            class="caption"
+          >
+            {{ shot.title }}
+          </p>
         </li>
       </ul>
   </div>
@@ -119,6 +125,13 @@ const screenshots = computed(() => props.report.attachments.filter((attachment) 
   border-radius: var(--radius-sm);
   overflow: hidden;
   background: var(--color-column);
+}
+
+.caption {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .shots img {

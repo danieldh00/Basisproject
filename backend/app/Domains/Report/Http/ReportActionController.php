@@ -70,6 +70,30 @@ final class ReportActionController
         return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
     }
 
+    /** The reporter (or the owner) adds a screenshot to an open report, uploaded or pasted (ADR 0040). */
+    public function attach(AddScreenshotRequest $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
+    {
+        $user = $this->user($request);
+        $found = $this->visible($reports, $user, $report);
+        // Refuse before decoding: no image work for someone else's report.
+        if ($found->reporter_id !== $user->id && ! $user->isOwner()) {
+            return $this->refused(new ReportException('reporter_only'));
+        }
+        $image = ReportImage::fromBase64($request->string('image')->toString());
+        if (is_string($image)) {
+            return new JsonResponse(['message' => (string) __('reports.'.$image), 'code' => $image], 422);
+        }
+        $description = $request->validated('description');
+        try {
+            $updated = $reports->addScreenshot($user, $found, $image, is_string($description) ? $description : null);
+        } catch (ReportException $exception) {
+            return $this->refused($exception);
+        }
+        $audit->record('reports.screenshot_added', $user->id, ['report' => $found->id]);
+
+        return new JsonResponse(['data' => $this->detail($reports, $user, $updated)], 201);
+    }
+
     public function choose(ChooseOptionRequest $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
     {
         $user = $this->user($request);

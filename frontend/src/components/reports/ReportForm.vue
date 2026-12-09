@@ -7,7 +7,7 @@ import { listProjects, type Project } from '@/api/projects'
 import { createReport, type ReportDetail, type ReportInput } from '@/api/reports'
 import { useSubmit } from '@/composables/useSubmit'
 
-import { readAsBase64, screenshotProblem } from './screenshots'
+import { imagesFromClipboard, readAsBase64, screenshotProblem } from './screenshots'
 
 /** New report (bug or wish) for a project you can see; it starts on akkoord, like a report filed over MCP. */
 const emit = defineEmits<{ created: [report: ReportDetail] }>()
@@ -39,6 +39,15 @@ onMounted(async () => {
 function onFiles(event: Event): void {
   const input = event.target instanceof HTMLInputElement ? event.target : null
   files.value = Array.from(input?.files ?? [])
+  fileError.value = screenshotProblem(files.value)
+}
+
+/** Ctrl+V of a screenshot in the form adds it to the chosen files; a text paste goes through as usual (ADR 0040). */
+function onPaste(event: ClipboardEvent): void {
+  const images = imagesFromClipboard(event)
+  if (images.length === 0) return
+  event.preventDefault()
+  files.value = [...files.value, ...images]
   fileError.value = screenshotProblem(files.value)
 }
 
@@ -85,6 +94,7 @@ async function onSubmit(): Promise<void> {
       v-else
       class="fields"
       @submit.prevent="onSubmit"
+      @paste="onPaste"
     >
       <div class="form">
         <label for="report-project">Project</label>
@@ -211,7 +221,7 @@ async function onSubmit(): Promise<void> {
         >
       </div>
       <div class="form">
-        <label for="report-screenshots">Schermafbeeldingen (optioneel, png/jpg/webp, samen max. 5 MB)</label>
+        <label for="report-screenshots">Schermafbeeldingen (png/jpg/webp, samen max. 5 MB; plakken met Ctrl+V kan ook)</label>
         <input
           id="report-screenshots"
           type="file"
@@ -220,6 +230,12 @@ async function onSubmit(): Promise<void> {
           class="file"
           @change="onFiles"
         >
+        <p
+          v-if="files.length > 0"
+          class="hint"
+        >
+          {{ files.length }} gekozen: {{ files.map((file) => file.name || 'geplakte afbeelding').join(', ') }}
+        </p>
         <p
           v-if="fileError"
           class="field-error"

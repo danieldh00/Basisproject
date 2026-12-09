@@ -27,6 +27,12 @@ final class ReportTasks
         $this->work->setReportCardStatus($report->id, self::statusOf($report->status));
     }
 
+    /** Gives the card the report's current title ("TAK-0002 · titel"). */
+    public function retitle(Report $report): void
+    {
+        $this->work->setReportCardTitle($report->id, self::title($report));
+    }
+
     /**
      * What a board shows on the cards of reports: code, status, who has to act and the reporter, keyed by report id.
      * One query for the reports and one for the reporters' names, however many cards (ADR 0033).

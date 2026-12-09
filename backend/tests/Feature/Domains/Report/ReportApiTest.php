@@ -257,4 +257,26 @@ final class ReportApiTest extends TestCase
     {
         $this->getJson('/api/reports')->assertUnauthorized();
     }
+
+    public function test_the_reporter_adds_a_screenshot_with_a_description_in_the_dashboard(): void
+    {
+        $id = $this->file();
+
+        $this->actingAs($this->member)->postJson("/api/reports/{$id}/attachments", ['image' => $this->png(), 'description' => 'Na plakken'])
+            ->assertCreated()->assertJsonPath('data.attachments.1.title', 'Na plakken')->assertJsonPath('data.attachments.1.kind', 'screenshot');
+        $this->assertDatabaseHas('audit_log', ['event' => 'reports.screenshot_added', 'user_id' => $this->member->id]);
+
+        $this->actingAs($this->member)->postJson("/api/reports/{$id}/attachments", ['image' => base64_encode('<html></html>')])
+            ->assertStatus(422)->assertJsonPath('code', 'image_type');
+        $this->actingAs($this->owner)->postJson("/api/reports/{$id}/attachments", ['image' => $this->png()])->assertCreated();
+        $this->actingAs($this->builder)->postJson("/api/reports/{$id}/attachments", ['image' => $this->png()])->assertForbidden();
+
+        $colleague = User::factory()->member()->withTwoFactor()->create(['email' => 'collega@example.com']);
+        app(ProjectMembers::class)->sync($colleague->id, [$this->shared->id]);
+        $this->actingAs($colleague)->postJson("/api/reports/{$id}/attachments", ['image' => $this->png()])
+            ->assertForbidden()->assertJsonPath('code', 'reporter_only');
+
+        $outsider = User::factory()->member()->withTwoFactor()->create(['email' => 'buiten@example.com']);
+        $this->actingAs($outsider)->postJson("/api/reports/{$id}/attachments", ['image' => $this->png()])->assertNotFound();
+    }
 }

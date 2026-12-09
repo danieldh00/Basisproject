@@ -183,7 +183,7 @@ final class McpOAuthTest extends TestCase
         $this->assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        $this->assertSame(['comment-request', 'create-request', 'get-request', 'list-open-requests'], $names);
+        $this->assertSame(['add-request-attachment', 'comment-request', 'create-request', 'get-request', 'list-open-requests', 'update-request'], $names);
         // An owner tool is not even callable (JSON-RPC "tool not found").
         $this->rpc($token, 'tools/call', ['name' => 'list-projects', 'arguments' => (object) []])
             ->assertJsonPath('error.code', -32602);

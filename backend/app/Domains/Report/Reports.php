@@ -25,6 +25,15 @@ final class Reports
     /** Start of the conversation line of a new option; such a line is no status change for the open question. */
     public const OPTION_PREFIX = 'Optie ';
 
+    /** Start of the conversation line of a screenshot added later (ADR 0040); no status change either. */
+    public const SCREENSHOT_PREFIX = 'Schermafbeelding toegevoegd';
+
+    /** Start of the conversation line when the reporter rewrites their report (ADR 0040); no status change either. */
+    public const UPDATE_PREFIX = 'Melding aangepast';
+
+    /** Fields the reporter may rewrite with update() (ADR 0040), as the keys of the input array. */
+    public const UPDATABLE = ['type', 'priority', 'title', 'body', 'page', 'device'];
+
     public function __construct(
         private readonly ProjectMembers $members,
         private readonly ProjectWork $projects,
@@ -234,7 +243,7 @@ final class Reports
         }
         $start = 0;
         foreach ($lines->slice(0, $opened)->reverse() as $index => $line) {
-            if ($line->kind === 'status' && ! str_starts_with($line->body, self::OPTION_PREFIX)) {
+            if ($line->kind === 'status' && ! self::isSideNote($line->body)) {
                 $start = $index + 1;
                 break;
             }
@@ -249,11 +258,23 @@ final class Reports
         return ['asker' => $question ?? $lines[$opened], 'comment' => $question, 'body' => $question?->body];
     }
 
+    /** A conversation line that is no status change: an option, a later screenshot or a rewritten report. */
+    public static function isSideNote(string $body): bool
+    {
+        foreach ([self::OPTION_PREFIX, self::SCREENSHOT_PREFIX, self::UPDATE_PREFIX] as $prefix) {
+            if (str_starts_with($body, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * The images of a report, oldest first, with their raw bytes, within a byte budget: options go first (the reporter
      * chooses from them), then screenshots. What does not fit is counted in "skipped"; the detail still lists it.
      *
-     * @return array{images: list<array{label: string|null, kind: string, mime: string, data: string}>, skipped: int}
+     * @return array{images: list<array{label: string|null, title: string|null, kind: string, mime: string, data: string}>, skipped: int}
      */
     public function images(Report $report, int $limit, int $maxBytes): array
     {
@@ -268,10 +289,11 @@ final class Reports
             }
         }
 
-        $images = ReportAttachment::query()->select(['kind', 'label', 'mime', 'content'])->whereIn('id', $chosen)
+        $images = ReportAttachment::query()->select(['kind', 'label', 'title', 'mime', 'content'])->whereIn('id', $chosen)
             ->orderBy('created_at')->orderBy('id')->get()
             ->map(static fn (ReportAttachment $attachment): array => [
                 'label' => $attachment->label,
+                'title' => $attachment->title,
                 'kind' => $attachment->kind,
                 'mime' => $attachment->mime,
                 'data' => (string) base64_decode($attachment->content, true),
@@ -281,10 +303,11 @@ final class Reports
     }
 
     /**
-     * Files a new report as the user (owner or member). Screenshots are already cleaned by ReportImage.
+     * Files a new report as the user (owner or member). Screenshots are already cleaned by ReportImage; each may carry a
+     * short description of what it shows (ADR 0040).
      *
      * @param  array{type: string, priority: string, title: string, body: string, page: ?string, device: ?string}  $data
-     * @param  list<array{mime: string, width: int, height: int, size: int, content: string}>  $screenshots
+     * @param  list<array{mime: string, width: int, height: int, size: int, content: string, description?: string|null}>  $screenshots
      */
     public function create(User $user, string $projectId, array $data, array $screenshots): Report
     {
@@ -317,7 +340,7 @@ final class Reports
             $report->status = ReportStatus::Accepted;
             $report->save();
             foreach ($screenshots as $image) {
-                $this->storeAttachment($report, $user, 'screenshot', null, null, null, $image);
+                $this->storeAttachment($report, $user, 'screenshot', null, self::description($image['description'] ?? null), null, $image);
             }
             // Read back: the code (TAK-0001) comes from the identity column the database filled in.
             $stored = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
@@ -482,6 +505,85 @@ final class Reports
 
             return $label;
         });
+    }
+
+    /**
+     * The reporter (or the owner) adds a screenshot to a report afterwards (ADR 0040), as long as it is not done or
+     * rejected. The status stays as it is; a line in the conversation says what was added, so a builder notices it.
+     *
+     * @param  array{mime: string, width: int, height: int, size: int, content: string}  $image
+     */
+    public function addScreenshot(User $user, Report $report, array $image, ?string $description): Report
+    {
+        return DB::transaction(function () use ($user, $report, $image, $description): Report {
+            $locked = $this->lock($report);
+            if ($user->id !== $locked->reporter_id && ! $user->isOwner()) {
+                throw new ReportException('reporter_only');
+            }
+            if ($locked->status->isFinal()) {
+                throw new ReportException('final', ['status' => $locked->status->label()]);
+            }
+            $count = ReportAttachment::query()->where('report_id', $locked->id)->where('kind', 'screenshot')->count();
+            if ($count >= ReportAttachment::MAX_SCREENSHOTS) {
+                throw new ReportException('too_many_screenshots', ['max' => ReportAttachment::MAX_SCREENSHOTS]);
+            }
+            $description = self::description($description);
+            $this->addComment($locked, $user, 'status', self::SCREENSHOT_PREFIX.($description !== null ? ': '.$description : '').'.');
+            $this->storeAttachment($locked, $user, 'screenshot', null, $description, null, $image);
+            $locked->touch();
+
+            return $locked;
+        });
+    }
+
+    /**
+     * The reporter (or the owner) rewrites their report (ADR 0040): what was unclear goes into the report itself, not
+     * only into a reply. Only the given fields change; not once it is done or rejected. The status stays; a line in the
+     * conversation names the changed fields.
+     *
+     * @param  array<string, string|null>  $changes  keys from UPDATABLE, values already validated
+     */
+    public function update(User $user, Report $report, array $changes): Report
+    {
+        return DB::transaction(function () use ($user, $report, $changes): Report {
+            $locked = $this->lock($report);
+            if ($user->id !== $locked->reporter_id && ! $user->isOwner()) {
+                throw new ReportException('reporter_only');
+            }
+            if ($locked->status->isFinal()) {
+                throw new ReportException('final', ['status' => $locked->status->label()]);
+            }
+            $names = ['type' => 'soort', 'priority' => 'prioriteit', 'title' => 'titel', 'body' => 'beschrijving', 'page' => 'pagina', 'device' => 'apparaat'];
+            $changed = [];
+            foreach (self::UPDATABLE as $field) {
+                if (! array_key_exists($field, $changes) || $locked->{$field} === $changes[$field]) {
+                    continue;
+                }
+                if (in_array($field, ['type', 'priority', 'title', 'body'], true) && ($changes[$field] === null || $changes[$field] === '')) {
+                    continue; // required fields are never emptied
+                }
+                $locked->{$field} = $changes[$field];
+                $changed[] = $names[$field];
+            }
+            if ($changed === []) {
+                throw new ReportException('nothing_changed');
+            }
+            $this->addComment($locked, $user, 'status', self::UPDATE_PREFIX.': '.implode(', ', $changed).'.');
+            $locked->save();
+            if (in_array('titel', $changed, true)) {
+                $this->tasks->retitle($locked);
+            }
+
+            return $locked;
+        });
+    }
+
+    /** A trimmed description of at most the column width, or null when empty. */
+    private static function description(?string $description): ?string
+    {
+        $description = trim((string) $description);
+
+        return $description === '' ? null : mb_substr($description, 0, ReportAttachment::MAX_DESCRIPTION);
     }
 
     /**
