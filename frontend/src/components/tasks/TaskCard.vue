@@ -284,7 +284,7 @@ async function onSave(): Promise<void> {
           :href="prUrl"
           target="_blank"
           rel="noopener noreferrer"
-          :aria-label="`Pull request #${String(task.pr_number)} openen`"
+          :aria-label="`PR #${String(task.pr_number)} openen op GitHub`"
         >PR #{{ task.pr_number }}</a>
         <span
           v-else-if="task.pr_number !== null"
