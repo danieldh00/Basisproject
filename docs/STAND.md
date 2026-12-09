@@ -161,6 +161,13 @@ Bijwerken na elke gemergde PR.
   het projectbord één kolom tegelijk met statusknoppen; onder 1024 px is een open zijpaneel het hele scherm en brengt
   sluiten je terug op dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Vervolg: takenbord (PR 67) hetzelfde
   kolompatroon, menu sluiten met Escape, unittests menuknop en kolomkeuze.
+- Bouwtokens en gebruikers verwijderen (PR 73, migratie 0021, ADR 0034): de eigenaar maakt in Koppelingen → Bouwtokens een
+  token voor een gebruiker met rol bouwer. Het token begint met `dhb_`; alleen de hash wordt opgeslagen. Het is één keer
+  zichtbaar, samen met een `.mcp.json`-blok. Het werkt als Bearer op `/mcp` naast OAuth en vraagt geen 2FA. Je ziet
+  "laatst gebruikt" en kunt optioneel een vervaldatum zetten. Blokkeren, 2FA resetten en verwijderen trekken het token
+  in. Een gebruiker verwijderen werkt zacht: sessies, koppelingen en lidmaatschappen gaan weg, de naam blijft in logboek
+  en meldingen. De eigenaar kan niet verwijderd worden. Sanctum negeert Bearer-tokens. Vervolg: bij het aanmaken onder
+  de rijlock ook rol, blokkering en verwijdering controleren.
 - Meldingen als kaartje (migratie 0022, ADR 0033): elke melding is een taak op het bord van zijn project, status volgt de
   melding; openen toont het gesprek naast het bord (`/projecten/:id/taken/melding/:reportId`). Blok "Open vraag aan …"
   met vraagsteller, "via Claude" (`report_comments.via`) en antwoordveld; inbox toont "Wacht op jou/melder". MCP
