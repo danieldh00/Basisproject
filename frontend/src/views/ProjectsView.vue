@@ -83,11 +83,8 @@ onMounted(async () => {
 
 async function onSaved(project: Project): Promise<void> {
   lastArchived.value = null
-  projects.value = upsertProject(projects.value ?? [], project)
-  // A new project that a filter would hide clears that filter, so it stays in view.
-  if (withAllTags([project], tagFilter.value).length === 0) tagFilter.value = []
-  if (!statusFilter.value.includes(project.status)) toggleStatus(project.status)
-  await router.push({ name: 'project', params: { id: project.id } })
+  // Replace, so going back does not reopen an empty "Nieuw project" form.
+  await router.replace({ name: 'project', params: { id: project.id } })
 }
 
 function onRestored(project: Project): void {
