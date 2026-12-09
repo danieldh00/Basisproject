@@ -386,6 +386,11 @@ final class Reports
                 if ($handBack && ! $user->isOwner() && ($reason === null || trim($reason) === '')) {
                     throw new ReportException('hand_back_reason_required');
                 }
+                if ($from === ReportStatus::PrOpen) {
+                    // The PR was closed unmerged: forget it, so "PR open" needs a new link-pr. The conversation keeps it.
+                    $locked->pr_number = null;
+                    $locked->pr_url = null;
+                }
             }
 
             if (($to === ReportStatus::PrOpen || $to === ReportStatus::Done) && $from === ReportStatus::Question) {

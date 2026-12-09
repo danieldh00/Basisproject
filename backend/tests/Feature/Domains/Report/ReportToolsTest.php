@@ -181,7 +181,7 @@ final class ReportToolsTest extends TestCase
             ->assertHasErrors(['reden mee']);
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'PR gesloten zonder merge'])
             ->assertHasNoErrors()->assertSee('akkoord');
-        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted', 'pr_number' => null, 'pr_url' => null]);
         $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'kind' => 'status', 'body' => 'Status: PR open → akkoord (PR gesloten zonder merge).']);
 
         // From an open question only the reporter's answer (or the owner) ends it, also with a reason.

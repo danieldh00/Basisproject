@@ -22,7 +22,8 @@ gesloten; hij zette hem dan op "vraag open", waardoor de eigenaar een vraag kree
   geeft de bouwer de tijd om de vraag als reactie te plaatsen, en voorkomt een mail als de vraag direct beantwoord is.
 - **Terugzetten door de bouwer**: `set-request-status` mag "in bouw" en "PR open" terugzetten naar "akkoord", alleen met
   een reden. De reden komt in de statusregel ("Status: PR open → akkoord (PR gesloten zonder merge).") en staat zo in het
-  gesprek. Vanuit "vraag open" blijft terug naar akkoord iets voor de eigenaar of het antwoord van de melder.
+  gesprek. Vanuit "PR open" vervalt de gekoppelde PR (`pr_number`, `pr_url`), zodat "PR open" weer een nieuwe `link-pr`
+  vraagt; de regel "PR #… gekoppeld" blijft in het gesprek. Vanuit "vraag open" blijft terug naar akkoord iets voor de eigenaar of het antwoord van de melder.
 
 ## Gevolgen
 

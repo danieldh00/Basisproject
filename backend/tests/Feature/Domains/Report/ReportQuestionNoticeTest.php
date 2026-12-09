@@ -76,6 +76,11 @@ final class ReportQuestionNoticeTest extends TestCase
         $this->getJson('/api/reports/waiting')->assertUnauthorized();
     }
 
+    public function test_a_builder_gets_no_counter(): void
+    {
+        $this->actingAs($this->builder)->getJson('/api/reports/waiting')->assertForbidden();
+    }
+
     public function test_a_question_queues_one_mail_for_the_reporter_only(): void
     {
         Queue::fake();
