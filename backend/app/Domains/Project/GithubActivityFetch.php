@@ -101,7 +101,18 @@ final class GithubActivityFetch
      */
     private function declaredVersion(string $token, string $repo, string $branch): ?array
     {
-        $found = $this->versionFile->find($token, $repo, $branch);
+        try {
+            $found = $this->versionFile->find($token, $repo, $branch);
+        } catch (GithubSyncFailed $e) {
+            // Only a fallback: a failing manifest read gives "no version", not a failed run. A rate limit still stops
+            // the run (the next request would fail as well), and a refused permission marks the part as unavailable.
+            if ($e->reason === GithubSyncError::RateLimited || ($e->reason === GithubSyncError::Unauthorized && $e->status === 403)) {
+                throw $e;
+            }
+            Log::info('GitHub version file not readable', ['repo' => $repo, 'reason' => $e->getMessage()]);
+
+            return null;
+        }
 
         return $found === null ? null : ['tag' => $found['version'], 'url' => $found['url'], 'at' => $found['at'], 'base' => $found['sha']];
     }

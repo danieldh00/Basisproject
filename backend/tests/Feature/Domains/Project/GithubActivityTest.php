@@ -175,6 +175,26 @@ final class GithubActivityTest extends TestCase
         $this->assertSame([], $activity->unavailable);
     }
 
+    public function test_a_failing_manifest_read_gives_no_version_instead_of_a_failed_run(): void
+    {
+        $this->fakeGithub([], [
+            self::API.'/releases/latest' => [['message' => 'Not Found'], 404],
+            self::API.'/git/trees/*' => [['message' => 'Server Error'], 502],
+        ]);
+        $project = $this->project();
+
+        $this->assertNull($this->fetch($project));
+        $this->assertNull(ProjectGithubActivity::query()->sole()->release_tag);
+
+        // An empty repository has no tree (409): simply no version.
+        $this->fakeGithub([], [
+            self::API.'/releases/latest' => [['message' => 'Not Found'], 404],
+            self::API.'/git/trees/*' => [['message' => 'Git Repository is empty.'], 409],
+        ]);
+        $this->assertNull($this->fetch($project));
+        $this->assertNull(ProjectGithubActivity::query()->sole()->release_tag);
+    }
+
     public function test_ci_state_failure_beats_pending_and_points_at_the_failed_run(): void
     {
         $this->fakeGithub([self::workflowRun(self::SHA_NEW, 'in_progress', null, 1), self::workflowRun(self::SHA_NEW, 'completed', 'failure', 2)]);
