@@ -47,6 +47,14 @@ test('keeps the old task board address working', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Takenbord' })).toBeVisible()
 })
 
+test('keeps the old report address from mails working', async ({ page }) => {
+  await mockApi(page)
+  const project = '/projecten/0193a1c2-7d4e-7f00-8b00-000000000003'
+  await page.goto(`${project}/taken/melding/0193a1c2-7d4e-7f00-8c00-000000000001`)
+  await expect(page).toHaveURL(new RegExp(`${project}/melding/0193a1c2-7d4e-7f00-8c00-000000000001$`))
+  await expect(page.getByRole('heading', { level: 2, name: /^TAK-0012/ })).toBeVisible()
+})
+
 test('creates a project and opens its page', async ({ page }) => {
   await mockApi(page)
   await page.goto('/projecten')

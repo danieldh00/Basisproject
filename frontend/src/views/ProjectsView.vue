@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
 import { listActivity, type ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
@@ -79,6 +79,11 @@ onMounted(async () => {
   } catch (e) {
     loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
   }
+})
+
+// The undo message belongs to this visit only: gone once the overview is left (also on sign out).
+onBeforeRouteLeave(() => {
+  lastArchived.value = null
 })
 
 async function onSaved(project: Project): Promise<void> {

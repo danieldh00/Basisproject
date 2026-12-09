@@ -89,7 +89,8 @@ async function onTasksChanged(): Promise<void> {
 
 function onSaved(saved: Project): void {
   if (saved.id === props.id) project.value = saved
-  if (saved.github_repo === null) activity.value = null
+  // Repository removed or changed: the badges of the old one no longer apply.
+  if (activity.value !== null && activity.value.github_repo !== saved.github_repo) activity.value = null
 }
 
 async function onArchived(archived: Project): Promise<void> {
