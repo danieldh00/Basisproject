@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="tegel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ea580c"/>
+      <stop offset="1" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="url(#tegel)"/>
+  <rect x="12" y="34" width="10" height="18" rx="3" fill="#fff7ed"/>
+  <rect x="27" y="25" width="10" height="27" rx="3" fill="#fff7ed"/>
+  <rect x="42" y="14" width="10" height="38" rx="3" fill="#fff7ed"/>
+  <path d="M17 12.5 L18.9 18.1 L24.5 20 L18.9 21.9 L17 27.5 L15.1 21.9 L9.5 20 L15.1 18.1 Z" fill="#fde68a"/>
+</svg>

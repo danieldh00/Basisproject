@@ -319,7 +319,7 @@ function onDismiss(): void {
     class="tasks-board"
     aria-labelledby="takenbord-titel"
   >
-    <div class="head">
+    <div class="board-head">
       <h2 id="takenbord-titel">
         {{ project.name }} · taken
       </h2>
@@ -518,7 +518,7 @@ function onDismiss(): void {
   gap: 12px;
 }
 
-.head {
+.board-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

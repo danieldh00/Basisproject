@@ -1,18 +1,19 @@
 import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
+import { mainMenu, showList } from './support/phone'
 
 /** Core flow external sources (ADR 0018): from the menu to a collection, edit a record, export to Excel. */
-test('opens a collection from the menu and edits a record via the queue', async ({ page }) => {
+test('opens a collection from the menu and edits a record via the queue', async ({ page }, testInfo) => {
   await mockApi(page)
   await page.goto('/')
-  await page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Bronnen' }).click()
+  await (await mainMenu(page)).getByRole('link', { name: 'Bronnen' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Bronnen' })).toBeVisible()
   await expect(page.getByText('De bron is niet bereikbaar.')).toBeVisible()
 
   await page.getByRole('link', { name: /Boeken 6/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Boeken' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link', { name: 'Bronnen' })).toHaveClass(/router-link-active/)
+  await expect((await mainMenu(page)).getByRole('link', { name: 'Bronnen' })).toHaveClass(/router-link-active/)
   await expect(page.getByRole('row')).toHaveCount(7)
 
   await page.getByRole('searchbox', { name: 'Zoeken' }).fill('havelaar')
@@ -24,6 +25,7 @@ test('opens a collection from the menu and edits a record via the queue', async 
   await page.getByLabel("Pagina's").fill('512')
   await page.getByRole('button', { name: 'Opslaan' }).click()
   await expect(page.getByText('De wijziging gaat via de wachtrij naar de bron.')).toBeVisible()
+  await showList(page, testInfo)
   await expect(page.getByRole('row', { name: /Max Havelaar/ })).toContainText('Wordt verstuurd')
 })
 

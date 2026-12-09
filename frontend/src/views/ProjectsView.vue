@@ -324,6 +324,14 @@ async function onUndo(): Promise<void> {
   order: 0;
 }
 
+/* main.css hides the board behind an open panel on a phone (ADR 0032); the task board is the point of its route,
+   so it stays and the project panel follows below it. */
+@media (width < 1024px) {
+  .layout.with-tasks > .board-area {
+    display: flex;
+  }
+}
+
 @media (width >= 1024px) {
   .layout.with-panel {
     display: grid;
