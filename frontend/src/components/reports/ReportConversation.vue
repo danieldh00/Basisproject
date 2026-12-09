@@ -17,7 +17,7 @@ import ReportTimeline from './ReportTimeline.vue'
 /**
  * One report with its conversation (design "Meldingen C", right side): an open question on top (ADR 0033), the report,
  * its screenshots, the options to choose from, the conversation and a reply box. Routed, so it can be linked: as the
- * opened card on a project's board (`/projecten/:id/taken/melding/:reportId`) or in the Meldingen screen.
+ * opened card on a project's board (`/projecten/:id/melding/:reportId`) or in the Meldingen screen.
  */
 const props = withDefaults(defineProps<{ id: string; closeTo?: RouteLocationRaw }>(), { closeTo: () => ({ name: 'reports' }) })
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()

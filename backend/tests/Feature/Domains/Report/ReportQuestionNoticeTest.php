@@ -103,7 +103,7 @@ final class ReportQuestionNoticeTest extends TestCase
             return $mail->hasTo('compagnon@example.com')
                 && $mail->question === 'Welke knop bedoel je?'
                 && $mail->askedBy === 'AquaTech-bouwer'
-                && str_ends_with($mail->link, "/projecten/{$this->project->id}/taken/melding/{$report->id}");
+                && str_ends_with($mail->link, "/projecten/{$this->project->id}/melding/{$report->id}");
         });
     }
 

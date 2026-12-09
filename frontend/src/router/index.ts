@@ -19,6 +19,7 @@ const router = createRouter({
       component: () => import('../views/HomeView.vue'),
     },
     {
+      // Projects overview (ADR 0036): one row per project with its task figures; a new project opens beside it.
       path: '/projecten',
       name: 'projects',
       component: ProjectsView,
@@ -28,30 +29,38 @@ const router = createRouter({
           name: 'project-new',
           component: () => import('../components/projects/ProjectPanel.vue'),
         },
+      ],
+    },
+    {
+      // Project page (ADR 0036): the task board on the full width; editing and an opened report card open beside it.
+      path: '/projecten/:id([0-9a-f-]{36})',
+      name: 'project',
+      component: () => import('../views/ProjectView.vue'),
+      props: true,
+      children: [
         {
-          path: ':id([0-9a-f-]{36})',
-          name: 'project',
-          component: () => import('../components/projects/ProjectPanel.vue'),
-          props: true,
-        },
-        {
-          // Task board of one project (ADR 0031): the board area shows its sections, the panel stays beside it.
-          path: ':id([0-9a-f-]{36})/taken',
-          name: 'project-tasks',
+          path: 'bewerken',
+          name: 'project-edit',
           component: () => import('../components/projects/ProjectPanel.vue'),
           props: true,
         },
         {
           // An opened report card on the board (ADR 0033): the board stays, the report with its conversation beside it.
-          path: ':id([0-9a-f-]{36})/taken/melding/:reportId([0-9a-f-]{36})',
+          path: 'melding/:reportId([0-9a-f-]{36})',
           name: 'project-report',
           component: () => import('../components/reports/ReportConversation.vue'),
           props: (route) => ({
             id: String(route.params.reportId),
-            closeTo: { name: 'project-tasks', params: { id: String(route.params.id) } },
+            closeTo: { name: 'project', params: { id: String(route.params.id) } },
           }),
         },
       ],
+    },
+    // The task board used to live under /taken (ADR 0031, 0033); links in mails and bookmarks keep working.
+    { path: '/projecten/:id([0-9a-f-]{36})/taken', redirect: (to) => ({ name: 'project', params: { id: to.params.id }, query: to.query, hash: to.hash }) },
+    {
+      path: '/projecten/:id([0-9a-f-]{36})/taken/melding/:reportId([0-9a-f-]{36})',
+      redirect: (to) => ({ name: 'project-report', params: { id: to.params.id, reportId: to.params.reportId }, query: to.query, hash: to.hash }),
     },
     {
       path: '/ideeen',

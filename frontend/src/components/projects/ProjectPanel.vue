@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink } from 'vue-router'
 
 import type { ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
@@ -13,10 +13,10 @@ import ProjectActivity from './ProjectActivity.vue'
 import ProjectForm from './ProjectForm.vue'
 
 /**
- * Side panel next to the board (design "Bewerken A"): create a project (no id) or edit one.
- * Routed (`/projecten/nieuw`, `/projecten/:id`), so a project can be linked and the back button closes it.
+ * Side panel (design "Bewerken A"): create a project (no id) beside the overview, or edit one beside its task board.
+ * Routed (`/projecten/nieuw`, `/projecten/:id/bewerken`, ADR 0036), so the back button closes it.
  */
-/** `projects` is the board's list, or null while it is still loading. */
+/** `projects` holds the project(s) the page already has, or null while it is still loading. */
 const props = defineProps<{ id?: string; projects: readonly Project[] | null }>()
 const emit = defineEmits<{ saved: [project: Project]; archived: [project: Project]; activity: [activity: ActivitySummary] }>()
 
@@ -73,10 +73,6 @@ function onSaved(saved: Project): void {
   emit('saved', saved)
 }
 
-/** On the task board the panel shows a link back instead of "Taken openen". */
-const route = useRoute()
-const onTaskBoard = computed(() => route.name === 'project-tasks')
-
 async function onArchive(): Promise<void> {
   const current = project.value
   if (current === null) return
@@ -99,7 +95,7 @@ async function onArchive(): Promise<void> {
         {{ id === undefined ? 'Nieuw project' : project ? (isMember ? project.code : `${project.code} bewerken`) : 'Project' }}
       </h2>
       <RouterLink
-        :to="{ name: 'projects' }"
+        :to="id === undefined ? { name: 'projects' } : { name: 'project', params: { id } }"
         class="close"
         aria-label="Paneel sluiten"
       >
@@ -168,20 +164,6 @@ async function onArchive(): Promise<void> {
         <p class="hint">
           {{ project.tasks_total === 0 ? 'Nog geen taken. Zonder taken stel je de voortgang zelf in.' : `${String(project.tasks_done)}/${String(project.tasks_total)} afgerond${project.tasks_doing > 0 ? `, ${String(project.tasks_doing)} bezig` : ''}` }}
         </p>
-        <RouterLink
-          v-if="!onTaskBoard"
-          :to="{ name: 'project-tasks', params: { id: project.id } }"
-          class="btn btn-primary open-tasks"
-        >
-          Taken openen
-        </RouterLink>
-        <RouterLink
-          v-else
-          :to="{ name: 'project', params: { id: project.id } }"
-          class="btn btn-secondary open-tasks"
-        >
-          Terug naar het projectbord
-        </RouterLink>
       </section>
       <ProjectActivity
         v-if="project?.github_repo && !isMember"
@@ -284,12 +266,6 @@ h2:focus {
   font-size: 1rem;
 }
 
-.open-tasks {
-  display: inline-flex;
-  align-items: center;
-  margin-left: auto;
-  text-decoration: none;
-}
 
 .archive {
   display: flex;

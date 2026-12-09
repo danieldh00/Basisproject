@@ -46,7 +46,7 @@ async function mountBoard(view: 'status' | 'section' = 'section', readonly = fal
   localStorage.setItem('takenbord-weergave', view)
   const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/projecten/:id', name: 'project', component: { template: '<div />' } },
-    { path: '/projecten/:id/taken/melding/:reportId', name: 'project-report', component: { template: '<div />' } },
+    { path: '/projecten/:id/melding/:reportId', name: 'project-report', component: { template: '<div />' } },
   ] })
   const wrapper = mount(TasksBoard, { props: { project, readonly }, global: { plugins: [router] }, attachTo: document.body })
   await flushPromises()
@@ -76,7 +76,7 @@ describe('TasksBoard', () => {
     localStorage.clear()
     const router = createRouter({ history: createMemoryHistory(), routes: [
     { path: '/projecten/:id', name: 'project', component: { template: '<div />' } },
-    { path: '/projecten/:id/taken/melding/:reportId', name: 'project-report', component: { template: '<div />' } },
+    { path: '/projecten/:id/melding/:reportId', name: 'project-report', component: { template: '<div />' } },
   ] })
     const wrapper = mount(TasksBoard, { props: { project }, global: { plugins: [router] }, attachTo: document.body })
     await flushPromises()
@@ -326,7 +326,7 @@ describe('TasksBoard', () => {
     expect(shown.get('.pill').text()).toBe('vraag open')
     expect(shown.get('.waiting-on').text()).toBe('Wacht op Compagnon')
     expect(shown.get('.title').text()).toBe('Knop werkt niet')
-    expect(shown.get('.title a').attributes('href')).toBe(`/projecten/${project.id}/taken/melding/${reportId}`)
+    expect(shown.get('.title a').attributes('href')).toBe(`/projecten/${project.id}/melding/${reportId}`)
     expect(shown.find('input[type="checkbox"]').exists()).toBe(false)
     expect(wrapper.text()).toContain('Taken met een TAK-code zijn meldingen')
 

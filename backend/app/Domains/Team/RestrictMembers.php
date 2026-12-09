@@ -45,6 +45,7 @@ final class RestrictMembers
         'account.sessions.end-others',
         'status',
         'projects.index',
+        'projects.summaries',
         'projects.show',
         'tasks.index',
         'tasks.store',
