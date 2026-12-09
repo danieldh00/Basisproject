@@ -5,7 +5,9 @@ namespace Tests\Feature\Domains\Project;
 use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\Task;
+use App\Domains\Project\TaskComment;
 use App\Domains\Project\TaskComments;
+use App\Domains\Report\Reports;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -63,6 +65,20 @@ final class TaskCommentApiTest extends TestCase
         $other = Project::query()->create(['name' => 'Ander', 'status' => 'active']);
         $this->actingAs($this->owner)->getJson($this->url($other->id))->assertNotFound();
         $this->actingAs($this->owner)->postJson($this->url($other->id), ['body' => 'x'])->assertNotFound();
+    }
+
+    public function test_full_task_and_report_card_give_a_readable_422(): void
+    {
+        Task::query()->whereKey($this->task->id)->update(['comment_count' => TaskComment::MAX_PER_TASK]);
+        $this->actingAs($this->owner)->postJson($this->url(), ['body' => 'nog één'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['comment' => 'maximum']);
+
+        $report = app(Reports::class)->create($this->owner, $this->project->id, [
+            'type' => 'wish', 'priority' => 'normal', 'title' => 'Wens', 'body' => 'Graag', 'page' => null, 'device' => null,
+        ], []);
+        $card = Task::query()->where('report_id', $report->id)->sole();
+        $this->actingAs($this->owner)->postJson($this->url(null, $card->id), ['body' => 'x'])->assertUnprocessable()
+            ->assertJsonValidationErrors(['comment' => __('tasks.report_comments')]);
     }
 
     public function test_members_are_refused(): void

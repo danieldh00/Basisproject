@@ -25,10 +25,21 @@ final class TaskComments
     public function list(string $projectId, string $taskId, int $limit = self::LIST_LIMIT): array
     {
         $task = Task::query()->select(['id'])->where('project_id', $projectId)->findOrFail($taskId);
+
+        return $this->listOf($task->id, $limit);
+    }
+
+    /**
+     * The newest comments of a task the caller already found within its project, oldest first.
+     *
+     * @return list<array{id: string, author: string|null, via: string, body: string, created_at: string}>
+     */
+    public function listOf(string $taskId, int $limit = self::LIST_LIMIT): array
+    {
         $rows = DB::table('project_task_comments as c')
             ->leftJoin('users as u', 'u.id', '=', 'c.user_id')
             ->select(['c.id', 'c.body', 'c.via', 'c.created_at', 'u.name as author'])
-            ->where('c.task_id', $task->id)
+            ->where('c.task_id', $taskId)
             ->orderByDesc('c.created_at')
             ->orderByDesc('c.id')
             ->limit($limit)

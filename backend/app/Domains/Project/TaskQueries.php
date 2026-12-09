@@ -84,7 +84,7 @@ final class TaskQueries
             throw ValidationException::withMessages(['task' => __('tasks.report_task')]);
         }
         $sections = $task->section_id === null ? [] : $this->sectionNames([$task->section_id]);
-        $comments = $this->comments->list($projectId, $task->id);
+        $comments = $this->comments->listOf($task->id);
 
         return [
             ...$this->row($task, [$projectId => $this->work->label($projectId)], $sections),
