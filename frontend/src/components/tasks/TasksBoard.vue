@@ -118,6 +118,19 @@ const boardColumns = computed<BoardColumn[]>(() => {
   })
 })
 
+/**
+ * Column shown on a phone (< 720 px, ADR 0032): one column at a time, picked with a row of buttons above the board.
+ * Starts at "Bezig" when something is in progress (otherwise "Te doen"), or at the first section; falls back to that
+ * when the chosen column no longer exists (other view, section removed).
+ */
+const chosenColumn = ref<string | null>(null)
+const shownColumn = computed(() => {
+  const ids = boardColumns.value.map((column) => column.id)
+  if (chosenColumn.value !== null && ids.includes(chosenColumn.value)) return chosenColumn.value
+  if (view.value === 'status') return (tasks.value ?? []).some((t) => t.status === 'doing') ? 'doing' : 'todo'
+  return ids[0] ?? null
+})
+
 /** The small heading on a card: its section in the status view, "Bezig" or "Wacht" in the section view. */
 function kickerOf(task: Task): string | null {
   if (view.value === 'status') return task.section_id === null ? null : (names.value.get(task.section_id) ?? null)
@@ -267,7 +280,10 @@ function onAddSection(): Promise<void> {
   const name = sectionName.value.trim()
   if (name === '') return Promise.resolve()
   return act(async () => {
-    sections.value = [...sections.value, await createSection(projectId.value, name)]
+    const created = await createSection(projectId.value, name)
+    sections.value = [...sections.value, created]
+    // On a phone the new section is the column in view.
+    chosenColumn.value = created.id
     sectionName.value = ''
     addingSection.value = false
     // A new section is a column of the section view only; show it.
@@ -465,43 +481,59 @@ function onDismiss(): void {
     >
       Taken laden…
     </p>
-    <div
-      v-else
-      class="columns"
-      data-layout-scroll-x
-    >
-      <TaskColumn
-        v-for="column in boardColumns"
-        :key="`${view}-${column.id}`"
-        :column-id="column.id"
-        :title="column.title"
-        :section="column.section"
-        :tasks="column.tasks"
-        :folded="column.folded"
-        :folded-label="column.foldedLabel"
-        :count="column.count"
-        :progress="column.progress"
-        :empty-text="column.emptyText"
-        :kicker="kickerOf"
-        :can-add="column.canAdd"
-        :sections="sections"
-        :index="column.index"
-        :repo="project.github_repo"
-        :busy-ids="busyIds"
-        :dragging="dragged !== null"
-        :readonly="readonly"
-        @add="(title) => onAdd(column, title)"
-        @toggle="onToggle"
-        @save="onSave"
-        @remove="onRemove"
-        @dragstart="onDragStart"
-        @dragend="dragged = null"
-        @drop="(beforeId) => onDrop(column, beforeId)"
-        @rename="(name) => column.section && onRename(column.section, name)"
-        @shift="(position) => column.section && onShift(column.section, position)"
-        @remove-section="column.section && onRemoveSection(column.section)"
-      />
-    </div>
+    <template v-else>
+      <div
+        class="column-picker"
+        role="group"
+        aria-label="Kolom tonen"
+      >
+        <button
+          v-for="column in boardColumns"
+          :key="`${view}-${column.id}`"
+          type="button"
+          class="pick"
+          :aria-pressed="shownColumn === column.id"
+          @click="chosenColumn = column.id"
+        >
+          {{ column.title }}
+          <span class="pick-count">{{ column.count }}</span>
+        </button>
+      </div>
+      <div class="columns">
+        <TaskColumn
+          v-for="column in boardColumns"
+          :key="`${view}-${column.id}`"
+          :class="{ shown: shownColumn === column.id }"
+          :column-id="column.id"
+          :title="column.title"
+          :section="column.section"
+          :tasks="column.tasks"
+          :folded="column.folded"
+          :folded-label="column.foldedLabel"
+          :count="column.count"
+          :progress="column.progress"
+          :empty-text="column.emptyText"
+          :kicker="kickerOf"
+          :can-add="column.canAdd"
+          :sections="sections"
+          :index="column.index"
+          :repo="project.github_repo"
+          :busy-ids="busyIds"
+          :dragging="dragged !== null"
+          :readonly="readonly"
+          @add="(title) => onAdd(column, title)"
+          @toggle="onToggle"
+          @save="onSave"
+          @remove="onRemove"
+          @dragstart="onDragStart"
+          @dragend="dragged = null"
+          @drop="(beforeId) => onDrop(column, beforeId)"
+          @rename="(name) => column.section && onRename(column.section, name)"
+          @shift="(position) => column.section && onShift(column.section, position)"
+          @remove-section="column.section && onRemoveSection(column.section)"
+        />
+      </div>
+    </template>
     <p
       v-if="tasks?.some((t) => t.github_issue_number !== null)"
       class="hint"
@@ -615,19 +647,56 @@ h2 {
   align-items: start;
 }
 
-/* Phone: columns side by side at a readable width, scrolling sideways (same pattern as the project board). */
+.column-picker {
+  display: none;
+}
+
+/* Phone (ADR 0032): one column at a time, picked with a row of buttons (same pattern as the project board). */
 @media (width < 720px) {
-  .columns {
+  .column-picker {
     display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin: 0 calc(-1 * var(--space-page));
-    padding: 0 var(--space-page) 8px;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background: var(--color-column);
   }
 
-  .columns > * {
-    flex: 0 0 min(280px, 80vw);
-    scroll-snap-align: start;
+  .pick {
+    display: flex;
+    flex: 1 1 72px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--target-min);
+    padding: 4px 6px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  .pick[aria-pressed='true'] {
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .pick-count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .columns {
+    display: block;
+  }
+
+  .columns > :not(.shown) {
+    display: none;
   }
 }
 </style>

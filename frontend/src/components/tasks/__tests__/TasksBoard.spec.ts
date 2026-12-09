@@ -306,4 +306,25 @@ describe('TasksBoard', () => {
     const wrapper = await mountBoard()
     expect(wrapper.get('[role="alert"]').text()).toContain('Taken laden mislukt')
   })
+
+  it('picks one column for the phone: Bezig when something is in progress, the new section after adding one', async () => {
+    const created: TaskSection = { id: '0193a1c2-7d4e-7f00-8a00-000000000799', name: 'Schuur', position: 1 }
+    stubFetch({
+      [`GET ${base}`]: [200, { data: [task(1), task(2, { status: 'doing' })], sections: [woning] }],
+      [`POST /api/projects/${project.id}/task-sections`]: [201, { data: created }],
+    })
+    const wrapper = await mountBoard('status')
+    expect(wrapper.findAll('.pick').map((button) => button.text())).toEqual(['Te doen 1', 'Bezig 1', 'Wacht 0', 'Klaar 0'])
+    expect(wrapper.findAll('.column.shown')).toHaveLength(1)
+    expect(wrapper.get('.column.shown .column-title').text()).toBe('Bezig1')
+
+    await wrapper.findAll('.pick')[0]?.trigger('click')
+    expect(wrapper.get('.column.shown .column-title').text()).toBe('Te doen1')
+
+    await wrapper.findAll('button').find((button) => button.text() === '+ Sectie')?.trigger('click')
+    await wrapper.get('#sectie-nieuw').setValue('Schuur')
+    await wrapper.get('.new-section').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.column.shown').text()).toContain('Schuur')
+  })
 })

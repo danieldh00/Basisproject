@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
-import { computed, ref, watch } from 'vue'
 
 import { isBuilder, isMember, session, signOut } from '@/session'
 
@@ -47,6 +47,16 @@ const route = useRoute()
  * three rows of links. On wider screens the button is hidden by CSS and the menu is always shown.
  */
 const menuOpen = ref(false)
+const toggleButton = useTemplateRef<HTMLButtonElement>('toggle')
+
+/** Escape closes the unfolded menu and puts the focus back on its button (disclosure pattern). */
+async function closeMenu(): Promise<void> {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  await nextTick()
+  toggleButton.value?.focus()
+}
+
 watch(
   () => route.fullPath,
   () => (menuOpen.value = false),
@@ -75,11 +85,13 @@ async function onSignOut(): Promise<void> {
     <span class="brand">Dashboard</span>
     <button
       v-if="session.user"
+      ref="toggle"
       type="button"
       class="btn btn-secondary menu-toggle"
       aria-controls="hoofdmenu"
       :aria-expanded="menuOpen"
       @click="menuOpen = !menuOpen"
+      @keydown.esc="closeMenu"
     >
       <span aria-hidden="true">{{ menuOpen ? '✕' : '☰' }}</span>
       Menu<template v-if="currentLabel && !menuOpen">: {{ currentLabel }}</template>
@@ -90,6 +102,7 @@ async function onSignOut(): Promise<void> {
       id="hoofdmenu"
       aria-label="Hoofdmenu"
       :class="{ open: menuOpen }"
+      @keydown.esc="closeMenu"
     >
       <ul>
         <li
