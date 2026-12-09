@@ -68,8 +68,9 @@ export function prefixOf(title: string): string | null {
   const match = PREFIX.exec(title)
   if (match === null) return null
   const [, prefix = '', rest = ''] = match
-  if (/^\d+$/.test(prefix) || rest.startsWith('//')) return null
-  return prefix.trim()
+  const name = prefix.trim()
+  if (name === '' || /^\d+$/.test(name) || rest.startsWith('//')) return null
+  return name
 }
 
 /** How many tasks the prefix conversion would move: own tasks without a section whose title has a prefix. */

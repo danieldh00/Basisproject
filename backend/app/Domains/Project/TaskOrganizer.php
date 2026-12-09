@@ -171,12 +171,13 @@ final class TaskOrganizer
         if (preg_match('/^\s*([^:\n]{1,'.self::PREFIX_MAX.'}?)\s*:\s*(\S.*)$/su', $title, $match) !== 1) {
             return null;
         }
-        // "http://…" or "10:30 overleg" are not prefixes.
-        if (preg_match('/^\d+$/', $match[1]) === 1 || str_starts_with($match[2], '//')) {
+        $prefix = trim($match[1]);
+        // "http://…", "10:30 overleg" and " : x" (only spaces before the colon) are not prefixes.
+        if ($prefix === '' || preg_match('/^\d+$/', $prefix) === 1 || str_starts_with($match[2], '//')) {
             return null;
         }
 
-        return [trim($match[1]), trim($match[2])];
+        return [$prefix, trim($match[2])];
     }
 
     private static function capitalise(string $name): string

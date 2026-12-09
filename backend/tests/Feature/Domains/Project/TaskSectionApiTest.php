@@ -166,6 +166,7 @@ final class TaskSectionApiTest extends TestCase
         $this->assertNull(TaskOrganizer::splitPrefix('https://example.org'));
         $this->assertNull(TaskOrganizer::splitPrefix('10:30 overleg'));
         $this->assertNull(TaskOrganizer::splitPrefix('woning:'));
+        $this->assertNull(TaskOrganizer::splitPrefix(' : alleen spaties'));
         $this->assertNull(TaskOrganizer::splitPrefix(str_repeat('x', 41).': te lang'));
     }
 

@@ -52,6 +52,7 @@ describe('prefixOf', () => {
     ['10:30 overleg', null],
     ['zie https://example.org', null],
     ['woning:', null],
+    [' : alleen spaties', null],
     [`${'x'.repeat(41)}: te lang`, null],
   ])('%s → %s', (title, expected) => {
     expect(prefixOf(title)).toBe(expected)
