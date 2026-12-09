@@ -21,6 +21,10 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
   kan de eigenaar alleen naar `/instellingen/beveiliging` (ADR 0011).
 - `src/composables/useSubmit.ts`: formulierverzending met `busy`, `error` en `fieldError(veld)` uit 422.
 - `src/views/`: schermen (één per route). `src/components/`: herbruikbare onderdelen.
+- Mobiel (ADR 0032): onder 720 px klapt het hoofdmenu in en toont een bord één kolom tegelijk (statusknoppen); onder
+  1024 px is een open zijpaneel het hele scherm. Houd de vaste opbouw `.head` + `.layout.with-panel` met `.list-area`
+  (of `.board-area`) en `.panel-area` aan, dan werkt dat vanzelf (`main.css`, `router/scroll.ts`). E2e-flows die op beide
+  breedtes lopen gebruiken `e2e/support/phone.ts`.
 - Instellingen (ADR 0025): alles wat je één keer instelt is een child-route van `/instellingen` met een regel in
   `SettingsView.vue` (zijmenu); niet in het hoofdmenu (`AppHeader.vue`).
 - Tests naast de code in `__tests__/`. `src/__tests__/fake-api.ts`: `fakeApi(routes)` voor een eigen
@@ -49,6 +53,6 @@ In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
 - Op een PR draaien alleen de gewijzigde schermen; bij gedeelde code (componenten, stijlen, router,
   testsetup) alle schermen. 's Nachts en op `master` draait de volledige suite (`.github/workflows/e2e.yml`).
 - Bewust overlappende elementen (overlays) krijgen `data-layout-ignore`.
-- Een bewust zijwaarts scrollende container (het bord op 375 px) krijgt `data-layout-scroll-x`; zonder dat attribuut
+- Een bewust zijwaarts scrollende container (zoals de recordtabel van een bron) krijgt `data-layout-scroll-x`; zonder dat attribuut
   meldt de controle horizontaal scrollen, ook in een verticale scrollzone.
 - Lokaal met een voorgeïnstalleerde Chromium: `PW_CHROMIUM_PATH=/pad/naar/chrome npm run test:e2e`.

@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { api, type AuthFailure } from '@/api/http'
@@ -6,6 +7,7 @@ import { forgetUser, markTwoFactorMissing, resyncSession } from '@/session'
 
 import ProjectsView from '../views/ProjectsView.vue'
 import { authGuard, onAuthFailure } from './guard'
+import { panelScroll } from './scroll'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -239,6 +241,15 @@ const router = createRouter({
 })
 
 router.beforeEach(authGuard)
+
+// List + panel on a narrow screen (ADR 0032): open a panel at the top, close it back at the same spot in the list.
+// A hook instead of `scrollBehavior` (deprecated in this router version); it runs after the new screen rendered.
+router.afterEach((to, from, failure) => {
+  // An aborted or cancelled navigation (e.g. the unsaved-changes question) leaves the screen as it was.
+  if (failure) return
+  const top = panelScroll(to.path, from.path)
+  if (top !== false) void nextTick(() => { window.scrollTo({ top }); })
+})
 
 function handleAuthFailure(reason: AuthFailure): void {
   const target = onAuthFailure(reason, router.currentRoute.value, {

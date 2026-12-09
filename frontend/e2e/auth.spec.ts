@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
+import { mainMenu } from './support/phone'
 
 test('sends a guest to the login screen and back to the requested page afterwards', async ({ page }) => {
   const state = await mockApi(page, 'guest')
@@ -54,7 +55,7 @@ test('forces an owner without 2FA to the security screen', async ({ page }) => {
 test('signs out and returns to the login screen', async ({ page }) => {
   await mockApi(page)
   await page.goto('/')
-  await page.getByRole('button', { name: 'Uitloggen' }).click()
+  await (await mainMenu(page)).getByRole('button', { name: 'Uitloggen' }).click()
   await expect(page).toHaveURL(/\/inloggen$/)
   await expect(page.getByRole('navigation')).toHaveCount(0)
 })
@@ -83,7 +84,7 @@ test('sets up 2FA and shows the recovery codes once', async ({ page }) => {
   await expect(page.getByText('code-8-abcdef')).toBeVisible()
   await page.getByRole('button', { name: 'Ik heb ze bewaard' }).click()
   await expect(page.getByText('Tweestapsverificatie staat aan.')).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toBeVisible()
+  await expect(await mainMenu(page)).toBeVisible()
 })
 
 test('sends the owner to the login screen when the session expired elsewhere', async ({ page }) => {
@@ -94,7 +95,7 @@ test('sends the owner to the login screen when the session expired elsewhere', a
   // The session ends server-side; the next API call answers 401.
   state.visitor = 'guest'
   await page.route('**/api/projects', (route) => route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } }))
-  await page.getByRole('link', { name: 'Projecten', exact: true }).click()
+  await (await mainMenu(page)).getByRole('link', { name: 'Projecten', exact: true }).click()
 
   await expect(page).toHaveURL(/\/inloggen\?terug=(%2F|\/)projecten$/)
   await expect(page.getByRole('navigation')).toHaveCount(0)
@@ -108,7 +109,7 @@ test('sends the owner to the login screen when the session expires while 2FA is 
   // The API asks for 2FA, and the reload of the user finds the session already gone.
   await page.route('**/api/projects', (route) => route.fulfill({ status: 403, json: { message: 'Tweestapsverificatie is verplicht.', code: 'two_factor_required' } }))
   await page.route('**/api/me', (route) => route.fulfill({ status: 401, json: { message: 'Unauthenticated.' } }))
-  await page.getByRole('link', { name: 'Projecten', exact: true }).click()
+  await (await mainMenu(page)).getByRole('link', { name: 'Projecten', exact: true }).click()
 
   await expect(page).toHaveURL(/\/inloggen\?terug=/)
   await expect(page.getByRole('navigation')).toHaveCount(0)

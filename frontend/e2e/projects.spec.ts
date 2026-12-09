@@ -1,20 +1,25 @@
 import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
+import { isPhone, showColumn, showList } from './support/phone'
 
 /** Core flow P1: board per status, create, edit, archive with undo, restore from the archive. */
-test('shows the board with a column per status', async ({ page }) => {
+test('shows the board with a column per status', async ({ page }, testInfo) => {
   await mockApi(page)
   await page.goto('/projecten')
   await expect(page.getByRole('heading', { level: 1, name: 'Mijn projecten' })).toBeVisible()
+  // On a phone one column at a time, picked with the status buttons (ADR 0032).
+  const phone = isPhone(testInfo)
   for (const column of ['Gepland', 'Actief', 'Wacht', 'Afgerond']) {
+    if (phone) await page.getByRole('group', { name: 'Kolom tonen' }).getByRole('button', { name: new RegExp(`^${column}`) }).click()
     await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${column}`) })).toBeVisible()
   }
+  if (phone) await page.getByRole('button', { name: /^Actief/ }).click()
   await expect(page.getByRole('region', { name: /^Actief/ }).getByRole('link')).toHaveCount(2)
   await expect(page.getByText('Oude NAS uitfaseren')).toHaveCount(0)
 })
 
-test('creates a project and keeps it open for editing', async ({ page }) => {
+test('creates a project and keeps it open for editing', async ({ page }, testInfo) => {
   await mockApi(page)
   await page.goto('/projecten')
   await page.getByRole('link', { name: 'Nieuw project' }).click()
@@ -26,12 +31,14 @@ test('creates a project and keeps it open for editing', async ({ page }) => {
 
   await expect(page).toHaveURL(/\/projecten\/[0-9a-f-]{36}$/)
   await expect(page.getByRole('heading', { name: 'PRJ-0007 bewerken' })).toBeVisible()
+  await showList(page, testInfo)
   await expect(page.getByRole('region', { name: /^Actief/ }).getByText('Back-up naar off-site')).toBeVisible()
 })
 
-test('edits a project from the board and shows server validation', async ({ page }) => {
+test('edits a project from the board and shows server validation', async ({ page }, testInfo) => {
   await mockApi(page)
   await page.goto('/projecten')
+  await showColumn(page, 'Gepland')
   await page.getByRole('link', { name: /Zonnepanelen monitoren/ }).click()
   await expect(page.getByRole('heading', { name: 'PRJ-0003 bewerken' })).toBeVisible()
 
@@ -49,6 +56,8 @@ test('edits a project from the board and shows server validation', async ({ page
   await page.getByLabel('Naam').fill('Zonnepanelen uitlezen')
   await page.getByLabel('Status').selectOption({ label: 'Wacht' })
   await page.getByRole('button', { name: 'Opslaan' }).click()
+  await expect(page.getByLabel('Status')).toHaveValue('on_hold')
+  await showList(page, testInfo)
   await expect(page.getByRole('region', { name: /^Wacht/ }).getByText('Zonnepanelen uitlezen')).toBeVisible()
 })
 
@@ -65,6 +74,7 @@ test('archives a project, offers undo and restores from the archive', async ({ p
 
   await page.getByRole('button', { name: 'Archief tonen' }).click()
   await page.getByRole('button', { name: 'PRJ-0006 terugzetten' }).click()
+  await showColumn(page, 'Afgerond')
   await expect(page.getByRole('region', { name: /^Afgerond/ }).getByText('Oude NAS uitfaseren')).toBeVisible()
 })
 
@@ -76,7 +86,9 @@ test('closes the panel with the close button', async ({ page }) => {
   await expect(page.getByRole('complementary')).toHaveCount(0)
 })
 
-test('manages tasks in the panel and progress follows them', async ({ page }) => {
+test('manages tasks in the panel and progress follows them', async ({ page }, testInfo) => {
+  // On a phone the panel covers the board (ADR 0032), so the card is only checked on the wide screen.
+  const cardShown = !isPhone(testInfo)
   await mockApi(page)
   await page.goto('/projecten')
   const card = page.getByRole('link', { name: /Dashboard-fundament/ })
@@ -93,16 +105,16 @@ test('manages tasks in the panel and progress follows them', async ({ page }) =>
   await tasks.getByLabel('Nieuwe taak').press('Enter')
   await expect(tasks.getByText('Prompt schrijven')).toBeVisible()
   await expect(tasks.getByLabel('Nieuwe taak')).toHaveValue('')
-  await expect(card).toContainText('1/4 taken')
+  if (cardShown) await expect(card).toContainText('1/4 taken')
 
   await tasks.getByRole('checkbox', { name: 'GitHub-issues synchroniseren' }).check()
   await expect(tasks).toContainText('2/4 afgerond')
   await expect(page.getByText('Voortgang: 50%')).toBeVisible()
-  await expect(card).toContainText('2/4 taken')
+  if (cardShown) await expect(card).toContainText('2/4 taken')
 
   await tasks.getByRole('button', { name: 'Taak verwijderen: Prompt schrijven' }).click()
   await expect(tasks.getByText('Prompt schrijven')).toHaveCount(0)
-  await expect(card).toContainText('2/3 taken')
+  if (cardShown) await expect(card).toContainText('2/3 taken')
 })
 
 test('copies a prompt with the project and its tasks', async ({ page, context }) => {
