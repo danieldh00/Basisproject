@@ -57,10 +57,10 @@ const router = createRouter({
       ],
     },
     // The task board used to live under /taken (ADR 0031, 0033); links in mails and bookmarks keep working.
-    { path: '/projecten/:id([0-9a-f-]{36})/taken', redirect: (to) => ({ name: 'project', params: { id: to.params.id } }) },
+    { path: '/projecten/:id([0-9a-f-]{36})/taken', redirect: (to) => ({ name: 'project', params: { id: to.params.id }, query: to.query, hash: to.hash }) },
     {
       path: '/projecten/:id([0-9a-f-]{36})/taken/melding/:reportId([0-9a-f-]{36})',
-      redirect: (to) => ({ name: 'project-report', params: { id: to.params.id, reportId: to.params.reportId } }),
+      redirect: (to) => ({ name: 'project-report', params: { id: to.params.id, reportId: to.params.reportId }, query: to.query, hash: to.hash }),
     },
     {
       path: '/ideeen',
