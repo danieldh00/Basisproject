@@ -70,6 +70,12 @@ async function load(): Promise<void> {
 watch(() => props.id, load, { immediate: true })
 
 /** Tasks changed on the board: reload the project and its figures so the header follows. */
+/** A change in the report panel (answer, status): reload the board and the figures in the head. */
+function onPanelChanged(): void {
+  boardVersion.value++
+  void loadSummary(props.id)
+}
+
 async function onTasksChanged(): Promise<void> {
   const id = props.id
   void loadSummary(id)
@@ -188,7 +194,7 @@ function onActivity(found: ActivitySummary): void {
         :key="reportOpen ? route.fullPath : undefined"
         :projects="reportOpen ? undefined : (project ? [project] : null)"
         class="panel-area"
-        @changed="boardVersion++"
+        @changed="onPanelChanged"
         @saved="onSaved"
         @archived="onArchived"
         @activity="onActivity"
