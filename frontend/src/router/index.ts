@@ -244,7 +244,9 @@ router.beforeEach(authGuard)
 
 // List + panel on a narrow screen (ADR 0032): open a panel at the top, close it back at the same spot in the list.
 // A hook instead of `scrollBehavior` (deprecated in this router version); it runs after the new screen rendered.
-router.afterEach((to, from) => {
+router.afterEach((to, from, failure) => {
+  // An aborted or cancelled navigation (e.g. the unsaved-changes question) leaves the screen as it was.
+  if (failure) return
   const top = panelScroll(to.path, from.path)
   if (top !== false) void nextTick(() => { window.scrollTo({ top }); })
 })

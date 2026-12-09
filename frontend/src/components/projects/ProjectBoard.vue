@@ -35,61 +35,61 @@ watch(
 
 <template>
   <div class="board-wrap">
-  <div
-    class="column-picker"
-    role="group"
-    aria-label="Kolom tonen"
-  >
-    <button
-      v-for="column in columns"
-      :key="column.status"
-      type="button"
-      class="pick"
-      :aria-pressed="shown === column.status"
-      @click="shown = column.status"
+    <div
+      class="column-picker"
+      role="group"
+      aria-label="Kolom tonen"
     >
-      {{ projectStatusLabels[column.status] }}
-      <span class="pick-count">{{ column.projects.length }}</span>
-    </button>
-  </div>
-  <div class="board">
-    <section
-      v-for="column in columns"
-      :key="column.status"
-      class="column"
-      :class="{ shown: shown === column.status }"
-      :aria-labelledby="`kolom-${column.status}`"
-    >
-      <h2
-        :id="`kolom-${column.status}`"
-        class="column-title"
+      <button
+        v-for="column in columns"
+        :key="column.status"
+        type="button"
+        class="pick"
+        :aria-pressed="shown === column.status"
+        @click="shown = column.status"
       >
         {{ projectStatusLabels[column.status] }}
-        <span class="count">{{ column.projects.length }}</span>
-      </h2>
-      <ul
-        v-if="column.projects.length > 0"
-        class="cards"
+        <span class="pick-count">{{ column.projects.length }}</span>
+      </button>
+    </div>
+    <div class="board">
+      <section
+        v-for="column in columns"
+        :key="column.status"
+        class="column"
+        :class="{ shown: shown === column.status }"
+        :aria-labelledby="`kolom-${column.status}`"
       >
-        <li
-          v-for="project in column.projects"
-          :key="project.id"
+        <h2
+          :id="`kolom-${column.status}`"
+          class="column-title"
         >
-          <ProjectCard
-            :project="project"
-            :selected="project.id === selectedId"
-            :activity="activity?.get(project.id) ?? null"
-          />
-        </li>
-      </ul>
-      <p
-        v-else
-        class="empty"
-      >
-        Geen projecten
-      </p>
-    </section>
-  </div>
+          {{ projectStatusLabels[column.status] }}
+          <span class="count">{{ column.projects.length }}</span>
+        </h2>
+        <ul
+          v-if="column.projects.length > 0"
+          class="cards"
+        >
+          <li
+            v-for="project in column.projects"
+            :key="project.id"
+          >
+            <ProjectCard
+              :project="project"
+              :selected="project.id === selectedId"
+              :activity="activity?.get(project.id) ?? null"
+            />
+          </li>
+        </ul>
+        <p
+          v-else
+          class="empty"
+        >
+          Geen projecten
+        </p>
+      </section>
+    </div>
   </div>
 </template>
 

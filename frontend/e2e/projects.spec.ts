@@ -9,7 +9,7 @@ test('shows the board with a column per status', async ({ page }, testInfo) => {
   await page.goto('/projecten')
   await expect(page.getByRole('heading', { level: 1, name: 'Mijn projecten' })).toBeVisible()
   // On a phone one column at a time, picked with the status buttons (ADR 0032).
-  const phone = testInfo.project.name === 'mobile-375'
+  const phone = isPhone(testInfo)
   for (const column of ['Gepland', 'Actief', 'Wacht', 'Afgerond']) {
     if (phone) await page.getByRole('group', { name: 'Kolom tonen' }).getByRole('button', { name: new RegExp(`^${column}`) }).click()
     await expect(page.getByRole('heading', { level: 2, name: new RegExp(`^${column}`) })).toBeVisible()
