@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import type { ActivitySummary } from '@/api/activity'
-import { projectStatusLabels, type Project } from '@/api/projects'
+import { projectStatusLabels, type Project, type ProjectStatus } from '@/api/projects'
 
 import { groupByStatus } from './board'
 import ProjectCard from './ProjectCard.vue'
 
-/** Design C "Bord per status": one column per status. On a phone the columns scroll sideways. */
+/**
+ * Design C "Bord per status": one column per status. On a phone (< 720 px, ADR 0032) one column at a time,
+ * picked with a row of status buttons above it; the buttons are hidden on wider screens.
+ */
 const props = defineProps<{
   projects: readonly Project[]
   selectedId: string | null
@@ -16,17 +19,45 @@ const props = defineProps<{
 }>()
 
 const columns = computed(() => groupByStatus(props.projects))
+
+/** Column shown on a phone. Starts at "Actief", the column the owner works from. */
+const shown = ref<ProjectStatus>('active')
+
+// A selected project (direct link, or just saved with another status) brings its column into view.
+watch(
+  () => props.projects.find((project) => project.id === props.selectedId)?.status,
+  (status) => {
+    if (status !== undefined) shown.value = status
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
+  <div class="board-wrap">
   <div
-    class="board"
-    data-layout-scroll-x
+    class="column-picker"
+    role="group"
+    aria-label="Kolom tonen"
   >
+    <button
+      v-for="column in columns"
+      :key="column.status"
+      type="button"
+      class="pick"
+      :aria-pressed="shown === column.status"
+      @click="shown = column.status"
+    >
+      {{ projectStatusLabels[column.status] }}
+      <span class="pick-count">{{ column.projects.length }}</span>
+    </button>
+  </div>
+  <div class="board">
     <section
       v-for="column in columns"
       :key="column.status"
       class="column"
+      :class="{ shown: shown === column.status }"
       :aria-labelledby="`kolom-${column.status}`"
     >
       <h2
@@ -58,6 +89,7 @@ const columns = computed(() => groupByStatus(props.projects))
         Geen projecten
       </p>
     </section>
+  </div>
   </div>
 </template>
 
@@ -108,19 +140,60 @@ const columns = computed(() => groupByStatus(props.projects))
   font-size: 0.875rem;
 }
 
-/* Phone: columns side by side at a readable width, scrolling sideways (kanban pattern). */
+.board-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.column-picker {
+  display: none;
+}
+
+/* Phone (ADR 0032): status buttons as a segmented row, and only the chosen column, full width. */
 @media (width < 720px) {
-  .board {
-    display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin: 0 calc(-1 * var(--space-page));
-    padding: 0 var(--space-page) 8px;
+  .column-picker {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border-radius: var(--radius-md);
+    background: var(--color-column);
   }
 
-  .column {
-    flex: 0 0 min(280px, 80vw);
-    scroll-snap-align: start;
+  .pick {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--target-min);
+    padding: 4px 2px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    cursor: pointer;
+  }
+
+  .pick[aria-pressed='true'] {
+    background: var(--color-surface);
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  .pick-count {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .board {
+    display: block;
+  }
+
+  .column:not(.shown) {
+    display: none;
   }
 }
 </style>

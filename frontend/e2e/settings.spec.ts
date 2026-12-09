@@ -1,12 +1,13 @@
 import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
+import { mainMenu } from './support/phone'
 
 /** Instellingen (ADR 0025): one place for everything set up once, with its own side menu. */
 test('opens Instellingen from the main menu and switches parts in the side menu', async ({ page }) => {
   await mockApi(page)
   await page.goto('/')
-  const main = page.getByRole('navigation', { name: 'Hoofdmenu' })
+  const main = await mainMenu(page)
   await expect(main.getByRole('link', { name: 'Koppelingen' })).toHaveCount(0)
   await main.getByRole('link', { name: 'Instellingen' }).click()
 
@@ -16,7 +17,7 @@ test('opens Instellingen from the main menu and switches parts in the side menu'
   await side.getByRole('link', { name: /Bronnen/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Bronnen' })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Nieuwe bron' })).toBeVisible()
-  await expect(main.getByRole('link', { name: 'Instellingen' })).toHaveClass(/router-link-active/)
+  await expect((await mainMenu(page)).getByRole('link', { name: 'Instellingen' })).toHaveClass(/router-link-active/)
 
   await side.getByRole('link', { name: /Account en beveiliging/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Beveiliging' })).toBeVisible()

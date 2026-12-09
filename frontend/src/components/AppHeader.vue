@@ -3,7 +3,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { isBuilder, isMember, session, signOut } from '@/session'
 
@@ -42,6 +42,21 @@ const visibleItems = computed(() =>
 const router = useRouter()
 const route = useRoute()
 
+/**
+ * Phone (< 720 px, ADR 0032): the menu folds behind a "Menu" button, so the screen starts with content instead of
+ * three rows of links. On wider screens the button is hidden by CSS and the menu is always shown.
+ */
+const menuOpen = ref(false)
+watch(
+  () => route.fullPath,
+  () => (menuOpen.value = false),
+)
+
+/** Label of the current main-menu item, shown on the folded menu button so it is clear which screen is open. */
+const currentLabel = computed(
+  () => visibleItems.value.find((item) => activeByPrefix(item) || route.matched.some((r) => r.name === item.to.name))?.label,
+)
+
 function activeByPrefix(item: NavItem): boolean {
   return item.prefix !== undefined && route.path.startsWith(item.prefix)
 }
@@ -58,10 +73,23 @@ async function onSignOut(): Promise<void> {
 <template>
   <header class="app-header">
     <span class="brand">Dashboard</span>
+    <button
+      v-if="session.user"
+      type="button"
+      class="btn btn-secondary menu-toggle"
+      aria-controls="hoofdmenu"
+      :aria-expanded="menuOpen"
+      @click="menuOpen = !menuOpen"
+    >
+      <span aria-hidden="true">{{ menuOpen ? '✕' : '☰' }}</span>
+      Menu<template v-if="currentLabel && !menuOpen">: {{ currentLabel }}</template>
+    </button>
     <SearchBox v-if="session.user && !isMember && !isBuilder" />
     <nav
       v-if="session.user"
+      id="hoofdmenu"
       aria-label="Hoofdmenu"
+      :class="{ open: menuOpen }"
     >
       <ul>
         <li
@@ -146,6 +174,48 @@ ul {
 .sign-out-error {
   flex-basis: 100%;
   margin: 0;
+}
+
+.menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Phone (ADR 0032): brand and menu button on one row, search under it, the menu folds open as a full-width list. */
+@media (width < 720px) {
+  .app-header {
+    gap: 12px;
+    padding-top: 12px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+  }
+
+  nav {
+    display: none;
+    flex-basis: 100%;
+    order: 4;
+  }
+
+  nav.open {
+    display: block;
+  }
+
+  ul {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .nav-link {
+    width: 100%;
+    border-radius: var(--radius-sm);
+  }
 }
 
 .sign-out {
