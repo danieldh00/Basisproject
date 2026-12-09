@@ -4,6 +4,8 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ApiError } from '@/api/errors'
 import type { Project } from '@/api/projects'
 import {
+  archiveDoneTasks,
+  archiveTask,
   createSection,
   createTask,
   deleteSection,
@@ -22,6 +24,7 @@ import {
 import GithubSyncStatus from '@/components/projects/GithubSyncStatus.vue'
 import PromptButton from '@/components/projects/PromptButton.vue'
 
+import TaskArchive from './TaskArchive.vue'
 import TaskColumn from './TaskColumn.vue'
 import { columnsOf, prefixedCount, sectionNames, statusColumnsOf, type TaskChange } from './task-board'
 
@@ -31,6 +34,8 @@ import { columnsOf, prefixedCount, sectionNames, statusColumnsOf, type TaskChang
  * heading). Sits on the full width of the project page (ADR 0036). Emits `changed` after every change to
  * tasks, so the project's progress follows. A failed action shows one message for the board.
  * `readonly` (members, ADR 0026): read and add tasks only.
+ * Done tasks leave the board (ADR 0039): "Klaar" shows the last five and folds the rest; a card or "Afgeronde
+ * archiveren" takes them off the board, and the server archives them a day after they were done. "Archief" shows them.
  */
 const props = defineProps<{ project: Project; readonly?: boolean; version?: number }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -49,8 +54,8 @@ type View = 'status' | 'section'
 const VIEW_KEY = 'takenbord-weergave'
 const view = ref<View>('status')
 
-/** Shown in the "Klaar" column; older done cards fold away. */
-const DONE_SHOWN = 8
+/** Shown in the "Klaar" column; older done cards fold away (they are archived a day after they were done). */
+const DONE_SHOWN = 5
 
 const emptyTexts: Record<TaskStatus, string> = {
   todo: 'Niets te doen.',
@@ -246,6 +251,32 @@ function onRemove(task: Task): Promise<void> {
   }, task.id)
 }
 
+function onArchive(task: Task): Promise<void> {
+  return act(async () => {
+    await archiveTask(projectId.value, task.id)
+    tasks.value = (tasks.value ?? []).filter((t) => t.id !== task.id)
+    archiveKey.value++
+  }, task.id)
+}
+
+/** Shown below the board head; opening it loads the archive. A new key after each archiving reloads it. */
+const archiveOpen = ref(false)
+const archiveKey = ref(0)
+
+function onArchiveDone(): Promise<void> {
+  return act(async () => {
+    const archived = await archiveDoneTasks(projectId.value)
+    conversionNote.value = `${String(archived)} ${archived === 1 ? 'taak' : 'taken'} gearchiveerd.`
+    tasks.value = (tasks.value ?? []).filter((t) => !t.done)
+    archiveKey.value++
+  })
+}
+
+async function onRestored(): Promise<void> {
+  await load()
+  emit('changed')
+}
+
 function onDragStart(task: Task, event: DragEvent): void {
   dragged.value = task
   if (event.dataTransfer) {
@@ -363,6 +394,23 @@ function onDismiss(): void {
         >
           + Sectie
         </button>
+        <button
+          v-if="!readonly && doneCount > 0"
+          type="button"
+          class="btn btn-secondary"
+          @click="onArchiveDone"
+        >
+          Afgeronde archiveren
+        </button>
+        <button
+          v-if="!readonly"
+          type="button"
+          class="btn btn-secondary"
+          :aria-pressed="archiveOpen"
+          @click="archiveOpen = !archiveOpen"
+        >
+          Archief
+        </button>
         <PromptButton
           v-if="!readonly"
           :project="project"
@@ -432,6 +480,13 @@ function onDismiss(): void {
         Annuleren
       </button>
     </form>
+
+    <TaskArchive
+      v-if="archiveOpen && !readonly"
+      :key="archiveKey"
+      :project-id="project.id"
+      @restored="onRestored"
+    />
 
     <GithubSyncStatus
       v-if="linked"
@@ -532,6 +587,7 @@ function onDismiss(): void {
           @toggle="onToggle"
           @save="onSave"
           @remove="onRemove"
+          @archive="onArchive"
           @dragstart="onDragStart"
           @dragend="dragged = null"
           @drop="(beforeId) => onDrop(column, beforeId)"

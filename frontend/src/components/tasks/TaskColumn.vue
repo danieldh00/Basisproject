@@ -41,6 +41,7 @@ const emit = defineEmits<{
   toggle: [task: Task]
   save: [task: Task, change: TaskChange]
   remove: [task: Task]
+  archive: [task: Task]
   dragstart: [task: Task, event: DragEvent]
   dragend: []
   drop: [beforeId: string | null]
@@ -207,6 +208,7 @@ function onDrop(event: DragEvent): void {
         @toggle="emit('toggle', task)"
         @save="(change) => emit('save', task, change)"
         @remove="emit('remove', task)"
+        @archive="emit('archive', task)"
         @dragstart="(event) => emit('dragstart', task, event)"
         @dragend="emit('dragend')"
       />
@@ -238,6 +240,7 @@ function onDrop(event: DragEvent): void {
           @toggle="emit('toggle', task)"
           @save="(change) => emit('save', task, change)"
           @remove="emit('remove', task)"
+          @archive="emit('archive', task)"
           @dragstart="(event) => emit('dragstart', task, event)"
           @dragend="emit('dragend')"
         />

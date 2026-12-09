@@ -28,7 +28,8 @@ final class TaskQueries
      */
     public function list(?string $projectId, ?array $within, ?TaskStatus $status, int $limit = self::LIST_LIMIT): array
     {
-        $query = Task::query()->select(Task::COLUMNS)->whereNull('report_id');
+        // Archived tasks (ADR 0039) are off the board, so off this list too.
+        $query = Task::query()->select(Task::COLUMNS)->whereNull('report_id')->whereNull('archived_at');
         if ($projectId !== null) {
             // Defence in depth: the caller resolved the project within $within already.
             $query->where('project_id', $projectId)->when($within !== null, fn (Builder $tasks) => $tasks->whereIn('project_id', $within ?? []));

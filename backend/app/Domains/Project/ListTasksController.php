@@ -15,7 +15,7 @@ final class ListTasksController
     public function __invoke(Request $request, string $project, ReportTasks $reportTasks): JsonResponse
     {
         $projectId = Project::findKeyForApi($project);
-        $tasks = Task::forProject($projectId)->limit(Task::MAX_PER_PROJECT)->get();
+        $tasks = Task::onBoard($projectId)->limit(Task::MAX_PER_PROJECT)->get();
         $sections = TaskSection::forProject($projectId)->limit(TaskSection::MAX_PER_PROJECT)->get();
 
         $user = $request->user();

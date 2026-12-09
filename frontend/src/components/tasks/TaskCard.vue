@@ -21,6 +21,7 @@ import type { TaskChange } from './task-board'
  * checkbox and no editing; dragging only moves it between sections.
  * A builder can work on an ordinary task too (ADR 0037): its linked PR shows next to the title row, the number of
  * replies as well, and the open card holds the conversation with a reply box.
+ * A done card has "Archiveren" (ADR 0039): it leaves the board; the board's archive puts it back.
  */
 const props = defineProps<{
   task: Task
@@ -38,6 +39,7 @@ const emit = defineEmits<{
   toggle: []
   save: [change: TaskChange]
   remove: []
+  archive: []
   dragstart: [event: DragEvent]
   dragend: []
 }>()
@@ -323,10 +325,25 @@ async function onSave(): Promise<void> {
         {{ task.description }}
       </p>
     </template>
+    <button
+      v-if="task.done && !editing && !readonly"
+      type="button"
+      class="btn-link archive"
+      :disabled="busy"
+      :aria-label="`Archiveren: ${task.title}`"
+      @click="emit('archive')"
+    >
+      Archiveren
+    </button>
   </li>
 </template>
 
 <style scoped>
+.archive {
+  align-self: flex-end;
+  font-size: 0.8125rem;
+}
+
 .task-card {
   display: flex;
   flex-direction: column;

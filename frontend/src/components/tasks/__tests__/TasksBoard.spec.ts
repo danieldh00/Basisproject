@@ -22,7 +22,7 @@ function task(n: number, overrides: Partial<Task> = {}): Task {
     done_at: null,
     position: n,
     github_issue_number: null,
-    report_id: null, pr_number: null, pr_url: null, comment_count: 0,
+    report_id: null, pr_number: null, pr_url: null, comment_count: 0, archived_at: null,
     created_at: '2026-12-07T10:00:00Z',
     updated_at: '2026-12-07T10:00:00Z',
     ...overrides,
@@ -370,5 +370,58 @@ describe('TasksBoard', () => {
     await wrapper.get('.new-section').trigger('submit')
     await flushPromises()
     expect(wrapper.get('.column.shown').text()).toContain('Schuur')
+  })
+
+  it('shows the last five done cards in Klaar and folds the rest', async () => {
+    const done = Array.from({ length: 7 }, (_, i) => task(i + 1, { done: true, done_at: '2026-12-07T11:00:00Z' }))
+    stubFetch({ [`GET ${base}`]: [200, { data: done, sections: [], reports: {} }] })
+    const wrapper = await mountBoard('status')
+    const klaar = wrapper.findAll('.column')[3]
+    expect(klaar?.findAll(':scope > .cards > .task-card')).toHaveLength(5)
+    expect(klaar?.get('details summary').text()).toBe('2 eerder afgerond')
+  })
+
+  it('archives one done card, all done cards, and puts one back from the archive', async () => {
+    const done = task(1, { done: true, done_at: '2026-12-07T11:00:00Z' })
+    const other = task(2, { done: true, done_at: '2026-12-07T11:00:00Z' })
+    const calls = stubFetch({
+      [`GET ${base}`]: [200, { data: [done, other, task(3)], sections: [], reports: {} }],
+      [`POST ${base}/${done.id}/archive`]: [200, { data: { ...done, archived_at: '2026-12-08T11:00:00Z' } }],
+      [`POST ${base}/archive-done`]: [200, { data: { archived: 1 } }],
+      [`GET ${base}/archive`]: [200, { data: [{ ...done, archived_at: '2026-12-08T11:00:00Z' }] }],
+      [`DELETE ${base}/${done.id}/archive`]: [200, { data: done }],
+    })
+    const wrapper = await mountBoard('status')
+    // Only done cards can be archived.
+    expect(wrapper.findAll('.task-card .archive')).toHaveLength(2)
+
+    await wrapper.get(`[aria-label="Archiveren: Taak 1"]`).trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`POST ${base}/${done.id}/archive`)
+    expect(wrapper.text()).not.toContain('Taak 1')
+
+    const archiveAll = wrapper.findAll('.head-actions button').find((b) => b.text() === 'Afgeronde archiveren')
+    await archiveAll?.trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`POST ${base}/archive-done`)
+    expect(wrapper.text()).toContain('1 taak gearchiveerd.')
+    expect(wrapper.findAll('.task-card')).toHaveLength(1)
+
+    const archive = wrapper.findAll('.head-actions button').find((b) => b.text() === 'Archief')
+    await archive?.trigger('click')
+    await flushPromises()
+    expect(wrapper.get('.task-archive').text()).toContain('Taak 1')
+    await wrapper.get('[aria-label="Terugzetten: Taak 1"]').trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`DELETE ${base}/${done.id}/archive`)
+    expect(wrapper.get('.task-archive').text()).toContain('Het archief is leeg.')
+    expect(wrapper.emitted('changed')).toBeTruthy()
+  })
+
+  it('shows no archive buttons to a member', async () => {
+    stubFetch({ [`GET ${base}`]: [200, { data: [task(1, { done: true, done_at: '2026-12-07T11:00:00Z' })], sections: [], reports: {} }] })
+    const wrapper = await mountBoard('status', true)
+    expect(wrapper.find('.task-card .archive').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Archief')
   })
 })

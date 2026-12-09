@@ -23,7 +23,8 @@ enum TaskStatus: string
 
     /**
      * Applies this status: done sets done_at (keeping an earlier time), an open status clears done_at and sets stage.
-     * Marking a task done resets its stage, so reopening it later starts again at "te doen".
+     * Marking a task done resets its stage, so reopening it later starts again at "te doen". A reopened task comes back
+     * from the archive (ADR 0039).
      */
     public function applyTo(Task $task): void
     {
@@ -34,6 +35,7 @@ enum TaskStatus: string
             return;
         }
         $task->done_at = null;
+        $task->archived_at = null;
         $task->stage = $this->value;
     }
 }
