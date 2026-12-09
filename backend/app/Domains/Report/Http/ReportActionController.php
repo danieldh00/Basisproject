@@ -90,7 +90,7 @@ final class ReportActionController
         } catch (ReportException $exception) {
             return $this->refused($exception);
         }
-        $audit->record('reports.status_changed', $user->id, ['report' => $found->id, 'from' => $found->status->value, 'to' => $to->value]);
+        $audit->record('reports.status_changed', $user->id, ['report' => $found->id, 'to' => $to->value]);
 
         return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
     }

@@ -226,9 +226,7 @@ final class Reports
     {
         return DB::transaction(function () use ($user, $report, $body): Report {
             $locked = $this->lock($report);
-            if (ReportComment::query()->where('report_id', $locked->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
-                throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
-            }
+            $this->refuseWhenFull($locked);
             $this->addComment($locked, $user, 'comment', $body);
             // The question was for the reporter: only their answer ends it. Not a remark of another member, and not the
             // owner working as builder (asking the question as a comment right after "vraag open" must not close it).
@@ -382,9 +380,7 @@ final class Reports
             if ($option === null) {
                 throw new ReportException('option_not_found');
             }
-            if (ReportComment::query()->where('report_id', $locked->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
-                throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
-            }
+            $this->refuseWhenFull($locked);
             $this->addComment($locked, $user, 'comment', 'Ik kies optie '.$option->label.': '.$option->title.'.');
             $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
             $locked->save();
@@ -525,5 +521,13 @@ final class Reports
             'created_at' => $report->created_at->toIso8601String(),
             'updated_at' => $report->updated_at->toIso8601String(),
         ];
+    }
+
+    /** Refuses a new comment once the report holds the maximum; call it with the report locked. */
+    private function refuseWhenFull(Report $report): void
+    {
+        if (ReportComment::query()->where('report_id', $report->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
+            throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
+        }
     }
 }
