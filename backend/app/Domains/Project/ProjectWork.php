@@ -109,8 +109,9 @@ final class ProjectWork
      */
     public function addTask(string $projectId, string $title, ?string $sectionId = null, ?string $description = null, TaskStatus $status = TaskStatus::Todo): array
     {
-        // Same project-row lock as GithubIssueSync::apply(), so the limit and positions stay consistent.
-        $taskId = DB::transaction(function () use ($projectId, $title, $sectionId, $description, $status): string {
+        // Same project-row lock as GithubIssueSync::apply(), so the limit and positions stay consistent. Creating and
+        // moving to the end of the section share one transaction, so the lock is held until the task is in place.
+        return DB::transaction(function () use ($projectId, $title, $sectionId, $description, $status): array {
             DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
             if (Task::query()->where('project_id', $projectId)->count() >= Task::MAX_PER_PROJECT) {
                 throw ValidationException::withMessages(['title' => __('tasks.limit', ['max' => Task::MAX_PER_PROJECT])]);
@@ -127,15 +128,13 @@ final class ProjectWork
             $status->applyTo($task);
             $task->position = Task::nextPosition($projectId);
             $task->save();
+            if ($sectionId !== null) {
+                // A new task goes to the end of its own section, not to the end of the whole list.
+                return app(TaskOrganizer::class)->moveTask($projectId, $task->id, $sectionId, null);
+            }
 
-            return $task->id;
+            return TaskResource::make(Task::findForApi($projectId, $task->id));
         });
-        if ($sectionId !== null) {
-            // A new task goes to the end of its own section, not to the end of the whole list.
-            return app(TaskOrganizer::class)->moveTask($projectId, $taskId, $sectionId, null);
-        }
-
-        return TaskResource::make(Task::findForApi($projectId, $taskId));
     }
 
     /**

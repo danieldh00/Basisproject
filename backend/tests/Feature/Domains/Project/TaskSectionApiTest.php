@@ -239,6 +239,13 @@ final class TaskSectionApiTest extends TestCase
         $this->actingAs(User::factory()->create())->json($method, $uri)->assertForbidden()->assertJsonPath('code', 'two_factor_required');
     }
 
+    #[DataProvider('routes')]
+    public function test_member_gets_403(string $method, string $uri): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $this->actingAs($member)->json($method, $uri)->assertForbidden();
+    }
+
     public function test_unknown_project_is_404(): void
     {
         $this->owner();
