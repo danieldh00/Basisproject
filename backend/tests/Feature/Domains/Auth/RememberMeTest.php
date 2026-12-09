@@ -3,6 +3,7 @@
 namespace Tests\Feature\Domains\Auth;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Team\AccountActions;
 use App\Models\User;
 use Illuminate\Auth\SessionGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -134,6 +135,35 @@ final class RememberMeTest extends TestCase
         $this->assertNotNull($cookie);
 
         $user->forceFill(['password' => Hash::make('een-heel-nieuw-wachtwoord')])->save();
+
+        $this->startNewBrowserSession();
+        $this->withUnencryptedCookie($cookie->getName(), (string) $cookie->getValue())
+            ->getJson('/api/me')
+            ->assertUnauthorized();
+    }
+
+    public function test_signing_out_withdraws_the_remember_cookie(): void
+    {
+        $user = User::factory()->withTwoFactor()->create();
+        $cookie = $this->rememberCookie($this->signIn($user, remember: true));
+        $this->assertNotNull($cookie);
+
+        $this->postJson('/api/auth/logout')->assertNoContent();
+
+        $this->startNewBrowserSession();
+        $this->withUnencryptedCookie($cookie->getName(), (string) $cookie->getValue())
+            ->getJson('/api/me')
+            ->assertUnauthorized();
+    }
+
+    public function test_blocking_a_member_withdraws_the_remember_cookie(): void
+    {
+        $owner = User::factory()->withTwoFactor()->create();
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $cookie = $this->rememberCookie($this->signIn($member, remember: true));
+        $this->assertNotNull($cookie);
+
+        app(AccountActions::class)->block($member, $owner);
 
         $this->startNewBrowserSession();
         $this->withUnencryptedCookie($cookie->getName(), (string) $cookie->getValue())
