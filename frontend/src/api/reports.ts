@@ -111,6 +111,13 @@ export function listReports(filter: ReportFilter = 'open', client: ApiClient = a
   return client.request(`/api/reports${suffix}`, { schema: listSchema })
 }
 
+const waitingSchema = z.object({ data: z.object({ count: z.number().int().min(0) }) }).transform((answer) => answer.data.count)
+
+/** How many open questions wait for you as reporter: the counter next to Meldingen in the menu (ADR 0035). */
+export function fetchWaitingCount(client: ApiClient = api): Promise<number> {
+  return client.request('/api/reports/waiting', { schema: waitingSchema })
+}
+
 export function fetchReport(id: string, client: ApiClient = api): Promise<ReportDetail> {
   return client.request(`/api/reports/${encodeURIComponent(id)}`, { schema: oneSchema })
 }

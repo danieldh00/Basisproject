@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { fetchWaitingCount } from '@/api/reports'
 import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
@@ -71,6 +72,41 @@ function activeByPrefix(item: NavItem): boolean {
   return item.prefix !== undefined && route.path.startsWith(item.prefix)
 }
 
+/**
+ * Number of reports with an open question for the signed-in user (ADR 0035). Refreshed on every navigation and when the
+ * window gets the focus back, so an answered question disappears without a reload. A failed request keeps the last
+ * value: the counter is a hint, the inbox itself stays the source.
+ */
+const waitingCount = ref(0)
+/** Request counter: only the newest request may set the value (navigation and focus can overlap). */
+let waitingRequest = 0
+
+async function refreshWaiting(): Promise<void> {
+  const request = ++waitingRequest
+  if (!session.user || isBuilder.value) {
+    waitingCount.value = 0
+    return
+  }
+  try {
+    const count = await fetchWaitingCount()
+    if (request === waitingRequest) waitingCount.value = count
+  } catch {
+    // Keep the last value; the inbox shows the truth.
+  }
+}
+
+watch(() => [route.fullPath, session.user?.id], () => void refreshWaiting(), { immediate: true })
+function onWindowFocus(): void {
+  void refreshWaiting()
+}
+
+onMounted(() => {
+  window.addEventListener('focus', onWindowFocus)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', onWindowFocus)
+})
+
 const { busy, error, run } = useSubmit()
 
 /** Only leaves the page once the server ended the session; otherwise says so (no false sense of safety). */
@@ -115,6 +151,13 @@ async function onSignOut(): Promise<void> {
             :class="{ 'router-link-active': activeByPrefix(item) }"
           >
             {{ item.label }}
+            <template v-if="item.to.name === 'reports' && waitingCount > 0">
+              <span
+                class="nav-badge"
+                aria-hidden="true"
+              >{{ waitingCount }}</span>
+              <span class="visually-hidden">({{ waitingCount === 1 ? '1 vraag wacht' : `${waitingCount} vragen wachten` }} op jou)</span>
+            </template>
           </RouterLink>
         </li>
         <li>
@@ -176,6 +219,21 @@ ul {
   border-radius: var(--radius-pill);
   color: var(--color-text-muted);
   text-decoration: none;
+}
+
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
 }
 
 .nav-link.router-link-active {

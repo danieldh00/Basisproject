@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('set-request-status')]
-#[Description('Zet de status van een melding: "vraag open", "in bouw" (alleen vanuit akkoord; "al opgepakt" = overslaan), "PR open" (na link-pr), "klaar" (versie verplicht) of "afgewezen" (reden verplicht). Nooit naar "akkoord".')]
+#[Description('Zet de status van een melding: "vraag open", "in bouw" (alleen vanuit akkoord; "al opgepakt" = overslaan), "PR open" (na link-pr), "klaar" (versie verplicht) of "afgewezen" (reden verplicht). Terug naar "akkoord" alleen vanuit "in bouw" of "PR open" (bijvoorbeeld PR gesloten zonder merge), met een reden; die komt in het gesprek.')]
 final class SetRequestStatusTool extends Tool
 {
     use ReportToolSupport;
@@ -66,9 +66,9 @@ final class SetRequestStatusTool extends Tool
     {
         return [
             'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
-            'status' => $schema->string()->description('Nieuwe status: vraag open, in bouw, PR open, klaar of afgewezen')->required(),
+            'status' => $schema->string()->description('Nieuwe status: vraag open, in bouw, PR open, klaar, afgewezen, of akkoord (alleen terugzetten vanuit in bouw of PR open)')->required(),
             'version' => $schema->string()->max(40)->description('Versienummer, verplicht bij klaar'),
-            'reason' => $schema->string()->max(1000)->description('Reden, verplicht bij afgewezen'),
+            'reason' => $schema->string()->max(1000)->description('Reden, verplicht bij afgewezen en bij terugzetten naar akkoord'),
         ];
     }
 }

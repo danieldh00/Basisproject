@@ -100,6 +100,9 @@ export async function mockReports(page: Page): Promise<void> {
     if (id === undefined) {
       return route.fulfill({ json: { data: [summary(waiting), summary(other)] } })
     }
+    if (id === 'waiting') {
+      return route.fulfill({ json: { data: { count: [waiting, other].filter((item) => item.waiting_on === 'you').length } } })
+    }
     const report = [waiting, other].find((item) => item.id === id)
     return report === undefined ? route.fulfill({ status: 404, json: { message: 'Not found.' } }) : route.fulfill({ json: { data: report } })
   })

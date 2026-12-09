@@ -145,7 +145,7 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in_bouw'])
             ->assertHasErrors(['Al opgepakt']);
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
-            ->assertHasErrors(['vanzelf']);
+            ->assertHasErrors(['reden mee']);
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.report_status_changed', 'user_id' => $this->builder->id]);
     }
 
@@ -171,6 +171,38 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
             ->assertHasNoErrors();
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted', 'version' => null]);
+    }
+
+    public function test_a_builder_hands_back_a_report_with_a_reason(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => '42'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => ' '])
+            ->assertHasErrors(['reden mee']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'PR gesloten zonder merge'])
+            ->assertHasNoErrors()->assertSee('akkoord');
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted', 'pr_number' => null, 'pr_url' => null]);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'kind' => 'status', 'body' => 'Status: PR open → akkoord (PR gesloten zonder merge).']);
+
+        // From an open question only the reporter's answer (or the owner) ends it, also with a reason.
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'Toch niet'])
+            ->assertHasErrors(['vanzelf']);
+    }
+
+    public function test_a_report_in_building_goes_back_with_a_reason_and_the_owner_needs_none(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
+            ->assertHasErrors(['reden mee']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'Sessie gestopt'])
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'kind' => 'status', 'body' => 'Status: in bouw → akkoord (Sessie gestopt).']);
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])->assertHasNoErrors();
+        app(Reports::class)->setStatus($this->owner, $report->refresh(), ReportStatus::Accepted, null, null);
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
     }
 
     public function test_rejecting_needs_a_reason(): void

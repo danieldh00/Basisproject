@@ -22,6 +22,9 @@ use Illuminate\Support\Str;
  */
 final class Reports
 {
+    /** Start of the conversation line of a new option; such a line is no status change for the open question. */
+    public const OPTION_PREFIX = 'Optie ';
+
     public function __construct(
         private readonly ProjectMembers $members,
         private readonly ProjectWork $projects,
@@ -46,6 +49,18 @@ final class Reports
     public function projectChoices(User $user): array
     {
         return $this->projects->choices($this->visibleProjectIds($user));
+    }
+
+    /** How many open questions wait for this user as reporter, in projects they still see (menu counter, ADR 0035). */
+    public function waitingCount(User $user): int
+    {
+        $query = Report::query()->where('status', ReportStatus::Question->value)->where('reporter_id', $user->id);
+        $projects = $this->visibleProjectIds($user);
+        if ($projects !== null) {
+            $query->whereIn('project_id', $projects);
+        }
+
+        return $query->count();
     }
 
     /** Whether the user may see the project; a project that is not shared counts as not existing (ADR 0026). */
@@ -201,8 +216,7 @@ final class Reports
             return null;
         }
         $lines = $comments->values();
-        // changeStatus() writes "Status: <from> → vraag open." or, with a reason, "… → vraag open (<reason>)."
-        $pattern = '/→ '.preg_quote(ReportStatus::Question->label(), '/').'(?: \((.*)\))?\.$/su';
+        $pattern = self::statusLinePattern(ReportStatus::Question);
         $opened = null;
         $reason = null;
         foreach ($lines as $index => $line) {
@@ -220,7 +234,7 @@ final class Reports
         }
         $start = 0;
         foreach ($lines->slice(0, $opened)->reverse() as $index => $line) {
-            if ($line->kind === 'status' && ! str_starts_with($line->body, 'Optie ')) {
+            if ($line->kind === 'status' && ! str_starts_with($line->body, self::OPTION_PREFIX)) {
                 $start = $index + 1;
                 break;
             }
@@ -360,10 +374,23 @@ final class Reports
                 }
                 $locked->version = null;
                 $locked->rejection_reason = null;
-            } elseif ($to === ReportStatus::Accepted && ! ($user->isOwner() && in_array($from, [ReportStatus::Question, ReportStatus::Building, ReportStatus::PrOpen], true))) {
-                // The owner may end an open question by hand (the reporter left) or hand back a report a builder
-                // session dropped halfway ("in bouw") or whose PR was closed unmerged: otherwise it stays stuck.
-                throw new ReportException('never_accepted');
+            } elseif ($to === ReportStatus::Accepted) {
+                // The owner may end an open question by hand (the reporter left). A report a builder session dropped
+                // halfway ("in bouw") or whose PR was closed unmerged ("PR open") may go back to accepted by the owner
+                // or a builder; a builder always says why (the reason becomes part of the status line). Otherwise it
+                // stays stuck.
+                $handBack = in_array($from, [ReportStatus::Building, ReportStatus::PrOpen], true);
+                if (! $handBack && ! ($user->isOwner() && $from === ReportStatus::Question)) {
+                    throw new ReportException('never_accepted');
+                }
+                if ($handBack && ! $user->isOwner() && ($reason === null || trim($reason) === '')) {
+                    throw new ReportException('hand_back_reason_required');
+                }
+                if ($from === ReportStatus::PrOpen) {
+                    // The PR was closed unmerged: forget it, so "PR open" needs a new link-pr. The conversation keeps it.
+                    $locked->pr_number = null;
+                    $locked->pr_url = null;
+                }
             }
 
             if (($to === ReportStatus::PrOpen || $to === ReportStatus::Done) && $from === ReportStatus::Question) {
@@ -447,7 +474,7 @@ final class Reports
             }
             $label = 'ABCDEFGH'[$count];
             $this->storeAttachment($locked, $user, 'option', $label, $title, $artifactUrl, $image);
-            $this->addComment($locked, $user, 'status', 'Optie '.$label.' toegevoegd: '.$title.'.');
+            $this->addComment($locked, $user, 'status', self::OPTION_PREFIX.$label.' toegevoegd: '.$title.'.');
             if ($locked->status !== ReportStatus::Question) {
                 $this->changeStatus($locked, $user, ReportStatus::Question, null);
             }
@@ -520,7 +547,7 @@ final class Reports
                 };
                 throw new ReportException($key, ['status' => $current?->label() ?? '?']);
             }
-            $this->addComment($report, $user, 'status', 'Status: akkoord → in bouw.');
+            $this->addComment($report, $user, 'status', self::statusLine(ReportStatus::Accepted, ReportStatus::Building, null));
             $building = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
             $this->tasks->follow($building);
 
@@ -528,13 +555,31 @@ final class Reports
         });
     }
 
+    /** The conversation line of a status change: "Status: akkoord → vraag open." or "… (<note>).". */
+    public static function statusLine(ReportStatus $from, ReportStatus $to, ?string $note): string
+    {
+        return 'Status: '.$from->label().' → '.$to->label().($note !== null && $note !== '' ? ' ('.$note.')' : '').'.';
+    }
+
+    /** Matches a statusLine() to this status; group 1 is the note, if any. */
+    public static function statusLinePattern(ReportStatus $to): string
+    {
+        return '/→ '.preg_quote($to->label(), '/').'(?: \((.*)\))?\.$/su';
+    }
+
     private function changeStatus(Report $report, User $user, ReportStatus $to, ?string $note): void
     {
-        $text = 'Status: '.$report->status->label().' → '.$to->label().($note !== null && $note !== '' ? ' ('.$note.')' : '').'.';
+        $text = self::statusLine($report->status, $to, $note);
         $report->status = $to;
         $this->tasks->follow($report);
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
+        if ($to === ReportStatus::Question && $report->reporter_id !== null && $report->reporter_id !== $user->id) {
+            // Dispatched only after the commit, because the unique lock is taken on dispatch and must not outlive a
+            // rollback; a minute late, because the question text is often written right after the status (ADR 0035).
+            $reportId = $report->id;
+            DB::afterCommit(fn () => NotifyReporterOfQuestion::dispatch($reportId)->delay(now()->addMinute()));
+        }
     }
 
     /** Every caller holds the row lock, so the count cannot race. */

@@ -25,6 +25,12 @@ final class ReportController
         return new JsonResponse(['data' => $reports->list($this->user($request), $statuses, null, is_string($project) ? $project : null)]);
     }
 
+    /** Number of open questions waiting for the signed-in user: the counter next to Meldingen in the menu. */
+    public function waiting(Request $request, Reports $reports): JsonResponse
+    {
+        return new JsonResponse(['data' => ['count' => $reports->waitingCount($this->user($request))]]);
+    }
+
     public function show(Request $request, string $report, Reports $reports): JsonResponse
     {
         $user = $this->user($request);
