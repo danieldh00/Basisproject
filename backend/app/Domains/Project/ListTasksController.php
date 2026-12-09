@@ -25,7 +25,7 @@ final class ListTasksController
             'data' => $tasks->map(TaskResource::make(...))->all(),
             'sections' => $sections->map(TaskSectionResource::make(...))->all(),
             // An object, also when empty: the SPA reads it as a map from report id to card details.
-            'reports' => (object) $reportTasks->cardsFor($user, $tasks),
+            'reports' => (object) $reportTasks->cardsFor($user, array_values(array_filter($tasks->pluck('report_id')->all(), is_string(...)))),
         ]);
     }
 }

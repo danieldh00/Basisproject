@@ -175,6 +175,49 @@ final class ProjectWork
     }
 
     /**
+     * Adds the card of a report at the end of the board (ADR 0033). Returns false when the board is full: the report
+     * still exists, it only has no card (a reporter cannot clear the board). Call inside the report's transaction.
+     */
+    public function addReportCard(string $projectId, string $reportId, string $title, TaskStatus $status): bool
+    {
+        DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
+        if (Task::query()->where('project_id', $projectId)->count() >= Task::MAX_PER_PROJECT) {
+            return false;
+        }
+        $task = new Task(['title' => $title]);
+        $task->project_id = $projectId;
+        $task->report_id = $reportId;
+        $task->section_id = null;
+        $task->description = null;
+        $task->position = Task::nextPosition($projectId);
+        $status->applyTo($task);
+        $task->save();
+
+        return true;
+    }
+
+    /** Moves a report's card to the column of a status; a report without card is left alone (ADR 0033). */
+    public function setReportCardStatus(string $reportId, TaskStatus $status): void
+    {
+        $task = Task::query()->select(['id', 'stage', 'done_at', 'updated_at'])->where('report_id', $reportId)->first();
+        if ($task === null) {
+            return;
+        }
+        $status->applyTo($task);
+        if ($task->isDirty()) {
+            $task->save();
+        }
+    }
+
+    /** Id of a report's card, for a link to it on the board. */
+    public function reportCardId(string $reportId): ?string
+    {
+        $id = Task::query()->where('report_id', $reportId)->value('id');
+
+        return is_string($id) ? $id : null;
+    }
+
+    /**
      * Changes the status, the manual progress and/or the description; null leaves a field as it is.
      * The GitHub repository and the name stay with the SPA.
      *

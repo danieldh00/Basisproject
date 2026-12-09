@@ -10,6 +10,7 @@ use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 /**
@@ -179,6 +180,23 @@ final class ReportCardsTest extends TestCase
             ->assertJsonPath('data.waiting_on', 'you')
             ->assertJsonPath('data.open_question.body', 'Welke knop bedoel je?')
             ->assertJsonPath('data.open_question.asked_by', 'AquaTech-bouwer');
+    }
+
+    public function test_a_full_board_still_takes_the_report_without_a_card(): void
+    {
+        $now = now();
+        Task::query()->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid(), 'project_id' => $this->project->id, 'title' => "Taak {$i}", 'position' => $i,
+            'created_at' => $now, 'updated_at' => $now,
+        ], range(1, Task::MAX_PER_PROJECT)));
+
+        $report = $this->ask($this->file());
+
+        $this->assertSame(ReportStatus::Question, $report->status);
+        $this->assertSame(0, Task::query()->where('report_id', $report->id)->count());
+        $this->actingAs($this->member)->getJson("/api/reports/{$report->id}")->assertOk()
+            ->assertJsonPath('data.task_id', null)
+            ->assertJsonPath('data.open_question.body', 'Welke knop bedoel je?');
     }
 
     public function test_a_member_sees_the_card_details_only_for_shared_projects(): void
