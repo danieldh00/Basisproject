@@ -206,6 +206,7 @@ final class TaskSectionApiTest extends TestCase
 
         $this->postJson("/api/projects/{$project->id}/task-sections", ['name' => ''])->assertUnprocessable()->assertJsonValidationErrors('name');
         $this->postJson("/api/projects/{$project->id}/task-sections", ['name' => str_repeat('x', 101)])->assertUnprocessable();
+        $this->postJson("/api/projects/{$project->id}/task-sections", ['name' => 'Nieuw', 'position' => 0])->assertUnprocessable()->assertJsonValidationErrors('position');
         $section = $this->section($project, 'Woning');
         $this->patchJson("/api/projects/{$project->id}/task-sections/{$section}", [])->assertUnprocessable()->assertJsonValidationErrors('position');
         $this->patchJson("/api/projects/{$project->id}/task-sections/{$section}", ['name' => '', 'position' => 1])->assertUnprocessable()->assertJsonValidationErrors('name');
