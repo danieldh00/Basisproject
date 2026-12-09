@@ -117,7 +117,10 @@ describe('ProjectTasks', () => {
     await flushPromises()
 
     const generate = (): Promise<void> | undefined => wrapper.findAll('button').find((b) => b.text() === 'Prompt genereren')?.trigger('click')
-    await generate()
+    const clicked = generate()
+    // Safari only allows the write inside the click itself, so it starts before any await.
+    expect(writeText).toHaveBeenCalledTimes(1)
+    await clicked
     await flushPromises()
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining('- [ ] Taak 1 (#3)'))
     expect(wrapper.get('[role="status"]').text()).toBe('Prompt gekopieerd naar het klembord.')

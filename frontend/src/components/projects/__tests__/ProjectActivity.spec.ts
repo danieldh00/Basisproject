@@ -53,6 +53,7 @@ describe('ProjectActivity', () => {
     expect(wrapper.text()).toContain('CI op master')
     expect(wrapper.text()).toContain('CI faalt')
     expect(wrapper.find('a[href="https://github.com/daniel/dashboard/releases/tag/v0.3.0"]').text()).toBe('v0.3.0')
+    expect(wrapper.text()).toMatch(/release \d/)
     expect(wrapper.text()).toContain('4 commits erna')
     expect(wrapper.text()).toContain('Startscherm bouwen')
     expect(wrapper.text()).toContain('#12 Activiteit tonen')
@@ -129,7 +130,7 @@ describe('ActivityBadges', () => {
   })
 
   it('calls a version from a manifest file a version, not a release', async () => {
-    const fileUrl = 'https://github.com/daniel/dashboard/blob/master/hub/backend/package.json'
+    const fileUrl = 'https://github.com/daniel/dashboard/blob/master/releases/package.json'
     stubFetch({ [`GET ${url}`]: [200, { data: { ...full, release_tag: '1.54.5', release_url: fileUrl, commits_since_release: 0 } }] })
     const wrapper = mountPanel()
     await flushPromises()

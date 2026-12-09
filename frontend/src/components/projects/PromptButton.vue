@@ -35,13 +35,18 @@ function copySelection(): boolean {
   }
 }
 
-async function copy(text: string): Promise<void> {
+/**
+ * Waits for a clipboard write that already started (or null when none could start) and falls back to the selected
+ * field. The write must start inside the click handler itself: Safari refuses it after an await.
+ */
+async function finishCopy(write: Promise<void> | null): Promise<void> {
   let copied = false
   try {
-    // Without a Clipboard API (insecure context) this throws a TypeError, which lands in the fallback too.
-    await navigator.clipboard.writeText(text)
+    if (write === null) throw new Error('no clipboard')
+    await write
     copied = true
   } catch {
+    await nextTick()
     copied = copySelection()
   }
   copyStatus.value = copied
@@ -53,15 +58,24 @@ async function copy(text: string): Promise<void> {
   }
 }
 
+/** Starts the Clipboard API write right away; null when there is none (insecure context) or it throws at once. */
+function startWrite(text: string): Promise<void> | null {
+  try {
+    return navigator.clipboard.writeText(text)
+  } catch {
+    return null
+  }
+}
+
 async function onGenerate(): Promise<void> {
   const text = buildProjectPrompt(props.project, props.tasks ?? [])
+  const write = startWrite(text)
   prompt.value = text
-  await nextTick()
-  await copy(text)
+  await finishCopy(write)
 }
 
 async function onCopyAgain(): Promise<void> {
-  if (prompt.value !== null) await copy(prompt.value)
+  if (prompt.value !== null) await finishCopy(startWrite(prompt.value))
 }
 
 function onClose(): void {

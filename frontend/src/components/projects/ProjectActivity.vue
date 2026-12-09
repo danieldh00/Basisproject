@@ -22,8 +22,8 @@ const loading = ref(true)
 const loadError = ref<string | null>(null)
 
 const version = computed(() => (activity.value === null ? null : liveVersion(activity.value)))
-/** A GitHub release links to /releases/; a version from a manifest file (no releases) links to the file. */
-const fromRelease = computed(() => activity.value?.release_url?.includes('/releases/') === true)
+/** A GitHub release links to /releases/tag/; a version from a manifest file (no releases) links to /blob/. */
+const fromRelease = computed(() => /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/tag\//.test(activity.value?.release_url ?? ''))
 
 function unavailable(part: ProjectActivity['unavailable'][number]): boolean {
   return activity.value?.unavailable.includes(part) ?? false
