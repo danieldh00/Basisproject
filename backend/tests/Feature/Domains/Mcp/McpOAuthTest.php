@@ -183,7 +183,7 @@ final class McpOAuthTest extends TestCase
         $this->assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        $this->assertSame(['add-request-attachment', 'comment-request', 'create-request', 'get-request', 'list-open-requests', 'update-request'], $names);
+        $this->assertSame(['add-request-attachment', 'comment-request', 'create-request', 'get-request', 'get-skill', 'list-open-requests', 'update-request'], $names);
         // An owner tool is not even callable (JSON-RPC "tool not found").
         $this->rpc($token, 'tools/call', ['name' => 'list-projects', 'arguments' => (object) []])
             ->assertJsonPath('error.code', -32602);
@@ -199,7 +199,7 @@ final class McpOAuthTest extends TestCase
         $names = array_column($tools, 'name');
         sort($names);
         $this->assertSame([
-            'add-attachment', 'comment-request', 'comment-task', 'get-request', 'get-task', 'link-pr', 'link-task-pr',
+            'add-attachment', 'comment-request', 'comment-task', 'get-request', 'get-skill', 'get-task', 'link-pr', 'link-task-pr',
             'list-open-requests', 'list-tasks', 'set-request-status', 'set-task-status',
         ], $names);
     }
@@ -236,6 +236,16 @@ final class McpOAuthTest extends TestCase
     public function test_builder_only_gets_the_builder_skills(): void
     {
         $this->assertSame(['melding-bouwen', 'reactie-schrijven'], $this->skillNames(User::factory()->builder()->withTwoFactor()->create()));
+    }
+
+    public function test_get_skill_tool_serves_the_text_and_follows_the_role(): void
+    {
+        $token = $this->connect(User::factory()->member()->withTwoFactor()->create());
+
+        $call = fn (string $skill) => $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => ['skill' => $skill]])->assertOk();
+        $this->assertStringContainsString('Een melding maken', (string) $call('melding-maken')->json('result.content.0.text'));
+        // A member has no builder skill: an error result, not the text.
+        $call('melding-bouwen')->assertJsonPath('result.isError', true);
     }
 
     public function test_skill_file_is_readable_and_matches_its_name(): void
