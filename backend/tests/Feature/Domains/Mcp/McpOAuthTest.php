@@ -247,6 +247,9 @@ final class McpOAuthTest extends TestCase
         return $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => (object) $arguments])->assertOk();
     }
 
+    /**
+     * @param  TestResponse<JsonResponse>  $response
+     */
     private function textOf(TestResponse $response): string
     {
         $text = $response->json('result.content.0.text');
