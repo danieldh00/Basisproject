@@ -18,6 +18,7 @@ return [
     'version_required' => 'Geef bij "klaar" het versienummer mee.',
     'reason_required' => 'Geef bij "afgewezen" een reden mee.',
     'pr_invalid' => 'Geef een PR-nummer of een link als https://github.com/eigenaar/repo/pull/123.',
+    'option_title_multiple' => 'Een optie is één mockup. Doe één aanroep per optie, elk met een eigen afbeelding en een eigen titel, en noem geen andere opties in de titel.',
     'artifact_url_invalid' => 'De link moet naar een artifact op claude.ai of claude.com wijzen (https://claude.ai/…).',
     'answer_question_first' => 'Er staat nog een vraag open voor de melder. Wacht op het antwoord, of laat de eigenaar de status terugzetten op akkoord.',
     'too_many_open' => 'Dit project heeft al :max open meldingen. Rond er eerst een paar af.',

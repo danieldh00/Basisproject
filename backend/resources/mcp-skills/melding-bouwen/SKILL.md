@@ -12,7 +12,8 @@ description: Gebruik bij het oppakken van meldingen (list-open-requests, set-req
 3. Zet de status op "in bouw" met `set-request-status`. Dat kan alleen vanuit "akkoord".
 4. Bouw precies wat er staat. "Klaar als" is je afrondcriterium; "Hoort er niet bij" is een grens. Bij "weet ik niet" of "maakt niet uit" kies je zelf, en je noemt je keuze in de PR.
 5. Open een PR en koppel hem met `link-pr`.
-6. Is iets echt niet uit te voeren zonder antwoord: stel één concrete vraag met `comment-request`, volgens de skill `reactie-schrijven`. Raad niet.
+6. Wil je de melder laten kiezen uit schermopties: maak per optie een eigen afbeelding en roep `add-attachment` één keer per optie aan (titel zonder letter; A, B, C volgen vanzelf). Zet nooit meerdere opties in één afbeelding of titel. De afbeelding is groot en leesbaar (minstens 1200 px breed) en toont alleen die ene optie.
+7. Is iets echt niet uit te voeren zonder antwoord: stel één concrete vraag met `comment-request`, volgens de skill `reactie-schrijven`. Raad niet.
 
 ## Gewone taken
 

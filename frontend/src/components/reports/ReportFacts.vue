@@ -2,6 +2,7 @@
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import { computed } from 'vue'
 
+import ImageLightbox from './ImageLightbox.vue'
 import { attachmentUrl, safePrUrl, type ReportDetail } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
@@ -69,19 +70,12 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
           v-for="(shot, index) in screenshots"
           :key="shot.id"
         >
-          <a
-            :href="attachmentUrl(props.report.id, shot.id)"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <img
-              :src="attachmentUrl(props.report.id, shot.id)"
-              :alt="shot.title ? `Schermafbeelding ${index + 1}: ${shot.title}` : `Schermafbeelding ${index + 1}`"
-              :width="shot.width"
-              :height="shot.height"
-              loading="lazy"
-            >
-          </a>
+          <ImageLightbox
+            :src="attachmentUrl(props.report.id, shot.id)"
+            :alt="shot.title ? `Schermafbeelding ${index + 1}: ${shot.title}` : `Schermafbeelding ${index + 1}`"
+            :width="shot.width"
+            :height="shot.height"
+          />
           <p
             v-if="shot.title"
             class="caption"
@@ -132,18 +126,11 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
 
 .shots {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
   gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.shots a {
-  display: block;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--color-column);
 }
 
 .caption {
@@ -151,13 +138,5 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
   font-size: 0.8125rem;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
-}
-
-.shots img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
 }
 </style>

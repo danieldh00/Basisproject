@@ -246,6 +246,14 @@ final class ReportToolsTest extends TestCase
             ->assertSee(['Optie A:', 'Optie B:', 'Knop onder']);
     }
 
+    public function test_one_attachment_cannot_hold_several_options(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, [
+            'request' => $report->code, 'title' => 'Optie A, B en C: productkaart', 'image' => $this->png(),
+        ])->assertHasErrors(['één aanroep per optie']);
+    }
+
     public function test_since_only_returns_reports_changed_afterwards(): void
     {
         $this->report('Oud');

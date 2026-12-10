@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ImageLightbox from './ImageLightbox.vue'
 import { attachmentUrl, safeArtifactUrl, type ReportAttachment } from '@/api/reports'
 
 /**
@@ -23,20 +24,12 @@ const emit = defineEmits<{ choose: [attachment: ReportAttachment] }>()
         :key="option.id"
         class="option"
       >
-        <a
-          :href="attachmentUrl(props.reportId, option.id)"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="image-link"
-        >
-          <img
-            :src="attachmentUrl(props.reportId, option.id)"
-            :alt="`Optie ${option.label ?? ''}: ${option.title ?? ''}`"
-            :width="option.width"
-            :height="option.height"
-            loading="lazy"
-          >
-        </a>
+        <ImageLightbox
+          :src="attachmentUrl(props.reportId, option.id)"
+          :alt="`Optie ${option.label ?? ''}: ${option.title ?? ''}`"
+          :width="option.width"
+          :height="option.height"
+        />
         <p class="label">
           <strong>Optie {{ option.label }}</strong> {{ option.title }}
         </p>
@@ -75,7 +68,7 @@ h3 {
 
 ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 14px;
   margin: 0;
   padding: 0;
@@ -90,21 +83,6 @@ ul {
   border: 1px solid var(--color-border);
   border-radius: 10px;
   background: var(--color-surface);
-}
-
-.image-link {
-  display: block;
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-  background: var(--color-column);
-}
-
-img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
 }
 
 .label {
