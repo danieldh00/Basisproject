@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
@@ -318,12 +319,11 @@ async function onSave(): Promise<void> {
           <span v-else>{{ task.title }}</span>
         </h4>
       </div>
-      <p
+      <MarkdownText
         v-if="task.description"
         class="description"
-      >
-        {{ task.description }}
-      </p>
+        :text="task.description"
+      />
     </template>
     <button
       v-if="task.done && !editing && !readonly"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import { authorNote, type ReportComment } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
@@ -28,9 +29,10 @@ const props = defineProps<{ comments: readonly ReportComment[] }>()
           >{{ authorNote(comment.author_role, comment.via) }}</span>
           <time :datetime="comment.created_at">{{ formatDateTime(comment.created_at) }}</time>
         </p>
-        <p class="body">
-          {{ comment.body }}
-        </p>
+        <MarkdownText
+          class="body"
+          :text="comment.body"
+        />
       </template>
       <p
         v-else

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import { computed, ref } from 'vue'
 
 import { authorNote, commentOnReport, type ReportDetail } from '@/api/reports'
@@ -54,12 +55,11 @@ async function onSubmit(): Promise<void> {
     <p class="asked">
       Gesteld door {{ asker }} · <time :datetime="question.asked_at">{{ formatDateTime(question.asked_at) }}</time>
     </p>
-    <p
+    <MarkdownText
       v-if="question.body"
       class="question"
-    >
-      {{ question.body }}
-    </p>
+      :text="question.body"
+    />
     <p
       v-else
       class="question"
