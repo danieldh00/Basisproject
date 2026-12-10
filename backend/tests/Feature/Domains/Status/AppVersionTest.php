@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\Status;
 use App\Domains\Status\AppVersion;
 use App\Domains\Status\CheckLatestVersionJob;
 use App\Models\User;
+use Illuminate\Http\Client\Request;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -98,10 +99,11 @@ final class AppVersionTest extends TestCase
         CheckLatestVersionJob::dispatchSync();
 
         $latest = AppVersion::latest();
+        $this->assertNotNull($latest);
         $this->assertSame('v1.5.0', $latest['release']['tag'] ?? null);
         $this->assertSame(self::SHA, $latest['head']['sha'] ?? null);
-        $this->assertNull($latest['error'] ?? 'x');
-        Http::assertSent(fn ($request): bool => ! $request->hasHeader('Authorization'));
+        $this->assertNull($latest['error']);
+        Http::assertSent(fn (Request $request): bool => ! $request->hasHeader('Authorization'));
     }
 
     public function test_failed_check_keeps_previous_answer_and_records_reason(): void
@@ -113,6 +115,7 @@ final class AppVersionTest extends TestCase
         CheckLatestVersionJob::dispatchSync();
 
         $latest = AppVersion::latest();
+        $this->assertNotNull($latest);
         $this->assertSame('not_found', $latest['error'] ?? null);
         $this->assertSame('v1.4.0', $latest['release']['tag'] ?? null);
     }
