@@ -79,6 +79,7 @@ h2 {
 
 /* 24px: minimum target size (WCAG 2.5.8), checked by the e2e layout test. */
 .check input {
+  flex: none;
   width: 24px;
   height: 24px;
   margin: 0;
