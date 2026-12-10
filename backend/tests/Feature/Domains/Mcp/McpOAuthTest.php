@@ -179,6 +179,30 @@ final class McpOAuthTest extends TestCase
         $this->assertSame(['add-attachment', 'comment-request', 'get-request', 'link-pr', 'list-open-requests', 'set-request-status'], $names);
     }
 
+    public function test_skills_are_listed_per_role(): void
+    {
+        $expected = [
+            [User::factory()->withTwoFactor()->create(), ['melding-bouwen', 'melding-maken', 'reactie-schrijven']],
+            [User::factory()->member()->withTwoFactor()->create(), ['melding-maken', 'reactie-schrijven']],
+            [User::factory()->builder()->withTwoFactor()->create(), ['melding-bouwen', 'reactie-schrijven']],
+        ];
+        foreach ($expected as [$user, $names]) {
+            $token = $this->connect($user);
+            $skills = $this->rpc($token, 'skills/list')->assertOk()->json('result.skills');
+            $this->assertIsArray($skills);
+            $listed = array_column(array_column($skills, 'frontmatter'), 'name');
+            sort($listed);
+            $this->assertSame($names, $listed);
+        }
+    }
+
+    public function test_skill_file_is_readable_and_matches_its_name(): void
+    {
+        $token = $this->connect(User::factory()->withTwoFactor()->create());
+        $this->rpc($token, 'skills/get', ['uri' => 'skill://melding-maken/SKILL.md'])->assertOk()
+            ->assertJsonPath('result.skill.frontmatter.name', 'melding-maken');
+    }
+
     public function test_blocked_member_cannot_use_mcp(): void
     {
         $member = User::factory()->member()->withTwoFactor()->create();
