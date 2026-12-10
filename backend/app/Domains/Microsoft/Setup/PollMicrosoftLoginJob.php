@@ -52,7 +52,9 @@ final class PollMicrosoftLoginJob implements ShouldQueue
                 return;
             }
             MicrosoftFlow::busy(MicrosoftFlow::EXCHANGE_BUSY);
-            $connection = MicrosoftConnection::query()->first();
+            $connection = MicrosoftConnection::query()
+                ->select(['id', 'tenant_id', 'client_id', 'service_principal_id', 'mailbox', 'admin_address', 'stage'])
+                ->first();
             if ($connection === null) {
                 throw new MicrosoftSetupFailed('graph_failed', 'De app ontbreekt; begin opnieuw.');
             }

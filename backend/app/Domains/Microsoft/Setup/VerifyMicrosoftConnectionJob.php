@@ -28,7 +28,9 @@ final class VerifyMicrosoftConnectionJob implements ShouldQueue
 
     public function handle(ScopeVerifier $verifier, AuditLog $audit): void
     {
-        $connection = MicrosoftConnection::query()->first();
+        $connection = MicrosoftConnection::query()
+            ->select(['id', 'tenant_id', 'client_id', 'client_secret', 'mailbox', 'admin_address', 'stage', 'error', 'error_detail', 'verified_at'])
+            ->first();
         if ($connection === null || $connection->stage === MicrosoftConnection::STAGE_GRAPH) {
             MicrosoftFlow::done();
 
