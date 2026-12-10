@@ -42,8 +42,9 @@ final class GetSkillTool extends Tool
         $available = [];
         foreach (self::SKILLS as $class) {
             $skill = new $class;
-            if ($skill->eligibleForRegistration()) {
-                $available[(string) $skill->frontmatter()['name']] = $skill;
+            $name = $skill->frontmatter()['name'] ?? null;
+            if (is_string($name) && $skill->eligibleForRegistration()) {
+                $available[$name] = $skill;
             }
         }
 
