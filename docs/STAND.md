@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Skills over MCP (ADR 0043): `melding-maken`, `melding-bouwen` en `reactie-schrijven` komen via `skills/list` automatisch bij de client, per rol; MCP-server 1.8.0, geen migratie. Tasks en file uploads bewust niet.
 - Markdown-weergave in meldingen, reacties, open vragen en taakkaarten (ADR 0042): eigen veilige parser, geen HTML.
 - `master` als default branch.
 - P0.1 Basissetup (PR 1): Laravel 13-API (`backend/`), Vue 3-SPA (`frontend/`), PostgreSQL in tests,

@@ -2,6 +2,9 @@
 
 namespace App\Domains\Mcp;
 
+use App\Domains\Mcp\Skills\BuildReportSkill;
+use App\Domains\Mcp\Skills\MakeReportSkill;
+use App\Domains\Mcp\Skills\WriteReplySkill;
 use App\Domains\Mcp\Tools\ActivityOverviewTool;
 use App\Domains\Mcp\Tools\AddTaskTool;
 use App\Domains\Mcp\Tools\CreateIdeaTool;
@@ -39,8 +42,9 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.7.0')]
+#[Version('1.8.0')]
 #[Instructions(<<<'MD'
+    Skills (melding-maken, melding-bouwen, reactie-schrijven) staan op deze server; laad ze als je een melding maakt of oppakt of een reactie schrijft. Kan je client geen skills laden, volg dan de regels hieronder en de beschrijving van de tool.
     Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
     Gebruik list-projects of get-project om de actuele stand te lezen vóór je iets wijzigt; zoek met search (ook op tags).
     Voor een week- of periodeoverzicht (ook in een live artifact): activity-overview, één aanroep met alles.
@@ -102,6 +106,13 @@ final class DashboardServer extends Server
 
     /** @var array<int, class-string<Server\Resource>> */
     protected array $resources = [];
+
+    /** @var array<int, class-string<Server\Skill>> */
+    protected array $skills = [
+        MakeReportSkill::class,
+        BuildReportSkill::class,
+        WriteReplySkill::class,
+    ];
 
     /** @var array<int, class-string<Server\Prompt>> */
     protected array $prompts = [];

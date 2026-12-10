@@ -204,6 +204,47 @@ final class McpOAuthTest extends TestCase
         ], $names);
     }
 
+    /**
+     * @return list<string>
+     */
+    private function skillNames(User $user): array
+    {
+        $skills = $this->rpc($this->connect($user), 'skills/list')->assertOk()->json('result.skills');
+        $this->assertIsArray($skills);
+        $names = [];
+        foreach ($skills as $skill) {
+            $this->assertIsArray($skill);
+            $this->assertIsArray($skill['frontmatter'] ?? null);
+            $this->assertIsString($skill['frontmatter']['name'] ?? null);
+            $names[] = $skill['frontmatter']['name'];
+        }
+        sort($names);
+
+        return $names;
+    }
+
+    public function test_owner_gets_all_skills(): void
+    {
+        $this->assertSame(['melding-bouwen', 'melding-maken', 'reactie-schrijven'], $this->skillNames(User::factory()->withTwoFactor()->create()));
+    }
+
+    public function test_member_only_gets_the_reporter_skills(): void
+    {
+        $this->assertSame(['melding-maken', 'reactie-schrijven'], $this->skillNames(User::factory()->member()->withTwoFactor()->create()));
+    }
+
+    public function test_builder_only_gets_the_builder_skills(): void
+    {
+        $this->assertSame(['melding-bouwen', 'reactie-schrijven'], $this->skillNames(User::factory()->builder()->withTwoFactor()->create()));
+    }
+
+    public function test_skill_file_is_readable_and_matches_its_name(): void
+    {
+        $token = $this->connect(User::factory()->withTwoFactor()->create());
+        $this->rpc($token, 'skills/get', ['uri' => 'skill://melding-maken/SKILL.md'])->assertOk()
+            ->assertJsonPath('result.skill.frontmatter.name', 'melding-maken');
+    }
+
     public function test_blocked_member_cannot_use_mcp(): void
     {
         $member = User::factory()->member()->withTwoFactor()->create();
