@@ -183,7 +183,7 @@ final class McpOAuthTest extends TestCase
         $this->assertIsArray($tools);
         $names = array_column($tools, 'name');
         sort($names);
-        $this->assertSame(['add-request-attachment', 'comment-request', 'create-request', 'get-request', 'list-open-requests', 'update-request'], $names);
+        $this->assertSame(['add-request-attachment', 'comment-request', 'create-request', 'get-request', 'get-skill', 'list-open-requests', 'update-request'], $names);
         // An owner tool is not even callable (JSON-RPC "tool not found").
         $this->rpc($token, 'tools/call', ['name' => 'list-projects', 'arguments' => (object) []])
             ->assertJsonPath('error.code', -32602);
@@ -199,7 +199,7 @@ final class McpOAuthTest extends TestCase
         $names = array_column($tools, 'name');
         sort($names);
         $this->assertSame([
-            'add-attachment', 'comment-request', 'comment-task', 'get-request', 'get-task', 'link-pr', 'link-task-pr',
+            'add-attachment', 'comment-request', 'comment-task', 'get-request', 'get-skill', 'get-task', 'link-pr', 'link-task-pr',
             'list-open-requests', 'list-tasks', 'set-request-status', 'set-task-status',
         ], $names);
     }
@@ -236,6 +236,39 @@ final class McpOAuthTest extends TestCase
     public function test_builder_only_gets_the_builder_skills(): void
     {
         $this->assertSame(['melding-bouwen', 'reactie-schrijven'], $this->skillNames(User::factory()->builder()->withTwoFactor()->create()));
+    }
+
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return TestResponse<JsonResponse>
+     */
+    private function getSkill(string $token, array $arguments): TestResponse
+    {
+        return $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => (object) $arguments])->assertOk();
+    }
+
+    /**
+     * @param  TestResponse<JsonResponse>  $response
+     */
+    private function textOf(TestResponse $response): string
+    {
+        $text = $response->json('result.content.0.text');
+        $this->assertIsString($text);
+
+        return $text;
+    }
+
+    public function test_get_skill_tool_serves_the_text_and_follows_the_role(): void
+    {
+        $token = $this->connect(User::factory()->member()->withTwoFactor()->create());
+
+        $this->assertStringContainsString('Een melding maken', $this->textOf($this->getSkill($token, ['skill' => 'melding-maken'])));
+        // Without a name: all skills of the role in one answer (a member: no builder text).
+        $all = $this->textOf($this->getSkill($token, []));
+        $this->assertStringContainsString('# Een reactie schrijven', $all);
+        $this->assertStringNotContainsString('# Meldingen en taken oppakken', $all);
+        // A member has no builder skill: an error result, not the text.
+        $this->getSkill($token, ['skill' => 'melding-bouwen'])->assertJsonPath('result.isError', true);
     }
 
     public function test_skill_file_is_readable_and_matches_its_name(): void

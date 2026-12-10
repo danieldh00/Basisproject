@@ -5,6 +5,7 @@ Bijwerken na elke gemergde PR.
 ## Gedaan
 
 - Instellingen → Versie (ADR 0044): geïnstalleerde versie (app en MCP-server) naast de nieuwste beschikbare, met "update beschikbaar"; queue vergelijkt elk kwartier met de laatste GitHub Release (of kop van master bij een master-build); geen migratie.
+- Skills-terugval (ADR 0043-aanvulling): tool `get-skill` voor clients die skills over MCP niet laden (o.a. cloudsessies); MCP-server 1.9.0, geen migratie.
 - Skills over MCP (ADR 0043): `melding-maken`, `melding-bouwen` en `reactie-schrijven` komen via `skills/list` automatisch bij de client, per rol; MCP-server 1.8.0, geen migratie. Tasks en file uploads bewust niet.
 - Markdown-weergave in meldingen, reacties, open vragen en taakkaarten (ADR 0042): eigen veilige parser, geen HTML.
 - `master` als default branch.
