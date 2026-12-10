@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Open-vraagmail: tekst volgt de Microsoft 365-koppeling (ADR 0045): met actieve koppeling staat er dat antwoorden per mail kan, anders blijft "alleen in het dashboard".
 - Microsoft 365-koppeling in de app + antwoorden per mail (ADR 0045, migratie 0027): inloggen met een code maakt de Entra-app, het gedeelde postvak en de beperking tot dat postvak (RBAC for Applications, bewezen met een controle); mail gaat vanaf dat postvak (`GRAPH_*` blijft terugval) en een antwoord van het inlogadres van een eigenaar of lid wordt een reactie bij de melding (`mail:poll`, DMARC of intern verplicht). **Actie Daniël:** in Instellingen → Koppelingen → Microsoft 365 verbinden (twee inlogs als Global admin).
 - Mail bij open vraag (ADR 0044): melder én eigenaar krijgen een mail met link, per gebruiker aan/uit (`users.notify_questions`, migratie 0026). Alleen mail; WhatsApp afgewezen (betaald).
 - Instellingen → Versie (ADR 0044): geïnstalleerde versie (app en MCP-server) naast de nieuwste beschikbare, met "update beschikbaar"; queue vergelijkt elk kwartier met de laatste GitHub Release (of kop van master bij een master-build); geen migratie.
