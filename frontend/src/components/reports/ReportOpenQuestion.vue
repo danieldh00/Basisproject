@@ -112,6 +112,11 @@ async function onSubmit(): Promise<void> {
         Of beslis zelf: je reactie hieronder telt als antwoord en de bouwer pakt de melding weer op.
       </template>
     </p>
+    <a
+      v-if="!report.mine && ownerAnswers"
+      href="#report-reply"
+      class="btn btn-primary jump"
+    >Antwoord geven</a>
   </section>
 </template>
 
@@ -149,6 +154,10 @@ h3 {
 
 .hint {
   margin: 0;
+}
+
+.jump {
+  align-self: flex-start;
 }
 
 .answer {

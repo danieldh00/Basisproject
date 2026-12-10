@@ -128,13 +128,18 @@ async function onChoose(option: ReportAttachment): Promise<void> {
         Kiezen mislukt: {{ choosing.error.value }}
       </p>
       <ReportFacts :report="report" />
-      <ReportScreenshotAdd
+      <details
         v-if="screenshotsLeft > 0"
-        :key="report.id"
-        :report-id="report.id"
-        :remaining="screenshotsLeft"
-        @changed="onChanged"
-      />
+        class="add-shot-wrap"
+      >
+        <summary>Schermafbeelding toevoegen</summary>
+        <ReportScreenshotAdd
+          :key="report.id"
+          :report-id="report.id"
+          :remaining="screenshotsLeft"
+          @changed="onChanged"
+        />
+      </details>
       <ReportTimeline :comments="report.comments" />
       <ReportComposer
         v-if="!answersAbove"
@@ -195,4 +200,11 @@ h2:focus {
   text-decoration: none;
 }
 
+.add-shot-wrap > summary {
+  cursor: pointer;
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
 </style>
