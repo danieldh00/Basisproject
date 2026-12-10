@@ -72,5 +72,16 @@ h2 {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: var(--target-min);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+/* 24px: minimum target size (WCAG 2.5.8), checked by the e2e layout test. */
+.check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-accent);
 }
 </style>
