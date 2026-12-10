@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- 0002 tagt de draaiende images als terugvalversie vóór de update (niet erna): geen "No such image ... niet als prev taggen" meer bij een opgeschoonde oude image.
 - Open-vraagmail: tekst volgt de Microsoft 365-koppeling (ADR 0045): met actieve koppeling staat er dat antwoorden per mail kan, anders blijft "alleen in het dashboard".
 - Microsoft 365-koppeling: Exchange-fouten tonen de echte reden uit `error.details` (ADR 0045); "bestaat al" wordt ook daaruit herkend.
 - Updaten vanuit de app (ADR 0046, PR volgt): knop Nu updaten onder Instellingen → Versie (alleen eigenaar, wachtwoordbevestiging, audit). De app schrijft alleen `update/request/request.json`; `dashboard-update@<stack>.path` start servertaak 0002, die voortgang in `update/status/run.json` meldt (app leest alleen), migreert, herstart en bij falen terugrolt. Geen Docker-socket in de container, geen migratie. **Actie Daniël (eenmalig):** servertaak 0003 met de SHA van de merge-commit, daarna werkt de knop.
