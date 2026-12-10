@@ -161,7 +161,7 @@ describe('ReportsView', () => {
     })
 
     expect(wrapper.get('.open-question').text()).toContain('Kies een van de opties hieronder.')
-    expect(wrapper.findAll('.option img').map((img) => img.attributes('src'))).toEqual(
+    expect(wrapper.findAll('.option .thumb img').map((img) => img.attributes('src'))).toEqual(
       options.map((option) => `/api/reports/${report.id}/attachments/${option.id}`),
     )
     const choose = button(wrapper, 'Kies deze optie')

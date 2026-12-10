@@ -119,6 +119,20 @@ services:
       <<: *laravel-env
       DB_USERNAME: app
       DB_PASSWORD_FILE: /run/secrets/db_app_password
+      UPDATE_REQUEST_DIR: /run/update/request
+      UPDATE_STATUS_DIR: /run/update/status
+    # Update from the app (ADR 0046): the app drops a request file for the host in update/request (writable) and
+    # reads the host's progress from update/status (read-only); both sit next to secrets/ in the stack folder
+    # (servertaak 0002 creates them). The app never gets Docker access or root on the host.
+    volumes:
+      - storage:/var/www/html/storage
+      - type: bind
+        source: '${SECRETS_DIR}/../update/request'
+        target: /run/update/request
+      - type: bind
+        source: '${SECRETS_DIR}/../update/status'
+        target: /run/update/status
+        read_only: true
     # No egress: outgoing mail and HTTP calls run in queue jobs.
     networks: [data, web]
     mem_limit: 512m

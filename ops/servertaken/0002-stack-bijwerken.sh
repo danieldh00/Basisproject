@@ -8,6 +8,10 @@
 # Vereist:   0001 uitgevoerd en .env ingevuld; root (de stackmap en .env zijn alleen voor root leesbaar).
 # Idempotent: zonder nieuwe digest gebeurt er niets. Mislukte digests (images.failed.env) worden
 #            overgeslagen tot --force of een nieuwere image; de run faalt dan zichtbaar.
+#            Ook "Nu updaten" in het dashboard (ADR 0046): de app zet update/request/request.json neer, de
+#            systemd-path-unit dashboard-update@<stack>.path start deze taak. De aanvraag wordt niet vertrouwd:
+#            alleen het bestaan telt, plus een ja/nee "force" (eerder mislukte images nog eens proberen).
+#            De voortgang gaat naar update/status/run.json (alleen deze taak schrijft daar; de app leest).
 # Let op:    migraties gaan alleen vooruit. Een teruggerolde image draait op het nieuwe schema;
 #            migraties zijn daarom altijd achterwaarts compatibel (docs/WERKWIJZE.md, skill /nieuwe-migratie).
 set -euo pipefail
@@ -19,8 +23,65 @@ FORCE="${2:-}"
 [ "$(id -u)" = 0 ] || die "draai als root"
 require_cmd docker flock
 [ -f "$STACK_DIR/.env" ] || die "$STACK_DIR/.env ontbreekt; draai eerst 0001"
+
+# --- Update vanuit de app (ADR 0046) ---
+# update/request is van de app (www-data, uid 82; alleen daar schrijft de app), update/status van root.
+UPDATE_DIR="$STACK_DIR/update"
+install -d -m 0755 "$UPDATE_DIR" "$UPDATE_DIR/status"
+install -d -m 0750 "$UPDATE_DIR/request"
+chown 82:82 "$UPDATE_DIR/request" 2>/dev/null || log "waarschuwing: kon update/request niet aan uid 82 geven" >&2
+REQUEST_FILE="$UPDATE_DIR/request/request.json"
+REQUESTED=
+# Altijd weghalen vóór alles wat kan falen: blijft de aanvraag staan, dan start de path-unit steeds opnieuw.
+if [ -e "$REQUEST_FILE" ] || [ -L "$REQUEST_FILE" ]; then
+  if [ -f "$REQUEST_FILE" ] && [ ! -L "$REQUEST_FILE" ]; then
+    REQUESTED=1
+    if [ "$(stat -c %s "$REQUEST_FILE")" -le 1024 ] && grep -qE '"force"[[:space:]]*:[[:space:]]*true' "$REQUEST_FILE"; then FORCE=--force; fi
+  fi
+  rm -f "$REQUEST_FILE"
+  [ -z "$REQUESTED" ] || log "aanvraag vanuit de app ontvangen${FORCE:+ (opnieuw proberen)}"
+fi
+
 exec 9>"$STACK_DIR/.update.lock"
 flock -n 9 || { log "andere update loopt al"; exit 0; }
+
+# Voortgang voor de app (update/status/run.json). Alleen vaste teksten, nooit invoer van buiten. Geschreven via een
+# tijdelijk bestand en mv, zodat de app nooit een half bestand leest. Een run zonder nieuwe images (timer) schrijft niets.
+RUN_STATE=; RUN_STARTED=; RUN_FAIL="De update is onderbroken. Controleer de server."
+RUN_TRIGGER=timer; [ -z "$REQUESTED" ] || RUN_TRIGGER=aanvraag
+run_put() { # <bezig|geslaagd|mislukt|ongewijzigd> <ophalen|starten|terugzetten|klaar> <tekst>
+  local tmp finished=
+  RUN_STATE="$1"
+  [ -n "$RUN_STARTED" ] || RUN_STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  [ "$1" = bezig ] || finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  tmp="$(mktemp "$UPDATE_DIR/status/.run.XXXXXX")"
+  printf '{"state":"%s","step":"%s","trigger":"%s","startedAt":"%s","finishedAt":"%s","message":"%s"}\n' \
+    "$1" "$2" "$RUN_TRIGGER" "$RUN_STARTED" "$finished" "$3" >"$tmp"
+  chmod 0644 "$tmp"
+  mv -f "$tmp" "$UPDATE_DIR/status/run.json"
+}
+# Een stop midden in een lopende update telt als mislukt, met de laatst gezette melding.
+on_exit() { [ "$RUN_STATE" != bezig ] || run_put mislukt klaar "$RUN_FAIL" || true; }
+trap on_exit EXIT
+[ -z "$REQUESTED" ] || { RUN_FAIL="Nieuwe versie ophalen mislukt. Probeer het later opnieuw."; run_put bezig ophalen "Nieuwe versie wordt opgehaald."; }
+
+# Units van de update (timer en aanvraag-path) bijhouden vanuit de repo: na één keer 0003 komen wijzigingen hier vanzelf.
+# Best effort: een mislukking hier mag de update zelf niet tegenhouden.
+SYSTEMD_DIR="${SYSTEMD_DIR:-/etc/systemd/system}"
+ensure_units() {
+  [ -d "$SYSTEMD_DIR" ] && command -v systemctl >/dev/null 2>&1 || return 0
+  local unit changed=
+  for unit in dashboard-update@.service dashboard-update@.timer dashboard-update@.path; do
+    [ -f "$REPO_DIR/ops/systemd/$unit" ] || continue
+    cmp -s "$REPO_DIR/ops/systemd/$unit" "$SYSTEMD_DIR/$unit" ||
+      { install -m 0644 "$REPO_DIR/ops/systemd/$unit" "$SYSTEMD_DIR/$unit" && changed=1; }
+  done
+  [ -z "$changed" ] || systemctl daemon-reload
+  systemctl is-enabled --quiet "dashboard-update@$STACK.path" 2>/dev/null ||
+    { systemctl enable --now "dashboard-update@$STACK.path" >/dev/null 2>&1 && log "aanvraag-unit dashboard-update@$STACK.path actief"; }
+}
+ensure_units || log "waarschuwing: update-units bijwerken mislukt" >&2
+
 require_disk
 
 IMAGE_CHANNEL="$(env_get IMAGE_CHANNEL "$STACK_DIR/.env")"
@@ -111,6 +172,7 @@ resolve() {
   docker pull --quiet "$1:$IMAGE_CHANNEL" >/dev/null || return 1
   docker image inspect --format '{{index .RepoDigests 0}}' "$1:$IMAGE_CHANNEL"
 }
+RUN_FAIL="Nieuwe versie ophalen mislukt. Probeer het later opnieuw."
 new_app="$(resolve "$APP_IMAGE_REPO")" || die "pull van $APP_IMAGE_REPO:$IMAGE_CHANNEL mislukt"
 new_web="$(resolve "$WEB_IMAGE_REPO")" || die "pull van $WEB_IMAGE_REPO:$IMAGE_CHANNEL mislukt"
 new_env="APP_IMAGE=$new_app"$'\n'"WEB_IMAGE=$new_web"
@@ -119,11 +181,13 @@ new_env="APP_IMAGE=$new_app"$'\n'"WEB_IMAGE=$new_web"
 # (systemctl --failed, monitoring). Retry with --force, or wait for a newer image.
 # A mode switch still runs `compose up`: otherwise the stack could be left without any tunnel.
 if [ "$FORCE" != --force ] && [ -z "$MODE_SWITCHED" ] && [ "$new_env" = "$(cat "$STACK_DIR/images.failed.env" 2>/dev/null)" ]; then
+  RUN_FAIL="Deze versie is eerder mislukt. Kies Opnieuw proberen om het nog eens te doen."
   die "deze images zijn eerder mislukt; overgeslagen (gebruik --force om opnieuw te proberen)"
 fi
 
 if [ "$FORCE" != --force ] && [ -z "$MODE_SWITCHED" ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
   log "geen nieuwe images ($IMAGE_CHANNEL)"
+  [ -z "$REQUESTED" ] || run_put ongewijzigd klaar "Je draait al de nieuwste versie."
   ensure_tunnel || exit 1
   exit 0
 fi
@@ -136,7 +200,10 @@ fi
 printf '%s\n' "$new_env" >"$STACK_DIR/images.env"
 log "nieuw: ${new_app##*@} / ${new_web##*@}"
 
+RUN_FAIL="Update mislukt en de huidige versie kon niet worden hersteld. Controleer de server."
+run_put bezig starten "Nieuwe versie wordt gestart (migraties en herstart)."
 if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240; then
+  run_put geslaagd klaar "Bijgewerkt en gezond."
   log "bijgewerkt en gezond"
   rm -f "$STACK_DIR/images.failed.env"
   # Keep the previous images local for a rollback without the registry: a local tag stops
@@ -155,8 +222,11 @@ printf '%s\n' "$new_env" >"$STACK_DIR/images.failed.env"
 compose logs --no-color --tail=100 || true
 if [ -s "$STACK_DIR/images.prev.env" ]; then
   cp "$STACK_DIR/images.prev.env" "$STACK_DIR/images.env"
+  run_put bezig terugzetten "De start mislukte; de vorige versie wordt teruggezet."
   compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240 || die "ook terugrollen mislukt"
   ensure_tunnel || true
+  RUN_FAIL="Update mislukt. De vorige versie draait weer."
   die "update mislukt, vorige versie draait weer"
 fi
+RUN_FAIL="Update mislukt en er is geen vorige versie om naar terug te gaan."
 die "update mislukt en er is geen vorige versie"

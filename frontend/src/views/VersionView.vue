@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { fetchAppVersion, type AppVersion } from '@/api/appVersion'
 import { ApiError } from '@/api/errors'
+import UpdatePanel from '@/components/update/UpdatePanel.vue'
 import { formatDateTime } from '@/format'
 
 /**
@@ -13,13 +14,15 @@ import { formatDateTime } from '@/format'
 const info = ref<AppVersion | null>(null)
 const loadError = ref<string | null>(null)
 
-onMounted(async () => {
+async function load(): Promise<void> {
   try {
     info.value = await fetchAppVersion()
   } catch (e) {
     loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
   }
-})
+}
+
+onMounted(load)
 
 /** What the installed version is, in words: `1.4.2` or `master, commit abcdef012345`. */
 const installedLabel = computed(() => {
@@ -41,7 +44,7 @@ const latestLabel = computed(() => {
 const status = computed(() => {
   const data = info.value
   if (data === null) return null
-  if (data.update_available === true) return { kind: 'update', text: 'Update beschikbaar. De server werkt zichzelf binnen een kwartier bij.' }
+  if (data.update_available === true) return { kind: 'update', text: 'Update beschikbaar. De server werkt zichzelf binnen een kwartier bij, of begin nu met de knop hieronder.' }
   if (data.update_available === false) return { kind: 'ok', text: 'Je draait de nieuwste versie.' }
   if (data.latest === null) return { kind: 'unknown', text: 'De nieuwste versie is nog niet opgehaald. Dat gebeurt elk kwartier.' }
   if (data.channel === 'unknown') return { kind: 'unknown', text: 'Dit is een lokale build zonder versienummer; vergelijken kan niet.' }
@@ -125,6 +128,10 @@ const checkError = computed(() => {
     >
       {{ checkError }} De gegevens hierboven kunnen verouderd zijn.
     </p>
+    <UpdatePanel
+      :update-available="info.update_available"
+      @finished="load"
+    />
   </template>
 </template>
 

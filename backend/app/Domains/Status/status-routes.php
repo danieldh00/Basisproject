@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Status\StatusController;
+use App\Domains\Status\UpdateController;
 use App\Domains\Status\VersionController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,3 +13,11 @@ Route::get('/status', StatusController::class)
 Route::get('/app/version', VersionController::class)
     ->middleware(['auth:sanctum', 'throttle:60,1,app-version'])
     ->name('app.version');
+
+// "Nu updaten" (ADR 0046). Owner-only; starting needs a recent password confirmation.
+Route::get('/app/update', [UpdateController::class, 'show'])
+    ->middleware(['auth:sanctum', 'throttle:120,1,app-update-read'])
+    ->name('app.update.show');
+Route::post('/app/update', [UpdateController::class, 'store'])
+    ->middleware(['auth:sanctum', 'password.confirm', 'throttle:5,10,app-update-start'])
+    ->name('app.update.store');
