@@ -190,6 +190,10 @@ final class ReportQuestionNoticeTest extends TestCase
         $this->assertFalse($this->member->refresh()->notify_questions);
         $this->assertTrue($this->owner->refresh()->notify_questions);
         $this->actingAs($this->member)->putJson('/api/account/notifications', ['notify_questions' => 'x'])->assertUnprocessable();
+    }
+
+    public function test_the_switch_needs_a_sign_in(): void
+    {
         $this->putJson('/api/account/notifications', ['notify_questions' => true])->assertUnauthorized();
     }
 }
