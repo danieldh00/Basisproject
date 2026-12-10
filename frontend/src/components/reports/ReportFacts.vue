@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import { computed } from 'vue'
 
 import { attachmentUrl, safePrUrl, type ReportDetail } from '@/api/reports'
@@ -22,9 +23,10 @@ const screenshots = computed(() => props.report.attachments.filter((attachment) 
         <span v-if="props.report.device">{{ props.report.device }}</span>
         <span>door {{ props.report.reporter ?? 'onbekend' }}, {{ formatDateTime(props.report.created_at) }}</span>
       </p>
-      <p class="body">
-        {{ props.report.body }}
-      </p>
+      <MarkdownText
+        class="body"
+        :text="props.report.body"
+      />
       <p
         v-if="props.report.pr"
         class="facts"
