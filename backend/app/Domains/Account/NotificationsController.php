@@ -19,12 +19,11 @@ final class NotificationsController
         return new JsonResponse(['data' => ['notify_questions' => $user->notify_questions]]);
     }
 
-    public function update(Request $request): JsonResponse
+    public function update(UpdateNotificationsRequest $request): JsonResponse
     {
         /** @var User $user */
         $user = $request->user();
-        $input = $request->validate(['notify_questions' => ['required', 'boolean']]);
-        $user->forceFill(['notify_questions' => (bool) $input['notify_questions']])->save();
+        $user->forceFill(['notify_questions' => $request->boolean('notify_questions')])->save();
 
         return new JsonResponse(['data' => ['notify_questions' => $user->notify_questions]]);
     }
