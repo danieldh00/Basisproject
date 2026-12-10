@@ -35,6 +35,8 @@ final class ExchangeProvisioner
         }
         $this->tolerateExisting(fn () => $this->invoke($token, $connection, 'New-ServicePrincipal', ['AppId' => $connection->client_id, 'ObjectId' => $connection->service_principal_id, 'DisplayName' => GraphProvisioner::APP_NAME]));
         $this->tolerateExisting(fn () => $this->invoke($token, $connection, 'New-ManagementScope', ['Name' => self::SCOPE_NAME, 'RecipientRestrictionFilter' => "PrimarySmtpAddress -eq '{$mailbox}'"]));
+        // An earlier connection may have left the scope behind for another mailbox: always point it at this one.
+        $this->invoke($token, $connection, 'Set-ManagementScope', ['Identity' => self::SCOPE_NAME, 'RecipientRestrictionFilter' => "PrimarySmtpAddress -eq '{$mailbox}'"]);
         foreach (self::ROLES as $role) {
             $this->tolerateExisting(fn () => $this->invoke($token, $connection, 'New-ManagementRoleAssignment', ['App' => $connection->client_id, 'Role' => $role, 'CustomResourceScope' => self::SCOPE_NAME]));
         }

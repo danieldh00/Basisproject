@@ -197,12 +197,14 @@ final class MicrosoftConnectionTest extends TestCase
         $this->assertNotSame('the-secret', DB::table('microsoft_connections')->value('client_secret'));
 
         $cmdlets = array_column($this->exchangeCalls, 'cmdlet');
-        $this->assertSame(['Get-Mailbox', 'New-Mailbox', 'New-ServicePrincipal', 'New-ManagementScope', 'New-ManagementRoleAssignment', 'New-ManagementRoleAssignment'], $cmdlets);
+        $this->assertSame(['Get-Mailbox', 'New-Mailbox', 'New-ServicePrincipal', 'New-ManagementScope', 'Set-ManagementScope', 'New-ManagementRoleAssignment', 'New-ManagementRoleAssignment'], $cmdlets);
         $this->assertTrue($this->exchangeCalls[1]['parameters']['Shared']);
         $this->assertSame(self::MAILBOX, $this->exchangeCalls[1]['parameters']['PrimarySmtpAddress']);
         $this->assertSame("PrimarySmtpAddress -eq '".self::MAILBOX."'", $this->exchangeCalls[3]['parameters']['RecipientRestrictionFilter']);
-        $this->assertSame(['Application Mail.Send', 'Application Mail.ReadWrite'], [$this->exchangeCalls[4]['parameters']['Role'], $this->exchangeCalls[5]['parameters']['Role']]);
-        $this->assertSame('Dashboard mailbox', $this->exchangeCalls[5]['parameters']['CustomResourceScope']);
+        // An older scope is always pointed at this mailbox (reconnecting with another mailbox).
+        $this->assertSame("PrimarySmtpAddress -eq '".self::MAILBOX."'", $this->exchangeCalls[4]['parameters']['RecipientRestrictionFilter']);
+        $this->assertSame(['Application Mail.Send', 'Application Mail.ReadWrite'], [$this->exchangeCalls[5]['parameters']['Role'], $this->exchangeCalls[6]['parameters']['Role']]);
+        $this->assertSame('Dashboard mailbox', $this->exchangeCalls[6]['parameters']['CustomResourceScope']);
         // The app got no Graph permissions of its own: no role assignment call to Graph was made.
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'appRoleAssignedTo'));
         $this->assertNull(MicrosoftFlow::current()['step']);
