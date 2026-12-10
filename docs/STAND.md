@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Hulptekst Meldingen volgt de Microsoft 365-koppeling (`reply_by_mail` in `GET /api/account/notifications`, ADR 0045); menu Instellingen noemt bij Koppelingen alle kaarten.
 - GitHub App-installatietokens: limiet 500 → 4096 tekens (GitHub gaat naar ~520); anders zou de koppeling na die wijziging breken.
 - Versienummers in plaats van commitnummers (ADR 0047): `:master` wordt gezet door de releasetag; Instellingen → Versie toont `v<versie>`.
 - 0002 tagt de draaiende images als terugvalversie vóór de update (niet erna): geen "No such image ... niet als prev taggen" meer bij een opgeschoonde oude image.

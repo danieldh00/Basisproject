@@ -9,7 +9,7 @@ import { isBuilder, isMember, session } from '@/session'
  * list and side panel. Add a part here and as a child route of `/instellingen`.
  */
 const parts = [
-  { label: 'Koppelingen', hint: 'GitHub', to: { name: 'koppelingen' } },
+  { label: 'Koppelingen', hint: 'GitHub, Microsoft 365, bouwtokens', to: { name: 'koppelingen' } },
   { label: 'Bronnen', hint: 'Andere apps en hun tokens', to: { name: 'external-sources-manage' } },
   { label: 'Tags', hint: 'Namen en kleuren', to: { name: 'tags' } },
   { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' } },

@@ -5,16 +5,19 @@ import { fetchNotifyQuestions, setNotifyQuestions } from '@/api/auth'
 import { useSubmit } from '@/composables/useSubmit'
 
 /**
- * Meldingen (ADR 0044): one switch for the mail about an open question. The mail only links to the card; answering
- * happens in the dashboard.
+ * Meldingen (ADR 0044): one switch for the mail about an open question. The mail links to the card; answering happens
+ * in the dashboard, or by replying to the mail when the Microsoft 365 koppeling is active (ADR 0045).
  */
 const { busy, error, run } = useSubmit()
 const enabled = ref(true)
+const replyByMail = ref(false)
 const loaded = ref(false)
 
 onMounted(async () => {
   await run(async () => {
-    enabled.value = await fetchNotifyQuestions()
+    const state = await fetchNotifyQuestions()
+    enabled.value = state.notifyQuestions
+    replyByMail.value = state.replyByMail
     loaded.value = true
   })
 })
@@ -22,7 +25,7 @@ onMounted(async () => {
 async function toggle(event: Event): Promise<void> {
   const wanted = (event.target as HTMLInputElement).checked
   const ok = await run(async () => {
-    enabled.value = await setNotifyQuestions(wanted)
+    enabled.value = (await setNotifyQuestions(wanted)).notifyQuestions
   })
   if (!ok) {
     ;(event.target as HTMLInputElement).checked = enabled.value
@@ -56,7 +59,8 @@ async function toggle(event: Event): Promise<void> {
         Mail mij als er een vraag voor mij openstaat
       </label>
       <p class="hint">
-        De mail bevat de vraag en een link naar de melding. Antwoorden kan alleen in het dashboard.
+        De mail bevat de vraag en een link naar de melding.
+        {{ replyByMail ? 'Je kunt antwoorden in het dashboard of op de mail zelf, vanaf het adres van je dashboardaccount.' : 'Antwoorden kan alleen in het dashboard.' }}
       </p>
     </div>
   </section>
