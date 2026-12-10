@@ -43,6 +43,8 @@ final class RestrictMembers
     public const array ALLOWED = [
         'account.me',
         'account.sessions.end-others',
+        'account.notifications.show',
+        'account.notifications.update',
         'status',
         'projects.index',
         'projects.summaries',

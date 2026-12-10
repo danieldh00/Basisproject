@@ -11,7 +11,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Mails the reporter when a report goes to "vraag open" (ADR 0035). Dispatched a minute late, so a builder who sets the
+ * Mails the reporter, and the owner when that is someone else, when a report goes to "vraag open" (ADR 0035, 0044). Dispatched a minute late, so a builder who sets the
  * status first and writes the question right after still gets that question into the mail. Read at send time: when the
  * question was answered in the meantime, nothing is sent. Unique per report, so asking twice in a row mails once.
  */
@@ -28,26 +28,28 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 300;
 
-    public function __construct(public readonly string $reportId) {}
+    /** @param  string|null  $recipientId  who to mail; null = the reporter (ADR 0035) */
+    public function __construct(public readonly string $reportId, public readonly ?string $recipientId = null) {}
 
     public function uniqueId(): string
     {
-        return $this->reportId;
+        return $this->reportId.':'.($this->recipientId ?? '');
     }
 
     public function handle(Reports $reports): void
     {
         $report = Report::query()->select(Report::COLUMNS)->find($this->reportId);
-        if ($report === null || $report->status !== ReportStatus::Question || $report->reporter_id === null) {
+        if ($report === null || $report->status !== ReportStatus::Question || ($report->reporter_id === null && $this->recipientId === null)) {
             return;
         }
-        $reporter = User::query()->select(['id', 'name', 'email', 'role', 'blocked_at', 'deleted_at'])->find($report->reporter_id);
-        if ($reporter === null || $reporter->blocked_at !== null || $reporter->deleted_at !== null || $reporter->email === '') {
+        $reporter = User::query()->select(['id', 'name', 'email', 'role', 'blocked_at', 'deleted_at', 'notify_questions'])->find($this->recipientId ?? $report->reporter_id);
+        if ($reporter === null || $reporter->blocked_at !== null || $reporter->deleted_at !== null || $reporter->email === '' || ! $reporter->notify_questions) {
             return;
         }
         if (! $reports->canSeeProject($reporter, $report->project_id)) {
             return;
         }
+        // Reads the question as the reporter sees it, also for the owner: the text is the same for everyone.
         $question = $reports->detail($report, $reporter)['open_question'] ?? null;
         $body = is_array($question) && is_string($question['body'] ?? null) ? $question['body'] : null;
         $askedBy = is_array($question) && is_string($question['asked_by'] ?? null) ? $question['asked_by'] : null;

@@ -81,10 +81,17 @@ final class ReportQuestionNoticeTest extends TestCase
         $this->actingAs($this->builder)->getJson('/api/reports/waiting')->assertForbidden();
     }
 
-    public function test_a_question_queues_one_mail_for_the_reporter_only(): void
+    public function test_a_question_queues_a_mail_for_the_reporter_and_the_owner(): void
     {
         Queue::fake();
         $this->ask($this->file($this->member));
+        Queue::assertPushed(NotifyReporterOfQuestion::class, 2);
+        Queue::assertPushed(NotifyReporterOfQuestion::class, fn (NotifyReporterOfQuestion $job): bool => $job->recipientId === $this->owner->id);
+        Queue::assertPushed(NotifyReporterOfQuestion::class, fn (NotifyReporterOfQuestion $job): bool => $job->recipientId === $this->member->id);
+
+        // An owner who is the reporter is mailed once.
+        Queue::fake();
+        $this->ask($this->file($this->owner));
         Queue::assertPushed(NotifyReporterOfQuestion::class, 1);
 
         // The owner asking himself a question on his own report mails nobody.
@@ -152,5 +159,41 @@ final class ReportQuestionNoticeTest extends TestCase
         $this->member->forceFill(['deleted_at' => now()])->save();
         (new NotifyReporterOfQuestion($report->id))->handle(app(Reports::class));
         Mail::assertNothingSent();
+    }
+
+    public function test_the_owner_gets_the_mail_for_a_question_on_a_member_report(): void
+    {
+        Mail::fake();
+        $this->ask($this->file($this->member));
+
+        Mail::assertSent(OpenQuestionMail::class, 2);
+        Mail::assertSent(OpenQuestionMail::class, fn (OpenQuestionMail $mail): bool => $mail->hasTo($this->owner->email));
+    }
+
+    public function test_a_user_who_switched_the_mail_off_gets_none(): void
+    {
+        Queue::fake();
+        $report = $this->ask($this->file($this->member));
+        $this->owner->forceFill(['notify_questions' => false])->save();
+        Mail::fake();
+
+        (new NotifyReporterOfQuestion($report->id, $this->owner->id))->handle(app(Reports::class));
+        Mail::assertNothingSent();
+        (new NotifyReporterOfQuestion($report->id, $this->member->id))->handle(app(Reports::class));
+        Mail::assertSent(OpenQuestionMail::class, 1);
+    }
+
+    public function test_a_user_reads_and_sets_their_own_switch(): void
+    {
+        $this->actingAs($this->member)->getJson('/api/account/notifications')->assertOk()->assertExactJson(['data' => ['notify_questions' => true]]);
+        $this->actingAs($this->member)->putJson('/api/account/notifications', ['notify_questions' => false])->assertOk()->assertExactJson(['data' => ['notify_questions' => false]]);
+        $this->assertFalse($this->member->refresh()->notify_questions);
+        $this->assertTrue($this->owner->refresh()->notify_questions);
+        $this->actingAs($this->member)->putJson('/api/account/notifications', ['notify_questions' => 'x'])->assertUnprocessable();
+    }
+
+    public function test_the_switch_needs_a_sign_in(): void
+    {
+        $this->putJson('/api/account/notifications', ['notify_questions' => true])->assertUnauthorized();
     }
 }

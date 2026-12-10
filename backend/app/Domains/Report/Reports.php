@@ -699,11 +699,23 @@ final class Reports
         $this->tasks->follow($report);
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
-        if ($to === ReportStatus::Question && $report->reporter_id !== null && $report->reporter_id !== $user->id) {
-            // Dispatched only after the commit, because the unique lock is taken on dispatch and must not outlive a
-            // rollback; a minute late, because the question text is often written right after the status (ADR 0035).
+        if ($to === ReportStatus::Question) {
+            // Reporter and owner (ADR 0044), never the one who asks. Dispatched only after the commit, because the unique
+            // lock is taken on dispatch and must not outlive a rollback; a minute late, because the question text is
+            // often written right after the status (ADR 0035).
             $reportId = $report->id;
-            DB::afterCommit(fn () => NotifyReporterOfQuestion::dispatch($reportId)->delay(now()->addMinute()));
+            $ownerId = User::query()->where('role', UserRole::Owner->value)->value('id');
+            $recipients = [];
+            foreach ([$report->reporter_id, $ownerId] as $candidate) {
+                if (is_string($candidate)) {
+                    $recipients[$candidate] = $candidate;
+                }
+            }
+            foreach ($recipients as $recipientId) {
+                if ($recipientId !== $user->id) {
+                    DB::afterCommit(fn () => NotifyReporterOfQuestion::dispatch($reportId, $recipientId)->delay(now()->addMinute()));
+                }
+            }
         }
     }
 

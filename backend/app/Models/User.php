@@ -23,6 +23,7 @@ use Laravel\Passport\HasApiTokens;
  * @property string $name
  * @property string $email
  * @property UserRole $role
+ * @property bool $notify_questions mail about an open question (ADR 0044)
  * @property CarbonImmutable|null $blocked_at
  * @property CarbonImmutable|null $deleted_at
  * @property string|null $two_factor_secret
@@ -48,6 +49,7 @@ class User extends Authenticatable implements OAuthenticatable
         'role' => 'member',
         'blocked_at' => null,
         'deleted_at' => null,
+        'notify_questions' => true,
     ];
 
     /** The owner sees and manages everything; a member only the projects shared with them (ADR 0026). */
@@ -68,6 +70,7 @@ class User extends Authenticatable implements OAuthenticatable
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'immutable_datetime',
             'role' => UserRole::class,
+            'notify_questions' => 'boolean',
             'blocked_at' => 'immutable_datetime',
             'deleted_at' => 'immutable_datetime',
         ];
