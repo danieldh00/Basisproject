@@ -238,18 +238,34 @@ final class McpOAuthTest extends TestCase
         $this->assertSame(['melding-bouwen', 'reactie-schrijven'], $this->skillNames(User::factory()->builder()->withTwoFactor()->create()));
     }
 
+    /**
+     * @param  array<string, mixed>  $arguments
+     * @return TestResponse<JsonResponse>
+     */
+    private function getSkill(string $token, array $arguments): TestResponse
+    {
+        return $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => (object) $arguments])->assertOk();
+    }
+
+    private function textOf(TestResponse $response): string
+    {
+        $text = $response->json('result.content.0.text');
+        $this->assertIsString($text);
+
+        return $text;
+    }
+
     public function test_get_skill_tool_serves_the_text_and_follows_the_role(): void
     {
         $token = $this->connect(User::factory()->member()->withTwoFactor()->create());
 
-        $call = fn (string $skill) => $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => ['skill' => $skill]])->assertOk();
-        $this->assertStringContainsString('Een melding maken', (string) $call('melding-maken')->json('result.content.0.text'));
+        $this->assertStringContainsString('Een melding maken', $this->textOf($this->getSkill($token, ['skill' => 'melding-maken'])));
         // Without a name: all skills of the role in one answer (a member: no builder text).
-        $all = (string) $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => (object) []])->assertOk()->json('result.content.0.text');
+        $all = $this->textOf($this->getSkill($token, []));
         $this->assertStringContainsString('# Een reactie schrijven', $all);
         $this->assertStringNotContainsString('# Meldingen en taken oppakken', $all);
         // A member has no builder skill: an error result, not the text.
-        $call('melding-bouwen')->assertJsonPath('result.isError', true);
+        $this->getSkill($token, ['skill' => 'melding-bouwen'])->assertJsonPath('result.isError', true);
     }
 
     public function test_skill_file_is_readable_and_matches_its_name(): void
