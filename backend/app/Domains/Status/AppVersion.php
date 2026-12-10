@@ -63,10 +63,13 @@ final class AppVersion
      */
     public static function latest(): ?array
     {
-        /** @var array{release: array{tag: string, url: string, at: string}|null, head: array{sha: string, url: string, at: string}|null, checked_at: string, error: string|null}|null $latest */
         $latest = Cache::get(self::CACHE_KEY);
+        if (! is_array($latest) || ! isset($latest['checked_at'])) {
+            return null;
+        }
 
-        return is_array($latest) && isset($latest['checked_at']) ? $latest : null;
+        /** @var array{release: array{tag: string, url: string, at: string}|null, head: array{sha: string, url: string, at: string}|null, checked_at: string, error: string|null} $latest */
+        return $latest;
     }
 
     /**
