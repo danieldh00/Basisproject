@@ -265,6 +265,17 @@ final class GithubAppTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_a_long_installation_token_is_accepted(): void
+    {
+        $this->storedApp(77);
+        $long = 'ghs_'.str_repeat('a', 700);
+        Http::fake([
+            'https://api.github.com/app/installations/77/access_tokens' => Http::response(['token' => $long, 'expires_at' => now()->addHour()->toIso8601ZuluString()], 201),
+        ]);
+
+        $this->assertSame($long, app(GithubAuth::class)->token());
+    }
+
     public function test_an_unexpected_job_failure_ends_the_flow(): void
     {
         GithubAppFlow::start(GithubAppFlow::CREATING);
