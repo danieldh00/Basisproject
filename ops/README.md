@@ -84,6 +84,8 @@ Productie: dezelfde stappen met `dashboard-prod`, pas na de eerste release (tag 
 
 ## Mail via Microsoft Graph
 
+**Sneller:** Instellingen → Koppelingen → Microsoft 365 (ADR 0045) doet de onderstaande stappen zelf na twee inlogs met een code als Global admin, bewaart het geheim versleuteld in de database en zet ook antwoorden per mail aan. De handmatige lijst hieronder blijft de terugval (`GRAPH_*` en `MAIL_FROM_ADDRESS`).
+
 Besluit: ADR 0012. Zolang `MAIL_MAILER=log` staat, gaat mail naar de containerlog en is `secrets/graph_client_secret`
 een lege plaatshouder. Afvinklijst om mail aan te zetten (eenmalig per tenant, daarna per stack):
 

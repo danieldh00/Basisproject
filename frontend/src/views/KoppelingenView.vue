@@ -5,6 +5,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { listBuilderTokens } from '@/api/builderTokens'
 import { ApiError } from '@/api/errors'
 import { fetchGithubApp, githubFlowErrorLabel, type GithubAppStatus } from '@/api/github'
+import { fetchMicrosoft, microsoftErrorLabel, type MicrosoftStatus } from '@/api/microsoft'
 import { formatDateTime } from '@/format'
 
 /**
@@ -20,12 +21,15 @@ let panelReported = false
 
 const githubOpen = computed(() => typeof route.name === 'string' && route.name.startsWith('github-koppeling'))
 const tokensOpen = computed(() => route.name === 'bouwtokens')
-const panelOpen = computed(() => githubOpen.value || tokensOpen.value)
+const microsoftOpen = computed(() => route.name === 'microsoft-koppeling')
+const panelOpen = computed(() => githubOpen.value || tokensOpen.value || microsoftOpen.value)
+const microsoft = ref<MicrosoftStatus | null>(null)
 /** Number of active bouwtokens; null while loading or when loading failed. */
 const activeTokens = ref<number | null>(null)
 
 onMounted(async () => {
-  const [status, tokens] = await Promise.allSettled([fetchGithubApp(), listBuilderTokens()])
+  const [status, tokens, microsoftStatus] = await Promise.allSettled([fetchGithubApp(), listBuilderTokens(), fetchMicrosoft()])
+  if (microsoftStatus.status === 'fulfilled' && microsoft.value === null) microsoft.value = microsoftStatus.value
   if (status.status === 'fulfilled') {
     if (!panelReported) github.value = status.value
   } else {
@@ -41,6 +45,17 @@ const tokensSummary = computed(() => {
   return activeTokens.value === 1 ? '1 actief bouwtoken.' : `${String(activeTokens.value)} actieve bouwtokens.`
 })
 
+const microsoftSummary = computed(() => {
+  const status = microsoft.value
+  if (status === null) return null
+  if (status.flow.step !== null) return 'De koppeling wordt ingericht…'
+  const error = microsoftErrorLabel(status.flow.error ?? status.connection?.error ?? null)
+  if (error !== null) return error
+  if (status.connection === null) return 'Niet gekoppeld.'
+  if (status.connection.stage === 'verified') return `Actief via ${status.connection.mailbox}.`
+  return `Nog niet af (${status.connection.mailbox}).`
+})
+
 const githubSummary = computed(() => {
   const status = github.value
   if (status === null) return null
@@ -53,9 +68,13 @@ const githubSummary = computed(() => {
   return `Gekoppeld met ${status.installation.account ?? 'GitHub'}${since}.`
 })
 
-function onChanged(update: GithubAppStatus | number): void {
+function onChanged(update: GithubAppStatus | MicrosoftStatus | number): void {
   if (typeof update === 'number') {
     activeTokens.value = update
+    return
+  }
+  if ('flow' in update) {
+    microsoft.value = update
     return
   }
   panelReported = true
@@ -110,6 +129,31 @@ function onChanged(update: GithubAppStatus | number): void {
             class="hint"
           >
             Laden…
+          </p>
+        </li>
+        <li
+          class="card-item"
+          :class="{ selected: microsoftOpen }"
+        >
+          <div class="card-head">
+            <h2>Microsoft 365</h2>
+            <RouterLink
+              :to="{ name: 'microsoft-koppeling' }"
+              class="btn-link"
+              aria-label="Microsoft 365 instellen"
+              :aria-current="microsoftOpen ? 'true' : undefined"
+            >
+              Instellen
+            </RouterLink>
+          </div>
+          <p class="hint">
+            Gedeeld postvak: mail van het dashboard gaat vanaf dat adres en een antwoord per mail komt als reactie bij de melding.
+          </p>
+          <p
+            v-if="microsoftSummary !== null"
+            :class="microsoft?.flow.error || microsoft?.connection?.error ? 'form-error' : 'status'"
+          >
+            {{ microsoftSummary }}
           </p>
         </li>
         <li

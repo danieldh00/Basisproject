@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domains\Github\App\GithubInstallationLinked;
 use App\Domains\Mail\GraphTokenProvider;
 use App\Domains\Mail\GraphTransport;
+use App\Domains\Microsoft\MicrosoftConnection;
 use App\Domains\Project\ImportGithubReposJob;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -19,9 +20,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // One token per worker process, kept in memory (see GraphTokenProvider).
         $this->app->singleton(GraphTokenProvider::class, static fn (): GraphTokenProvider => new GraphTokenProvider(
-            config()->string('services.microsoft_graph.tenant_id'),
-            config()->string('services.microsoft_graph.client_id'),
-            config()->string('services.microsoft_graph.client_secret'),
+            // The verified Microsoft 365 koppeling (ADR 0045), otherwise the GRAPH_* environment (ADR 0012).
+            static fn (): array => MicrosoftConnection::credentials(),
         ));
     }
 
@@ -46,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
         // Mailer `graph` (ADR 0012): Microsoft Graph sendMail as the configured sender mailbox.
         Mail::extend('graph', fn (): GraphTransport => new GraphTransport(
             $this->app->make(GraphTokenProvider::class),
-            config()->string('mail.from.address'),
+            static fn (): string => MicrosoftConnection::verifiedMailbox() ?? config()->string('mail.from.address'),
         ));
     }
 

@@ -376,13 +376,14 @@ final class Reports
      * Adds a comment, also on a closed report (on purpose: "still broken" after done stays possible; the owner reopens).
      * A comment of the reporter on an open question puts the report back to accepted: the question has been answered.
      * So does a comment of the owner on a question a builder asked: the owner decides, the builder goes on (ADR 0041).
+     * `$via` is where the line came from; null = derived from the user (`mail` is the reply by e-mail, ADR 0045).
      */
-    public function comment(User $user, Report $report, string $body): Report
+    public function comment(User $user, Report $report, string $body, ?string $via = null): Report
     {
-        return DB::transaction(function () use ($user, $report, $body): Report {
+        return DB::transaction(function () use ($user, $report, $body, $via): Report {
             $locked = $this->lock($report);
             $this->refuseWhenFull($locked);
-            $this->addComment($locked, $user, 'comment', $body);
+            $this->addComment($locked, $user, 'comment', $body, true, $via);
             // The reporter's answer ends the question, and so does the owner's answer or decision on a question a
             // builder asked. A remark of another member does not, and neither does the owner working as builder: asking
             // the question as a comment right after their own "vraag open" must not close it.
@@ -708,7 +709,7 @@ final class Reports
     }
 
     /** Every caller holds the row lock, so the count cannot race. */
-    private function addComment(Report $report, User $user, string $kind, string $body, bool $capped = true): void
+    private function addComment(Report $report, User $user, string $kind, string $body, bool $capped = true, ?string $via = null): void
     {
         if ($capped && ReportComment::query()->where('report_id', $report->id)->count() >= ReportComment::MAX_LINES_PER_REPORT) {
             throw new ReportException('too_many_lines', ['max' => ReportComment::MAX_LINES_PER_REPORT]);
@@ -718,7 +719,7 @@ final class Reports
         $comment->user_id = $user->id;
         $comment->kind = $kind;
         $comment->body = $body;
-        $comment->via = self::via($user);
+        $comment->via = $via ?? self::via($user);
         $comment->save();
     }
 

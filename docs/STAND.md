@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Microsoft 365-koppeling in de app + antwoorden per mail (ADR 0045, migratie 0026): inloggen met een code maakt de Entra-app, het gedeelde postvak en de beperking tot dat postvak (RBAC for Applications, bewezen met een controle); mail gaat vanaf dat postvak (`GRAPH_*` blijft terugval) en een antwoord van het inlogadres van een eigenaar of lid wordt een reactie bij de melding (`mail:poll`, DMARC of intern verplicht). **Actie Daniël:** in Instellingen → Koppelingen → Microsoft 365 verbinden (twee inlogs als Global admin).
 - Skills-terugval (ADR 0043-aanvulling): tool `get-skill` voor clients die skills over MCP niet laden (o.a. cloudsessies); MCP-server 1.9.0, geen migratie.
 - Skills over MCP (ADR 0043): `melding-maken`, `melding-bouwen` en `reactie-schrijven` komen via `skills/list` automatisch bij de client, per rol; MCP-server 1.8.0, geen migratie. Tasks en file uploads bewust niet.
 - Markdown-weergave in meldingen, reacties, open vragen en taakkaarten (ADR 0042): eigen veilige parser, geen HTML.
@@ -133,7 +134,7 @@ Bijwerken na elke gemergde PR.
   deny-by-default-middleware `RestrictMembers` (ook op `/mcp`). Instellingen → Gebruikers:
   toevoegen met eenmalige uitnodigingslink (48 uur), projecten kiezen, blokkeren, 2FA resetten. Volgt: Access-schakelaar,
   meldingen met bouwertools via MCP.
-- Access-schakelaar (migratie 0018, ADR 0027): Cloudflare Access-controle aan/uit onder Account en beveiliging, opslag in
+- Access-schakelaar (migratie 0018, ADR 0026): Cloudflare Access-controle aan/uit onder Account en beveiliging, opslag in
   `app_settings`, weer aanzetten alleen via Access. **Actie Daniël:** eerst in de app uitzetten, dan de Access-app in
   Cloudflare weghalen.
 - Meldingen via MCP (migratie 0019, ADR 0028): bugs en wensen per project (code TAK-0001) met reacties, statussen

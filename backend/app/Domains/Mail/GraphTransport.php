@@ -2,6 +2,7 @@
 
 namespace App\Domains\Mail;
 
+use Closure;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Symfony\Component\Mailer\SentMessage;
@@ -21,7 +22,7 @@ final class GraphTransport extends AbstractTransport
 {
     public function __construct(
         private readonly GraphTokenProvider $tokens,
-        private readonly string $sender,
+        private readonly Closure|string $sender,
     ) {
         parent::__construct();
     }
@@ -33,15 +34,18 @@ final class GraphTransport extends AbstractTransport
 
     protected function doSend(SentMessage $message): void
     {
+        // The mailbox of the Microsoft 365 koppeling (ADR 0045), read per mail so a worker follows a reconnect.
+        $resolved = $this->sender instanceof Closure ? ($this->sender)() : $this->sender;
+        $sender = is_string($resolved) ? $resolved : '';
         // config/mail.php falls back to an example.com placeholder when MAIL_FROM_ADDRESS is empty.
-        if ($this->sender === '' || str_ends_with(strtolower($this->sender), '@example.com')) {
+        if ($sender === '' || str_ends_with(strtolower($sender), '@example.com')) {
             throw new RuntimeException('Microsoft Graph sender mailbox is not configured (MAIL_FROM_ADDRESS).');
         }
 
         $response = Http::withToken($this->tokens->token())
             ->acceptJson()
             ->timeout(30)
-            ->post('https://graph.microsoft.com/v1.0/users/'.rawurlencode($this->sender).'/sendMail', [
+            ->post('https://graph.microsoft.com/v1.0/users/'.rawurlencode($sender).'/sendMail', [
                 'message' => self::payload($message),
                 'saveToSentItems' => true,
             ]);
