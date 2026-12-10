@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import MarkdownText from '@/components/common/MarkdownText.vue'
+import { computed } from 'vue'
+
 import { authorNote, type ReportComment } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
@@ -8,6 +10,23 @@ import { formatDateTime } from '@/format'
  * by a Claude (builder account or through the AI connection) says so next to the name (ADR 0033).
  */
 const props = defineProps<{ comments: readonly ReportComment[] }>()
+
+const EDIT_LINE = 'Melding aangepast'
+
+/** Consecutive "Melding aangepast" lines collapse into one line with a count; the latest one stays visible. */
+const rows = computed(() => {
+  const result: { comment: ReportComment; edits: number }[] = []
+  for (const comment of props.comments) {
+    const previous = result[result.length - 1]
+    if (previous && comment.kind !== 'comment' && previous.comment.kind !== 'comment'
+      && comment.body.startsWith(EDIT_LINE) && previous.comment.body.startsWith(EDIT_LINE)) {
+      result[result.length - 1] = { comment, edits: previous.edits + 1 }
+    } else {
+      result.push({ comment, edits: 1 })
+    }
+  }
+  return result
+})
 </script>
 
 <template>
@@ -16,7 +35,7 @@ const props = defineProps<{ comments: readonly ReportComment[] }>()
     aria-label="Gesprek"
   >
     <li
-      v-for="comment in props.comments"
+      v-for="{ comment, edits } in rows"
       :key="comment.id"
       :class="comment.kind"
     >
@@ -38,7 +57,12 @@ const props = defineProps<{ comments: readonly ReportComment[] }>()
         v-else
         class="status-line"
       >
-        {{ comment.body }} <span class="who-inline">({{ comment.author ?? 'Onbekend' }}<template v-if="authorNote(comment.author_role, comment.via)">, {{ authorNote(comment.author_role, comment.via) }}</template>, {{ formatDateTime(comment.created_at) }})</span>
+        <template v-if="edits > 1">
+          Melding {{ edits }}× aangepast.
+        </template>
+        <template v-else>
+          {{ comment.body }}
+        </template> <span class="who-inline">({{ comment.author ?? 'Onbekend' }}<template v-if="authorNote(comment.author_role, comment.via)">, {{ authorNote(comment.author_role, comment.via) }}</template>, {{ formatDateTime(comment.created_at) }})</span>
       </p>
     </li>
   </ol>
