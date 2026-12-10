@@ -51,6 +51,16 @@ final class SelfUpdateTest extends TestCase
         return $this->actingAs($user)->withSession(['auth.password_confirmed_at' => time()]);
     }
 
+    /** @return array<string, mixed> */
+    private function requestFile(): array
+    {
+        $request = json_decode((string) file_get_contents($this->root.'/request/request.json'), true);
+        $this->assertIsArray($request);
+
+        /** @var array<string, mixed> $request */
+        return $request;
+    }
+
     /** @param array<string, mixed> $run */
     private function writeRun(array $run): void
     {
@@ -63,7 +73,7 @@ final class SelfUpdateTest extends TestCase
 
         $this->confirmed($owner)->postJson('/api/app/update')->assertStatus(202)->assertJsonPath('data.pending', true);
 
-        $request = json_decode((string) file_get_contents($this->root.'/request/request.json'), true);
+        $request = $this->requestFile();
         $this->assertFalse($request['force']);
         $this->assertSame(['requested_at', 'force'], array_keys($request));
         $this->assertTrue(AuditEntry::query()->where('event', 'app.update_requested')->where('user_id', $owner->id)->exists());
@@ -108,7 +118,7 @@ final class SelfUpdateTest extends TestCase
         $this->writeRun(['state' => 'mislukt', 'step' => 'terugzetten', 'trigger' => 'timer', 'startedAt' => '2026-12-10T10:00:00Z', 'finishedAt' => '2026-12-10T10:03:00Z', 'message' => 'Terug naar de vorige versie']);
 
         $this->confirmed($this->owner())->postJson('/api/app/update', ['force' => true])->assertStatus(202);
-        $this->assertTrue(json_decode((string) file_get_contents($this->root.'/request/request.json'), true)['force']);
+        $this->assertTrue($this->requestFile()['force']);
     }
 
     public function test_not_set_up_on_this_host(): void
