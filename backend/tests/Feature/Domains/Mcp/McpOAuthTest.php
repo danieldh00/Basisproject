@@ -244,6 +244,10 @@ final class McpOAuthTest extends TestCase
 
         $call = fn (string $skill) => $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => ['skill' => $skill]])->assertOk();
         $this->assertStringContainsString('Een melding maken', (string) $call('melding-maken')->json('result.content.0.text'));
+        // Without a name: all skills of the role in one answer (a member: no builder text).
+        $all = (string) $this->rpc($token, 'tools/call', ['name' => 'get-skill', 'arguments' => (object) []])->assertOk()->json('result.content.0.text');
+        $this->assertStringContainsString('# Een reactie schrijven', $all);
+        $this->assertStringNotContainsString('# Meldingen en taken oppakken', $all);
         // A member has no builder skill: an error result, not the text.
         $call('melding-bouwen')->assertJsonPath('result.isError', true);
     }

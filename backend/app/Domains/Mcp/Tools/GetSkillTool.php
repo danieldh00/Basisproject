@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('get-skill')]
-#[Description('Geeft de tekst van een skill met werkregels: melding-maken (een melding indienen), melding-bouwen (meldingen en taken oppakken) of reactie-schrijven (hoe je een reactie schrijft). Lees de skill vóór je het werk doet als je client skills niet zelf laadt. Zonder naam krijg je de lijst.')]
+#[Description('Geeft de tekst van een skill met werkregels: melding-maken (een melding indienen), melding-bouwen (meldingen en taken oppakken) of reactie-schrijven (hoe je een reactie schrijft). Lees de skill vóór je het werk doet als je client skills niet zelf laadt. Zonder naam krijg je alle skills die bij jouw rol horen in één keer.')]
 final class GetSkillTool extends Tool
 {
     /** @var list<class-string<McpSkill>> */
@@ -48,12 +48,15 @@ final class GetSkillTool extends Tool
             }
         }
 
-        if ($wanted === null || ! isset($available[$wanted])) {
-            $names = implode(', ', array_keys($available));
-
-            return $wanted === null
-                ? Response::text('Beschikbare skills: '.$names.'. Vraag er een op met het argument "skill".')
-                : Response::error('Onbekende skill "'.$wanted.'". Beschikbaar: '.$names.'.');
+        if ($wanted === null) {
+            // No name: every skill this role may use, in one answer.
+            return Response::text(implode("\n\n---\n\n", array_map(
+                static fn (McpSkill $skill): string => $skill->read('SKILL.md'),
+                array_values($available),
+            )));
+        }
+        if (! isset($available[$wanted])) {
+            return Response::error('Onbekende skill "'.$wanted.'". Beschikbaar: '.implode(', ', array_keys($available)).'.');
         }
 
         return Response::text($available[$wanted]->read('SKILL.md'));

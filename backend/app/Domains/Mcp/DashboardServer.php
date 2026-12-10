@@ -45,7 +45,7 @@ use Laravel\Mcp\Server\Attributes\Version;
 #[Name('Dashboard')]
 #[Version('1.9.0')]
 #[Instructions(<<<'MD'
-    Werkregels staan als skills (melding-maken, melding-bouwen, reactie-schrijven). Laadt je client geen skills, lees ze dan met de tool get-skill vóór je een melding maakt of oppakt of een reactie schrijft.
+    Werkregels staan als skills (melding-maken, melding-bouwen, reactie-schrijven). Laadt je client geen skills, roep dan get-skill aan (zonder argument: alle skills van jouw rol) vóór je een melding maakt of oppakt of een reactie schrijft.
     Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
     Gebruik list-projects of get-project om de actuele stand te lezen vóór je iets wijzigt; zoek met search (ook op tags).
     Voor een week- of periodeoverzicht (ook in een live artifact): activity-overview, één aanroep met alles.
