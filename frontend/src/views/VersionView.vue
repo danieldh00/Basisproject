@@ -24,11 +24,12 @@ async function load(): Promise<void> {
 
 onMounted(load)
 
-/** What the installed version is, in words: `1.4.2` or `master, commit abcdef012345`. */
+/** What the installed version is, in words: `v1.4.2`, or for a build without a release `ontwikkelbuild (commit abcdef012345)`. */
 const installedLabel = computed(() => {
   const data = info.value
   if (data === null) return ''
-  return data.commit === null ? data.installed : `master, commit ${data.commit}`
+  if (data.commit !== null) return `ontwikkelbuild (commit ${data.commit})`
+  return data.channel === 'release' ? `v${data.installed}` : data.installed
 })
 
 /** The latest available one for the installed channel, as a link target and a text. */
@@ -38,7 +39,7 @@ const latestLabel = computed(() => {
   if (info.value?.channel === 'master') {
     return latest.head === null ? null : { text: `commit ${latest.head.sha.slice(0, 12)}`, url: latest.head.url, at: latest.head.at }
   }
-  return latest.release === null ? null : { text: latest.release.tag.replace(/^v/, ''), url: latest.release.url, at: latest.release.at }
+  return latest.release === null ? null : { text: `v${latest.release.tag.replace(/^v/, '')}`, url: latest.release.url, at: latest.release.at }
 })
 
 const status = computed(() => {

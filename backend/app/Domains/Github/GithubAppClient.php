@@ -87,7 +87,7 @@ final class GithubAppClient
         $body = GithubHttp::object($this->http->send('POST', "/app/installations/{$installationId}/access_tokens", $jwt));
         $token = $body['token'] ?? null;
         $expiresAt = $body['expires_at'] ?? null;
-        if (! is_string($token) || $token === '' || strlen($token) > 500 || ! is_string($expiresAt)
+        if (! is_string($token) || $token === '' || strlen($token) > 4096 || ! is_string($expiresAt)
             || Validator::make(['t' => $expiresAt], ['t' => 'date'])->fails()) {
             throw new GithubSyncFailed(GithubSyncError::InvalidResponse, 'access token');
         }
