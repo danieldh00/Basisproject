@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Mail bij open vraag (ADR 0044): melder én eigenaar krijgen een mail met link, per gebruiker aan/uit (`users.notify_questions`, migratie 0026). Alleen mail; WhatsApp afgewezen (betaald).
 - Skills over MCP (ADR 0043): `melding-maken`, `melding-bouwen` en `reactie-schrijven` komen via `skills/list` automatisch bij de client, per rol; MCP-server 1.8.0, geen migratie. Tasks en file uploads bewust niet.
 - Markdown-weergave in meldingen, reacties, open vragen en taakkaarten (ADR 0042): eigen veilige parser, geen HTML.
 - `master` als default branch.

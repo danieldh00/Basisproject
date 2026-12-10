@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 
 import AccessCheck from '@/components/security/AccessCheck.vue'
+import NotificationSettings from '@/components/security/NotificationSettings.vue'
 import OtherSessions from '@/components/security/OtherSessions.vue'
 import PasswordChange from '@/components/security/PasswordChange.vue'
 import TwoFactorSetup from '@/components/security/TwoFactorSetup.vue'
@@ -39,6 +40,7 @@ async function onChanged(): Promise<void> {
       @changed="onChanged"
     />
     <PasswordChange v-if="twoFactorEnabled" />
+    <NotificationSettings v-if="twoFactorEnabled" />
     <OtherSessions v-if="twoFactorEnabled" />
     <AccessCheck v-if="twoFactorEnabled && isOwner" />
   </div>

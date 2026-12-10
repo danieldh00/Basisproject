@@ -100,3 +100,15 @@ export function secretFromOtpauthUrl(url: string): string | null {
     return null
   }
 }
+
+const notificationsSchema = z.object({ data: z.object({ notify_questions: z.boolean() }) }).transform((answer) => answer.data.notify_questions)
+
+/** Whether you get a mail when a question waits for you (ADR 0044). */
+export function fetchNotifyQuestions(client: ApiClient = api): Promise<boolean> {
+  return client.request('/api/account/notifications', { schema: notificationsSchema })
+}
+
+/** Switches the mail about an open question on or off (ADR 0044). */
+export function setNotifyQuestions(value: boolean, client: ApiClient = api): Promise<boolean> {
+  return client.request('/api/account/notifications', { method: 'PUT', body: { notify_questions: value }, schema: notificationsSchema })
+}

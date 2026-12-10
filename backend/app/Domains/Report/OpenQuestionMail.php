@@ -39,6 +39,7 @@ final class OpenQuestionMail extends Mailable
             <p>Er staat een vraag{$askedBy} voor je open bij melding <strong>{$code}</strong> ({$title}):</p>
             {$question}
             <p><a href="{$link}">Melding openen en antwoorden</a></p>
+            <p style="color:#666;font-size:12px">Antwoorden kan alleen in het dashboard, via de link hierboven. Reageren op deze mail doet niets.</p>
             HTML);
     }
 }
