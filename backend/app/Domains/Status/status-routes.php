@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Status\StatusController;
+use App\Domains\Status\VersionController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/status', StatusController::class)
