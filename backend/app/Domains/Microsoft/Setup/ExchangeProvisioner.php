@@ -67,7 +67,7 @@ final class ExchangeProvisioner
         if (! $response->successful()) {
             $reason = in_array($response->status(), [401, 403], true) ? 'exchange_denied' : 'exchange_failed';
 
-            throw new MicrosoftSetupFailed($reason, $cmdlet.': '.(DeviceLogin::errorOf($response->json()) ?? 'HTTP '.$response->status()));
+            throw new MicrosoftSetupFailed($reason, $cmdlet.': '.(self::exchangeError($response->json()) ?? DeviceLogin::errorOf($response->json()) ?? 'HTTP '.$response->status()));
         }
         $json = $response->json();
 
@@ -75,6 +75,41 @@ final class ExchangeProvisioner
         $result = is_array($json) ? $json : [];
 
         return $result;
+    }
+
+    /**
+     * The readable cause of an Exchange admin API error. The top-level message is only "Error executing cmdlet": the
+     * real reason sits in error.details[].message or the inner error. Only the first line of each message is used.
+     */
+    public static function exchangeError(mixed $body): ?string
+    {
+        $error = is_array($body) ? ($body['error'] ?? null) : null;
+        if (! is_array($error)) {
+            return null;
+        }
+        $messages = [];
+        $details = $error['details'] ?? null;
+        foreach (is_array($details) ? $details : [] as $detail) {
+            $messages[] = is_array($detail) ? ($detail['message'] ?? null) : null;
+        }
+        $inner = $error['innererror'] ?? ($error['innerError'] ?? null);
+        $messages[] = is_array($inner) ? ($inner['message'] ?? null) : null;
+        $texts = [];
+        foreach ($messages as $message) {
+            $line = is_string($message) ? trim((string) strtok($message, "\r\n")) : '';
+            if ($line !== '' && ! in_array($line, $texts, true)) {
+                $texts[] = $line;
+            }
+        }
+        if ($texts === []) {
+            return null;
+        }
+        $text = implode(' | ', $texts);
+        if (preg_match('/Enable-OrganizationCustomization|organization.{0,20}customiz|dehydrat/i', $text) === 1) {
+            $text = 'Voer in Exchange Online PowerShell eenmalig Enable-OrganizationCustomization uit en probeer opnieuw. '.$text;
+        }
+
+        return mb_substr($text, 0, 300);
     }
 
     /** A second run finds what the first made: that is fine. Everything else is an error. */
