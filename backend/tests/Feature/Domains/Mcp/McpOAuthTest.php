@@ -211,7 +211,13 @@ final class McpOAuthTest extends TestCase
     {
         $skills = $this->rpc($this->connect($user), 'skills/list')->assertOk()->json('result.skills');
         $this->assertIsArray($skills);
-        $names = array_column(array_column($skills, 'frontmatter'), 'name');
+        $names = [];
+        foreach ($skills as $skill) {
+            $this->assertIsArray($skill);
+            $this->assertIsArray($skill['frontmatter'] ?? null);
+            $this->assertIsString($skill['frontmatter']['name'] ?? null);
+            $names[] = $skill['frontmatter']['name'];
+        }
         sort($names);
 
         return $names;
