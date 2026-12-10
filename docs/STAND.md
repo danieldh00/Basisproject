@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Updaten vanuit de app (ADR 0046, PR volgt): knop Nu updaten onder Instellingen → Versie (alleen eigenaar, wachtwoordbevestiging, audit). De app schrijft alleen `update/request/request.json`; `dashboard-update@<stack>.path` start servertaak 0002, die voortgang in `update/status/run.json` meldt (app leest alleen), migreert, herstart en bij falen terugrolt. Geen Docker-socket in de container, geen migratie. **Actie Daniël (eenmalig):** servertaak 0003 met de SHA van de merge-commit, daarna werkt de knop.
 - Microsoft 365-koppeling in de app + antwoorden per mail (ADR 0045, migratie 0027): inloggen met een code maakt de Entra-app, het gedeelde postvak en de beperking tot dat postvak (RBAC for Applications, bewezen met een controle); mail gaat vanaf dat postvak (`GRAPH_*` blijft terugval) en een antwoord van het inlogadres van een eigenaar of lid wordt een reactie bij de melding (`mail:poll`, DMARC of intern verplicht). **Actie Daniël:** in Instellingen → Koppelingen → Microsoft 365 verbinden (twee inlogs als Global admin).
 - Mail bij open vraag (ADR 0044): melder én eigenaar krijgen een mail met link, per gebruiker aan/uit (`users.notify_questions`, migratie 0026). Alleen mail; WhatsApp afgewezen (betaald).
 - Instellingen → Versie (ADR 0044): geïnstalleerde versie (app en MCP-server) naast de nieuwste beschikbare, met "update beschikbaar"; queue vergelijkt elk kwartier met de laatste GitHub Release (of kop van master bij een master-build); geen migratie.

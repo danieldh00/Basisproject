@@ -19,6 +19,8 @@ for s in db_superuser_password db_migrate_password db_app_password tunnel_token 
 chmod 444 "$SECRETS_DIR"/*
 # External sources (ADR 0018): an empty folder = no sources; the queue must start with it.
 mkdir -m 755 "$SECRETS_DIR/external_sources"
+# Update from the app (ADR 0046): next to secrets/, request writable for the app user (uid 82).
+mkdir -p "$WORK/update/request" "$WORK/update/status"; chmod 777 "$WORK/update/request"; chmod 755 "$WORK/update/status"
 
 compose() { docker compose -f "$OPS/compose.yaml" "$@"; }
 compose_loopback() { docker compose -f "$OPS/compose.yaml" -f "$OPS/compose.loopback.yaml" "$@"; }

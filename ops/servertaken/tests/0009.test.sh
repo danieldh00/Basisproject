@@ -56,6 +56,8 @@ grep -qx 'TUNNEL_MODE=shared' "$ENV" || fail "mode"; grep -qx 'SHARED_CLOUDFLARE
 grep -q "0002 dashboard-test --force" "$WORK/calls" || fail "0002 called"
 grep -q "systemctl enable --now dashboard-update@dashboard-test.timer" "$WORK/calls" || fail "timer"
 [ -f "$WORK/systemd/dashboard-update@.timer" ] || fail "units installed"
+grep -q "dashboard-update@dashboard-test.path" "$WORK/calls" || fail "path unit enabled"
+[ -f "$WORK/systemd/dashboard-update@.path" ] || fail "path unit installed"
 [ ! -e "$WORK/root/dashboard-test/secrets/tunnel_token" ] || fail "no token in shared mode"
 grep -q 'http://dashboard-test-web:8080' "$WORK/out" || fail "route shown"
 grep -q 'CF_ACCESS_TEAM_DOMAIN en CF_ACCESS_AUD' "$WORK/out" || fail "access settings warning"

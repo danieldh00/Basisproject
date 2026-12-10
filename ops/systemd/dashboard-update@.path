@@ -1,0 +1,11 @@
+# Start the update right away when the app asks for it ("Nu updaten", ADR 0046). Instance = stack name.
+# The app drops update/request/request.json; servertaak 0002 deletes it first thing, so this fires once per request.
+[Unit]
+Description=Dashboard-stack %i bijwerken op aanvraag vanuit de app
+
+[Path]
+PathExists=/opt/dashboard/%i/update/request/request.json
+Unit=dashboard-update@%i.service
+
+[Install]
+WantedBy=multi-user.target

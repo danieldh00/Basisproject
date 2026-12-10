@@ -40,7 +40,7 @@ chmod +x "$WORK/bin/docker"
 # Fake id: root unless $FAKE_STATE/uid says otherwise.
 printf '#!/usr/bin/env bash\ncat "%s/uid" 2>/dev/null || echo 0\n' "$FAKE_STATE" >"$WORK/bin/id"
 chmod +x "$WORK/bin/id"
-export PATH="$WORK/bin:$PATH" DOCKER_DATA_ROOT="$WORK"
+export PATH="$WORK/bin:$PATH" DOCKER_DATA_ROOT="$WORK" SYSTEMD_DIR="$WORK/geen-systemd"
 run() { bash "$TASK" dashboard-test "$@" >"$WORK/out" 2>&1; }
 ups() { wc -l <"$FAKE_STATE/ups" 2>/dev/null | tr -d ' ' || echo 0; }
 pass() { echo "ok - $*"; }
@@ -157,4 +157,66 @@ pass "0002 creates no OAuth key (the app does, ADR 0019)"
 mkdir -p "$STACK_DIR/secrets/external_sources/bron"; echo keep >"$STACK_DIR/secrets/external_sources/bron/token"; run || true
 grep -qx keep "$STACK_DIR/secrets/external_sources/bron/token" || fail "external source secret touched"
 pass "external_sources folder is created once and its contents are never touched"
+
+# --- Update vanuit de app (ADR 0046): aanvraagbestand, voortgang in update/status/run.json ---
+REQ="$STACK_DIR/update/request/request.json"; RUN="$STACK_DIR/update/status/run.json"
+req() { printf '%s' "${1:-{\"requested_at\":\"2026-12-10T10:00:00Z\",\"force\":false}}" >"$REQ"; }
+rm -f "$FAKE_STATE/fail" "$FAKE_STATE/failonce" "$FAKE_STATE/pullfail" "$STACK_DIR/images.failed.env"
+[ -d "$STACK_DIR/update/status" ] && [ -d "$STACK_DIR/update/request" ] || fail "update dirs created"
+
+echo req1 >"$FAKE_STATE/digest"; req; run || fail "request update"
+[ ! -e "$REQ" ] || fail "request removed"
+grep -q '"state":"geslaagd"' "$RUN" && grep -q '"trigger":"aanvraag"' "$RUN" && grep -q '"step":"klaar"' "$RUN" || fail "run.json after success: $(cat "$RUN")"
+grep -q 'sha256:req1' "$STACK_DIR/images.env" || fail "new image installed"
+pass "request installs the new image, deletes the request and reports geslaagd"
+
+req; run || fail "request without news"; grep -q '"state":"ongewijzigd"' "$RUN" || fail "ongewijzigd: $(cat "$RUN")"
+pass "request without a new image reports ongewijzigd"
+
+rm -f "$RUN"; run || fail "timer no-op"; [ ! -e "$RUN" ] || fail "timer no-op must not write a report"
+pass "timer run without news writes nothing"
+
+echo req2 >"$FAKE_STATE/digest"; touch "$FAKE_STATE/failonce"; req
+if run; then fail "broken update via request"; fi
+[ ! -e "$REQ" ] || fail "request removed also when the update fails"
+grep -q '"state":"mislukt"' "$RUN" && grep -q 'vorige versie draait weer' "$RUN" || fail "run.json after rollback: $(cat "$RUN")"
+grep -q 'sha256:req1' "$STACK_DIR/images.env" || fail "rolled back"
+pass "failed update rolls back and reports mislukt"
+
+req
+if run; then fail "known broken image"; fi; grep -q 'eerder mislukt' "$RUN" || fail "known broken message: $(cat "$RUN")"
+req '{"force":true}'; run || fail "forced retry"; grep -q '"state":"geslaagd"' "$RUN" || fail "forced retry: $(cat "$RUN")"
+grep -q 'sha256:req2' "$STACK_DIR/images.env" || fail "forced retry installs"
+pass "failed images are skipped unless the request says force"
+
+echo req3 >"$FAKE_STATE/digest"; touch "$FAKE_STATE/pullfail"; req
+if run; then fail "pull failure via request"; fi; grep -q '"state":"mislukt"' "$RUN" && grep -q 'ophalen mislukt' "$RUN" || fail "pull failure report: $(cat "$RUN")"
+rm "$FAKE_STATE/pullfail"
+pass "failed pull reports mislukt"
+
+echo req4 >"$FAKE_STATE/digest"; ln -s /etc/hostname "$REQ"; run || fail "symlink request"
+[ ! -e "$REQ" ] && [ ! -L "$REQ" ] || fail "symlink removed"; [ -s /etc/hostname ] || fail "symlink target untouched"
+grep -q '"trigger":"timer"' "$RUN" || fail "a symlink is not a request: $(cat "$RUN")"
+pass "a symlink as request is deleted and not treated as a request (target untouched)"
+
+echo req5 >"$FAKE_STATE/digest"; head -c 5000 /dev/zero | tr '\0' ' ' >"$REQ"; printf '"force":true' >>"$REQ"
+touch "$FAKE_STATE/fail"; run || true; rm "$FAKE_STATE/fail"
+[ ! -e "$REQ" ] || fail "oversized request removed"; grep -q 'sha256:req5' "$STACK_DIR/images.failed.env" || fail "oversized request keeps force off"
+pass "oversized request is removed and never forces"
+
+n=0; echo req6 >"$FAKE_STATE/digest"; exec 8>"$STACK_DIR/.update.lock"; flock -n 8; req
+run || fail "locked run"; exec 8>&-
+[ ! -e "$REQ" ] || fail "request removed while another update runs"; grep -q 'andere update loopt al' "$WORK/out" || fail "lock message"
+pass "request during a running update is removed without a second run"
+rm -f "$STACK_DIR/images.failed.env"
+
+# Units uit de repo bijhouden en het aanvraag-path aanzetten.
+mkdir -p "$STACK_DIR/repo/ops/systemd" "$WORK/systemd"
+for u in service timer path; do echo "# $u" >"$STACK_DIR/repo/ops/systemd/dashboard-update@.$u"; done
+printf '#!/usr/bin/env bash\necho "$*" >>"%s/systemctl"\n[ "$1" != is-enabled ] || exit 1\n' "$FAKE_STATE" >"$WORK/bin/systemctl"; chmod +x "$WORK/bin/systemctl"
+SYSTEMD_DIR="$WORK/systemd" run || fail "units run"
+for u in service timer path; do cmp -s "$STACK_DIR/repo/ops/systemd/dashboard-update@.$u" "$WORK/systemd/dashboard-update@.$u" || fail "unit $u installed"; done
+grep -qx 'daemon-reload' "$FAKE_STATE/systemctl" && grep -qx 'enable --now dashboard-update@dashboard-test.path' "$FAKE_STATE/systemctl" || fail "path unit enabled: $(cat "$FAKE_STATE/systemctl")"
+pass "units are installed from the repo and the request path unit is enabled"
+rm "$WORK/bin/systemctl"
 echo "all 0002 tests passed"

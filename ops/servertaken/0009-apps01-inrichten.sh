@@ -174,9 +174,10 @@ for stack in $BP_STACKS; do
 
   # --- 5. Timer for automatic updates ---
   install -m 0644 "$stack_dir/repo/ops/systemd/dashboard-update@.service" \
-                  "$stack_dir/repo/ops/systemd/dashboard-update@.timer" "$SYSTEMD_DIR/"
+                  "$stack_dir/repo/ops/systemd/dashboard-update@.timer" \
+                  "$stack_dir/repo/ops/systemd/dashboard-update@.path" "$SYSTEMD_DIR/"
   systemctl daemon-reload
-  systemctl enable --now "dashboard-update@$stack.timer" >/dev/null
+  systemctl enable --now "dashboard-update@$stack.timer" "dashboard-update@$stack.path" >/dev/null
   log "timer dashboard-update@$stack.timer actief"
 
   # --- 6. Check: /up through Caddy and PHP-FPM inside the stack ---
