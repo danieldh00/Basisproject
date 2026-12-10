@@ -155,12 +155,24 @@ blijft achter Access, je eigen login en 2FA. De tokensleutel maakt de app bij de
 - Nieuwe tools (zoals `activity-overview`, ADR 0023, en `search`, ADR 0024) verschijnen in claude.ai na de update vanzelf; zie je ze niet, open
   dan de connector in Settings → Connectors en kies opnieuw verbinden. Live artifacts gebruiken dezelfde connector.
 
+## Updaten vanuit de app (ADR 0046)
+
+Instellingen → Versie heeft een knop **Nu updaten**. De app krijgt geen Docker-rechten: ze zet alleen
+`/opt/dashboard/<stack>/update/request/request.json` neer; `dashboard-update@<stack>.path` start servertaak 0002 (dezelfde
+als de timer), die de voortgang in `update/status/run.json` zet (alleen-lezen voor de app). 0002 maakt de mappen
+(`update/request` van uid 82, `update/status` van root) en installeert en activeert de units zelf.
+
+- [ ] Eenmalig na de merge van ADR 0046: `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0003-repo-bijwerken.sh <stack> <sha van de merge-commit>`
+      (compose bevat nu de twee mounts en 0002 zet de path-unit aan). Daarna werkt de knop; zonder deze stap meldt de pagina dat updaten vanuit de app nog niet is ingericht.
+- Controle: `systemctl status dashboard-update@<stack>.path` is `active (waiting)`; na een klik op de knop staat in
+  `journalctl -u dashboard-update@<stack>` "aanvraag vanuit de app ontvangen".
+
 ## Servertaken
 
 | Taak | Doel |
 |---|---|
 | `0001-stack-aanmaken.sh <stack> <sha>` | mappen, repo op commit, geheimen, `.env`-sjabloon |
-| `0002-stack-bijwerken.sh <stack> [--force]` | nieuwste images van het kanaal; migreren, herstarten, healthcheck, bij falen terugrollen |
+| `0002-stack-bijwerken.sh <stack> [--force]` | nieuwste images van het kanaal; migreren, herstarten, healthcheck, bij falen terugrollen; verwerkt ook de aanvraag van "Nu updaten" en houdt de update-units bij |
 | `0003-repo-bijwerken.sh <stack> <sha>` | infrawijziging (ops/) doorvoeren: repo naar nieuwe commit, dan 0002 |
 | `0004-backup.sh <stack>` | versleutelde back-up (database, geheimen, .env) naar restic; retentie 7/4/12 |
 | `0005-hersteltest.sh <stack>` | laatste back-up terugzetten in een wegwerpdatabase en controleren |
