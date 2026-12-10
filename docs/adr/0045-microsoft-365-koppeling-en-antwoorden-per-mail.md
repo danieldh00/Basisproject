@@ -46,7 +46,7 @@ De eigenaar wil geen servercommando's: alles zichtbaar en bedienbaar in de app.
 
 ## Gevolgen
 
-- Geen nieuwe dependency; migratie 0026.
+- Geen nieuwe dependency; migratie 0027.
 - De Exchange admin-API is volgens Microsoft niet officieel ondersteund voor eigen code (preview/beta-eindpunt). Mislukt
   een stap, dan staat de oorzaak in het scherm en kan de eigenaar het postvak met de hand maken en de stap herhalen
   (een bestaand postvak wordt hergebruikt). Er is geen terugval als Microsoft het eindpunt afsluit.

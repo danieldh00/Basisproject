@@ -317,6 +317,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
         }),
   )
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
+  await page.route('**/api/account/notifications', (route) => route.fulfill({ json: { data: { notify_questions: true } } }))
   await page.route('**/api/access', (route) =>
     route.fulfill({ json: { data: { configured: false, enabled: true, through_access: false, updated_at: null } } }),
   )
