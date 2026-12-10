@@ -11,11 +11,11 @@ use Laravel\Mcp\Server\Skill;
  */
 abstract class McpSkill extends Skill
 {
-    /** Directory name = the `name` in the SKILL.md frontmatter. */
-    abstract protected function directory(): string;
+    /** Skill directory name = the `name` in the SKILL.md frontmatter. */
+    abstract protected function skillName(): string;
 
     public function path(): string
     {
-        return 'mcp-skills/'.$this->directory();
+        return 'mcp-skills/'.$this->skillName();
     }
 }

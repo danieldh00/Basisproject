@@ -8,7 +8,7 @@ use App\Domains\Mcp\McpSkill;
 /** Skill "reactie-schrijven" (resources/mcp-skills/reactie-schrijven). */
 final class WriteReplySkill extends McpSkill
 {
-    protected function directory(): string
+    protected function skillName(): string
     {
         return 'reactie-schrijven';
     }

@@ -8,7 +8,7 @@ use App\Domains\Mcp\McpSkill;
 /** Skill "melding-maken" (resources/mcp-skills/melding-maken). */
 final class MakeReportSkill extends McpSkill
 {
-    protected function directory(): string
+    protected function skillName(): string
     {
         return 'melding-maken';
     }
