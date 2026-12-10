@@ -30,6 +30,7 @@ Dependabot-PR's zien de Actions-secrets niet, alleen deze lijst.
 - 0 approvals, reviewdraadjes moeten opgelost zijn.
 - Block force pushes, Restrict deletions.
 - Geen bypass-lijst.
+- Geen aanpassing nodig voor ADR 0044: overgeslagen jobs (`if`) tellen als geslaagd. Verplichte checks dus niet verwijderen of op "als aanwezig" zetten.
 
 ## Packages (GHCR)
 
