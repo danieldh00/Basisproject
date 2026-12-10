@@ -22,6 +22,12 @@ return [
     'version' => env('APP_VERSION', '0.0.0'),
 
     /*
+    | The public GitHub repository this app is built from (ADR 0044): where the latest release and master commit are read.
+    */
+
+    'repository' => (string) env('APP_REPOSITORY', 'danieldh00/Basisproject'),
+
+    /*
     | Proxies trusted for X-Forwarded-* headers (the web container behind Cloudflare Tunnel on apps01).
     | Comma-separated IPs or CIDR ranges, or '*' to trust the calling proxy (the container: PHP-FPM is
     | reachable from the web container only). Empty means: trust no proxy.

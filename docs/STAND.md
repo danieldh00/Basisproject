@@ -5,6 +5,7 @@ Bijwerken na elke gemergde PR.
 ## Gedaan
 
 - Mail bij open vraag (ADR 0044): melder én eigenaar krijgen een mail met link, per gebruiker aan/uit (`users.notify_questions`, migratie 0026). Alleen mail; WhatsApp afgewezen (betaald).
+- Instellingen → Versie (ADR 0044): geïnstalleerde versie (app en MCP-server) naast de nieuwste beschikbare, met "update beschikbaar"; queue vergelijkt elk kwartier met de laatste GitHub Release (of kop van master bij een master-build); geen migratie.
 - Skills-terugval (ADR 0043-aanvulling): tool `get-skill` voor clients die skills over MCP niet laden (o.a. cloudsessies); MCP-server 1.9.0, geen migratie.
 - Skills over MCP (ADR 0043): `melding-maken`, `melding-bouwen` en `reactie-schrijven` komen via `skills/list` automatisch bij de client, per rol; MCP-server 1.8.0, geen migratie. Tasks en file uploads bewust niet.
 - Markdown-weergave in meldingen, reacties, open vragen en taakkaarten (ADR 0042): eigen veilige parser, geen HTML.
@@ -208,6 +209,7 @@ Bijwerken na elke gemergde PR.
   "Bestand kiezen" of Ctrl+V) en passen hun melding aan met `update-request`; de status blijft staan. Afbeeldingen blijven
   privé in het dashboard.
 - Reactie van de eigenaar op een vraag van de bouwer telt als antwoord (geen migratie, ADR 0041): de melding gaat terug naar akkoord en de open vraag verdwijnt (`open_question.owner_answers`). Het meldingnummer en de sluitknop van een geopende melding zijn weer zichtbaar op de telefoon (`.panel-head` i.p.v. `.head`).
+- CI overslaan bij alleen documentwijzigingen (geen migratie, ADR 0044): PR's die alleen `*.md` in de root, `docs/**` en `changes/**` wijzigen slaan test, coverage, typecheck, lint, build, e2e, images, trivy, semgrep en codeql over (job `changes`); overgeslagen jobs tellen als geslaagd voor de ruleset.
 
 ## Volgende
 

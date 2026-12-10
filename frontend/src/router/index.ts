@@ -215,6 +215,12 @@ const router = createRouter({
           component: () => import('../views/McpClientsView.vue'),
         },
         {
+          // Installed and latest version of the app (ADR 0044).
+          path: 'versie',
+          name: 'app-version',
+          component: () => import('../views/VersionView.vue'),
+        },
+        {
           // Accounts and their projects (ADR 0026), owner only.
           path: 'gebruikers',
           name: 'users',
