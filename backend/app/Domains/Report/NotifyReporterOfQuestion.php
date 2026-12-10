@@ -2,6 +2,7 @@
 
 namespace App\Domains\Report;
 
+use App\Domains\Microsoft\MicrosoftConnection;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -55,6 +56,6 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
         $askedBy = is_array($question) && is_string($question['asked_by'] ?? null) ? $question['asked_by'] : null;
         $link = rtrim(config()->string('app.url'), '/').'/projecten/'.$report->project_id.'/melding/'.$report->id;
 
-        Mail::to($reporter->email)->send(new OpenQuestionMail($report->code, $report->title, $body, $askedBy, $link));
+        Mail::to($reporter->email)->send(new OpenQuestionMail($report->code, $report->title, $body, $askedBy, $link, MicrosoftConnection::verifiedMailbox() !== null));
     }
 }

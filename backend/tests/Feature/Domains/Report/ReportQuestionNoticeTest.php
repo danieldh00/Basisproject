@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\Report;
 
+use App\Domains\Microsoft\MicrosoftConnection;
 use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Report\NotifyReporterOfQuestion;
@@ -112,6 +113,21 @@ final class ReportQuestionNoticeTest extends TestCase
                 && $mail->askedBy === 'AquaTech-bouwer'
                 && str_ends_with($mail->link, "/projecten/{$this->project->id}/melding/{$report->id}");
         });
+    }
+
+    public function test_the_mail_says_replying_works_only_when_the_microsoft_connection_is_active(): void
+    {
+        Mail::fake();
+        $this->ask($this->file($this->member));
+        Mail::assertSent(OpenQuestionMail::class, fn (OpenQuestionMail $mail): bool => ! $mail->canReplyByMail && str_contains($mail->render(), 'alleen in het dashboard'));
+
+        MicrosoftConnection::query()->create([
+            'tenant_id' => '00000000-0000-4000-8000-000000000001', 'client_id' => 'c', 'app_object_id' => 'o', 'service_principal_id' => 's',
+            'client_secret' => 'x', 'mailbox' => 'box@dashboard.example', 'admin_address' => 'a@dashboard.example', 'stage' => MicrosoftConnection::STAGE_VERIFIED,
+        ]);
+        Mail::fake();
+        $this->ask($this->file($this->member));
+        Mail::assertSent(OpenQuestionMail::class, fn (OpenQuestionMail $mail): bool => $mail->canReplyByMail && str_contains($mail->render(), 'op deze mail antwoorden') && ! str_contains($mail->render(), 'alleen in het dashboard'));
     }
 
     public function test_nothing_is_sent_when_the_question_was_answered_or_the_reporter_left(): void

@@ -40,6 +40,9 @@ final class MicrosoftConnectionTest extends TestCase
 
     private bool $mailboxExists = false;
 
+    /** @var array<string, mixed>|null */
+    private ?array $scopeError = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -86,6 +89,10 @@ final class MicrosoftConnectionTest extends TestCase
                 $this->exchangeCalls[] = ['cmdlet' => $input['CmdletName'], 'parameters' => $input['Parameters']];
                 if ($input['CmdletName'] === 'Get-Mailbox' && ! $this->mailboxExists) {
                     return Http::response(['error' => ['code' => 'ManagementObjectNotFoundException', 'message' => 'not found']], 404);
+                }
+
+                if ($input['CmdletName'] === 'New-ManagementScope' && $this->scopeError !== null) {
+                    return Http::response($this->scopeError, 400);
                 }
 
                 return Http::response(['value' => []]);
@@ -311,6 +318,28 @@ final class MicrosoftConnectionTest extends TestCase
         app()->call([new PollMicrosoftLoginJob, 'handle']);
 
         $this->assertSame('exchange_denied', MicrosoftFlow::current()['error']);
+    }
+
+    public function test_the_real_exchange_reason_is_shown_not_the_generic_message(): void
+    {
+        $this->scopeError = ['error' => ['code' => 'BadRequest', 'message' => 'Error executing cmdlet', 'details' => [['message' => "Run Enable-OrganizationCustomization first.\nMore lines"]]]];
+        $this->fakeMicrosoft();
+        $this->setUpThroughTheQueue();
+
+        $flow = MicrosoftFlow::current();
+        $this->assertSame('exchange_failed', $flow['error']);
+        $this->assertStringContainsString('New-ManagementScope: ', (string) $flow['detail']);
+        $this->assertStringContainsString('Enable-OrganizationCustomization', (string) $flow['detail']);
+        $this->assertStringNotContainsString('More lines', (string) $flow['detail']);
+    }
+
+    public function test_a_scope_that_exists_already_according_to_the_details_is_tolerated(): void
+    {
+        $this->scopeError = ['error' => ['code' => 'BadRequest', 'message' => 'Error executing cmdlet', 'details' => [['message' => "The management scope 'Dashboard mailbox' already exists."]]]];
+        $this->fakeMicrosoft();
+        $this->setUpThroughTheQueue();
+
+        $this->assertSame(MicrosoftConnection::STAGE_VERIFIED, MicrosoftConnection::query()->firstOrFail()->stage);
     }
 
     public function test_status_never_contains_the_secret_and_disconnect_forgets_it(): void
