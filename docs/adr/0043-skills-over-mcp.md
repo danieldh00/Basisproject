@@ -38,3 +38,17 @@ die plakprompts. Zo komen regels bij sommigen wel en bij anderen niet aan, en ee
 - Een client die skills laadt, krijgt de regels automatisch en actueel; de plakprompts voor melders en bouwers zijn
   niet meer nodig. Op Claude Pro, Max en Ultra staat het aan; op Team moet een beheerder het inschakelen.
 - Skills komen pas bij clients aan na een update van de server op apps01.
+
+## Aanvulling 2026-12-10: tool `get-skill` als terugval
+
+Eerste ervaring: een verse Claude-sessie in een ander project zag de skills niet. Skills over MCP is een publieke
+bèta die niet in elke client werkt (Claude Code-documentatie, "Where MCP skills are supported"): wel in de terminal
+en in lokale sessies van de Desktop-app, **niet** in cloudsessies, `claude -p`, de Agent SDK, GitHub Actions en
+connectors in de Desktop-app. Voor Claude Code is ook MCP-revisie 2026-07-28 nodig, en Anthropic houdt de bèta voor
+sommige connectors uit. Wij kunnen dat niet sturen.
+
+- Nieuwe tool **`get-skill`** (alle rollen, alleen lezen, versie 1.9.0): geeft de tekst van een skill die de rol mag
+  gebruiken, of de lijst zonder argument. Zelfde bestanden en zelfde rolfilter als de skills. Dit is de terugval die
+  ook de Home Assistant-koppeling gebruikt; de serverinstructies verwijzen ernaar.
+- De skills blijven ook als `skill://`-resources (`resources/list`) en via `skills/list` beschikbaar; clients die ze
+  laden, hebben de tool niet nodig.
