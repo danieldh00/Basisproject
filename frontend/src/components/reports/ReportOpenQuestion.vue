@@ -13,7 +13,7 @@ import { session } from '@/session'
  * goes back to akkoord. Everyone else sees that it waits for the reporter; the owner also reads that their own reply
  * below answers a question a builder asked (ADR 0041).
  */
-const props = defineProps<{ report: ReportDetail; hasOptions: boolean }>()
+const props = defineProps<{ report: ReportDetail; hasOptions?: boolean }>()
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
 
 const question = computed(() => props.report.open_question)
@@ -66,12 +66,6 @@ async function onSubmit(): Promise<void> {
     >
       Kies een van de opties hieronder.
     </p>
-    <p
-      v-if="question.body && hasOptions"
-      class="hint"
-    >
-      Er staan ook opties klaar om uit te kiezen.
-    </p>
     <form
       v-if="report.mine"
       class="form answer"
@@ -118,6 +112,11 @@ async function onSubmit(): Promise<void> {
         Of beslis zelf: je reactie hieronder telt als antwoord en de bouwer pakt de melding weer op.
       </template>
     </p>
+    <a
+      v-if="!report.mine && ownerAnswers"
+      href="#report-reply"
+      class="btn btn-primary jump"
+    >Antwoord geven</a>
   </section>
 </template>
 
@@ -155,6 +154,10 @@ h3 {
 
 .hint {
   margin: 0;
+}
+
+.jump {
+  align-self: flex-start;
 }
 
 .answer {

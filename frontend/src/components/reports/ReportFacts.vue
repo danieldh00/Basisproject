@@ -11,6 +11,9 @@ import ReportStatusPill from './ReportStatusPill.vue'
 const props = defineProps<{ report: ReportDetail }>()
 
 const screenshots = computed(() => props.report.attachments.filter((attachment) => attachment.kind === 'screenshot'))
+
+/** A long description hides once a conversation is going on or a question is open; it stays one click away. */
+const descriptionOpen = computed(() => props.report.comments.length === 0 && props.report.open_question == null)
 </script>
 
 <template>
@@ -23,10 +26,16 @@ const screenshots = computed(() => props.report.attachments.filter((attachment) 
         <span v-if="props.report.device">{{ props.report.device }}</span>
         <span>door {{ props.report.reporter ?? 'onbekend' }}, {{ formatDateTime(props.report.created_at) }}</span>
       </p>
-      <MarkdownText
-        class="body"
-        :text="props.report.body"
-      />
+      <details
+        class="description"
+        :open="descriptionOpen"
+      >
+        <summary>Beschrijving van de melding</summary>
+        <MarkdownText
+          class="body"
+          :text="props.report.body"
+        />
+      </details>
       <p
         v-if="props.report.pr"
         class="facts"
@@ -85,6 +94,14 @@ const screenshots = computed(() => props.report.attachments.filter((attachment) 
 </template>
 
 <style scoped>
+.description > summary {
+  cursor: pointer;
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
+
 .facts-block {
   display: flex;
   flex-direction: column;

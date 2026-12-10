@@ -17,8 +17,8 @@ import ReportTimeline from './ReportTimeline.vue'
 import { MAX_SCREENSHOTS } from './screenshots'
 
 /**
- * One report with its conversation (design "Meldingen C", right side): an open question on top (ADR 0033), the report,
- * its screenshots, the options to choose from, the conversation and a reply box. Routed, so it can be linked: as the
+ * One report with its conversation (design "Meldingen C", right side): an open question on top (ADR 0033) with the options to
+ * choose from right below it, the report, its screenshots, the conversation and a reply box. Routed, so it can be linked: as the
  * opened card on a project's board (`/projecten/:id/melding/:reportId`) or in the Meldingen screen.
  */
 const props = withDefaults(defineProps<{ id: string; closeTo?: RouteLocationRaw }>(), { closeTo: () => ({ name: 'reports' }) })
@@ -112,14 +112,6 @@ async function onChoose(option: ReportAttachment): Promise<void> {
         :has-options="options.length > 0"
         @changed="onChanged"
       />
-      <ReportFacts :report="report" />
-      <ReportScreenshotAdd
-        v-if="screenshotsLeft > 0"
-        :key="report.id"
-        :report-id="report.id"
-        :remaining="screenshotsLeft"
-        @changed="onChanged"
-      />
       <ReportOptions
         v-if="options.length > 0"
         :report-id="report.id"
@@ -135,6 +127,19 @@ async function onChoose(option: ReportAttachment): Promise<void> {
       >
         Kiezen mislukt: {{ choosing.error.value }}
       </p>
+      <ReportFacts :report="report" />
+      <details
+        v-if="screenshotsLeft > 0"
+        class="add-shot-wrap"
+      >
+        <summary>Schermafbeelding toevoegen</summary>
+        <ReportScreenshotAdd
+          :key="report.id"
+          :report-id="report.id"
+          :remaining="screenshotsLeft"
+          @changed="onChanged"
+        />
+      </details>
       <ReportTimeline :comments="report.comments" />
       <ReportComposer
         v-if="!answersAbove"
@@ -195,4 +200,11 @@ h2:focus {
   text-decoration: none;
 }
 
+.add-shot-wrap > summary {
+  cursor: pointer;
+  min-height: var(--target-min);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+}
 </style>

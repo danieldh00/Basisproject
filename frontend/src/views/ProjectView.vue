@@ -308,13 +308,15 @@ h1 {
 @media (width >= 1024px) {
   .layout.with-panel {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 400px;
+    grid-template-columns: minmax(0, 1fr) clamp(400px, 42vw, 680px);
     align-items: start;
   }
 
   .panel-area {
     position: sticky;
     top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
   }
 }
 </style>
