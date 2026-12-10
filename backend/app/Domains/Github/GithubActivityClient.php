@@ -28,7 +28,7 @@ final class GithubActivityClient
      *
      * @throws GithubSyncFailed
      */
-    public function defaultBranch(string $token, string $repo): string
+    public function defaultBranch(?string $token, string $repo): string
     {
         $body = GithubHttp::object($this->http->send('GET', "/repos/{$repo}", $token));
         $branch = $body['default_branch'] ?? null;
@@ -46,7 +46,7 @@ final class GithubActivityClient
      *
      * @throws GithubSyncFailed
      */
-    public function commits(string $token, string $repo, string $branch): array
+    public function commits(?string $token, string $repo, string $branch): array
     {
         try {
             $items = $this->list($token, "/repos/{$repo}/commits", ['sha' => $branch, 'per_page' => self::LIST_SIZE]);
@@ -184,7 +184,7 @@ final class GithubActivityClient
      *
      * @throws GithubSyncFailed
      */
-    public function latestRelease(string $token, string $repo): ?array
+    public function latestRelease(?string $token, string $repo): ?array
     {
         try {
             $body = GithubHttp::object($this->http->send('GET', "/repos/{$repo}/releases/latest", $token));
@@ -230,7 +230,7 @@ final class GithubActivityClient
      *
      * @throws GithubSyncFailed
      */
-    private function list(string $token, string $path, array $query): array
+    private function list(?string $token, string $path, array $query): array
     {
         $body = $this->http->send('GET', $path, $token, $query)->json();
         if (! is_array($body) || ! array_is_list($body)) {
