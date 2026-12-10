@@ -204,21 +204,32 @@ final class McpOAuthTest extends TestCase
         ], $names);
     }
 
-    public function test_skills_are_listed_per_role(): void
+    /**
+     * @return list<string>
+     */
+    private function skillNames(User $user): array
     {
-        $expected = [
-            [User::factory()->withTwoFactor()->create(), ['melding-bouwen', 'melding-maken', 'reactie-schrijven']],
-            [User::factory()->member()->withTwoFactor()->create(), ['melding-maken', 'reactie-schrijven']],
-            [User::factory()->builder()->withTwoFactor()->create(), ['melding-bouwen', 'reactie-schrijven']],
-        ];
-        foreach ($expected as [$user, $names]) {
-            $token = $this->connect($user);
-            $skills = $this->rpc($token, 'skills/list')->assertOk()->json('result.skills');
-            $this->assertIsArray($skills);
-            $listed = array_column(array_column($skills, 'frontmatter'), 'name');
-            sort($listed);
-            $this->assertSame($names, $listed);
-        }
+        $skills = $this->rpc($this->connect($user), 'skills/list')->assertOk()->json('result.skills');
+        $this->assertIsArray($skills);
+        $names = array_column(array_column($skills, 'frontmatter'), 'name');
+        sort($names);
+
+        return $names;
+    }
+
+    public function test_owner_gets_all_skills(): void
+    {
+        $this->assertSame(['melding-bouwen', 'melding-maken', 'reactie-schrijven'], $this->skillNames(User::factory()->withTwoFactor()->create()));
+    }
+
+    public function test_member_only_gets_the_reporter_skills(): void
+    {
+        $this->assertSame(['melding-maken', 'reactie-schrijven'], $this->skillNames(User::factory()->member()->withTwoFactor()->create()));
+    }
+
+    public function test_builder_only_gets_the_builder_skills(): void
+    {
+        $this->assertSame(['melding-bouwen', 'reactie-schrijven'], $this->skillNames(User::factory()->builder()->withTwoFactor()->create()));
     }
 
     public function test_skill_file_is_readable_and_matches_its_name(): void
