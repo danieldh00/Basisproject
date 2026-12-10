@@ -1,7 +1,8 @@
 # Container images for apps01 (ADR 0005). Job name `images` is a required check.
 #  - pull request: build both images and run the full-stack smoke test (ops/smoke-test.sh), push nothing
-#  - push to master: also push to GHCR as :master and :sha-<sha>   (test stack follows :master)
-#  - tag vX.Y.Z (release workflow, pushed with the release PAT): push :X.Y.Z, :X.Y and :stable (production)
+#  - push to master: also push to GHCR as :sha-<sha> (the digest is verified before it is tagged)
+#  - tag vX.Y.Z (release workflow, pushed with the release PAT): push :X.Y.Z, :X.Y, :stable and :master. The test stack
+#    follows :master, so it only ever runs a numbered version (never a bare commit build).
 # Actions pinned to a full commit SHA; base images pinned by digest in the Dockerfiles.
 name: Images
 
@@ -144,7 +145,7 @@ jobs:
         with:
           images: ${{ env.APP_IMAGE }}
           tags: |
-            type=raw,value=master,enable=${{ github.ref == 'refs/heads/master' }}
+            type=raw,value=master,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=sha,prefix=sha-,format=long,enable=${{ github.ref == 'refs/heads/master' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -155,7 +156,7 @@ jobs:
         with:
           images: ${{ env.WEB_IMAGE }}
           tags: |
-            type=raw,value=master,enable=${{ github.ref == 'refs/heads/master' }}
+            type=raw,value=master,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
             type=sha,prefix=sha-,format=long,enable=${{ github.ref == 'refs/heads/master' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Versienummers in plaats van commitnummers (ADR 0047): `:master` wordt gezet door de releasetag; Instellingen → Versie toont `v<versie>`.
 - 0002 tagt de draaiende images als terugvalversie vóór de update (niet erna): geen "No such image ... niet als prev taggen" meer bij een opgeschoonde oude image.
 - Open-vraagmail: tekst volgt de Microsoft 365-koppeling (ADR 0045): met actieve koppeling staat er dat antwoorden per mail kan, anders blijft "alleen in het dashboard".
 - Microsoft 365-koppeling: Exchange-fouten tonen de echte reden uit `error.details` (ADR 0045); "bestaat al" wordt ook daaruit herkend.

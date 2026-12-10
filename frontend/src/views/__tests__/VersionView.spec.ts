@@ -29,13 +29,14 @@ describe('VersionView', () => {
     expect(wrapper.get('.status').text()).toContain('Update beschikbaar')
     expect(wrapper.text()).toContain('1.3.9')
     expect(wrapper.text()).toContain('1.8.0')
-    expect(wrapper.get('a').text()).toBe('1.4.0')
+    expect(wrapper.get('a').text()).toBe('v1.4.0')
+    expect(wrapper.text()).toContain('v1.3.9')
   })
 
   it('compares a master build with the head commit', async () => {
     const wrapper = await show({ ...base, installed: '0.0.0-abcdef012345', commit: 'abcdef012345', channel: 'master', update_available: false })
     expect(wrapper.get('.status').text()).toContain('nieuwste versie')
-    expect(wrapper.text()).toContain('master, commit abcdef012345')
+    expect(wrapper.text()).toContain('ontwikkelbuild (commit abcdef012345)')
     expect(wrapper.get('a').text()).toBe('commit abcdef012345')
   })
 

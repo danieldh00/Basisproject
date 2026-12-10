@@ -4,7 +4,7 @@ Twee stacks op dezelfde host, elk met een eigen database, geheimen en Cloudflare
 
 | Stack | Volgt | Image-tag | Bijwerken |
 |---|---|---|---|
-| `dashboard-test` | `master` | `:master` | automatisch, timer elke 15 min |
+| `dashboard-test` | `master` | `:master` (laatste release) | automatisch, timer elke 15 min |
 | `dashboard-prod` | releases | `:stable` | automatisch, timer elke 15 min (verandert alleen bij een release) |
 
 ```
