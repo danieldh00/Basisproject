@@ -21,3 +21,4 @@ accepteert alleen een API-sleutel.
 - `claude-code-action` draait alleen als het workflowbestand identiek op `master` staat.
   Een PR die `claude-code-review.yml` of `claude-security-review.yml` wijzigt, kan die checks dus
   niet halen: zo'n PR merge je met de ruleset tijdelijk uit. Houd zulke PR's klein en zeldzaam.
+- Sinds ADR 0038 draait per PR één echte review; latere pushes worden overgeslagen na een geslaagde review.

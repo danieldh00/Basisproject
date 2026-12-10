@@ -8,14 +8,22 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * A task of a project (P1b, ADR 0016). Open tasks have done_at null.
+ * A task of a project (P1b, ADR 0016; board and status ADR 0031). Open tasks have done_at null.
  *
  * @property string $id
  * @property string $project_id
+ * @property string|null $section_id
  * @property string $title
+ * @property string|null $description
+ * @property string $stage todo, doing or waiting; only meaningful while done_at is null (TaskStatus)
  * @property CarbonImmutable|null $done_at
+ * @property CarbonImmutable|null $archived_at off the board (ADR 0039); only set while done_at is set
  * @property int $position
  * @property int|null $github_issue_number
+ * @property string|null $report_id the report this card shows (ADR 0033); its status follows the report
+ * @property int|null $pr_number the pull request that builds this task (ADR 0037)
+ * @property string|null $pr_url
+ * @property int $comment_count kept with every new comment (TaskComments)
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -26,13 +34,22 @@ final class Task extends Model
     protected $table = 'project_tasks';
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'project_id', 'title', 'done_at', 'position', 'github_issue_number', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'pr_number', 'pr_url', 'comment_count', 'archived_at', 'created_at', 'updated_at'];
 
-    /** One owner; a hard cap per project keeps lists and the prompt bounded. */
+    /** One owner; a hard cap on the tasks on the board (archive not counted) keeps lists and the prompt bounded. */
     public const int MAX_PER_PROJECT = 500;
+
+    /** A done task leaves the board this long after it was done (ADR 0039). */
+    public const int ARCHIVE_AFTER_HOURS = 24;
+
+    /** The archive view shows the most recently done tasks; older ones stay in the database. */
+    public const int ARCHIVE_LIST_LIMIT = 200;
 
     /** @var list<string> */
     protected $fillable = ['title', 'position'];
+
+    /** A new task has no comments yet; the database default is not read back after an insert. */
+    protected $attributes = ['comment_count' => 0];
 
     /**
      * @return array<string, string>
@@ -41,8 +58,11 @@ final class Task extends Model
     {
         return [
             'done_at' => 'immutable_datetime',
+            'archived_at' => 'immutable_datetime',
             'position' => 'integer',
             'github_issue_number' => 'integer',
+            'pr_number' => 'integer',
+            'comment_count' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -51,11 +71,28 @@ final class Task extends Model
     /**
      * The tasks of one project in list order.
      *
+     * @param  list<string>  $columns  only the columns the caller needs (default: the API columns)
      * @return Builder<self>
      */
-    public static function forProject(string $projectId): Builder
+    public static function forProject(string $projectId, array $columns = self::COLUMNS): Builder
     {
-        return self::query()->select(self::COLUMNS)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
+        return self::query()->select($columns)->where('project_id', $projectId)->orderBy('position')->orderBy('created_at');
+    }
+
+    /**
+     * The tasks on the board of one project (not archived) in list order.
+     *
+     * @return Builder<self>
+     */
+    public static function onBoard(string $projectId): Builder
+    {
+        return self::forProject($projectId)->whereNull('archived_at');
+    }
+
+    /** Number of tasks on the board of a project, for the cap; the archive does not count. */
+    public static function countOnBoard(string $projectId): int
+    {
+        return self::query()->where('project_id', $projectId)->whereNull('archived_at')->count();
     }
 
     /** Position for a new task: after the last one. */

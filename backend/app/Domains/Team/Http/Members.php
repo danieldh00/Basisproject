@@ -14,8 +14,9 @@ final class Members
     /** Columns of an account the user screen needs. */
     public const array COLUMNS = ['id', 'name', 'email', 'role', 'two_factor_confirmed_at', 'blocked_at', 'created_at', 'updated_at'];
 
+    /** A deleted account (ADR 0034) is gone for the owner too: a 404. */
     public static function find(string $id): User
     {
-        return User::query()->select(self::COLUMNS)->where('role', '!=', UserRole::Owner)->findOrFail($id);
+        return User::query()->select(self::COLUMNS)->where('role', '!=', UserRole::Owner)->whereNull('deleted_at')->findOrFail($id);
     }
 }

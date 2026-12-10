@@ -9,6 +9,7 @@ import {
   confirmPassword,
   confirmTwoFactor,
   enableTwoFactor,
+  endOtherSessions,
   fetchMe,
   fetchRecoveryCodes,
   fetchTwoFactorQrCode,
@@ -32,7 +33,12 @@ describe('auth api', () => {
   })
 
   it('reports whether a second step is needed after the password', async () => {
-    await expect(login('a@b.nl', 'x', fakeApi({ 'POST /api/auth/login': [200, { two_factor: true }] }))).resolves.toEqual({ two_factor: true })
+    await expect(login('a@b.nl', 'x', false, fakeApi({ 'POST /api/auth/login': [200, { two_factor: true }] }))).resolves.toEqual({ two_factor: true })
+  })
+
+  it('reports how many other sessions were ended', async () => {
+    await expect(endOtherSessions(fakeApi({ 'POST /api/account/sessions/end-others': [200, { ended_sessions: 2 }] }))).resolves.toBe(2)
+    await expect(endOtherSessions(fakeApi({ 'POST /api/account/sessions/end-others': [200, { ended_sessions: -1 }] }))).rejects.toBeInstanceOf(ApiContractError)
   })
 
   it('validates the QR code answer', async () => {

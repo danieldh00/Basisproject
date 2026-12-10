@@ -4,7 +4,6 @@ namespace App\Domains\Project;
 
 use App\Domains\Tag\TagLinks;
 use App\Domains\Tag\TagName;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +17,8 @@ final class ProjectWork
 {
     /** A chat client asks for small lists; the board in the SPA has its own (larger) limit. */
     public const int LIST_LIMIT = 100;
+
+    public function __construct(private readonly TaskOrganizer $organizer) {}
 
     /**
      * Non-archived projects in board order, optionally one status.
@@ -38,7 +39,7 @@ final class ProjectWork
     /**
      * One project (archived included) with its tasks in list order, or null when unknown.
      *
-     * @return array<string, mixed>|null the ProjectResource shape plus `tasks`
+     * @return array<string, mixed>|null the ProjectResource shape plus `sections` and `tasks`
      */
     public function find(string $reference): ?array
     {
@@ -47,9 +48,14 @@ final class ProjectWork
             return null;
         }
 
-        $tasks = Task::forProject($id)->limit(Task::MAX_PER_PROJECT)->get();
+        $tasks = Task::onBoard($id)->limit(Task::MAX_PER_PROJECT)->get();
+        $sections = TaskSection::forProject($id)->limit(TaskSection::MAX_PER_PROJECT)->get();
 
-        return [...ProjectResource::make(Project::findForApi($id)), 'tasks' => array_values($tasks->map(TaskResource::make(...))->all())];
+        return [
+            ...ProjectResource::make(Project::findForApi($id)),
+            'sections' => array_values($sections->map(TaskSectionResource::make(...))->all()),
+            'tasks' => array_values($tasks->map(TaskResource::make(...))->all()),
+        ];
     }
 
     /**
@@ -98,34 +104,46 @@ final class ProjectWork
     }
 
     /**
-     * Adds a task at the end of the project's list. Throws ValidationException at the task limit.
+     * Adds a task at the end of the project's list, or at the end of a section, with a status. Throws ValidationException at the
+     * task limit; an unknown section of this project is a 404.
      *
-     * @return array{id: string, title: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
      */
-    public function addTask(string $projectId, string $title): array
+    public function addTask(string $projectId, string $title, ?string $sectionId = null, ?string $description = null, TaskStatus $status = TaskStatus::Todo): array
     {
-        // Same project-row lock as GithubIssueSync::apply(), so the limit and positions stay consistent.
-        $taskId = DB::transaction(function () use ($projectId, $title): string {
+        // Same project-row lock as GithubIssueSync::apply(), so the limit and positions stay consistent. Creating and
+        // moving to the end of the section share one transaction, so the lock is held until the task is in place.
+        return DB::transaction(function () use ($projectId, $title, $sectionId, $description, $status): array {
             DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
-            if (Task::query()->where('project_id', $projectId)->count() >= Task::MAX_PER_PROJECT) {
+            if (Task::countOnBoard($projectId) >= Task::MAX_PER_PROJECT) {
                 throw ValidationException::withMessages(['title' => __('tasks.limit', ['max' => Task::MAX_PER_PROJECT])]);
+            }
+
+            if ($sectionId !== null) {
+                TaskSection::findForApi($projectId, $sectionId);
             }
 
             $task = new Task(['title' => $title]);
             $task->project_id = $projectId;
+            $task->section_id = $sectionId;
+            $task->description = $description;
+            $status->applyTo($task);
             $task->position = Task::nextPosition($projectId);
             $task->save();
+            if ($sectionId !== null) {
+                // A new task goes to the end of its own section, not to the end of the whole list
+                // (renumbers the project's tasks; at most 500, in one statement).
+                return $this->organizer->moveTask($projectId, $task->id, $sectionId, null);
+            }
 
-            return $task->id;
+            return TaskResource::make(Task::findForApi($projectId, $task->id));
         });
-
-        return TaskResource::make(Task::findForApi($projectId, $taskId));
     }
 
     /**
      * Marks a task done or open. GitHub issue tasks are refused (ValidationException): GitHub is their source.
      *
-     * @return array{id: string, title: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, created_at: string, updated_at: string}
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
      */
     public function setTaskDone(string $projectId, string $taskId, bool $done): array
     {
@@ -135,6 +153,96 @@ final class ProjectWork
         $task->save();
 
         return TaskResource::make($task);
+    }
+
+    /**
+     * Sets the board status of a task (todo, doing, waiting or done; ADR 0031). An open GitHub issue task may change
+     * between the open columns only; a report card never (its status follows the report, ADR 0033). Refusals are a
+     * ValidationException, an unknown task a ModelNotFoundException.
+     *
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
+     */
+    public function setTaskStatus(string $projectId, string $taskId, TaskStatus $status): array
+    {
+        $task = Task::findForApi($projectId, $taskId);
+        if ($status === TaskStatus::Done || $task->done_at !== null || $task->report_id !== null) {
+            self::refuseGithubTask($task, 'status');
+        }
+        $status->applyTo($task);
+        $task->save();
+
+        return TaskResource::make($task);
+    }
+
+    /**
+     * Links the pull request that builds a task (ADR 0037) and moves an open task to "bezig". A report card is refused
+     * (link the PR to the report, ADR 0033); a GitHub issue task may get one, its open column is ours.
+     *
+     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
+     */
+    public function linkTaskPr(string $projectId, string $taskId, int $number, ?string $url): array
+    {
+        $task = Task::findForApi($projectId, $taskId);
+        if ($task->report_id !== null) {
+            throw ValidationException::withMessages(['pr' => __('tasks.report_managed')]);
+        }
+        $task->pr_number = $number;
+        $task->pr_url = $url;
+        if ($task->done_at === null) {
+            TaskStatus::Doing->applyTo($task);
+        }
+        $task->save();
+
+        return TaskResource::make($task);
+    }
+
+    /**
+     * Adds the card of a report at the end of the board (ADR 0033). Returns false when the board is full: the report
+     * still exists, it only has no card (a reporter cannot clear the board). Call inside the report's transaction.
+     */
+    public function addReportCard(string $projectId, string $reportId, string $title, TaskStatus $status): bool
+    {
+        DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
+        if (Task::countOnBoard($projectId) >= Task::MAX_PER_PROJECT) {
+            return false;
+        }
+        $task = new Task(['title' => $title]);
+        $task->project_id = $projectId;
+        $task->report_id = $reportId;
+        $task->section_id = null;
+        $task->description = null;
+        $task->position = Task::nextPosition($projectId);
+        $status->applyTo($task);
+        $task->save();
+
+        return true;
+    }
+
+    /** Moves a report's card to the column of a status; a report without card is left alone (ADR 0033). */
+    public function setReportCardStatus(string $reportId, TaskStatus $status): void
+    {
+        $task = Task::query()->select(['id', 'stage', 'done_at', 'archived_at', 'updated_at'])->where('report_id', $reportId)->first();
+        if ($task === null) {
+            return;
+        }
+        $status->applyTo($task);
+        if ($task->isDirty()) {
+            $task->save();
+        }
+    }
+
+    /** Renames the card of a report after the reporter changed its title (ADR 0040); no card, nothing happens. */
+    public function setReportCardTitle(string $reportId, string $title): void
+    {
+        Task::query()->where('report_id', $reportId)->update(['title' => $title, 'updated_at' => now()]);
+    }
+
+    /** Id of a report's card, for a link to it on the board. */
+    public function reportCardId(string $reportId): ?string
+    {
+        $id = Task::query()->where('report_id', $reportId)->value('id');
+
+        return is_string($id) ? $id : null;
     }
 
     /**
@@ -185,36 +293,124 @@ final class ProjectWork
         return $labels;
     }
 
-    /** The id of a project for an id or a code (PRJ-0003, case-insensitive), or null when unknown. */
-    public static function resolve(string $reference): ?string
+    /**
+     * The section id for a name, made when the project has none by that name yet (MCP add-task).
+     */
+    public function sectionByName(string $projectId, string $name): string
     {
-        $reference = trim($reference);
-        if (preg_match('/^PRJ-(\d{1,9})$/i', $reference, $match) === 1) {
-            $id = Project::query()->where('number', (int) $match[1])->value('id');
-        } elseif (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $reference) === 1) {
-            $id = Project::query()->whereKey(strtolower($reference))->value('id');
-        } else {
-            return null;
-        }
+        $existing = TaskSection::idByName($projectId, $name);
 
-        return is_string($id) ? $id : null;
+        return $existing ?? $this->organizer->addSection($projectId, $name)['id'];
     }
 
-    /** GitHub is the source of an issue task's title and state (ADR 0017); only its place in the list is ours. */
+    /**
+     * "PRJ-0003 Naam" of the non-archived projects (optionally only $within), in board order: the choices a chat client
+     * gets back when it named a project that was not found.
+     *
+     * @param  list<string>|null  $within
+     * @return list<string>
+     */
+    public function choices(?array $within, int $limit = 20): array
+    {
+        $projects = Project::inBoardOrder(Project::query()->select(['id', 'number', 'name', 'status', 'priority']))
+            ->whereNull('archived_at')
+            ->when($within !== null, fn ($query) => $query->whereIn('id', $within ?? []))
+            ->limit($limit)
+            ->get();
+
+        return array_values($projects->map(fn (Project $project): string => $project->code.' '.$project->name)->all());
+    }
+
+    /**
+     * "PRJ-0003 Naam" of one project: written tools echo it, so a name that matched an unexpected project shows at once.
+     */
+    public function label(string $projectId): string
+    {
+        $project = Project::query()->select(['id', 'number', 'name'])->findOrFail($projectId);
+
+        return $project->code.' '.$project->name;
+    }
+
+    /**
+     * The id of a project for an id, a code (PRJ-0003, case-insensitive, also with the name after it) or a name, or null when unknown or ambiguous.
+     * A name is what people say in a chat ("AquaTech", "aquatech hub"): it matches a non-archived project by its name or
+     * repository name, ignoring case, spaces and punctuation; failing that, the one project whose name contains it.
+     * Two candidates give null, so a vague name never picks the wrong project. $within limits the candidates
+     * (a member's shared projects), so a project someone may not see never makes their name ambiguous.
+     *
+     * With $activeOnly an archived project is unknown for a code or id too (a name never matches one).
+     *
+     * @param  list<string>|null  $within  project ids to choose from; null = every project
+     */
+    public static function resolve(string $reference, ?array $within = null, bool $activeOnly = false): ?string
+    {
+        $reference = trim($reference);
+        $projects = Project::query()->when($activeOnly, fn ($query) => $query->whereNull('archived_at'));
+        if (preg_match('/^PRJ-?(\d{1,9})(?:\s|$)/i', $reference, $match) === 1) { // also "PRJ-0003 Naam" from the choices
+            $id = $projects->where('number', (int) $match[1])->value('id');
+        } elseif (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $reference) === 1) {
+            $id = $projects->whereKey(strtolower($reference))->value('id');
+        } else {
+            return self::resolveName($reference, $within);
+        }
+
+        return is_string($id) && ($within === null || in_array($id, $within, true)) ? $id : null;
+    }
+
+    /**
+     * @param  list<string>|null  $within
+     */
+    private static function resolveName(string $name, ?array $within): ?string
+    {
+        $wanted = self::normalizeName($name);
+        if (mb_strlen($wanted) < 2) {
+            return null;
+        }
+        $projects = Project::query()->select(['id', 'name', 'github_repo'])
+            ->whereNull('archived_at')
+            ->when($within !== null, fn ($query) => $query->whereIn('id', $within ?? []))
+            ->limit(1000)
+            ->get();
+
+        $exact = $projects->filter(fn (Project $project): bool => self::normalizeName($project->name) === $wanted);
+        if ($exact->isEmpty()) {
+            $exact = $projects->filter(fn (Project $project): bool => $project->github_repo !== null
+                && self::normalizeName(substr($project->github_repo, (int) strpos($project->github_repo, '/') + 1)) === $wanted);
+        }
+        if ($exact->isEmpty() && mb_strlen($wanted) >= 3) {
+            $exact = $projects->filter(fn (Project $project): bool => str_contains(self::normalizeName($project->name), $wanted));
+        }
+
+        $first = $exact->first();
+
+        return $exact->count() === 1 && $first instanceof Project ? $first->id : null;
+    }
+
+    /** Lower case without spaces and punctuation: "Aqua-Tech hub" and "aquatechhub" compare equal. */
+    private static function normalizeName(string $name): string
+    {
+        return (string) preg_replace('/[^\p{L}\p{N}]+/u', '', mb_strtolower($name));
+    }
+
+    /**
+     * GitHub is the source of an issue task's title and state (ADR 0017), the report of a report card's (ADR 0033);
+     * only its place on the board is ours.
+     */
     public static function refuseGithubTask(Task $task, string $field): void
     {
         if ($task->github_issue_number !== null) {
             throw ValidationException::withMessages([$field => __('tasks.github_managed', ['number' => $task->github_issue_number])]);
+        }
+        if ($task->report_id !== null) {
+            throw ValidationException::withMessages([$field => __('tasks.report_managed')]);
         }
     }
 
     /** Sets done_at; marking a done task done again keeps the original time. */
     public static function applyDone(Task $task, bool $done): void
     {
-        if ($done && $task->done_at === null) {
-            $task->done_at = CarbonImmutable::now();
-        } elseif (! $done) {
-            $task->done_at = null;
+        if ($done !== ($task->done_at !== null)) {
+            ($done ? TaskStatus::Done : TaskStatus::Todo)->applyTo($task);
         }
     }
 }

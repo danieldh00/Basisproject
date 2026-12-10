@@ -2,6 +2,7 @@
 
 namespace App\Domains\Auth;
 
+use App\Domains\Mcp\BuilderTokens\BuilderAccessToken;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\JsonResponse;
@@ -28,7 +29,10 @@ final class RequireConfirmedTwoFactor
     {
         $user = $request->user();
 
-        if ($user instanceof User && $user->two_factor_confirmed_at === null && ! $request->routeIs(...self::ALLOWED)) {
+        if ($user instanceof User && $user->two_factor_confirmed_at === null && ! $request->routeIs(...self::ALLOWED)
+            // A builder token (ADR 0034) is a credential the owner created after password + 2FA; the builder account
+            // itself never signs in, so it has no TOTP of its own. It only reaches /mcp.
+            && ! ($user->currentAccessToken() instanceof BuilderAccessToken && $request->routeIs('mcp'))) {
             return new JsonResponse([
                 'message' => __('auth.two_factor_required'),
                 'code' => 'two_factor_required',

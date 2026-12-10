@@ -35,7 +35,7 @@ Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecom
   Geen nieuwe dependency zonder onderbouwing in de PR.
 - Nooit direct naar `master` pushen. Elke PR met app-wijzigingen heeft een fragment in `changes/`.
 - Versies en releasenotes maakt alleen de release-workflow (tags + GitHub Releases, `docs/RELEASE.md`). Nooit met de hand taggen.
-- Besluiten vastleggen in `docs/adr/`. Na elke gemergde PR `docs/STAND.md` bijwerken.
+- Besluiten vastleggen in `docs/adr/`. `docs/STAND.md` bijwerken in dezelfde PR, vóór de merge; nooit een aparte PR alleen voor STAND.
 
 ## Domeinbegrippen
 

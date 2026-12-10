@@ -7,6 +7,7 @@ use App\Domains\Project\ProjectWork;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -21,9 +22,22 @@ use Illuminate\Support\Str;
  */
 final class Reports
 {
+    /** Start of the conversation line of a new option; such a line is no status change for the open question. */
+    public const OPTION_PREFIX = 'Optie ';
+
+    /** Start of the conversation line of a screenshot added later (ADR 0040); no status change either. */
+    public const SCREENSHOT_PREFIX = 'Schermafbeelding toegevoegd';
+
+    /** Start of the conversation line when the reporter rewrites their report (ADR 0040); no status change either. */
+    public const UPDATE_PREFIX = 'Melding aangepast';
+
+    /** Fields the reporter may rewrite with update() (ADR 0040), as the keys of the input array. */
+    public const UPDATABLE = ['type', 'priority', 'title', 'body', 'page', 'device'];
+
     public function __construct(
         private readonly ProjectMembers $members,
         private readonly ProjectWork $projects,
+        private readonly ReportTasks $tasks,
     ) {}
 
     /**
@@ -34,6 +48,28 @@ final class Reports
     public function visibleProjectIds(User $user): ?array
     {
         return $user->isOwner() ? null : $this->members->projectIdsOf($user->id);
+    }
+
+    /**
+     * The projects the user may report on, as "PRJ-0003 Naam", for a "project not found" answer.
+     *
+     * @return list<string>
+     */
+    public function projectChoices(User $user): array
+    {
+        return $this->projects->choices($this->visibleProjectIds($user));
+    }
+
+    /** How many open questions wait for this user as reporter, in projects they still see (menu counter, ADR 0035). */
+    public function waitingCount(User $user): int
+    {
+        $query = Report::query()->where('status', ReportStatus::Question->value)->where('reporter_id', $user->id);
+        $projects = $this->visibleProjectIds($user);
+        if ($projects !== null) {
+            $query->whereIn('project_id', $projects);
+        }
+
+        return $query->count();
     }
 
     /** Whether the user may see the project; a project that is not shared counts as not existing (ADR 0026). */
@@ -90,10 +126,19 @@ final class Reports
         $comments = ReportComment::query()->selectRaw('report_id, count(*) as total')->whereIn('report_id', $reports->pluck('id'))
             ->where('kind', 'comment')->groupBy('report_id')->pluck('total', 'report_id');
 
-        return array_values($reports->map(function (Report $report) use ($codes, $comments): array {
-            $count = $comments[$report->id] ?? 0;
+        $reporters = User::query()->whereIn('id', $reports->pluck('reporter_id')->filter()->unique()->values())->pluck('name', 'id');
 
-            return [...$this->summary($report, $codes), 'comments' => is_numeric($count) ? (int) $count : 0];
+        return array_values($reports->map(function (Report $report) use ($codes, $comments, $user, $reporters): array {
+            $count = $comments[$report->id] ?? 0;
+            $reporter = $report->reporter_id === null ? null : ($reporters[$report->reporter_id] ?? null);
+
+            return [
+                ...$this->summary($report, $codes),
+                'comments' => is_numeric($count) ? (int) $count : 0,
+                'mine' => $report->reporter_id === $user->id,
+                'reporter' => is_string($reporter) ? $reporter : null,
+                'waiting_on' => self::waitingOn($report, $user),
+            ];
         })->all());
     }
 
@@ -102,24 +147,40 @@ final class Reports
      *
      * @return array<string, mixed>
      */
-    public function detail(Report $report): array
+    public function detail(Report $report, User $viewer): array
     {
         $comments = ReportComment::query()->select(ReportComment::COLUMNS)->where('report_id', $report->id)
             ->orderBy('created_at')->orderBy('id')->get();
         $attachments = ReportAttachment::query()->select(ReportAttachment::META_COLUMNS)->where('report_id', $report->id)
             ->orderBy('created_at')->orderBy('id')->get();
         $userIds = $comments->pluck('user_id')->merge($attachments->pluck('user_id'))->push($report->reporter_id)->filter()->unique()->values();
-        $names = User::query()->whereIn('id', $userIds)->pluck('name', 'id');
-        $name = static fn (?string $id): ?string => $id === null ? null : (is_string($names[$id] ?? null) ? $names[$id] : null);
+        $users = User::query()->select(['id', 'name', 'role'])->whereIn('id', $userIds)->get()->keyBy('id');
+        $name = static fn (?string $id): ?string => $id === null ? null : $users->get($id)?->name;
+        $role = static fn (?string $id): ?string => $id === null ? null : $users->get($id)?->role->value;
+        $question = $this->openQuestion($report, $comments);
 
         return [
             ...$this->summary($report, $this->projectCodes([$report->project_id])),
             'body' => $report->body,
             'reporter' => $name($report->reporter_id),
+            'mine' => $report->reporter_id === $viewer->id,
+            'waiting_on' => self::waitingOn($report, $viewer),
+            'task_id' => $this->tasks->taskIdOf($report),
+            'open_question' => $question === null ? null : [
+                'body' => $question['body'],
+                'asked_by' => $name($question['asker']->user_id),
+                'asked_by_role' => $role($question['asker']->user_id),
+                'via' => $question['asker']->via,
+                'asked_at' => $question['asker']->created_at->toIso8601String(),
+                // The owner's reply also answers a question someone else (a builder) opened (ADR 0041).
+                'owner_answers' => $role($question['opener']->user_id) !== UserRole::Owner->value,
+            ],
             'comments' => $comments->map(static fn (ReportComment $comment): array => [
                 'id' => $comment->id,
                 'kind' => $comment->kind,
                 'author' => $name($comment->user_id),
+                'author_role' => $role($comment->user_id),
+                'via' => $comment->via,
                 'body' => $comment->body,
                 'created_at' => $comment->created_at->toIso8601String(),
             ])->values()->all(),
@@ -139,10 +200,103 @@ final class Reports
     }
 
     /**
+     * Who has to act on an open question: `you` when the viewer filed the report (they answer), `reporter` for everyone
+     * else. Null when no question is open (ADR 0033).
+     */
+    public static function waitingOn(Report $report, User $viewer): ?string
+    {
+        if ($report->status !== ReportStatus::Question) {
+            return null;
+        }
+
+        return $report->reporter_id === $viewer->id ? 'you' : 'reporter';
+    }
+
+    /**
+     * The open question of a report (ADR 0033): the status line that put it on "vraag open", and the question itself,
+     * which is the last comment of someone other than the reporter around that line (before it, back to the previous
+     * status line, or after it). A builder asks either way: comment then status, or status then comment. Only options
+     * and no comment = no text (the reporter chooses an option). A reason on the status line itself wins. Null when no question is open.
+     *
+     * @param  Collection<int, ReportComment>  $comments  the conversation, oldest first
+     * @return array{asker: ReportComment, opener: ReportComment, comment: ReportComment|null, body: string|null}|null
+     */
+    private function openQuestion(Report $report, Collection $comments): ?array
+    {
+        if ($report->status !== ReportStatus::Question) {
+            return null;
+        }
+        $lines = $comments->values();
+        $pattern = self::statusLinePattern(ReportStatus::Question);
+        $opened = null;
+        $reason = null;
+        foreach ($lines as $index => $line) {
+            if ($line->kind === 'status' && preg_match($pattern, $line->body, $match) === 1) {
+                $opened = $index;
+                $reason = isset($match[1]) && $match[1] !== '' ? $match[1] : null;
+            }
+        }
+        if ($opened === null) {
+            return null;
+        }
+        if ($reason !== null) {
+            // A reason given with the status change is the question itself.
+            return ['asker' => $lines[$opened], 'opener' => $lines[$opened], 'comment' => null, 'body' => $reason];
+        }
+        $start = 0;
+        foreach ($lines->slice(0, $opened)->reverse() as $index => $line) {
+            if ($line->kind === 'status' && ! self::isSideNote($line->body)) {
+                $start = $index + 1;
+                break;
+            }
+        }
+        $question = null;
+        foreach ($lines->slice($start) as $line) {
+            if ($line->kind === 'comment' && $line->user_id !== $report->reporter_id) {
+                $question = $line;
+            }
+        }
+
+        return ['asker' => $question ?? $lines[$opened], 'opener' => $lines[$opened], 'comment' => $question, 'body' => $question?->body];
+    }
+
+    /**
+     * Whether a comment of this user answers the open question: the reporter always; the owner when someone else put
+     * the report on "vraag open" (a builder asked; the owner's reply is the answer or decision).
+     */
+    private function answersQuestion(Report $report, User $user): bool
+    {
+        if ($user->id === $report->reporter_id) {
+            return true;
+        }
+        if (! $user->isOwner()) {
+            return false;
+        }
+        $pattern = self::statusLinePattern(ReportStatus::Question);
+        $opener = ReportComment::query()->select(['user_id', 'body'])->where('report_id', $report->id)->where('kind', 'status')
+            ->orderByDesc('created_at')->orderByDesc('id')->get()
+            ->first(static fn (ReportComment $line): bool => preg_match($pattern, $line->body) === 1);
+
+        return $opener !== null && $opener->user_id !== $user->id;
+    }
+
+    /** A conversation line that is no status change: an option, a later screenshot or a rewritten report. */
+    public static function isSideNote(string $body): bool
+    {
+        foreach ([self::OPTION_PREFIX, self::SCREENSHOT_PREFIX, self::UPDATE_PREFIX] as $prefix) {
+            if (str_starts_with($body, $prefix)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The images of a report, oldest first, with their raw bytes, within a byte budget: options go first (the reporter
      * chooses from them), then screenshots. What does not fit is counted in "skipped"; the detail still lists it.
      *
-     * @return array{images: list<array{label: string|null, kind: string, mime: string, data: string}>, skipped: int}
+     * @return array{images: list<array{label: string|null, title: string|null, kind: string, mime: string, data: string}>, skipped: int}
      */
     public function images(Report $report, int $limit, int $maxBytes): array
     {
@@ -157,10 +311,11 @@ final class Reports
             }
         }
 
-        $images = ReportAttachment::query()->select(['kind', 'label', 'mime', 'content'])->whereIn('id', $chosen)
+        $images = ReportAttachment::query()->select(['kind', 'label', 'title', 'mime', 'content'])->whereIn('id', $chosen)
             ->orderBy('created_at')->orderBy('id')->get()
             ->map(static fn (ReportAttachment $attachment): array => [
                 'label' => $attachment->label,
+                'title' => $attachment->title,
                 'kind' => $attachment->kind,
                 'mime' => $attachment->mime,
                 'data' => (string) base64_decode($attachment->content, true),
@@ -170,10 +325,11 @@ final class Reports
     }
 
     /**
-     * Files a new report as the user (owner or member). Screenshots are already cleaned by ReportImage.
+     * Files a new report as the user (owner or member). Screenshots are already cleaned by ReportImage; each may carry a
+     * short description of what it shows (ADR 0040).
      *
      * @param  array{type: string, priority: string, title: string, body: string, page: ?string, device: ?string}  $data
-     * @param  list<array{mime: string, width: int, height: int, size: int, content: string}>  $screenshots
+     * @param  list<array{mime: string, width: int, height: int, size: int, content: string, description?: string|null}>  $screenshots
      */
     public function create(User $user, string $projectId, array $data, array $screenshots): Report
     {
@@ -206,29 +362,31 @@ final class Reports
             $report->status = ReportStatus::Accepted;
             $report->save();
             foreach ($screenshots as $image) {
-                $this->storeAttachment($report, $user, 'screenshot', null, null, null, $image);
+                $this->storeAttachment($report, $user, 'screenshot', null, self::description($image['description'] ?? null), null, $image);
             }
+            // Read back: the code (TAK-0001) comes from the identity column the database filled in.
+            $stored = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            $this->tasks->createFor($stored);
 
-            return Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            return $stored;
         });
     }
 
     /**
      * Adds a comment, also on a closed report (on purpose: "still broken" after done stays possible; the owner reopens).
-     * A comment of the reporter on an open question puts the report back to accepted:
-     * the question has been answered.
+     * A comment of the reporter on an open question puts the report back to accepted: the question has been answered.
+     * So does a comment of the owner on a question a builder asked: the owner decides, the builder goes on (ADR 0041).
      */
     public function comment(User $user, Report $report, string $body): Report
     {
         return DB::transaction(function () use ($user, $report, $body): Report {
             $locked = $this->lock($report);
-            if (ReportComment::query()->where('report_id', $locked->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
-                throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
-            }
+            $this->refuseWhenFull($locked);
             $this->addComment($locked, $user, 'comment', $body);
-            // The question was for the reporter: only their answer ends it. Not a remark of another member, and not the
-            // owner working as builder (asking the question as a comment right after "vraag open" must not close it).
-            if ($locked->status === ReportStatus::Question && $user->id === $locked->reporter_id) {
+            // The reporter's answer ends the question, and so does the owner's answer or decision on a question a
+            // builder asked. A remark of another member does not, and neither does the owner working as builder: asking
+            // the question as a comment right after their own "vraag open" must not close it.
+            if ($locked->status === ReportStatus::Question && $this->answersQuestion($locked, $user)) {
                 $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
             }
             $locked->touch();
@@ -262,10 +420,23 @@ final class Reports
                 }
                 $locked->version = null;
                 $locked->rejection_reason = null;
-            } elseif ($to === ReportStatus::Accepted && ! ($user->isOwner() && in_array($from, [ReportStatus::Question, ReportStatus::Building, ReportStatus::PrOpen], true))) {
-                // The owner may end an open question by hand (the reporter left) or hand back a report a builder
-                // session dropped halfway ("in bouw") or whose PR was closed unmerged: otherwise it stays stuck.
-                throw new ReportException('never_accepted');
+            } elseif ($to === ReportStatus::Accepted) {
+                // The owner may end an open question by hand (the reporter left). A report a builder session dropped
+                // halfway ("in bouw") or whose PR was closed unmerged ("PR open") may go back to accepted by the owner
+                // or a builder; a builder always says why (the reason becomes part of the status line). Otherwise it
+                // stays stuck.
+                $handBack = in_array($from, [ReportStatus::Building, ReportStatus::PrOpen], true);
+                if (! $handBack && ! ($user->isOwner() && $from === ReportStatus::Question)) {
+                    throw new ReportException('never_accepted');
+                }
+                if ($handBack && ! $user->isOwner() && ($reason === null || trim($reason) === '')) {
+                    throw new ReportException('hand_back_reason_required');
+                }
+                if ($from === ReportStatus::PrOpen) {
+                    // The PR was closed unmerged: forget it, so "PR open" needs a new link-pr. The conversation keeps it.
+                    $locked->pr_number = null;
+                    $locked->pr_url = null;
+                }
             }
 
             if (($to === ReportStatus::PrOpen || $to === ReportStatus::Done) && $from === ReportStatus::Question) {
@@ -349,7 +520,7 @@ final class Reports
             }
             $label = 'ABCDEFGH'[$count];
             $this->storeAttachment($locked, $user, 'option', $label, $title, $artifactUrl, $image);
-            $this->addComment($locked, $user, 'status', 'Optie '.$label.' toegevoegd: '.$title.'.');
+            $this->addComment($locked, $user, 'status', self::OPTION_PREFIX.$label.' toegevoegd: '.$title.'.');
             if ($locked->status !== ReportStatus::Question) {
                 $this->changeStatus($locked, $user, ReportStatus::Question, null);
             }
@@ -357,6 +528,131 @@ final class Reports
 
             return $label;
         });
+    }
+
+    /**
+     * The reporter (or the owner) adds a screenshot to a report afterwards (ADR 0040), as long as it is not done or
+     * rejected. The status stays as it is; a line in the conversation says what was added, so a builder notices it.
+     *
+     * @param  array{mime: string, width: int, height: int, size: int, content: string}  $image
+     */
+    public function addScreenshot(User $user, Report $report, array $image, ?string $description): Report
+    {
+        return DB::transaction(function () use ($user, $report, $image, $description): Report {
+            $locked = $this->lock($report);
+            if ($user->id !== $locked->reporter_id && ! $user->isOwner()) {
+                throw new ReportException('reporter_only');
+            }
+            if ($locked->status->isFinal()) {
+                throw new ReportException('final', ['status' => $locked->status->label()]);
+            }
+            $count = ReportAttachment::query()->where('report_id', $locked->id)->where('kind', 'screenshot')->count();
+            if ($count >= ReportAttachment::MAX_SCREENSHOTS) {
+                throw new ReportException('too_many_screenshots', ['max' => ReportAttachment::MAX_SCREENSHOTS]);
+            }
+            $description = self::description($description);
+            $this->addComment($locked, $user, 'status', self::SCREENSHOT_PREFIX.($description !== null ? ': '.$description : '').'.');
+            $this->storeAttachment($locked, $user, 'screenshot', null, $description, null, $image);
+            $locked->touch();
+
+            return $locked;
+        });
+    }
+
+    /**
+     * The reporter (or the owner) rewrites their report (ADR 0040): what was unclear goes into the report itself, not
+     * only into a reply. Only the given fields change; not once it is done or rejected. The status stays; a line in the
+     * conversation names the changed fields.
+     *
+     * @param  array<string, string|null>  $changes  keys from UPDATABLE, values already validated
+     */
+    public function update(User $user, Report $report, array $changes): Report
+    {
+        return DB::transaction(function () use ($user, $report, $changes): Report {
+            $locked = $this->lock($report);
+            if ($user->id !== $locked->reporter_id && ! $user->isOwner()) {
+                throw new ReportException('reporter_only');
+            }
+            if ($locked->status->isFinal()) {
+                throw new ReportException('final', ['status' => $locked->status->label()]);
+            }
+            $names = ['type' => 'soort', 'priority' => 'prioriteit', 'title' => 'titel', 'body' => 'beschrijving', 'page' => 'pagina', 'device' => 'apparaat'];
+            $changed = [];
+            foreach (self::UPDATABLE as $field) {
+                if (! array_key_exists($field, $changes) || $locked->{$field} === $changes[$field]) {
+                    continue;
+                }
+                if (in_array($field, ['type', 'priority', 'title', 'body'], true) && ($changes[$field] === null || $changes[$field] === '')) {
+                    continue; // required fields are never emptied
+                }
+                $locked->{$field} = $changes[$field];
+                $changed[] = $names[$field];
+            }
+            if ($changed === []) {
+                throw new ReportException('nothing_changed');
+            }
+            $this->addComment($locked, $user, 'status', self::UPDATE_PREFIX.': '.implode(', ', $changed).'.');
+            $locked->save();
+            if (in_array('titel', $changed, true)) {
+                $this->tasks->retitle($locked);
+            }
+
+            return $locked;
+        });
+    }
+
+    /** A trimmed description of at most the column width, or null when empty. */
+    private static function description(?string $description): ?string
+    {
+        $description = trim((string) $description);
+
+        return $description === '' ? null : mb_substr($description, 0, ReportAttachment::MAX_DESCRIPTION);
+    }
+
+    /**
+     * The reporter (or the owner) picks a mockup option in the dashboard: one comment "Ik kies optie B: …" and the open
+     * question goes back to accepted, in one transaction.
+     */
+    public function chooseOption(User $user, Report $report, string $attachmentId): Report
+    {
+        return DB::transaction(function () use ($user, $report, $attachmentId): Report {
+            $locked = $this->lock($report);
+            if ($user->id !== $locked->reporter_id && ! $user->isOwner()) {
+                throw new ReportException('choose_not_allowed');
+            }
+            if ($locked->status !== ReportStatus::Question) {
+                throw new ReportException('no_open_question');
+            }
+            $option = ReportAttachment::query()->select(['label', 'title'])->where('report_id', $locked->id)
+                ->where('kind', 'option')->whereKey($attachmentId)->first();
+            if ($option === null) {
+                throw new ReportException('option_not_found');
+            }
+            $this->refuseWhenFull($locked);
+            $this->addComment($locked, $user, 'comment', 'Ik kies optie '.$option->label.': '.$option->title.'.');
+            $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
+            $locked->save();
+
+            return $locked;
+        });
+    }
+
+    /**
+     * The raw image of one attachment of a report, or null when it does not belong to that report.
+     *
+     * @return array{mime: string, data: string}|null
+     */
+    public function image(Report $report, string $attachmentId): ?array
+    {
+        $attachment = ReportAttachment::query()->select(['mime', 'content'])->where('report_id', $report->id)
+            ->whereKey($attachmentId)->first();
+        if ($attachment === null) {
+            return null;
+        }
+
+        $data = base64_decode($attachment->content, true);
+
+        return $data === false ? null : ['mime' => $attachment->mime, 'data' => $data];
     }
 
     /** Accepted → building in one conditional update, so only one builder session wins. */
@@ -376,18 +672,39 @@ final class Reports
                 };
                 throw new ReportException($key, ['status' => $current?->label() ?? '?']);
             }
-            $this->addComment($report, $user, 'status', 'Status: akkoord → in bouw.');
+            $this->addComment($report, $user, 'status', self::statusLine(ReportStatus::Accepted, ReportStatus::Building, null));
+            $building = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            $this->tasks->follow($building);
 
-            return Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+            return $building;
         });
+    }
+
+    /** The conversation line of a status change: "Status: akkoord → vraag open." or "… (<note>).". */
+    public static function statusLine(ReportStatus $from, ReportStatus $to, ?string $note): string
+    {
+        return 'Status: '.$from->label().' → '.$to->label().($note !== null && $note !== '' ? ' ('.$note.')' : '').'.';
+    }
+
+    /** Matches a statusLine() to this status; group 1 is the note, if any. */
+    public static function statusLinePattern(ReportStatus $to): string
+    {
+        return '/→ '.preg_quote($to->label(), '/').'(?: \((.*)\))?\.$/su';
     }
 
     private function changeStatus(Report $report, User $user, ReportStatus $to, ?string $note): void
     {
-        $text = 'Status: '.$report->status->label().' → '.$to->label().($note !== null && $note !== '' ? ' ('.$note.')' : '').'.';
+        $text = self::statusLine($report->status, $to, $note);
         $report->status = $to;
+        $this->tasks->follow($report);
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
+        if ($to === ReportStatus::Question && $report->reporter_id !== null && $report->reporter_id !== $user->id) {
+            // Dispatched only after the commit, because the unique lock is taken on dispatch and must not outlive a
+            // rollback; a minute late, because the question text is often written right after the status (ADR 0035).
+            $reportId = $report->id;
+            DB::afterCommit(fn () => NotifyReporterOfQuestion::dispatch($reportId)->delay(now()->addMinute()));
+        }
     }
 
     /** Every caller holds the row lock, so the count cannot race. */
@@ -401,7 +718,17 @@ final class Reports
         $comment->user_id = $user->id;
         $comment->kind = $kind;
         $comment->body = $body;
+        $comment->via = self::via($user);
         $comment->save();
+    }
+
+    /**
+     * Where the user acts from: an access token (the OAuth connector, ADR 0019, or a builder token) means the AI
+     * connection (MCP); the dashboard signs in with a session and has none (ADR 0033).
+     */
+    private static function via(User $user): string
+    {
+        return $user->currentAccessToken() !== null ? 'mcp' : 'dashboard';
     }
 
     /**
@@ -453,6 +780,7 @@ final class Reports
     {
         return [
             'id' => $report->id,
+            'project_id' => $report->project_id,
             'code' => $report->code,
             'project' => $codes[$report->project_id] ?? null,
             'type' => $report->type === 'bug' ? 'bug' : 'wens',
@@ -475,5 +803,13 @@ final class Reports
             'created_at' => $report->created_at->toIso8601String(),
             'updated_at' => $report->updated_at->toIso8601String(),
         ];
+    }
+
+    /** Refuses a new comment once the report holds the maximum; call it with the report locked. */
+    private function refuseWhenFull(Report $report): void
+    {
+        if (ReportComment::query()->where('report_id', $report->id)->where('kind', 'comment')->count() >= ReportComment::MAX_PER_REPORT) {
+            throw new ReportException('too_many_comments', ['max' => ReportComment::MAX_PER_REPORT]);
+        }
     }
 }

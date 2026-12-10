@@ -147,6 +147,9 @@ blijft achter Access, je eigen login en 2FA. De tokensleutel maakt de app bij de
 - [ ] claude.ai → Settings → Connectors → Add custom connector: naam "Dashboard", URL `https://<host>/mcp`, geen
       client-id of -secret invullen. Klik Connect, log in (Access, wachtwoord, 2FA) en kies Toestaan.
 - [ ] Intrekken: Instellingen → AI-koppeling → Intrekken (per app); alles tegelijk: wachtwoord wijzigen, of de noodrem `auth:revoke-sessions` (trekt ook alle koppeltokens in).
+- [ ] Bouwer met eigen Claude (geplande taak): Instellingen → Gebruikers → gebruiker met rol bouwer en zijn projecten;
+      dan Instellingen → Koppelingen → Bouwtokens → Bouwtoken aanmaken en de getoonde MCP-configuratie in de taak zetten
+      (ADR 0034). Geen uitnodiging of 2FA nodig voor die bouwer. Intrekken: Intrekken bij het token.
 - Nieuwe tools (zoals `activity-overview`, ADR 0023, en `search`, ADR 0024) verschijnen in claude.ai na de update vanzelf; zie je ze niet, open
   dan de connector in Settings → Connectors en kies opnieuw verbinden. Live artifacts gebruiken dezelfde connector.
 

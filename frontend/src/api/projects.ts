@@ -34,6 +34,8 @@ export const projectSchema = z.object({
   manual_progress: z.number().int().min(0).max(100),
   progress_from_tasks: z.boolean(),
   tasks_done: z.number().int().min(0),
+  /** Open tasks with status "Bezig" on the task board (ADR 0031). */
+  tasks_doing: z.number().int().min(0),
   tasks_total: z.number().int().min(0),
   github_repo: z.string().regex(githubRepoPattern).nullable(),
   github_synced_at: utcTimestamp.nullable(),
@@ -129,4 +131,37 @@ export function startGithubSync(id: string, client: ApiClient = api): Promise<Pr
 
 export function restoreProject(id: string, client: ApiClient = api): Promise<Project> {
   return client.request(`/api/projects/${encodeURIComponent(id)}/archive`, { method: 'DELETE', schema: oneSchema })
+}
+
+/** Status of an open task in the projects overview (ADR 0036); done tasks are not in it. */
+export const summaryTaskStatusSchema = z.enum(['todo', 'doing', 'waiting'])
+
+/** One project's line in the projects overview (ADR 0036): open tasks per status, reports and the top open tasks. */
+export const projectSummarySchema = z.object({
+  project_id: z.uuid(),
+  todo: z.number().int().min(0),
+  doing: z.number().int().min(0),
+  waiting: z.number().int().min(0),
+  reports_open: z.number().int().min(0),
+  /** Open questions on reports this user filed: they have to answer. */
+  waiting_on_you: z.number().int().min(0),
+  top_tasks: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        title: z.string().min(1).max(500),
+        status: summaryTaskStatusSchema,
+        report: z.object({ id: z.uuid(), code: z.string().regex(/^TAK-\d{4,}$/), waiting_on: z.enum(['you', 'reporter']).nullable() }).nullable(),
+      }),
+    )
+    .max(3),
+})
+export type ProjectSummary = z.infer<typeof projectSummarySchema>
+
+const summaryListSchema = z.object({ data: z.array(projectSummarySchema).max(500) }).transform((answer) => answer.data)
+
+/** Task figures per visible project, keyed by project id (ADR 0036). */
+export async function listProjectSummaries(client: ApiClient = api): Promise<Map<string, ProjectSummary>> {
+  const list = await client.request('/api/projects/summaries', { schema: summaryListSchema })
+  return new Map(list.map((summary) => [summary.project_id, summary]))
 }

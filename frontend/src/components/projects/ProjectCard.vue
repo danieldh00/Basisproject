@@ -39,7 +39,7 @@ defineProps<{ project: Project; selected: boolean; activity?: ActivitySummary | 
         class="fill"
         :style="{ width: `${String(project.progress)}%` }"
       /></span>
-      <span class="pct">{{ project.tasks_total > 0 ? `${String(project.tasks_done)}/${String(project.tasks_total)} taken` : `${String(project.progress)}%` }}</span>
+      <span class="pct">{{ project.tasks_total > 0 ? `${String(project.tasks_done)}/${String(project.tasks_total)} taken` : `${String(project.progress)}%` }}<template v-if="project.tasks_doing > 0"> · {{ project.tasks_doing }} bezig</template></span>
     </span>
   </RouterLink>
 </template>

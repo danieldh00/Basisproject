@@ -22,6 +22,8 @@ const loading = ref(true)
 const loadError = ref<string | null>(null)
 
 const version = computed(() => (activity.value === null ? null : liveVersion(activity.value)))
+/** A GitHub release links to /releases/tag/; a version from a manifest file (no releases) links to /blob/. */
+const fromRelease = computed(() => /^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/tag\//.test(activity.value?.release_url ?? ''))
 
 function unavailable(part: ProjectActivity['unavailable'][number]): boolean {
   return activity.value?.unavailable.includes(part) ?? false
@@ -129,11 +131,11 @@ onBeforeUnmount(() => {
               rel="noopener noreferrer"
             >{{ activity.release_tag }}</a>
             <span class="meta">
-              <template v-if="activity.release_at">release {{ formatDateTime(activity.release_at) }}</template>
+              <template v-if="activity.release_at">{{ fromRelease ? 'release' : 'versie' }} {{ formatDateTime(activity.release_at) }}</template>
               <template v-if="(activity.commits_since_release ?? 0) > 0"> · {{ activity.commits_since_release }} commits erna</template>
             </span>
           </template>
-          <span v-else>Geen release</span>
+          <span v-else>Geen release of versie gevonden</span>
         </div>
       </div>
 

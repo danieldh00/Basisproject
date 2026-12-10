@@ -29,8 +29,10 @@ Inrichting van Claude Code: `.claude/CLAUDE.md`.
    Versies zijn git-tags (`vX.Y.Z`) met GitHub Releases; die maakt alleen de release-workflow.
 4. PR in het Nederlands volgens de template. Skill `/pr-afronden` loopt alles na.
 5. Mergen mag zelfstandig, maar alleen met groene CI en geslaagde Claude code review en Claude
-   security review op de head-commit. Een nieuwe push laat de reviews opnieuw draaien.
-6. Na de merge: `docs/STAND.md` bijwerken; besluiten staan in `docs/adr/`.
+   security review. Per PR draait één echte review (ADR 0038): na een geslaagde review zet de workflow het label
+   `claude-review-ok`/`claude-security-ok` en slaat latere pushes over. Alleen blokkerende bevindingen fixen;
+   overige opmerkingen kort beantwoorden en mergen. Geen fix-review-lus. Label weghalen = opnieuw reviewen.
+6. `docs/STAND.md` werk je bij in dezelfde PR, vóór de merge (geen aparte PR); besluiten staan in `docs/adr/`.
 
 ## Claude Code-inrichting
 

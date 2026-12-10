@@ -1,0 +1,575 @@
+<script setup lang="ts">
+import MarkdownText from '@/components/common/MarkdownText.vue'
+import { computed, nextTick, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import { waitingLabel } from '@/api/reports'
+import { taskStatuses, taskStatusLabels, type ReportCard, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
+import ReportStatusPill from '@/components/reports/ReportStatusPill.vue'
+
+import TaskConversation from './TaskConversation.vue'
+
+import type { TaskChange } from './task-board'
+
+/**
+ * One task as its own card on the board (ADR 0031): a small heading (the section in the status view, the status in
+ * the section view), the title, an optional description and the issue link. Clicking the title opens editing in
+ * place (title, description, status, section, delete); the selects are also the keyboard way to move a card.
+ * GitHub issue tasks follow GitHub (ADR 0017): no title, description, done or delete here; their open column can
+ * change. `readonly` (members, ADR 0026): no checkbox, no editing, no dragging.
+ * A report card (ADR 0033) shows its code, the report status and for whom an open question waits; its title opens the
+ * report with the conversation beside the board (also for members, who answer there). It follows its report: no
+ * checkbox and no editing; dragging only moves it between sections.
+ * A builder can work on an ordinary task too (ADR 0037): its linked PR shows next to the title row, the number of
+ * replies as well, and the open card holds the conversation with a reply box.
+ * A done card has "Archiveren" (ADR 0039): it leaves the board; the board's archive puts it back.
+ */
+const props = defineProps<{
+  task: Task
+  sections: readonly TaskSection[]
+  /** The small heading above the title: a section name, a status label or nothing. */
+  kicker: string | null
+  repo: string | null
+  /** Card details when this task shows a report, else null. */
+  report?: ReportCard | null
+  projectId: string
+  busy: boolean
+  readonly?: boolean
+}>()
+const emit = defineEmits<{
+  toggle: []
+  save: [change: TaskChange]
+  remove: []
+  archive: []
+  dragstart: [event: DragEvent]
+  dragend: []
+}>()
+
+const fromGithub = computed(() => props.task.github_issue_number !== null)
+const fromReport = computed(() => props.task.report_id !== null)
+/** The title without the "TAK-0002 · " the code already shows above it. */
+const reportTitle = computed(() => {
+  const code = props.report?.code
+  return code !== undefined && props.task.title.startsWith(`${code} · `) ? props.task.title.slice(code.length + 3) : props.task.title
+})
+const waiting = computed(() => (props.report ? waitingLabel(props.report) : null))
+/** The PR link: its own URL, or the pull request in the project's repository. */
+const prUrl = computed(() =>
+  props.task.pr_url ?? (props.repo === null || props.task.pr_number === null ? null : `https://github.com/${props.repo}/pull/${String(props.task.pr_number)}`),
+)
+/** Replies placed from this card since the board loaded; the count comes from the server on the next load. */
+const addedComments = ref(0)
+const commentCount = computed(() => props.task.comment_count + addedComments.value)
+// A fresh task from the server already counts the replies added here.
+watch(() => props.task.comment_count, () => {
+  addedComments.value = 0
+})
+const issueUrl = computed(() =>
+  props.repo === null || props.task.github_issue_number === null
+    ? null
+    : `https://github.com/${props.repo}/issues/${String(props.task.github_issue_number)}`,
+)
+/** A closed issue stays done; an open one may move between the open columns only. */
+const statusChoices = computed(() =>
+  fromGithub.value ? (props.task.done ? [] : taskStatuses.filter((s) => s !== 'done')) : [...taskStatuses],
+)
+
+const editing = ref(false)
+const draftTitle = ref('')
+const draftDescription = ref('')
+const draftStatus = ref<TaskStatus>('todo')
+const draftSection = ref<string>('')
+const titleField = ref<HTMLInputElement | null>(null)
+const statusField = ref<HTMLSelectElement | null>(null)
+const sectionField = ref<HTMLSelectElement | null>(null)
+const opener = ref<HTMLButtonElement | null>(null)
+
+async function startEdit(): Promise<void> {
+  draftTitle.value = props.task.title
+  draftDescription.value = props.task.description ?? ''
+  draftStatus.value = props.task.status
+  draftSection.value = props.task.section_id ?? ''
+  editing.value = true
+  await nextTick()
+  ;(fromGithub.value ? (statusField.value ?? sectionField.value) : titleField.value)?.focus()
+}
+
+async function stopEdit(): Promise<void> {
+  editing.value = false
+  await nextTick()
+  opener.value?.focus()
+}
+
+async function onSave(): Promise<void> {
+  const title = draftTitle.value.trim()
+  if (!fromGithub.value && title === '') return
+  const description = draftDescription.value.trim()
+  emit('save', {
+    title: fromGithub.value || title === props.task.title ? null : title,
+    description: fromGithub.value || description === (props.task.description ?? '') ? undefined : description === '' ? null : description,
+    status: draftStatus.value === props.task.status ? null : draftStatus.value,
+    sectionId: draftSection.value === '' ? null : draftSection.value,
+  })
+  await stopEdit()
+}
+</script>
+
+<template>
+  <li
+    class="task-card"
+    :class="{ done: task.done, editing, [`status-${task.status}`]: true }"
+    :draggable="!readonly && !editing && !busy"
+    :data-report="report?.code"
+    :data-task-id="task.id"
+    @dragstart="emit('dragstart', $event)"
+    @dragend="emit('dragend')"
+  >
+    <template v-if="editing">
+      <form
+        class="edit"
+        novalidate
+        @submit.prevent="onSave"
+        @keydown.esc.prevent="stopEdit"
+      >
+        <template v-if="!fromGithub">
+          <label class="field">
+            <span class="label">Taak</span>
+            <input
+              ref="titleField"
+              v-model="draftTitle"
+              class="input"
+              type="text"
+              maxlength="500"
+              autocomplete="off"
+            >
+          </label>
+          <label class="field">
+            <span class="label">Toelichting (optioneel)</span>
+            <textarea
+              v-model="draftDescription"
+              class="input"
+              rows="3"
+              maxlength="5000"
+            />
+          </label>
+        </template>
+        <p
+          v-else
+          class="hint"
+        >
+          {{ task.title }} (titel en status open/gesloten volgen GitHub)
+        </p>
+        <div class="selects">
+          <label
+            v-if="statusChoices.length > 0"
+            class="field"
+          >
+            <span class="label">Status</span>
+            <select
+              ref="statusField"
+              v-model="draftStatus"
+              class="input"
+            >
+              <option
+                v-for="status in statusChoices"
+                :key="status"
+                :value="status"
+              >{{ taskStatusLabels[status] }}</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="label">Sectie</span>
+            <select
+              ref="sectionField"
+              v-model="draftSection"
+              class="input"
+            >
+              <option value="">Zonder sectie</option>
+              <option
+                v-for="section in sections"
+                :key="section.id"
+                :value="section.id"
+              >{{ section.name }}</option>
+            </select>
+          </label>
+        </div>
+        <div class="actions">
+          <button
+            type="submit"
+            class="btn btn-primary"
+            :disabled="busy || (!fromGithub && draftTitle.trim() === '')"
+          >
+            Opslaan
+          </button>
+          <button
+            type="button"
+            class="btn btn-secondary"
+            @click="stopEdit"
+          >
+            Annuleren
+          </button>
+          <button
+            v-if="!fromGithub"
+            type="button"
+            class="btn-link danger"
+            :disabled="busy"
+            @click="emit('remove')"
+          >
+            Verwijderen
+          </button>
+        </div>
+      </form>
+      <TaskConversation
+        v-if="!fromReport"
+        :project-id="projectId"
+        :task-id="task.id"
+        @added="addedComments++"
+      />
+    </template>
+    <template v-else-if="fromReport">
+      <div class="top">
+        <span class="code">{{ report?.code ?? 'Melding' }}</span>
+        <ReportStatusPill
+          v-if="report"
+          class="report-status"
+          :status="report.status"
+        />
+      </div>
+      <h4 class="title">
+        <RouterLink
+          :to="{ name: 'project-report', params: { id: projectId, reportId: task.report_id } }"
+          :aria-label="`Melding openen: ${task.title}`"
+        >
+          {{ reportTitle }}
+        </RouterLink>
+      </h4>
+      <p
+        v-if="waiting"
+        class="waiting-on"
+        :class="{ you: report?.waiting_on === 'you' }"
+      >
+        {{ waiting }}
+      </p>
+      <p
+        v-if="kicker"
+        class="report-kicker"
+      >
+        {{ kicker }}
+      </p>
+    </template>
+    <template v-else>
+      <div class="top">
+        <span
+          v-if="kicker"
+          class="kicker"
+        >{{ kicker }}</span>
+        <a
+          v-if="issueUrl"
+          class="issue"
+          :href="issueUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="`GitHub-issue #${String(task.github_issue_number)} openen`"
+        >#{{ task.github_issue_number }}</a>
+        <span
+          v-else-if="fromGithub"
+          class="issue"
+        >#{{ task.github_issue_number }}</span>
+        <span
+          v-if="!readonly && commentCount > 0"
+          class="meta"
+          :class="{ first: !fromGithub }"
+        >{{ commentCount }} {{ commentCount === 1 ? 'reactie' : 'reacties' }}</span>
+        <a
+          v-if="prUrl"
+          class="meta"
+          :class="{ first: !fromGithub && (readonly || commentCount === 0) }"
+          :href="prUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          :aria-label="`PR #${String(task.pr_number)} openen op GitHub`"
+        >PR #{{ task.pr_number }}</a>
+        <span
+          v-else-if="task.pr_number !== null"
+          class="meta"
+          :class="{ first: !fromGithub && (readonly || commentCount === 0) }"
+        >PR #{{ task.pr_number }}</span>
+      </div>
+      <div class="main">
+        <input
+          v-if="!readonly"
+          :id="`task-${task.id}`"
+          type="checkbox"
+          class="check"
+          :checked="task.done"
+          :disabled="busy || fromGithub"
+          :aria-label="`Afgerond: ${task.title}`"
+          @change="emit('toggle')"
+        >
+        <h4 class="title">
+          <button
+            v-if="!readonly"
+            ref="opener"
+            type="button"
+            :aria-label="`Bewerken: ${task.title}`"
+            @click="startEdit"
+          >
+            {{ task.title }}
+          </button>
+          <span v-else>{{ task.title }}</span>
+        </h4>
+      </div>
+      <MarkdownText
+        v-if="task.description"
+        class="description"
+        :text="task.description"
+      />
+    </template>
+    <button
+      v-if="task.done && !editing && !readonly"
+      type="button"
+      class="btn-link archive"
+      :disabled="busy"
+      :aria-label="`Archiveren: ${task.title}`"
+      @click="emit('archive')"
+    >
+      Archiveren
+    </button>
+  </li>
+</template>
+
+<style scoped>
+.archive {
+  align-self: flex-end;
+  font-size: 0.8125rem;
+}
+
+.task-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.status-doing {
+  border-left-color: var(--color-accent);
+}
+
+.status-waiting {
+  border-left-color: var(--color-text-muted);
+}
+
+.done {
+  border-left-color: var(--color-border);
+}
+
+.task-card[draggable='true'] {
+  cursor: grab;
+}
+
+.task-card.editing {
+  padding: 10px;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 18px;
+}
+
+.top:empty {
+  display: none;
+}
+
+.kicker {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.issue {
+  display: inline-flex;
+  align-items: center;
+  min-width: 24px;
+  min-height: 24px;
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.meta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.meta.first {
+  margin-left: auto;
+}
+
+a.meta {
+  color: var(--color-accent);
+}
+
+.main {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 10px 0 0;
+  accent-color: var(--color-accent);
+}
+
+.title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.title > * {
+  display: block;
+  padding: 10px 0;
+}
+
+.title button {
+  width: 100%;
+  min-height: var(--target-min);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+.title a {
+  display: flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: inherit;
+  text-decoration: none;
+}
+
+.title a:hover {
+  text-decoration: underline;
+}
+
+.code {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+
+.report-status {
+  margin-left: auto;
+}
+
+.waiting-on {
+  align-self: flex-start;
+  margin: 0 0 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #f5f5f4;
+  color: #44403c;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.waiting-on.you {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.report-kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.done .title {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.description {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.selects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
+textarea.input {
+  resize: vertical;
+  min-height: 72px;
+  font: inherit;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.danger {
+  margin-left: auto;
+  color: var(--color-danger);
+}
+</style>

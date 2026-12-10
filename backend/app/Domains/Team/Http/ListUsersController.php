@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 
 /**
- * All accounts, the owner first, then members by name.
+ * All accounts, the owner first, then members by name. Deleted accounts (ADR 0034) are left out.
  */
 final class ListUsersController
 {
@@ -17,6 +17,7 @@ final class ListUsersController
     public function __invoke(ProjectMembers $members): JsonResponse
     {
         $users = User::query()->select(Members::COLUMNS)
+            ->whereNull('deleted_at')
             ->orderByRaw("CASE WHEN role = 'owner' THEN 0 ELSE 1 END")
             ->orderBy('name')
             ->limit(self::LIMIT)

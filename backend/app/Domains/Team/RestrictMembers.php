@@ -33,6 +33,7 @@ final class RestrictMembers
     /** Route names a builder may call in the SPA: only its own account. Its work goes through MCP. */
     public const array BUILDER_ALLOWED = [
         'account.me',
+        'account.sessions.end-others',
         'status',
         'invitations.accept',
         ...self::CONNECTOR,
@@ -41,11 +42,22 @@ final class RestrictMembers
     /** Route names a member may call. Keep this list short: everything else stays the owner's. */
     public const array ALLOWED = [
         'account.me',
+        'account.sessions.end-others',
         'status',
         'projects.index',
+        'projects.summaries',
         'projects.show',
         'tasks.index',
         'tasks.store',
+        // Meldingen (ADR 0029): reading, filing, replying and choosing an option. Not reports.status (owner only).
+        'reports.index',
+        'reports.waiting',
+        'reports.show',
+        'reports.attachment',
+        'reports.store',
+        'reports.comment',
+        'reports.attach',
+        'reports.choose',
         'invitations.accept',
         ...self::CONNECTOR,
     ];

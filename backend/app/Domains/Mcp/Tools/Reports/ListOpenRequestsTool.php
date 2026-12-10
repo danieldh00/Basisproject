@@ -65,9 +65,9 @@ final class ListOpenRequestsTool extends Tool
         $projectId = null;
         $projectText = McpInput::string($input, 'project');
         if ($projectText !== null && $projectText !== '') {
-            $projectId = ProjectWork::resolve($projectText);
+            $projectId = ProjectWork::resolve($projectText, $reports->visibleProjectIds($this->actor($request)));
             if ($projectId === null || ! $reports->canSeeProject($this->actor($request), $projectId)) {
-                return Response::error((string) __('reports.project_not_found'));
+                return $this->projectNotFound($request, $reports);
             }
         }
 
@@ -87,7 +87,7 @@ final class ListOpenRequestsTool extends Tool
         return [
             'status' => $schema->string()->description('Eén status: '.implode(', ', ReportStatus::labels()).'. Leeg = alle open meldingen.'),
             'since' => $schema->string()->description('Alleen meldingen gewijzigd na dit moment (ISO 8601).'),
-            'project' => $schema->string()->description('Alleen dit project (PRJ-0003).'),
+            'project' => $schema->string()->description('Alleen dit project: naam ("AquaTech") of code (PRJ-0003).'),
         ];
     }
 }

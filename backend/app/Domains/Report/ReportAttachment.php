@@ -38,6 +38,9 @@ final class ReportAttachment extends Model
 
     public const int MAX_OPTIONS = 8;
 
+    /** Length of the description of a screenshot (or the title of an option), the width of the title column (ADR 0040). */
+    public const int MAX_DESCRIPTION = 200;
+
     protected $table = 'report_attachments';
 
     /**

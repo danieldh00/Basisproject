@@ -13,11 +13,14 @@ use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
 use App\Domains\Mcp\Tools\SearchTool;
 use App\Domains\Mcp\Tools\SetTaskDoneTool;
+use App\Domains\Mcp\Tools\SetTaskStatusTool;
 use App\Domains\Mcp\Tools\UpdateProjectTool;
 use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\Project;
+use App\Domains\Project\ProjectWork;
 use App\Domains\Project\SyncGithubIssuesJob;
 use App\Domains\Project\Task;
+use App\Domains\Report\Reports;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -57,7 +60,7 @@ final class McpToolsTest extends TestCase
     {
         DashboardServer::actingAs($this->owner)->tools()->assertRegistered([
             ListProjectsTool::class, GetProjectTool::class, ListIdeasTool::class, ActivityOverviewTool::class, AddTaskTool::class,
-            SetTaskDoneTool::class, UpdateProjectTool::class, CreateIdeaTool::class, SearchTool::class, CreateProjectTool::class,
+            SetTaskDoneTool::class, SetTaskStatusTool::class, UpdateProjectTool::class, CreateIdeaTool::class, SearchTool::class, CreateProjectTool::class,
         ]);
     }
 
@@ -130,6 +133,32 @@ final class McpToolsTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => 'geen id'])->assertHasErrors();
     }
 
+    public function test_a_project_is_found_by_name_or_repository_name_but_never_by_a_vague_one(): void
+    {
+        $aquatech = $this->project('AquaTech Hub');
+        $repo = Project::query()->create(['name' => 'Hardlopen', 'github_repo' => 'daniel/Hardlooptool']);
+        $this->project('Lijstjes');
+        $this->project('Lijstjes app');
+        $archived = Project::query()->create(['name' => 'Oud project']);
+        $archived->forceFill(['archived_at' => now()])->save();
+
+        $this->assertSame($aquatech->id, ProjectWork::resolve('aquatech hub'));
+        $this->assertSame($aquatech->id, ProjectWork::resolve('Aqua-Tech'), 'a unique part of the name, without punctuation');
+        $this->assertSame($aquatech->id, ProjectWork::resolve('prj'.$aquatech->number));
+        $this->assertSame($repo->id, ProjectWork::resolve('hardlooptool'), 'the repository name');
+        $this->assertSame(Project::query()->where('name', 'Lijstjes')->value('id'), ProjectWork::resolve('LIJSTJES'), 'an exact name beats a longer one');
+        $this->assertNull(ProjectWork::resolve('lijst'), 'two projects contain it');
+        $this->assertNull(ProjectWork::resolve('Oud project'), 'archived projects are not matched by name');
+        $this->assertNull(ProjectWork::resolve('a'));
+        $this->assertSame($aquatech->id, ProjectWork::resolve($aquatech->code.' '.$aquatech->name), 'a line from the choices');
+        $this->assertNull(ProjectWork::resolve('AquaTech', [$repo->id]), 'outside the allowed projects');
+        $this->assertNull(ProjectWork::resolve($aquatech->code, [$repo->id]));
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => 'AquaTech', 'title' => 'Via naam'])
+            ->assertOk()->assertSee('Via naam')->assertSee($aquatech->code.' '.$aquatech->name);
+        $this->assertDatabaseHas('project_tasks', ['project_id' => $aquatech->id, 'title' => 'Via naam']);
+    }
+
     public function test_add_task_appends_and_is_audited(): void
     {
         $project = $this->project();
@@ -141,6 +170,44 @@ final class McpToolsTest extends TestCase
         $task = Task::query()->where('title', 'Nieuwe taak')->firstOrFail();
         $this->assertSame(1, $task->position);
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.task_added', 'user_id' => $this->owner->id]);
+    }
+
+    public function test_add_task_with_a_section_reuses_or_creates_it(): void
+    {
+        $project = $this->project();
+        $this->task($project, 'Los');
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'Switch plaatsen', 'section' => 'Woning'])->assertOk();
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'AP plaatsen', 'section' => 'woning'])->assertOk();
+
+        $this->assertSame(1, DB::table('project_task_sections')->where('project_id', $project->id)->count());
+        $sectionId = DB::table('project_task_sections')->where('project_id', $project->id)->value('id');
+        $this->assertSame(2, Task::query()->where('section_id', $sectionId)->count());
+        DashboardServer::actingAs($this->owner)->tool(GetProjectTool::class, ['project' => $project->code])->assertOk()->assertSee('Woning');
+    }
+
+    public function test_add_task_with_a_status_and_a_description(): void
+    {
+        $project = $this->project();
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'Kabels', 'status' => 'doing', 'description' => 'Cat6 trekken'])
+            ->assertOk()->assertSee('"status":"doing"');
+        $this->assertDatabaseHas('project_tasks', ['project_id' => $project->id, 'stage' => 'doing', 'description' => 'Cat6 trekken']);
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'x', 'status' => 'done'])->assertHasErrors();
+    }
+
+    public function test_add_task_at_the_limit_leaves_no_new_section_behind(): void
+    {
+        $project = $this->project();
+        $now = now();
+        Task::query()->insert(array_map(fn (int $i): array => [
+            'id' => (string) Str::uuid(), 'project_id' => $project->id, 'title' => "Taak {$i}", 'position' => $i,
+            'created_at' => $now, 'updated_at' => $now,
+        ], range(1, Task::MAX_PER_PROJECT)));
+
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => $project->code, 'title' => 'Te veel', 'section' => 'Nieuw'])
+            ->assertHasErrors();
+        $this->assertSame(0, DB::table('project_task_sections')->where('project_id', $project->id)->count());
     }
 
     public function test_set_task_done_marks_and_reopens(): void
@@ -164,6 +231,39 @@ final class McpToolsTest extends TestCase
             ->assertHasErrors(['#12']);
         $this->assertNull($task->refresh()->done_at);
         $this->assertDatabaseMissing('audit_log', ['event' => 'mcp.task_done_set']);
+    }
+
+    public function test_set_task_status_moves_a_task_between_columns(): void
+    {
+        $project = $this->project();
+        $task = $this->task($project, 'Verplaatsen');
+
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $task->id, 'status' => 'waiting'])
+            ->assertOk()->assertSee('"status":"waiting"');
+        $this->assertSame('waiting', $task->refresh()->stage);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $task->id, 'status' => 'done'])->assertOk();
+        $this->assertNotNull($task->refresh()->done_at);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $task->id, 'status' => 'kwijt'])
+            ->assertHasErrors();
+        $this->assertSame(2, DB::table('audit_log')->where('event', 'mcp.task_status_set')->count());
+    }
+
+    public function test_set_task_status_respects_github_and_report_tasks(): void
+    {
+        $project = $this->project();
+        $issue = $this->task($project, 'Issue', 14);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $issue->id, 'status' => 'doing'])->assertOk();
+        $this->assertSame('doing', $issue->refresh()->stage);
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $issue->id, 'status' => 'done'])
+            ->assertHasErrors(['#14']);
+
+        $report = app(Reports::class)->create($this->owner, $project->id, [
+            'type' => 'wish', 'priority' => 'normal', 'title' => 'Wens', 'body' => 'Graag', 'page' => null, 'device' => null,
+        ], []);
+        $card = Task::query()->where('report_id', $report->id)->sole();
+        DashboardServer::actingAs($this->owner)->tool(SetTaskStatusTool::class, ['project' => $project->code, 'task' => $card->id, 'status' => 'doing'])
+            ->assertHasErrors([__('tasks.report_managed')]);
+        $this->assertSame('todo', $card->refresh()->stage);
     }
 
     public function test_task_of_another_project_is_not_found(): void

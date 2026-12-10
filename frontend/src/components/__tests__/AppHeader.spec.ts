@@ -15,6 +15,7 @@ function makeRouter() {
       { path: '/', name: 'home', component: { template: '<div />' } },
       { path: '/projecten', name: 'projects', component: { template: '<div />' } },
       { path: '/ideeen', name: 'ideas', component: { template: '<div />' } },
+      { path: '/meldingen', name: 'reports', component: { template: '<div />' } },
       { path: '/bronnen', name: 'external-sources', component: { template: '<div />' } },
       { path: '/bronnen/:sourceId/:collection', name: 'external-collection', component: { template: '<div />' } },
       {
@@ -75,7 +76,7 @@ describe('AppHeader', () => {
     await router.push('/instellingen/beveiliging')
     const wrapper = mount(AppHeader, { global: { plugins: [router] } })
     const labels = wrapper.findAll('.nav-link').map((link) => link.text())
-    expect(labels).toEqual(['Overzicht', 'Projecten', 'Ideeën', 'Bronnen', 'Instellingen', 'Uitloggen'])
+    expect(labels).toEqual(['Overzicht', 'Projecten', 'Ideeën', 'Meldingen', 'Bronnen', 'Instellingen', 'Uitloggen'])
     const active = wrapper.findAll('.nav-link.router-link-active').map((link) => link.text())
     expect(active).toEqual(['Instellingen'])
   })
@@ -103,5 +104,56 @@ describe('AppHeader', () => {
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('home')
     expect(wrapper.get('[role="alert"]').text()).toContain('Uitloggen mislukt')
+  })
+
+  it('folds the menu behind a button that names the screen and closes it with Escape (ADR 0032)', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const router = makeRouter()
+    await router.push('/projecten')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] }, attachTo: document.body })
+    const toggle = wrapper.get('.menu-toggle')
+    expect(toggle.text()).toContain('Menu: Projecten')
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+
+    await toggle.trigger('click')
+    expect(toggle.attributes('aria-expanded')).toBe('true')
+    expect(wrapper.get('nav').classes()).toContain('open')
+
+    await wrapper.get('nav').trigger('keydown', { key: 'Escape' })
+    await flushPromises()
+    expect(toggle.attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(toggle.element)
+    wrapper.unmount()
+  })
+
+  it('closes the unfolded menu after navigating', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const router = makeRouter()
+    await router.push('/projecten')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    await wrapper.get('.menu-toggle').trigger('click')
+    await router.push('/ideeen')
+    await flushPromises()
+    expect(wrapper.get('.menu-toggle').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.get('.menu-toggle').text()).toContain('Menu: Ideeën')
+  })
+
+  it('shows how many questions wait on the user next to Meldingen and hides it at zero', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const calls = stubFetch({ 'GET /api/reports/waiting': [200, { data: { count: 2 } }] })
+    const router = makeRouter()
+    await router.push('/projecten')
+    const wrapper = mount(AppHeader, { global: { plugins: [router] } })
+    await flushPromises()
+
+    expect(calls).toContain('GET /api/reports/waiting')
+    const link = wrapper.findAll('.nav-link').find((item) => item.text().startsWith('Meldingen'))
+    expect(link?.get('.nav-badge').text()).toBe('2')
+    expect(link?.text()).toContain('2 vragen wachten op jou')
+
+    stubFetch({ 'GET /api/reports/waiting': [200, { data: { count: 0 } }] })
+    await router.push('/ideeen')
+    await flushPromises()
+    expect(wrapper.find('.nav-badge').exists()).toBe(false)
   })
 })

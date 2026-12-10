@@ -1,3 +1,4 @@
+import { nextTick } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { api, type AuthFailure } from '@/api/http'
@@ -6,6 +7,7 @@ import { forgetUser, markTwoFactorMissing, resyncSession } from '@/session'
 
 import ProjectsView from '../views/ProjectsView.vue'
 import { authGuard, onAuthFailure } from './guard'
+import { panelScroll } from './scroll'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -17,6 +19,7 @@ const router = createRouter({
       component: () => import('../views/HomeView.vue'),
     },
     {
+      // Projects overview (ADR 0036): one row per project with its task figures; a new project opens beside it.
       path: '/projecten',
       name: 'projects',
       component: ProjectsView,
@@ -26,13 +29,38 @@ const router = createRouter({
           name: 'project-new',
           component: () => import('../components/projects/ProjectPanel.vue'),
         },
+      ],
+    },
+    {
+      // Project page (ADR 0036): the task board on the full width; editing and an opened report card open beside it.
+      path: '/projecten/:id([0-9a-f-]{36})',
+      name: 'project',
+      component: () => import('../views/ProjectView.vue'),
+      props: true,
+      children: [
         {
-          path: ':id([0-9a-f-]{36})',
-          name: 'project',
+          path: 'bewerken',
+          name: 'project-edit',
           component: () => import('../components/projects/ProjectPanel.vue'),
           props: true,
         },
+        {
+          // An opened report card on the board (ADR 0033): the board stays, the report with its conversation beside it.
+          path: 'melding/:reportId([0-9a-f-]{36})',
+          name: 'project-report',
+          component: () => import('../components/reports/ReportConversation.vue'),
+          props: (route) => ({
+            id: String(route.params.reportId),
+            closeTo: { name: 'project', params: { id: String(route.params.id) } },
+          }),
+        },
       ],
+    },
+    // The task board used to live under /taken (ADR 0031, 0033); links in mails and bookmarks keep working.
+    { path: '/projecten/:id([0-9a-f-]{36})/taken', redirect: (to) => ({ name: 'project', params: { id: to.params.id }, query: to.query, hash: to.hash }) },
+    {
+      path: '/projecten/:id([0-9a-f-]{36})/taken/melding/:reportId([0-9a-f-]{36})',
+      redirect: (to) => ({ name: 'project-report', params: { id: to.params.id, reportId: to.params.reportId }, query: to.query, hash: to.hash }),
     },
     {
       path: '/ideeen',
@@ -43,6 +71,25 @@ const router = createRouter({
           path: ':id([0-9a-f-]{36})',
           name: 'idea',
           component: () => import('../components/ideas/IdeaPanel.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
+      // Meldingen (ADR 0029): inbox with the conversation beside it; owner and members.
+      path: '/meldingen',
+      name: 'reports',
+      component: () => import('../views/ReportsView.vue'),
+      children: [
+        {
+          path: 'nieuw',
+          name: 'report-new',
+          component: () => import('../components/reports/ReportForm.vue'),
+        },
+        {
+          path: ':id([0-9a-f-]{36})',
+          name: 'report',
+          component: () => import('../components/reports/ReportConversation.vue'),
           props: true,
         },
       ],
@@ -120,6 +167,12 @@ const router = createRouter({
               name: 'github-koppeling-geinstalleerd',
               component: () => import('../components/koppelingen/GithubPanel.vue'),
               props: { callback: 'installed' },
+            },
+            {
+              // Bouwtokens (ADR 0034): long-lived AI-koppeling tokens for builder accounts.
+              path: 'bouwtokens',
+              name: 'bouwtokens',
+              component: () => import('../components/koppelingen/BuilderTokensPanel.vue'),
             },
           ],
         },
@@ -220,6 +273,15 @@ const router = createRouter({
 })
 
 router.beforeEach(authGuard)
+
+// List + panel on a narrow screen (ADR 0032): open a panel at the top, close it back at the same spot in the list.
+// A hook instead of `scrollBehavior` (deprecated in this router version); it runs after the new screen rendered.
+router.afterEach((to, from, failure) => {
+  // An aborted or cancelled navigation (e.g. the unsaved-changes question) leaves the screen as it was.
+  if (failure) return
+  const top = panelScroll(to.path, from.path)
+  if (top !== false) void nextTick(() => { window.scrollTo({ top }); })
+})
 
 function handleAuthFailure(reason: AuthFailure): void {
   const target = onAuthFailure(reason, router.currentRoute.value, {

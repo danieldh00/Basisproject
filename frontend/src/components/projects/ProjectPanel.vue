@@ -11,13 +11,12 @@ import { isMember } from '@/session'
 
 import ProjectActivity from './ProjectActivity.vue'
 import ProjectForm from './ProjectForm.vue'
-import ProjectTasks from './ProjectTasks.vue'
 
 /**
- * Side panel next to the board (design "Bewerken A"): create a project (no id) or edit one.
- * Routed (`/projecten/nieuw`, `/projecten/:id`), so a project can be linked and the back button closes it.
+ * Side panel (design "Bewerken A"): create a project (no id) beside the overview, or edit one beside its task board.
+ * Routed (`/projecten/nieuw`, `/projecten/:id/bewerken`, ADR 0036), so the back button closes it.
  */
-/** `projects` is the board's list, or null while it is still loading. */
+/** `projects` holds the project(s) the page already has, or null while it is still loading. */
 const props = defineProps<{ id?: string; projects: readonly Project[] | null }>()
 const emit = defineEmits<{ saved: [project: Project]; archived: [project: Project]; activity: [activity: ActivitySummary] }>()
 
@@ -74,17 +73,6 @@ function onSaved(saved: Project): void {
   emit('saved', saved)
 }
 
-/** Tasks changed: reload the project so progress and the card's task count follow. */
-async function onTasksChanged(): Promise<void> {
-  const current = project.value
-  if (current === null) return
-  try {
-    onSaved(await fetchProject(current.id))
-  } catch {
-    // The task change itself succeeded; the board catches up on the next change or reload.
-  }
-}
-
 async function onArchive(): Promise<void> {
   const current = project.value
   if (current === null) return
@@ -107,7 +95,7 @@ async function onArchive(): Promise<void> {
         {{ id === undefined ? 'Nieuw project' : project ? (isMember ? project.code : `${project.code} bewerken`) : 'Project' }}
       </h2>
       <RouterLink
-        :to="{ name: 'projects' }"
+        :to="id === undefined ? { name: 'projects' } : { name: 'project', params: { id } }"
         class="close"
         aria-label="Paneel sluiten"
       >
@@ -165,13 +153,18 @@ async function onArchive(): Promise<void> {
         :project="project"
         @saved="onSaved"
       />
-      <ProjectTasks
+      <section
         v-if="project"
-        :key="`taken-${project.id}-${project.github_repo ?? ''}`"
-        :project="project"
-        :readonly="isMember"
-        @changed="onTasksChanged"
-      />
+        class="tasks"
+        aria-labelledby="taken-titel"
+      >
+        <h3 id="taken-titel">
+          Taken
+        </h3>
+        <p class="hint">
+          {{ project.tasks_total === 0 ? 'Nog geen taken. Zonder taken stel je de voortgang zelf in.' : `${String(project.tasks_done)}/${String(project.tasks_total)} afgerond${project.tasks_doing > 0 ? `, ${String(project.tasks_doing)} bezig` : ''}` }}
+        </p>
+      </section>
       <ProjectActivity
         v-if="project?.github_repo && !isMember"
         :key="`activiteit-${project.id}-${project.github_repo}-${project.github_sync_attempted_at ?? ''}`"
@@ -258,6 +251,21 @@ h2:focus {
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
+
+.tasks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tasks h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
 
 .archive {
   display: flex;

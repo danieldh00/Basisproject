@@ -70,10 +70,10 @@ final class ReportToolsTest extends TestCase
     /** Files a report as the member and returns it. */
     private function report(string $title = 'Knop werkt niet'): Report
     {
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'bug', 'title' => $title,
             'description' => 'Na opslaan gebeurt er niets.', 'priority' => 'hoog', 'device' => 'telefoon',
-        ])->assertOk()->assertHasNoErrors();
+        ]))->assertOk()->assertHasNoErrors();
 
         return Report::query()->select(Report::COLUMNS)->where('title', $title)->firstOrFail();
     }
@@ -92,10 +92,10 @@ final class ReportToolsTest extends TestCase
 
     public function test_member_files_a_report_that_starts_accepted_with_a_clean_screenshot(): void
     {
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'wens', 'title' => 'Donkere modus',
             'description' => 'Graag een donkere modus.', 'screenshots' => [$this->png('VERBORGEN-LADING')],
-        ])->assertOk()->assertSee('akkoord');
+        ]))->assertOk()->assertSee('akkoord');
 
         $report = Report::query()->select(Report::COLUMNS)->firstOrFail();
         $this->assertMatchesRegularExpression('/^TAK-\d{4,}$/', $report->code);
@@ -110,13 +110,13 @@ final class ReportToolsTest extends TestCase
 
     public function test_member_cannot_file_for_an_unshared_project_and_only_sees_shared_reports(): void
     {
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->other->code, 'type' => 'bug', 'title' => 'x', 'description' => 'y',
-        ])->assertHasErrors(['niet met je gedeeld']);
+        ]))->assertHasErrors(['niet met je gedeeld']);
 
-        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->other->code, 'type' => 'bug', 'title' => 'Geheime melding', 'description' => 'y',
-        ])->assertHasNoErrors();
+        ]))->assertHasNoErrors();
         $this->report('Zichtbare melding');
 
         DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, [])
@@ -129,10 +129,10 @@ final class ReportToolsTest extends TestCase
 
     public function test_html_or_garbage_instead_of_an_image_is_refused(): void
     {
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'bug', 'title' => 'x', 'description' => 'y',
             'screenshots' => [base64_encode('<html><script>alert(1)</script></html>')],
-        ])->assertHasErrors(['Alleen png, jpg of webp']);
+        ]))->assertHasErrors(['Alleen png, jpg of webp']);
         $this->assertSame(0, Report::query()->count());
     }
 
@@ -145,7 +145,7 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in_bouw'])
             ->assertHasErrors(['Al opgepakt']);
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
-            ->assertHasErrors(['vanzelf']);
+            ->assertHasErrors(['reden mee']);
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.report_status_changed', 'user_id' => $this->builder->id]);
     }
 
@@ -171,6 +171,38 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
             ->assertHasNoErrors();
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted', 'version' => null]);
+    }
+
+    public function test_a_builder_hands_back_a_report_with_a_reason(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => '42'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => ' '])
+            ->assertHasErrors(['reden mee']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'PR gesloten zonder merge'])
+            ->assertHasNoErrors()->assertSee('akkoord');
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted', 'pr_number' => null, 'pr_url' => null]);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'kind' => 'status', 'body' => 'Status: PR open → akkoord (PR gesloten zonder merge).']);
+
+        // From an open question only the reporter's answer (or the owner) ends it, also with a reason.
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'Toch niet'])
+            ->assertHasErrors(['vanzelf']);
+    }
+
+    public function test_a_report_in_building_goes_back_with_a_reason_and_the_owner_needs_none(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord'])
+            ->assertHasErrors(['reden mee']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'akkoord', 'reason' => 'Sessie gestopt'])
+            ->assertHasNoErrors();
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'kind' => 'status', 'body' => 'Status: in bouw → akkoord (Sessie gestopt).']);
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])->assertHasNoErrors();
+        app(Reports::class)->setStatus($this->owner, $report->refresh(), ReportStatus::Accepted, null, null);
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
     }
 
     public function test_rejecting_needs_a_reason(): void
@@ -231,9 +263,9 @@ final class ReportToolsTest extends TestCase
 
     public function test_builder_cannot_touch_reports_of_an_unshared_project(): void
     {
-        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->other->code, 'type' => 'bug', 'title' => 'Andermans melding', 'description' => 'y',
-        ])->assertHasNoErrors();
+        ]))->assertHasNoErrors();
         $code = Report::query()->select(Report::COLUMNS)->firstOrFail()->code;
 
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $code, 'status' => 'in bouw'])->assertHasErrors(['niet gevonden']);
@@ -271,12 +303,12 @@ final class ReportToolsTest extends TestCase
         return "\x89PNG\r\n\x1a\n".pack('N', 13).$data.pack('N', crc32($data));
     }
 
-    public function test_only_the_reporter_ends_a_question(): void
+    public function test_only_the_reporter_ends_a_question_the_owner_asked(): void
     {
         $report = $this->report();
         $colleague = User::factory()->member()->withTwoFactor()->create(['email' => 'collega@example.com']);
         app(ProjectMembers::class)->sync($colleague->id, [$this->shared->id]);
-        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->owner)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
 
         DashboardServer::actingAs($colleague)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Ik heb dit ook.'])
             ->assertSee('vraag open');
@@ -284,6 +316,20 @@ final class ReportToolsTest extends TestCase
             ->assertSee('vraag open');
         DashboardServer::actingAs($this->member)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Antwoord.'])
             ->assertSee('akkoord');
+    }
+
+    public function test_the_owner_answers_a_question_a_builder_asked(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Eerst indelen of meteen verplicht?'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+        DashboardServer::actingAs($this->builder)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Nog een detail.'])
+            ->assertSee('vraag open');
+
+        DashboardServer::actingAs($this->owner)->tool(CommentRequestTool::class, ['request' => $report->code, 'comment' => 'Ga voor optie 1.'])
+            ->assertSee('akkoord');
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'accepted']);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'user_id' => $this->owner->id, 'kind' => 'status', 'body' => 'Status: vraag open → akkoord.']);
     }
 
     public function test_only_the_owner_ends_a_question_by_hand(): void
@@ -304,6 +350,20 @@ final class ReportToolsTest extends TestCase
     {
         DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => $this->other->code])->assertHasErrors(['niet met je gedeeld']);
         DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => 'PRJ-9999'])->assertHasErrors(['niet met je gedeeld']);
+    }
+
+    public function test_a_member_names_the_project_and_gets_its_projects_when_not_found(): void
+    {
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
+            'project' => '  gedeeld ', 'type' => 'wens', 'title' => 'Op naam gemeld', 'description' => 'y',
+        ]))->assertOk()->assertHasNoErrors();
+        $this->assertDatabaseHas('reports', ['title' => 'Op naam gemeld', 'project_id' => $this->shared->id]);
+        DashboardServer::actingAs($this->member)->tool(ListOpenRequestsTool::class, ['project' => 'Gedeeld'])->assertSee('Op naam gemeld');
+
+        // The name of an unshared project is unknown to the member, and the answer lists only the shared projects.
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
+            'project' => 'Privé', 'type' => 'bug', 'title' => 'x', 'description' => 'y',
+        ]))->assertHasErrors(['niet met je gedeeld', $this->shared->code.' Gedeeld'])->assertDontSee($this->other->code);
     }
 
     public function test_caps_on_options_comments_and_open_reports(): void
@@ -328,17 +388,17 @@ final class ReportToolsTest extends TestCase
             'id' => (string) Str::uuid7(), 'project_id' => $this->shared->id, 'reporter_id' => $this->member->id, 'type' => 'bug',
             'priority' => 'normal', 'title' => 't'.$i, 'body' => 'b', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now(),
         ], range(1, 499)));
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Eén te veel', 'description' => 'y',
-        ])->assertHasErrors(['500 open meldingen']);
+        ]))->assertHasErrors(['500 open meldingen']);
     }
 
     public function test_full_report_returns_every_screenshot_and_option(): void
     {
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Vol', 'description' => 'x',
             'screenshots' => array_fill(0, ReportAttachment::MAX_SCREENSHOTS, $this->png()),
-        ])->assertHasNoErrors();
+        ]))->assertHasNoErrors();
         $report = Report::query()->select(Report::COLUMNS)->where('title', 'Vol')->firstOrFail();
         for ($i = 0; $i < ReportAttachment::MAX_OPTIONS; $i++) {
             DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, ['request' => $report->code, 'title' => 'Optie', 'image' => $this->png()])->assertHasNoErrors();
@@ -350,10 +410,10 @@ final class ReportToolsTest extends TestCase
 
     public function test_get_request_keeps_options_and_skips_screenshots_over_the_byte_budget(): void
     {
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Zwaar', 'description' => 'x',
             'screenshots' => [$this->png(), $this->png()],
-        ])->assertHasNoErrors();
+        ]))->assertHasNoErrors();
         $report = Report::query()->select(Report::COLUMNS)->where('title', 'Zwaar')->firstOrFail();
         DashboardServer::actingAs($this->builder)->tool(AddAttachmentTool::class, ['request' => $report->code, 'title' => 'Optie', 'image' => $this->png()])->assertHasNoErrors();
         // Pretend the screenshots are large: 2 x 12 MB does not fit the 20 MB answer, the option always does.
@@ -392,9 +452,9 @@ final class ReportToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, [])->assertSee('"truncated":true');
 
         DB::table('projects')->where('id', $this->shared->id)->update(['archived_at' => now()]);
-        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, [
+        DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Te laat', 'description' => 'y',
-        ])->assertHasErrors(['niet met je gedeeld']);
+        ]))->assertHasErrors(['niet met je gedeeld']);
     }
 
     public function test_no_pr_while_a_question_is_open_and_artifact_links_are_checked(): void

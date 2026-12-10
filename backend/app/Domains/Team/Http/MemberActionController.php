@@ -9,6 +9,7 @@ use App\Domains\Team\Invitations;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * The owner's actions on a member account (ADR 0026), each behind a recent password confirmation.
@@ -46,6 +47,14 @@ final class MemberActionController
         $this->actions->resetTwoFactor($member, $this->owner($request));
 
         return $this->show($member);
+    }
+
+    /** Deletes the account (ADR 0034); the owner's own account is never found here (Members::find). */
+    public function destroy(Request $request, string $user): Response
+    {
+        $this->actions->delete(Members::find($user), $this->owner($request));
+
+        return response()->noContent();
     }
 
     /** A new invitation link (also after a forgotten password); the previous link stops working. */

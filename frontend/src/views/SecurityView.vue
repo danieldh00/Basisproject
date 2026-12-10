@@ -2,12 +2,16 @@
 import { computed } from 'vue'
 
 import AccessCheck from '@/components/security/AccessCheck.vue'
+import OtherSessions from '@/components/security/OtherSessions.vue'
 import PasswordChange from '@/components/security/PasswordChange.vue'
 import TwoFactorSetup from '@/components/security/TwoFactorSetup.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { refreshSession, session } from '@/session'
 
-/** Account security: mandatory two-factor authentication, password change and (owner) the Access switch. */
+/**
+ * Account security: mandatory two-factor authentication, password change, signing out elsewhere and (owner) the Access
+ * switch.
+ */
 const twoFactorEnabled = computed(() => session.user?.two_factor_enabled === true)
 const isOwner = computed(() => session.user?.role === 'owner')
 const { error, run } = useSubmit()
@@ -35,6 +39,7 @@ async function onChanged(): Promise<void> {
       @changed="onChanged"
     />
     <PasswordChange v-if="twoFactorEnabled" />
+    <OtherSessions v-if="twoFactorEnabled" />
     <AccessCheck v-if="twoFactorEnabled && isOwner" />
   </div>
 </template>

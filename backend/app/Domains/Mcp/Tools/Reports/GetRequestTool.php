@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('get-request')]
-#[Description('Eén melding met alle reacties, statuswijzigingen en de afbeeldingen (schermafbeeldingen en opties A, B, C) als afbeelding.')]
+#[Description('Eén melding volledig: alle velden, de beschrijving met de ingevulde vragen (koppen ##), alle reacties en statuswijzigingen, en de afbeeldingen (schermafbeeldingen met hun beschrijving en opties A, B, C) als afbeelding. Lees bij een bouw alles, ook de afbeeldingen.')]
 final class GetRequestTool extends Tool
 {
     use ReportToolSupport;
@@ -42,10 +42,11 @@ final class GetRequestTool extends Tool
             return $report;
         }
 
-        $responses = [Response::json(['request' => $reports->detail($report)])];
+        $responses = [Response::json(['request' => $reports->detail($report, $this->actor($request))])];
         $images = $reports->images($report, self::MAX_IMAGES, self::MAX_IMAGE_BYTES);
         foreach ($images['images'] as $image) {
-            $responses[] = Response::text($image['kind'] === 'option' ? 'Optie '.$image['label'].':' : 'Schermafbeelding:');
+            $caption = $image['kind'] === 'option' ? 'Optie '.$image['label'] : 'Schermafbeelding';
+            $responses[] = Response::text($caption.($image['title'] !== null ? ': '.$image['title'] : ':'));
             $responses[] = Response::image($image['data'], $image['mime']);
         }
         if ($images['skipped'] > 0) {

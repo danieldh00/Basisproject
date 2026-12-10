@@ -24,6 +24,7 @@ use Laravel\Passport\HasApiTokens;
  * @property string $email
  * @property UserRole $role
  * @property CarbonImmutable|null $blocked_at
+ * @property CarbonImmutable|null $deleted_at
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property CarbonImmutable|null $two_factor_confirmed_at
@@ -46,6 +47,7 @@ class User extends Authenticatable implements OAuthenticatable
         'two_factor_confirmed_at' => null,
         'role' => 'member',
         'blocked_at' => null,
+        'deleted_at' => null,
     ];
 
     /** The owner sees and manages everything; a member only the projects shared with them (ADR 0026). */
@@ -67,6 +69,7 @@ class User extends Authenticatable implements OAuthenticatable
             'two_factor_confirmed_at' => 'immutable_datetime',
             'role' => UserRole::class,
             'blocked_at' => 'immutable_datetime',
+            'deleted_at' => 'immutable_datetime',
         ];
     }
 }

@@ -17,6 +17,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     manual_progress: 0,
     progress_from_tasks: false,
     tasks_done: 0,
+    tasks_doing: 0,
     tasks_total: 0,
     github_repo: null,
     github_synced_at: null,

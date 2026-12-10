@@ -1,0 +1,97 @@
+<script setup lang="ts">
+import MarkdownText from '@/components/common/MarkdownText.vue'
+import { authorNote, type ReportComment } from '@/api/reports'
+import { formatDateTime } from '@/format'
+
+/**
+ * The conversation: replies as messages, status changes as quiet lines in between. Text only, never HTML. A line placed
+ * by a Claude (builder account or through the AI connection) says so next to the name (ADR 0033).
+ */
+const props = defineProps<{ comments: readonly ReportComment[] }>()
+</script>
+
+<template>
+  <ol
+    class="timeline"
+    aria-label="Gesprek"
+  >
+    <li
+      v-for="comment in props.comments"
+      :key="comment.id"
+      :class="comment.kind"
+    >
+      <template v-if="comment.kind === 'comment'">
+        <p class="who">
+          <strong>{{ comment.author ?? 'Onbekend' }}</strong>
+          <span
+            v-if="authorNote(comment.author_role, comment.via)"
+            class="via"
+          >{{ authorNote(comment.author_role, comment.via) }}</span>
+          <time :datetime="comment.created_at">{{ formatDateTime(comment.created_at) }}</time>
+        </p>
+        <MarkdownText
+          class="body"
+          :text="comment.body"
+        />
+      </template>
+      <p
+        v-else
+        class="status-line"
+      >
+        {{ comment.body }} <span class="who-inline">({{ comment.author ?? 'Onbekend' }}<template v-if="authorNote(comment.author_role, comment.via)">, {{ authorNote(comment.author_role, comment.via) }}</template>, {{ formatDateTime(comment.created_at) }})</span>
+      </p>
+    </li>
+  </ol>
+</template>
+
+<style scoped>
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--color-bg);
+}
+
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.who time,
+.who-inline {
+  color: var(--color-text-muted);
+}
+
+.via {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #5b21b6;
+  font-weight: 600;
+}
+
+.body {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.status-line {
+  margin: 0;
+  padding: 0 14px;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+</style>

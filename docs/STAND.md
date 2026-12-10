@@ -5,6 +5,7 @@ Bijwerken na elke gemergde PR.
 ## Gedaan
 
 - Skills over MCP (ADR 0043): `melding-maken`, `melding-bouwen` en `reactie-schrijven` komen via `skills/list` automatisch bij de client, per rol; MCP-server 1.8.0, geen migratie. Tasks en file uploads bewust niet.
+- Markdown-weergave in meldingen, reacties, open vragen en taakkaarten (ADR 0042): eigen veilige parser, geen HTML.
 - `master` als default branch.
 - P0.1 Basissetup (PR 1): Laravel 13-API (`backend/`), Vue 3-SPA (`frontend/`), PostgreSQL in tests,
   PHPStan level max, Pint, ESLint strict, CI en Claude code/security review.
@@ -138,10 +139,73 @@ Bijwerken na elke gemergde PR.
   akkoord → in bouw → PR open → klaar/afgewezen, schermafbeeldingen en mockup-opties (A, B, C), opnieuw opgeslagen met gd.
   Tools per rol: lid `create-request`, `list-open-requests`, `get-request`, `comment-request`; bouwer de leestools plus
   `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
-  Volgt: scherm Meldingen (optie C, inbox met gesprek). Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
+  Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
   zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
+- Scherm Meldingen (geen migratie, ADR 0029): `/meldingen` als inbox met "Wacht op jou" bovenaan en het gesprek ernaast,
+  opties groot met "Kies deze optie", reageren, zelf melden (met schermafbeeldingen). Lid en eigenaar; de eigenaar wijst af
+  of zet terug op akkoord. API `/api/reports` op dezelfde service als de MCP-tools.
 - MCP-tool `create-project` (geen migratie, aanvulling ADR 0019): de eigenaar kan via Claude een project aanmaken,
   met dezelfde regels als de SPA (`ProjectWork::create`). Audit `mcp.project_created`.
+- Herstel MCP en GitHub (geen migratie, aanvullingen ADR 0019 en 0022): projecten op naam of reponaam in alle
+  MCP-tools, "niet gevonden" noemt de projecten van de gebruiker; live versie uit `config.yaml`/`package.json` als een
+  repo geen releases heeft; "Prompt genereren" toont de prompt altijd en heeft een tweede kopieermethode.
+- Ingelogd blijven en eigen favicon (geen migratie, ADR 0030): vinkje "Ingelogd blijven" bij inloggen (alleen met
+  bevestigde 2FA, 30 dagen, verschuift niet, `AUTH_REMEMBER_MINUTES`). Knop "Overal elders uitloggen" onder Account en
+  beveiliging trekt de cookie op alle apparaten in en sluit de andere sessies; MCP-koppelingen blijven bewust geldig.
+  Eigen icoon (oranje tegel met kolommen en vonk) in plaats van het Vue-favicon. Vervolg: één `EndSessions`-klasse voor
+  deze route en de noodrem, eigen LoginRequest die `remember` valideert.
+- Takenbord per project (migratie 0020, ADR 0031): sinds PR 77 op de projectpagina `/projecten/:id` (zie hieronder), elke
+  taak een eigen kaartje met kopje en optionele toelichting. Status per taak los van het project (Te doen, Bezig, Wacht,
+  Klaar), weergave per status of per sectie, slepen tussen kolommen, secties met eenmalige omzetting van voorvoegsels
+  ("woning:"). Projectkaart toont "n bezig". Leden lezen en voegen toe. MCP `add-task` met sectie, toelichting en status.
+  Status van een bestaande taak via MCP: `set-task-status` (zie meldingen als kaartje). Mobiele weergave: zie hieronder.
+- Mobiele weergave (geen migratie, ADR 0032): onder 720 px zit het hoofdmenu achter een knop "Menu: <scherm>" (sluit
+  met Escape, focus terug op de knop); onder 1024 px is een open zijpaneel het hele scherm en brengt sluiten je terug op
+  dezelfde plek in de lijst (`main.css`, `router/scroll.ts`). Het takenbord toont op de telefoon één kolom tegelijk met
+  knoppen (titel + aantal, begint op Bezig of Te doen, een nieuwe sectie komt in beeld; PR 72). Het projectbord met
+  kolommen is met PR 77 vervangen door rijen.
+- Bouwtokens en gebruikers verwijderen (PR 73, migratie 0021, ADR 0034): de eigenaar maakt in Koppelingen → Bouwtokens een
+  token voor een gebruiker met rol bouwer. Het token begint met `dhb_`; alleen de hash wordt opgeslagen. Het is één keer
+  zichtbaar, samen met een `.mcp.json`-blok. Het werkt als Bearer op `/mcp` naast OAuth en vraagt geen 2FA. Je ziet
+  "laatst gebruikt" en kunt optioneel een vervaldatum zetten. Blokkeren, 2FA resetten en verwijderen trekken het token
+  in. Een gebruiker verwijderen werkt zacht: sessies, koppelingen en lidmaatschappen gaan weg, de naam blijft in logboek
+  en meldingen. De eigenaar kan niet verwijderd worden. Sanctum negeert Bearer-tokens. Vervolg: bij het aanmaken onder
+  de rijlock ook rol, blokkering en verwijdering controleren.
+- Meldingen als kaartje (migratie 0022, ADR 0033): elke melding is een taak op het bord van zijn project, status volgt de
+  melding; openen toont het gesprek naast het bord (`/projecten/:id/melding/:reportId`). Blok "Open vraag aan …"
+  met vraagsteller, "via Claude" (`report_comments.via`) en antwoordveld; inbox toont "Wacht op jou/melder". MCP
+  `set-task-status` (open taak op todo/doing/waiting; afronden en heropenen blijft `set-task-done`).
+- Melding bij open vraag (geen migratie, ADR 0035): teller bij Meldingen in het menu (aantal "wacht op jou", `GET
+  /api/reports/waiting`) en een mail aan de melder ongeveer een minuut na "vraag open", met de vraag en een link naar het
+  kaartje. Een bouwer zet "in bouw" of "PR open" terug naar "akkoord" met een verplichte reden (bijvoorbeeld PR gesloten
+  zonder merge); de reden staat in de statusregel van het gesprek.
+- Projectenoverzicht en projectpagina (PR 77, geen migratie, ADR 0036): `/projecten` toont één rij per project met
+  status, versie, aantallen te doen/bezig/wacht, open meldingen, "wacht op jou" en de drie belangrijkste open taken
+  (`GET /api/projects/summaries`, vast aantal queries). Een rij opent `/projecten/:id` met het takenbord op de volle
+  breedte; bewerken (`/bewerken`) en een melding (`/melding/:reportId`) openen als paneel ernaast. Het projectbord met
+  kolommen is weg; oude `/taken`-adressen sturen door, nieuwe mails linken naar `/melding/`. Vervolg: querytest
+  strenger (`assertSame`), optioneel `project`-filter op de summaries als het aantal projecten groeit.
+- Taken voor bouwers via MCP (PR 79, migratie 0023, ADR 0037, MCP-server 1.6.0): een bouwer pakt gewone taken van het
+  bord op met `list-tasks`, `get-task`, `set-task-status`, `comment-task` en `link-task-pr`, alleen binnen zijn eigen
+  actieve projecten. Kaartjes van meldingen vallen erbuiten. Per taak een gesprek (`project_task_comments`, max 300) en
+  een gekoppelde PR; de eigenaar ziet "n reacties"/"PR #n" op het kaartje en antwoordt in de geopende taak. Vervolg
+  (niet urgent): SPA meldt nog niet dat reacties boven de 100 ontbreken.
+- Eén Claude-review per PR (PR 80, ADR 0038): na een geslaagde review zet de workflow `claude-review-ok` /
+  `claude-security-ok` en slaan latere pushes Claude over; alleen na een blokkerende bevinding reviewt de volgende push
+  opnieuw. De code review meldt alleen blokkerende problemen, geen nitpicks. Label weghalen = opnieuw reviewen.
+- Afgeronde taken archiveren (migratie 0024, ADR 0039): Klaar toont de laatste vijf kaartjes, de rest ingeklapt. Een
+  taak gaat 24 uur na afronden vanzelf naar het archief (`tasks:archive-done`, elk uur); "Archiveren" per kaartje en
+  "Afgeronde archiveren" doen het meteen; "Archief" toont ze met "Terugzetten". Heropenen haalt een taak terug.
+  Bord, `get-project` en `list-tasks` laten het archief weg; voortgang telt het mee; het maximum van 500 niet.
+- Knop "Prompt genereren" weggehaald (geen migratie, aanvulling ADR 0016): overbodig sinds de MCP-koppeling.
+- Volledige meldingen en schermafbeeldingen (migratie 0025, ADR 0040, MCP-server 1.7.0): de invulregels staan in de
+  instructies van de koppeling en in `create-request`, met een argument per vraag (waar, rol, huidige/gewenste situatie,
+  klaar als, wat er niet bij hoort, prioriteit en waarom, plus de vragen per bug of wens). Ontbreekt er iets, dan maakt
+  de tool niets aan en noemt hij wat nog gevraagd moet worden. Minstens één schermafbeelding met beschrijving (of een
+  reden). Melders zetten later schermafbeeldingen bij hun melding (`add-request-attachment`, in het dashboard
+  "Bestand kiezen" of Ctrl+V) en passen hun melding aan met `update-request`; de status blijft staan. Afbeeldingen blijven
+  privé in het dashboard.
+- Reactie van de eigenaar op een vraag van de bouwer telt als antwoord (geen migratie, ADR 0041): de melding gaat terug naar akkoord en de open vraag verdwijnt (`open_question.owner_answers`). Het meldingnummer en de sluitknop van een geopende melding zijn weer zichtbaar op de telefoon (`.panel-head` i.p.v. `.head`).
 
 ## Volgende
 

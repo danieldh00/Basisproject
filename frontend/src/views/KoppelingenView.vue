@@ -2,13 +2,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 
+import { listBuilderTokens } from '@/api/builderTokens'
 import { ApiError } from '@/api/errors'
 import { fetchGithubApp, githubFlowErrorLabel, type GithubAppStatus } from '@/api/github'
 import { formatDateTime } from '@/format'
 
 /**
  * Koppelingen (ADR 0021): one card per kind of koppeling, settings in the side panel. GitHub is set up here as a
- * GitHub App. Part of Instellingen (ADR 0025); external sources have their own part there.
+ * GitHub App; bouwtokens give builder accounts access to the AI-koppeling (ADR 0034). Part of Instellingen
+ * (ADR 0025); external sources have their own part there.
  */
 const route = useRoute()
 const github = ref<GithubAppStatus | null>(null)
@@ -16,15 +18,27 @@ const loadError = ref<string | null>(null)
 // The panel reports newer state (e.g. after a GitHub callback); a slower initial load must not overwrite it.
 let panelReported = false
 
-const panelOpen = computed(() => typeof route.name === 'string' && route.name.startsWith('github-koppeling'))
+const githubOpen = computed(() => typeof route.name === 'string' && route.name.startsWith('github-koppeling'))
+const tokensOpen = computed(() => route.name === 'bouwtokens')
+const panelOpen = computed(() => githubOpen.value || tokensOpen.value)
+/** Number of active bouwtokens; null while loading or when loading failed. */
+const activeTokens = ref<number | null>(null)
 
 onMounted(async () => {
-  try {
-    const status = await fetchGithubApp()
-    if (!panelReported) github.value = status
-  } catch (e) {
-    loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
+  const [status, tokens] = await Promise.allSettled([fetchGithubApp(), listBuilderTokens()])
+  if (status.status === 'fulfilled') {
+    if (!panelReported) github.value = status.value
+  } else {
+    loadError.value = status.reason instanceof ApiError ? status.reason.userMessage : 'Onbekende fout'
   }
+  // The panel reports a newer count once it is open; a slower list must not overwrite it.
+  if (tokens.status === 'fulfilled' && activeTokens.value === null) activeTokens.value = tokens.value.filter((token) => token.active).length
+})
+
+const tokensSummary = computed(() => {
+  if (activeTokens.value === null) return null
+  if (activeTokens.value === 0) return 'Geen actieve bouwtokens.'
+  return activeTokens.value === 1 ? '1 actief bouwtoken.' : `${String(activeTokens.value)} actieve bouwtokens.`
 })
 
 const githubSummary = computed(() => {
@@ -39,9 +53,13 @@ const githubSummary = computed(() => {
   return `Gekoppeld met ${status.installation.account ?? 'GitHub'}${since}.`
 })
 
-function onChanged(status: GithubAppStatus): void {
+function onChanged(update: GithubAppStatus | number): void {
+  if (typeof update === 'number') {
+    activeTokens.value = update
+    return
+  }
   panelReported = true
-  github.value = status
+  github.value = update
 }
 </script>
 
@@ -65,7 +83,7 @@ function onChanged(status: GithubAppStatus): void {
       <ul class="cards">
         <li
           class="card-item"
-          :class="{ selected: panelOpen }"
+          :class="{ selected: githubOpen }"
         >
           <div class="card-head">
             <h2>GitHub</h2>
@@ -73,7 +91,7 @@ function onChanged(status: GithubAppStatus): void {
               :to="{ name: 'github-koppeling' }"
               class="btn-link"
               aria-label="GitHub instellen"
-              :aria-current="panelOpen ? 'true' : undefined"
+              :aria-current="githubOpen ? 'true' : undefined"
             >
               Instellen
             </RouterLink>
@@ -94,13 +112,38 @@ function onChanged(status: GithubAppStatus): void {
             Laden…
           </p>
         </li>
+        <li
+          class="card-item"
+          :class="{ selected: tokensOpen }"
+        >
+          <div class="card-head">
+            <h2>Bouwtokens</h2>
+            <RouterLink
+              :to="{ name: 'bouwtokens' }"
+              class="btn-link"
+              aria-label="Bouwtokens beheren"
+              :aria-current="tokensOpen ? 'true' : undefined"
+            >
+              Beheren
+            </RouterLink>
+          </div>
+          <p class="hint">
+            Laat de eigen Claude van een bouwer (zoals een geplande taak) via de AI-koppeling werken.
+          </p>
+          <p
+            v-if="tokensSummary !== null"
+            class="status"
+          >
+            {{ tokensSummary }}
+          </p>
+        </li>
       </ul>
     </div>
     <RouterView v-slot="{ Component }">
       <component
         :is="Component"
         v-if="Component"
-        :status="github"
+        v-bind="githubOpen ? { status: github } : {}"
         class="panel-area"
         @changed="onChanged"
       />

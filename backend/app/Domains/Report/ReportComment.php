@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $user_id
  * @property string $kind
  * @property string $body
+ * @property string|null $via mcp (through the AI connection) or dashboard; null for older lines (ADR 0033)
  * @property CarbonImmutable $created_at
  */
 final class ReportComment extends Model
@@ -23,7 +24,7 @@ final class ReportComment extends Model
 
     public const null UPDATED_AT = null;
 
-    public const array COLUMNS = ['id', 'report_id', 'user_id', 'kind', 'body', 'created_at'];
+    public const array COLUMNS = ['id', 'report_id', 'user_id', 'kind', 'body', 'via', 'created_at'];
 
     public const int MAX_LENGTH = 10000;
 

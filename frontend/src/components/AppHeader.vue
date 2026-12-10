@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
+import { fetchWaitingCount } from '@/api/reports'
 import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
-import { computed } from 'vue'
 
 import { isBuilder, isMember, session, signOut } from '@/session'
 
@@ -19,27 +20,92 @@ const items: readonly NavItem[] = [
   { label: 'Overzicht', to: { name: 'home' } },
   { label: 'Projecten', to: { name: 'projects' } },
   { label: 'Ideeën', to: { name: 'ideas' } },
+  { label: 'Meldingen', to: { name: 'reports' } },
   // The collection screens are no child route of the overview, so this item is also active on its sub-paths.
   { label: 'Bronnen', to: { name: 'external-sources' }, prefix: '/bronnen/' },
   // Koppelingen, bron-instellingen and account security live under Instellingen (ADR 0025), with its own side menu.
   { label: 'Instellingen', to: { name: 'settings' }, prefix: '/instellingen/' },
 ]
 
-/** A member sees only Projecten and their own account (ADR 0026). */
+/** A member sees only Projecten, Meldingen and their own account (ADR 0026, ADR 0029). */
 const visibleItems = computed(() =>
   isBuilder.value
     ? [{ label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' }]
     : isMember.value
-    ? [{ label: 'Projecten', to: { name: 'projects' } }, { label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' }]
+    ? [
+        { label: 'Projecten', to: { name: 'projects' } },
+        { label: 'Meldingen', to: { name: 'reports' } },
+        { label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' },
+      ]
     : items,
 )
 
 const router = useRouter()
 const route = useRoute()
 
+/**
+ * Phone (< 720 px, ADR 0032): the menu folds behind a "Menu" button, so the screen starts with content instead of
+ * three rows of links. On wider screens the button is hidden by CSS and the menu is always shown.
+ */
+const menuOpen = ref(false)
+const toggleButton = useTemplateRef<HTMLButtonElement>('toggle')
+
+/** Escape closes the unfolded menu and puts the focus back on its button (disclosure pattern). */
+async function closeMenu(): Promise<void> {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  await nextTick()
+  toggleButton.value?.focus()
+}
+
+watch(
+  () => route.fullPath,
+  () => (menuOpen.value = false),
+)
+
+/** Label of the current main-menu item, shown on the folded menu button so it is clear which screen is open. */
+const currentLabel = computed(
+  () => visibleItems.value.find((item) => activeByPrefix(item) || route.matched.some((r) => r.name === item.to.name))?.label,
+)
+
 function activeByPrefix(item: NavItem): boolean {
   return item.prefix !== undefined && route.path.startsWith(item.prefix)
 }
+
+/**
+ * Number of reports with an open question for the signed-in user (ADR 0035). Refreshed on every navigation and when the
+ * window gets the focus back, so an answered question disappears without a reload. A failed request keeps the last
+ * value: the counter is a hint, the inbox itself stays the source.
+ */
+const waitingCount = ref(0)
+/** Request counter: only the newest request may set the value (navigation and focus can overlap). */
+let waitingRequest = 0
+
+async function refreshWaiting(): Promise<void> {
+  const request = ++waitingRequest
+  if (!session.user || isBuilder.value) {
+    waitingCount.value = 0
+    return
+  }
+  try {
+    const count = await fetchWaitingCount()
+    if (request === waitingRequest) waitingCount.value = count
+  } catch {
+    // Keep the last value; the inbox shows the truth.
+  }
+}
+
+watch(() => [route.fullPath, session.user?.id], () => void refreshWaiting(), { immediate: true })
+function onWindowFocus(): void {
+  void refreshWaiting()
+}
+
+onMounted(() => {
+  window.addEventListener('focus', onWindowFocus)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', onWindowFocus)
+})
 
 const { busy, error, run } = useSubmit()
 
@@ -53,10 +119,26 @@ async function onSignOut(): Promise<void> {
 <template>
   <header class="app-header">
     <span class="brand">Dashboard</span>
+    <button
+      v-if="session.user"
+      ref="toggle"
+      type="button"
+      class="btn btn-secondary menu-toggle"
+      aria-controls="hoofdmenu"
+      :aria-expanded="menuOpen"
+      @click="menuOpen = !menuOpen"
+      @keydown.esc="closeMenu"
+    >
+      <span aria-hidden="true">{{ menuOpen ? '✕' : '☰' }}</span>
+      Menu<template v-if="currentLabel && !menuOpen">: {{ currentLabel }}</template>
+    </button>
     <SearchBox v-if="session.user && !isMember && !isBuilder" />
     <nav
       v-if="session.user"
+      id="hoofdmenu"
       aria-label="Hoofdmenu"
+      :class="{ open: menuOpen }"
+      @keydown.esc="closeMenu"
     >
       <ul>
         <li
@@ -69,6 +151,13 @@ async function onSignOut(): Promise<void> {
             :class="{ 'router-link-active': activeByPrefix(item) }"
           >
             {{ item.label }}
+            <template v-if="item.to.name === 'reports' && waitingCount > 0">
+              <span
+                class="nav-badge"
+                aria-hidden="true"
+              >{{ waitingCount }}</span>
+              <span class="visually-hidden">({{ waitingCount === 1 ? '1 vraag wacht' : `${waitingCount} vragen wachten` }} op jou)</span>
+            </template>
           </RouterLink>
         </li>
         <li>
@@ -132,6 +221,21 @@ ul {
   text-decoration: none;
 }
 
+.nav-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.4em;
+  height: 1.4em;
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--color-accent);
+  color: var(--color-accent-text);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
 .nav-link.router-link-active {
   background: var(--color-inverse-bg);
   color: var(--color-inverse-text);
@@ -141,6 +245,48 @@ ul {
 .sign-out-error {
   flex-basis: 100%;
   margin: 0;
+}
+
+.menu-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Phone (ADR 0032): brand and menu button on one row, search under it, the menu folds open as a full-width list. */
+@media (width < 720px) {
+  .app-header {
+    gap: 12px;
+    padding-top: 12px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+  }
+
+  nav {
+    display: none;
+    flex-basis: 100%;
+    order: 4;
+  }
+
+  nav.open {
+    display: block;
+  }
+
+  ul {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+  }
+
+  .nav-link {
+    width: 100%;
+    border-radius: var(--radius-sm);
+  }
 }
 
 .sign-out {
