@@ -19,6 +19,9 @@ final class TestMail extends Mailable implements ShouldQueue
 
     public function content(): Content
     {
-        return new Content(htmlString: '<p>De mailkoppeling van je dashboard werkt.</p>');
+        return new Content(htmlString: MailLayout::wrap(
+            heading: 'Testmail',
+            bodyHtml: '<p style="margin:0">De mailkoppeling van je dashboard werkt.</p>',
+        ));
     }
 }
