@@ -164,7 +164,7 @@ final class BuilderTokenTest extends TestCase
         $names = array_column($tools, 'name');
         sort($names);
         $this->assertSame([
-            'add-attachment', 'comment-request', 'comment-task', 'get-request', 'get-task', 'link-pr', 'link-task-pr',
+            'add-attachment', 'comment-request', 'comment-task', 'get-request', 'get-skill', 'get-task', 'link-pr', 'link-task-pr',
             'list-open-requests', 'list-tasks', 'set-request-status', 'set-task-status',
         ], $names);
         $this->assertNotNull(BuilderToken::query()->sole()->last_used_at);
