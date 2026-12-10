@@ -30,3 +30,6 @@ Schedule::command('mcp:prune-clients')->dailyAt('03:45')->withoutOverlapping(30)
 
 // Done tasks leave the board a day after they were done (ADR 0039).
 Schedule::command('tasks:archive-done')->hourly()->withoutOverlapping(30);
+
+// Replies by mail in the shared mailbox become reactions on the report (ADR 0045). Only does anything once the Microsoft 365 koppeling is verified.
+Schedule::command('mail:poll')->everyMinute()->withoutOverlapping(5);

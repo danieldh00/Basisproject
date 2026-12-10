@@ -169,6 +169,12 @@ const router = createRouter({
               props: { callback: 'installed' },
             },
             {
+              // Microsoft 365 (ADR 0045): shared mailbox for outgoing mail and replies by mail.
+              path: 'microsoft',
+              name: 'microsoft-koppeling',
+              component: () => import('../components/koppelingen/MicrosoftPanel.vue'),
+            },
+            {
               // Bouwtokens (ADR 0034): long-lived AI-koppeling tokens for builder accounts.
               path: 'bouwtokens',
               name: 'bouwtokens',

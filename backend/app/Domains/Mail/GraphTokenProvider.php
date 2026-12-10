@@ -2,6 +2,7 @@
 
 namespace App\Domains\Mail;
 
+use Closure;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
@@ -17,11 +18,14 @@ final class GraphTokenProvider
 
     private int $expiresAt = 0;
 
-    public function __construct(
-        private readonly string $tenantId,
-        private readonly string $clientId,
-        #[\SensitiveParameter] private readonly string $clientSecret,
-    ) {}
+    /** Which app the cached token belongs to (a hash, never the secret): a reconnected app must not reuse the old token. */
+    private string $owner = '';
+
+    /**
+     * @param  Closure(): array{tenant: string, client: string, secret: string}  $credentials  read on every call, so a worker that
+     *                                                                                         lives for days follows a reconnected app
+     */
+    public function __construct(private readonly Closure $credentials) {}
 
     /** Drops the cached token, e.g. after Graph rejected it (revoked or rotated secret). */
     public function forget(): void
@@ -32,20 +36,21 @@ final class GraphTokenProvider
 
     public function token(): string
     {
-        if ($this->token !== null && time() < $this->expiresAt) {
+        ['tenant' => $tenantId, 'client' => $clientId, 'secret' => $clientSecret] = ($this->credentials)();
+        $owner = hash('sha256', $tenantId."\n".$clientId."\n".$clientSecret);
+        if ($this->token !== null && time() < $this->expiresAt && hash_equals($this->owner, $owner)) {
             return $this->token;
         }
-
-        if ($this->tenantId === '' || $this->clientId === '' || $this->clientSecret === '') {
-            throw new RuntimeException('Microsoft Graph is not configured (GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET).');
+        if ($tenantId === '' || $clientId === '' || $clientSecret === '') {
+            throw new RuntimeException('Microsoft Graph is not configured (Instellingen > Koppelingen > Microsoft 365, or GRAPH_TENANT_ID, GRAPH_CLIENT_ID, GRAPH_CLIENT_SECRET).');
         }
 
         $response = Http::asForm()
             ->timeout(15)
-            ->post('https://login.microsoftonline.com/'.rawurlencode($this->tenantId).'/oauth2/v2.0/token', [
+            ->post('https://login.microsoftonline.com/'.rawurlencode($tenantId).'/oauth2/v2.0/token', [
                 'grant_type' => 'client_credentials',
-                'client_id' => $this->clientId,
-                'client_secret' => $this->clientSecret,
+                'client_id' => $clientId,
+                'client_secret' => $clientSecret,
                 'scope' => 'https://graph.microsoft.com/.default',
             ]);
 
@@ -61,6 +66,7 @@ final class GraphTokenProvider
         }
 
         $this->token = $token;
+        $this->owner = $owner;
         $this->expiresAt = time() + max(0, (int) $expiresIn - 60);
 
         return $token;

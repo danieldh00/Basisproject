@@ -42,6 +42,7 @@ async function mountAt(path: string, routes: Routes) {
         name: 'koppelingen',
         component: KoppelingenView,
         children: [
+          { path: 'microsoft', name: 'microsoft-koppeling', component: { template: '<aside>microsoft</aside>' } },
           { path: 'github', name: 'github-koppeling', component: GithubPanel },
           { path: 'github/aangemaakt', name: 'github-koppeling-aangemaakt', component: GithubPanel, props: { callback: 'created' } },
           { path: 'github/geinstalleerd', name: 'github-koppeling-geinstalleerd', component: GithubPanel, props: { callback: 'installed' } },

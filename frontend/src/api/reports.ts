@@ -39,8 +39,8 @@ export const reportSummarySchema = z.object({ ...summaryShape, comments: z.numbe
 
 /** Account roles as the backend sends them; a builder is the account of an AI builder (ADR 0026). */
 const roleSchema = z.enum(['owner', 'member', 'builder']).nullable()
-/** Where a line came from (ADR 0033): through the AI connection (a Claude), the dashboard, or unknown (older lines). */
-const viaSchema = z.enum(['mcp', 'dashboard']).nullable()
+/** Where a line came from (ADR 0033): through the AI connection (a Claude), the dashboard, a reply by e-mail (ADR 0045), or unknown (older lines). */
+const viaSchema = z.enum(['mcp', 'dashboard', 'mail']).nullable()
 
 export const reportCommentSchema = z.object({
   id: z.uuid(),
@@ -172,6 +172,7 @@ export function waitingLabel(report: Pick<ReportSummary, 'waiting_on' | 'reporte
 export function authorNote(role: ReportComment['author_role'], via: ReportComment['via']): string | null {
   if (role === 'builder') return 'bouwaccount (Claude)'
   if (via === 'mcp') return 'via Claude'
+  if (via === 'mail') return 'via e-mail'
   return null
 }
 
