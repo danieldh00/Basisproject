@@ -24,7 +24,7 @@ env:
   NODE_VERSION: '24'
 
 jobs:
-  # Docs-only PRs (*.md, docs/**, changes/**) skip the heavy jobs below. A job skipped by `if` counts as passed
+  # Docs-only PRs (root *.md, docs/**, changes/**) skip the heavy jobs below. A job skipped by `if` counts as passed
   # for the required checks of the master ruleset, so merging is not blocked. Everything else, and every push or
   # run on master, runs in full.
   changes:
@@ -45,7 +45,7 @@ jobs:
           code=true
           if [ "$EVENT" = "pull_request" ]; then
             files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
-            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '(^docs/|^changes/|\.md$)'; then
+            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '(^docs/|^changes/|^[A-Za-z0-9_.-]+\.md$)'; then
               code=false
             fi
           fi

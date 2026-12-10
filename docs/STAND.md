@@ -207,7 +207,7 @@ Bijwerken na elke gemergde PR.
   "Bestand kiezen" of Ctrl+V) en passen hun melding aan met `update-request`; de status blijft staan. Afbeeldingen blijven
   privé in het dashboard.
 - Reactie van de eigenaar op een vraag van de bouwer telt als antwoord (geen migratie, ADR 0041): de melding gaat terug naar akkoord en de open vraag verdwijnt (`open_question.owner_answers`). Het meldingnummer en de sluitknop van een geopende melding zijn weer zichtbaar op de telefoon (`.panel-head` i.p.v. `.head`).
-- CI overslaan bij alleen documentwijzigingen (geen migratie, ADR 0044): PR's die alleen `*.md`, `docs/**` en `changes/**` wijzigen slaan test, coverage, typecheck, lint, build, e2e, images, trivy, semgrep en codeql over (job `changes`); overgeslagen jobs tellen als geslaagd voor de ruleset.
+- CI overslaan bij alleen documentwijzigingen (geen migratie, ADR 0044): PR's die alleen `*.md` in de root, `docs/**` en `changes/**` wijzigen slaan test, coverage, typecheck, lint, build, e2e, images, trivy, semgrep en codeql over (job `changes`); overgeslagen jobs tellen als geslaagd voor de ruleset.
 
 ## Volgende
 

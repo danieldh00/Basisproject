@@ -12,7 +12,7 @@ images en scans. Dat kost tijd en verbruik zonder winst.
 ## Besluit
 
 - Elke zware workflow (`ci`, `e2e`, `images`, `security` (alleen `trivy`), `semgrep`, `codeql`) heeft een job
-  `changes` die bij een pull request de gewijzigde bestanden ophaalt via de GitHub-API. Zijn dat alleen `*.md`,
+  `changes` die bij een pull request de gewijzigde bestanden ophaalt via de GitHub-API. Zijn dat alleen `*.md` in de root,
   `docs/**` en `changes/**`, dan slaan de zware jobs over.
 - Een job die met `if` wordt overgeslagen telt voor de verplichte checks van de ruleset als geslaagd. Een
   `paths-ignore` op workflowniveau zou de checks op "verwacht" laten hangen en de merge blokkeren; dat gebruiken we dus niet.
@@ -25,4 +25,4 @@ images en scans. Dat kost tijd en verbruik zonder winst.
 ## Gevolgen
 
 - Een docs-only PR is binnen enkele minuten groen.
-- Een bestand buiten `*.md`, `docs/` en `changes/` (ook `.github/`, `.claude/`) start altijd de volledige CI.
+- Een bestand buiten root-`*.md`, `docs/` en `changes/` (dus ook `backend/resources/mcp-skills/*/SKILL.md`, die de app uitlevert, en `.github/`, `.claude/`) start altijd de volledige CI.
