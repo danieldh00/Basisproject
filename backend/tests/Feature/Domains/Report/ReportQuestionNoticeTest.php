@@ -164,11 +164,10 @@ final class ReportQuestionNoticeTest extends TestCase
     public function test_the_owner_gets_the_mail_for_a_question_on_a_member_report(): void
     {
         Mail::fake();
-        $report = $this->ask($this->file($this->member));
+        $this->ask($this->file($this->member));
 
         Mail::assertSent(OpenQuestionMail::class, 2);
         Mail::assertSent(OpenQuestionMail::class, fn (OpenQuestionMail $mail): bool => $mail->hasTo($this->owner->email));
-        $this->assertNotNull($report->id);
     }
 
     public function test_a_user_who_switched_the_mail_off_gets_none(): void

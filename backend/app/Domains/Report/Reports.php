@@ -704,7 +704,13 @@ final class Reports
             // lock is taken on dispatch and must not outlive a rollback; a minute late, because the question text is
             // often written right after the status (ADR 0035).
             $reportId = $report->id;
-            $recipients = array_unique(array_filter([$report->reporter_id, User::query()->where('role', UserRole::Owner->value)->value('id')]));
+            $ownerId = User::query()->where('role', UserRole::Owner->value)->value('id');
+            $recipients = [];
+            foreach ([$report->reporter_id, $ownerId] as $candidate) {
+                if (is_string($candidate)) {
+                    $recipients[$candidate] = $candidate;
+                }
+            }
             foreach ($recipients as $recipientId) {
                 if ($recipientId !== $user->id) {
                     DB::afterCommit(fn () => NotifyReporterOfQuestion::dispatch($reportId, $recipientId)->delay(now()->addMinute()));
