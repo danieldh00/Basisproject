@@ -2,6 +2,7 @@
 
 namespace App\Domains\Auth;
 
+use App\Domains\Mail\MailLayout;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
@@ -40,9 +41,10 @@ final class SecurityChangeMail extends Mailable implements ShouldQueue
         $change = e($this->change);
         $time = e($this->changedAt);
 
-        return new Content(htmlString: <<<HTML
-            <p>Op je dashboard is zojuist het volgende gewijzigd: <strong>{$change}</strong> ({$time}).</p>
-            <p>Was jij dit niet? Draai de noodrem (<code>auth:revoke-sessions</code>) en volg docs/INCIDENT.md.</p>
-            HTML);
+        return new Content(htmlString: MailLayout::wrap(
+            heading: 'Wijziging in je account',
+            bodyHtml: "<p style=\"margin:0 0 12px\">Op je dashboard is zojuist het volgende gewijzigd: <strong>{$change}</strong> ({$time}).</p>"
+                .'<p style="margin:0">Was jij dit niet? Draai de noodrem (<code>auth:revoke-sessions</code>) en volg docs/INCIDENT.md.</p>',
+        ));
     }
 }

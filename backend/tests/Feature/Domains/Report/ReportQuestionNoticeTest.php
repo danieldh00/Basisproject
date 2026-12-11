@@ -201,8 +201,8 @@ final class ReportQuestionNoticeTest extends TestCase
 
     public function test_a_user_reads_and_sets_their_own_switch(): void
     {
-        $this->actingAs($this->member)->getJson('/api/account/notifications')->assertOk()->assertExactJson(['data' => ['notify_questions' => true]]);
-        $this->actingAs($this->member)->putJson('/api/account/notifications', ['notify_questions' => false])->assertOk()->assertExactJson(['data' => ['notify_questions' => false]]);
+        $this->actingAs($this->member)->getJson('/api/account/notifications')->assertOk()->assertExactJson(['data' => ['notify_questions' => true, 'reply_by_mail' => false]]);
+        $this->actingAs($this->member)->putJson('/api/account/notifications', ['notify_questions' => false])->assertOk()->assertExactJson(['data' => ['notify_questions' => false, 'reply_by_mail' => false]]);
         $this->assertFalse($this->member->refresh()->notify_questions);
         $this->assertTrue($this->owner->refresh()->notify_questions);
         $this->actingAs($this->member)->putJson('/api/account/notifications', ['notify_questions' => 'x'])->assertUnprocessable();
