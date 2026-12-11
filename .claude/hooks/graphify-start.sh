@@ -6,9 +6,9 @@ GRAPHIFY_VERSION="0.9.129"
 [ -n "$GITHUB_ACTIONS" ] && exit 0
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 if ! command -v graphify >/dev/null 2>&1; then
-  command -v uv >/dev/null 2>&1 || pip install -q "uv==0.11.32" >/dev/null 2>&1 || exit 0
-  uv tool install -q "graphifyy==${GRAPHIFY_VERSION}" >/dev/null 2>&1 || exit 0
+  command -v uv >/dev/null 2>&1 || pip install -q "uv==0.11.32" >/dev/null 2>&1 || { echo "Graphify: niet beschikbaar (uv ontbreekt of geen PyPI-toegang); gebruik Grep/Glob."; exit 0; }
+  uv tool install -q "graphifyy==${GRAPHIFY_VERSION}" >/dev/null 2>&1 || { echo "Graphify: installatie mislukt (geen PyPI-toegang?); gebruik Grep/Glob."; exit 0; }
   export PATH="$(uv tool dir --bin 2>/dev/null):$PATH"
 fi
-graphify update . >/dev/null 2>&1 && echo "Graphify: graph klaar in graphify-out/." || true
+graphify update . >/dev/null 2>&1 && echo "Graphify: graph klaar in graphify-out/." || echo "Graphify: bouwen mislukt; gebruik Grep/Glob."
 exit 0

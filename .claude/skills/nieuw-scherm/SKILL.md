@@ -7,6 +7,7 @@ description: Bouw een nieuw scherm in de Vue-SPA: eerst mockup met 3 opties, dan
 
 1. Visueel werk vraagt eerst akkoord: maak een mockup met **3 opties** en wacht op Daniëls keuze.
    Bouw pas daarna.
+1b. Oriëntatie met Graphify: `graphify outline <bestand>` en `graphify importers <bestand>` voor bestaande componenten en wie ze gebruikt (leeg: Grep).
 2. View in `frontend/src/views/<Naam>View.vue`, herbruikbare delen in `frontend/src/components/`.
    Kleine bestanden; splits vóór een bestand richting 200 regels gaat.
 3. Route in `frontend/src/router/index.ts` (kernbestand: stem af met de eigenaar-thread).

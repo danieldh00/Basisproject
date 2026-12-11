@@ -5,6 +5,7 @@ description: Voeg een API-route toe in een domeinmap met auth, rate limit, FormR
 
 # Nieuwe API-route
 
+0. Oriëntatie met Graphify: `graphify outline <bestand>` in de domeinmap en `graphify callers NAAM` voor wat je hergebruikt of raakt (leeg: Grep).
 1. Beslisladder: moet het endpoint bestaan, bestaat er al een, kan Laravel het al?
 2. Domeinmap: `backend/app/Domains/<Onderwerp>/`. Bestaat die nog niet, maak dan
    `<onderwerp>-routes.php` aan (wordt automatisch geladen door `routes/api.php`).
