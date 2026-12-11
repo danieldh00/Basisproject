@@ -28,6 +28,7 @@ Bijwerken na elke gemergde PR.
   Playwright e2e/layout (1440 en 375 px)/axe met eigen workflow `e2e.yml`, layout-shell volgens ontwerp C
   ("Bord per status", ADR 0007) met zelfgehoste IBM Plex Sans.
 - P0.4 Claude Code-inrichting (PR 4): vangrails, hooks, skills, subagents, check `guards`.
+- Graphify (code-graph voor Claude-sessies): SessionStart-hook `.claude/hooks/graphify-start.sh`, vaste versie, overgeslagen in CI; niet in het product.
 - Claude-reviews ook op Dependabot-PR's (PR 12); `TRUSTED_PROXIES='*'` werkt als wildcard (PR 15).
 - P0.3 Release (PR 11): fragmenten in `changes/`, check `version-must-increase`, tags + GitHub Releases (ADR 0006).
   Dependabot gegroepeerd per ecosysteem. Actie Daniël: ruleset-JSON opnieuw importeren (version-must-increase, guards, e2e).

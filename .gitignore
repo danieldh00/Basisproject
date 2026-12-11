@@ -6,3 +6,6 @@
 # Claude Code
 .claude/settings.local.json
 .claude/other-projects.local.txt
+
+# Graphify (code-graph, lokaal gebouwd door .claude/hooks/graphify-start.sh)
+graphify-out/
