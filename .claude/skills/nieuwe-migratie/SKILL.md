@@ -8,6 +8,7 @@ description: Maak een nieuwe databasemigratie volgens de projectregels (position
 Migraties en kernbestanden hebben één eigenaar-thread tegelijk (zie het pakketplan in `docs/STAND.md`).
 Ben je niet de eigenaar, stem dan eerst af.
 
+0. Oriëntatie met Graphify: `graphify callers <Model>` toont wie de tabel gebruikt vóór je een kolom wijzigt (leeg: Grep).
 1. Lees `backend/database/laatste-migratie.txt`. Het nieuwe nummer is dat nummer + 1, vier cijfers.
 2. Maak `backend/database/migrations/NNNN_<omschrijving_in_snake_case>.php`. Wijzig nooit een migratie
    die al op `master` staat (de vangrail `applied-migrations` blokkeert dat); maak een nieuwe.

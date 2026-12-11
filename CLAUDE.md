@@ -62,6 +62,7 @@ cd frontend && npm ci && npm test && npm run type-check && npm run lint
 
 ## Graphify (code-graph voor sessies)
 Hulpmiddel in de sessie: Graphify (`graphifyy`, vaste versie in `.claude/hooks/graphify-start.sh`) bouwt bij sessiestart een kennisgraaf van de code (SessionStart-hook, geen model, geen sleutel; installatie van uv en graphifyy via PyPI, op vaste versie; de hook slaat CI over). Het zit niet in het product.
-- `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord: val terug op `rg`.
+- `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord of "not found": val terug op `rg`. Klassenamen staan niet altijd in de graaf: begin met `graphify outline BESTAND` of `query`. `query` geeft ook docs en skills terug: kijk naar `src=`.
+- Verplicht als eerste stap bij `/nieuwe-route`, `/nieuwe-migratie`, `/nieuw-scherm` en in de subagents `map` en `callers`. PostToolUse-hook `graphify-update.sh` ververst de graaf na een wijziging.
 - `graphify-out/` staat in `.gitignore` en wordt nooit gecommit. Na grote wijzigingen: `graphify update .`.
 - Geen `graphify claude install` en geen Glob/Grep-hook.

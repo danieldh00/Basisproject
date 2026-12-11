@@ -7,6 +7,7 @@ Claude Code-inrichting van dit project. Werkwijze voor mensen en agents: `docs/W
 | `settings.json` | permissies (allow: test, lint, typecheck, lezende git), hooks, vastgezette plugin |
 | `hooks/guard.mjs` | PreToolUse-vangrails; één regel per bestand in `hooks/rules/` |
 | `hooks/lint-file.mjs` | PostToolUse: ESLint (frontend) of Pint (backend) op het net bewerkte bestand |
+| `hooks/graphify-start.sh`, `hooks/graphify-update.sh` | Graphify: graph bouwen bij sessiestart; PostToolUse ververst hem na een wijziging (achtergrond, max 1 per 30 s). Beide slaan CI over en blokkeren nooit. Het installatiescript overschrijft `graphify-start.sh`: wijzigingen daarna opnieuw toepassen |
 | `hooks/session-start.sh` | SessionStart: git hooks, testdatabase, `TEST_DATABASE_URL`, `npm ci`, `composer install` |
 | `hooks/__tests__/` | `node --test`-tests; elke regel heeft een eigen testbestand (afgedwongen door `guard.test.mjs`) |
 | `skills/` | `/nieuwe-migratie`, `/nieuwe-route`, `/nieuw-scherm`, `/servertaak`, `/pr-afronden` |

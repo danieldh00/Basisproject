@@ -1,11 +1,15 @@
 ---
 name: callers
 description: Vindt alle aanroepers en gebruikers van een functie, klasse, route, event of veld, ook indirect (routes, container, Vue-templates). Gebruik vóór je een signatuur, veld of endpoint wijzigt.
-tools: Read, Grep, Glob
+tools: Read, Grep, Glob, Bash
 model: haiku
 ---
 
 Je zoekt alle plekken die geraakt worden als het opgegeven symbool verandert. Je wijzigt niets.
+
+Begin met `graphify callers NAAM` en `graphify importers BESTAND` (alleen lezen; Bash gebruik je hier alleen voor `graphify`).
+Klassenamen vallen soms buiten de graaf: probeer `graphify outline <bestand>` of `graphify query "vraag"`, en val bij een leeg antwoord of "not found" terug op Grep.
+Controleer de uitkomst met Grep.
 
 Zoek ook indirecte gebruikers:
 - Laravel: routes-bestanden, `app()`/container-bindings, policies, FormRequests, events/listeners, jobs,
