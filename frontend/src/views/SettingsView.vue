@@ -14,6 +14,7 @@ const parts = [
   { label: 'Tags', hint: 'Namen en kleuren', to: { name: 'tags' } },
   { label: 'AI-koppeling', hint: 'Claude en andere AI-apps', to: { name: 'mcp-clients' } },
   { label: 'Gebruikers', hint: 'Wie welke projecten ziet', to: { name: 'users' } },
+  { label: 'Maillog', hint: 'Verstuurde mails en fouten', to: { name: 'mail-log' } },
   { label: 'Versie', hint: 'Geïnstalleerd en nieuwste', to: { name: 'app-version' } },
   { label: 'Account en beveiliging', hint: 'Tweestaps, wachtwoord', to: { name: 'security' } },
 ] as const

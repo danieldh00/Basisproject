@@ -5,6 +5,7 @@ namespace App\Domains\Mail;
 use Closure;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Address;
@@ -33,6 +34,18 @@ final class GraphTransport extends AbstractTransport
     }
 
     protected function doSend(SentMessage $message): void
+    {
+        try {
+            $this->deliver($message);
+        } catch (Throwable $e) {
+            // Maillog (ADR 0049): failed attempts are logged here, sent ones by the MessageSent listener.
+            MailLog::failed($message, $e);
+
+            throw $e;
+        }
+    }
+
+    private function deliver(SentMessage $message): void
     {
         // The mailbox of the Microsoft 365 koppeling (ADR 0045), read per mail so a worker follows a reconnect.
         $resolved = $this->sender instanceof Closure ? ($this->sender)() : $this->sender;

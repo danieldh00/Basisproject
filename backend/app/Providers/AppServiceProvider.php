@@ -6,11 +6,13 @@ use App\Domains\Github\App\GithubInstallationLinked;
 use App\Domains\Mail\DefaultMailManager;
 use App\Domains\Mail\GraphTokenProvider;
 use App\Domains\Mail\GraphTransport;
+use App\Domains\Mail\MailLog;
 use App\Domains\Microsoft\MicrosoftConnection;
 use App\Domains\Project\ImportGithubReposJob;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\ServiceProvider;
@@ -46,6 +48,11 @@ class AppServiceProvider extends ServiceProvider
         // GitHub App installed or changed (ADR 0021): the Project domain turns the chosen repositories into projects.
         Event::listen(GithubInstallationLinked::class, static function (): void {
             ImportGithubReposJob::dispatch();
+        });
+
+        // Maillog (ADR 0049): every mail that went out.
+        Event::listen(MessageSent::class, static function (MessageSent $event): void {
+            MailLog::sent($event->sent);
         });
 
         // Mailer `graph` (ADR 0012): Microsoft Graph sendMail as the configured sender mailbox.

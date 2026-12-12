@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Maillog (ADR 0049, migratie 0029): Instellingen → Maillog toont per verstuurde of mislukte mail tijd, ontvanger, onderwerp, foutmelding en link naar de melding; alleen eigenaar, 90 dagen bewaard (`mail:prune-log`). Niets op het meldingscherm.
 - Mails in de stijl van het dashboard (`MailLayout`: kaart, oranje knop, donkere stand, tabelopmaak met inline CSS voor Outlook); geldt voor open-vraagmail, beveiligingsmelding en testmail.
 - Hulptekst Meldingen volgt de Microsoft 365-koppeling (`reply_by_mail` in `GET /api/account/notifications`, ADR 0045); menu Instellingen noemt bij Koppelingen alle kaarten.
 - GitHub App-installatietokens: limiet 500 → 4096 tekens (GitHub gaat naar ~520); anders zou de koppeling na die wijziging breken.

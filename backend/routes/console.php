@@ -33,3 +33,6 @@ Schedule::command('tasks:archive-done')->hourly()->withoutOverlapping(30);
 
 // Replies by mail in the shared mailbox become reactions on the report (ADR 0045). Only does anything once the Microsoft 365 koppeling is verified.
 Schedule::command('mail:poll')->everyMinute()->withoutOverlapping(5);
+
+// Maillog older than 90 days goes (ADR 0049).
+Schedule::command('mail:prune-log')->dailyAt('03:50')->withoutOverlapping(30);
