@@ -8,6 +8,7 @@ use App\Domains\Mail\GraphTokenProvider;
 use App\Domains\Mail\GraphTransport;
 use App\Domains\Microsoft\MicrosoftConnection;
 use App\Domains\Project\ImportGithubReposJob;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Event;
@@ -26,7 +27,7 @@ class AppServiceProvider extends ServiceProvider
         ));
 
         // Default mailer follows the verified Microsoft 365 koppeling while MAIL_MAILER is the `log` placeholder.
-        $this->app->extend('mail.manager', static fn (mixed $manager, $app): DefaultMailManager => new DefaultMailManager($app));
+        $this->app->extend('mail.manager', static fn (mixed $manager, Application $app): DefaultMailManager => new DefaultMailManager($app));
     }
 
     public function boot(): void
