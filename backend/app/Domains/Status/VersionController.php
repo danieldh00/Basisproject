@@ -2,6 +2,7 @@
 
 namespace App\Domains\Status;
 
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 
@@ -29,7 +30,7 @@ final class VersionController
     public function check(): JsonResponse
     {
         // A stale uniqueness lock must never make the button do nothing.
-        Cache::lock('laravel_unique_job:'.CheckLatestVersionJob::class)->forceRelease();
+        Cache::lock(UniqueLock::getKey(new CheckLatestVersionJob))->forceRelease();
         CheckLatestVersionJob::dispatch();
 
         return new JsonResponse(['data' => ['queued' => true]], 202);

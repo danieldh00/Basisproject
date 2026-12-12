@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\Status;
 use App\Domains\Status\AppVersion;
 use App\Domains\Status\CheckLatestVersionJob;
 use App\Models\User;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
@@ -127,6 +128,16 @@ final class AppVersionTest extends TestCase
         $this->owner();
 
         $this->postJson('/api/app/version/check')->assertStatus(202)->assertJsonPath('data.queued', true);
+        Queue::assertPushed(CheckLatestVersionJob::class);
+    }
+
+    public function test_check_is_queued_even_when_a_stale_unique_lock_exists(): void
+    {
+        Cache::lock(UniqueLock::getKey(new CheckLatestVersionJob), 300)->get();
+        Queue::fake();
+        $this->owner();
+
+        $this->postJson('/api/app/version/check')->assertStatus(202);
         Queue::assertPushed(CheckLatestVersionJob::class);
     }
 
