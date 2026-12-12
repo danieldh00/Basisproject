@@ -28,7 +28,7 @@ final class MailLog
     {
         try {
             $original = $message->getOriginalMessage();
-            $subject = $original instanceof Message ? (string) $original->getHeaders()->getHeaderBody('Subject') : '';
+            $subject = $original instanceof Message ? $original->getHeaders()->get('Subject')?->getBodyAsString() ?? '' : '';
             $recipients = implode(', ', array_map(static fn (Address $a): string => $a->getAddress(), $message->getEnvelope()->getRecipients()));
 
             MailLogEntry::query()->create([

@@ -39,6 +39,7 @@ final class MailLogTest extends TestCase
     public function test_a_sent_mail_is_logged(): void
     {
         $this->graph(202);
+        MailLogEntry::query()->delete();
 
         Mail::to('eigenaar@example.test')->send(new TestMail);
 
@@ -52,6 +53,7 @@ final class MailLogTest extends TestCase
     public function test_a_failed_attempt_is_logged_with_its_error(): void
     {
         $this->graph(403);
+        MailLogEntry::query()->delete();
 
         try {
             Mail::to('eigenaar@example.test')->send(new TestMail);
@@ -66,9 +68,10 @@ final class MailLogTest extends TestCase
 
     public function test_owner_lists_the_log_and_can_filter_failed(): void
     {
+        $this->withHeaders(self::SPA)->actingAs(User::factory()->withTwoFactor()->create());
+        MailLogEntry::query()->delete();
         MailLogEntry::query()->create(['status' => 'sent', 'recipients' => 'a@example.test', 'subject' => 'Een', 'created_at' => now()->subMinute()]);
         MailLogEntry::query()->create(['status' => 'failed', 'recipients' => 'b@example.test', 'subject' => 'Twee', 'error' => 'kapot', 'created_at' => now()]);
-        $this->withHeaders(self::SPA)->actingAs(User::factory()->withTwoFactor()->create());
 
         $this->getJson('/api/mail-log')->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.subject', 'Twee');
         $this->getJson('/api/mail-log?status=failed')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.error', 'kapot');
@@ -96,6 +99,7 @@ final class MailLogTest extends TestCase
 
     public function test_prune_removes_only_old_rows(): void
     {
+        MailLogEntry::query()->delete();
         MailLogEntry::query()->create(['status' => 'sent', 'recipients' => 'a@example.test', 'subject' => 'Oud', 'created_at' => now()->subDays(91)]);
         MailLogEntry::query()->create(['status' => 'sent', 'recipients' => 'a@example.test', 'subject' => 'Nieuw', 'created_at' => now()->subDays(89)]);
 
