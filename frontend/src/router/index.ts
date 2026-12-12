@@ -227,6 +227,12 @@ const router = createRouter({
           component: () => import('../views/VersionView.vue'),
         },
         {
+          // Outgoing mail and whether it went out (ADR 0049).
+          path: 'maillog',
+          name: 'mail-log',
+          component: () => import('../views/MailLogView.vue'),
+        },
+        {
           // Accounts and their projects (ADR 0026), owner only.
           path: 'gebruikers',
           name: 'users',

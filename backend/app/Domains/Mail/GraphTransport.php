@@ -10,6 +10,7 @@ use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\MessageConverter;
+use Throwable;
 
 /**
  * Laravel mail transport `graph`: sends through Microsoft Graph /users/{sender}/sendMail (ADR 0012).
@@ -33,6 +34,18 @@ final class GraphTransport extends AbstractTransport
     }
 
     protected function doSend(SentMessage $message): void
+    {
+        try {
+            $this->deliver($message);
+        } catch (Throwable $e) {
+            // Maillog (ADR 0049): failed attempts are logged here, sent ones by the MessageSent listener.
+            MailLog::failed($message, $e);
+
+            throw $e;
+        }
+    }
+
+    private function deliver(SentMessage $message): void
     {
         // The mailbox of the Microsoft 365 koppeling (ADR 0045), read per mail so a worker follows a reconnect.
         $resolved = $this->sender instanceof Closure ? ($this->sender)() : $this->sender;
