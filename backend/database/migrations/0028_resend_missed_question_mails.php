@@ -19,7 +19,10 @@ return new class extends Migration
         $reports = DB::table('reports')->where('status', ReportStatus::Question->value)->get(['id', 'reporter_id']);
 
         foreach ($reports as $report) {
-            $reportId = (string) $report->id;
+            $reportId = $report->id;
+            if (! is_string($reportId)) {
+                continue;
+            }
             $openerId = DB::table('report_comments')->where('report_id', $reportId)->where('kind', 'status')
                 ->orderByDesc('created_at')->orderByDesc('id')->value('user_id');
             $recipients = [];
