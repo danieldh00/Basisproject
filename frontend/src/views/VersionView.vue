@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { fetchAppVersion, type AppVersion } from '@/api/appVersion'
+import { fetchAppVersion, requestVersionCheck, type AppVersion } from '@/api/appVersion'
 import { ApiError } from '@/api/errors'
 import UpdatePanel from '@/components/update/UpdatePanel.vue'
 import { formatDateTime } from '@/format'
@@ -23,6 +23,38 @@ async function load(): Promise<void> {
 }
 
 onMounted(load)
+
+const POLL_MS = 2000
+const POLL_TRIES = 15
+const checking = ref(false)
+const checkNote = ref<string | null>(null)
+let stopped = false
+onBeforeUnmount(() => {
+  stopped = true
+})
+
+/** Queues a fresh check and polls until the server has written a newer answer (the queue worker does the GitHub call). */
+async function checkNow(): Promise<void> {
+  checking.value = true
+  checkNote.value = null
+  const before = info.value?.latest?.checked_at ?? null
+  try {
+    await requestVersionCheck()
+    for (let i = 0; i < POLL_TRIES && !stopped; i++) {
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS))
+      await load()
+      if ((info.value?.latest?.checked_at ?? null) !== before) {
+        checkNote.value = null
+        return
+      }
+    }
+    if (!stopped) checkNote.value = 'Geen nieuw antwoord binnen 30 seconden. Draait de queue-worker? Probeer later opnieuw.'
+  } catch (e) {
+    checkNote.value = e instanceof ApiError ? e.userMessage : 'Controleren mislukt'
+  } finally {
+    checking.value = false
+  }
+}
 
 /** What the installed version is, in words: `v1.4.2`, or for a build without a release `ontwikkelbuild (commit abcdef012345)`. */
 const installedLabel = computed(() => {
@@ -129,6 +161,23 @@ const checkError = computed(() => {
     >
       {{ checkError }} De gegevens hierboven kunnen verouderd zijn.
     </p>
+    <p class="check">
+      <button
+        type="button"
+        class="btn"
+        :disabled="checking"
+        @click="checkNow"
+      >
+        {{ checking ? 'Bezig met controleren…' : 'Controleer op nieuwe versie' }}
+      </button>
+    </p>
+    <p
+      v-if="checkNote"
+      class="form-error"
+      role="alert"
+    >
+      {{ checkNote }}
+    </p>
     <UpdatePanel
       :update-available="info.update_available"
       @finished="load"
@@ -178,6 +227,10 @@ dd {
   margin: 4px 0 0;
   font-size: 1.0625rem;
   overflow-wrap: anywhere;
+}
+
+.check {
+  margin: 16px 0;
 }
 
 .hint {

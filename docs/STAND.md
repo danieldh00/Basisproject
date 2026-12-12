@@ -4,6 +4,7 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- Versie nu controleren (ADR 0050): knop "Controleer op nieuwe versie" onder Instellingen → Versie zet de controle direct klaar en toont het nieuwe antwoord zodra de worker klaar is; geen migratie.
 - Maillog (ADR 0049, migratie 0029): Instellingen → Maillog toont per verstuurde of mislukte mail tijd, ontvanger, onderwerp, foutmelding en link naar de melding; alleen eigenaar, 90 dagen bewaard (`mail:prune-log`). Niets op het meldingscherm.
 - Mails in de stijl van het dashboard (`MailLayout`: kaart, oranje knop, donkere stand, tabelopmaak met inline CSS voor Outlook); geldt voor open-vraagmail, beveiligingsmelding en testmail.
 - Hulptekst Meldingen volgt de Microsoft 365-koppeling (`reply_by_mail` in `GET /api/account/notifications`, ADR 0045); menu Instellingen noemt bij Koppelingen alle kaarten.

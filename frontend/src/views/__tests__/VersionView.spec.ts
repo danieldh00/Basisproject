@@ -56,4 +56,27 @@ describe('VersionView', () => {
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toContain('Versie laden mislukt')
   })
+  it('queues a fresh check and stops polling when the answer is newer', async () => {
+    vi.useFakeTimers()
+    const calls: string[] = []
+    let gets = 0
+    vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${input}`
+      calls.push(key)
+      if (key === 'POST /api/app/version/check') return Promise.resolve(new Response(JSON.stringify({ data: { queued: true } }), { status: 202 }))
+      if (key !== 'GET /api/app/version') return Promise.resolve(new Response(JSON.stringify({ data: null }), { status: 404 }))
+      const checkedAt = gets++ === 0 ? latest.checked_at : '2026-12-12T09:00:00+00:00'
+      return Promise.resolve(new Response(JSON.stringify({ data: { ...base, latest: { ...latest, checked_at: checkedAt } } }), { status: 200 }))
+    })
+    const wrapper = mount(VersionView)
+    await flushPromises()
+    await wrapper.get('button.btn').trigger('click')
+    await vi.advanceTimersByTimeAsync(2100)
+    await flushPromises()
+    vi.useRealTimers()
+    expect(calls).toContain('POST /api/app/version/check')
+    expect(gets).toBe(2)
+    expect(wrapper.get('button.btn').text()).toBe('Controleer op nieuwe versie')
+    expect(wrapper.text()).not.toContain('Geen nieuw antwoord')
+  })
 })
