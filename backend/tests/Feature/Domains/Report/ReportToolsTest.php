@@ -475,18 +475,38 @@ final class ReportToolsTest extends TestCase
             'request' => $report->code, 'title' => 'Optie', 'image' => $this->png(), 'artifact_url' => 'https://claude.ai/artifact/abc123',
         ])->assertHasNoErrors();
 
-        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => '#5'])
-            ->assertHasErrors(['vraag open voor de melder']);
-        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question', 'pr_number' => null]);
-
-        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])
-            ->assertHasErrors(['vraag open voor de melder']);
+        // Linking from "vraag open" is allowed (ADR 0048); setting PR open or closing by hand is not.
         DB::table('reports')->where('id', $report->id)->update(['pr_number' => 5]);
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'PR open'])
             ->assertHasErrors(['vraag open voor de melder']);
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question']);
         DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'klaar', 'version' => '1.0.0'])
             ->assertHasErrors(['vraag open voor de melder']);
+    }
+
+    public function test_building_from_open_question_is_allowed_and_a_double_claim_is_refused(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])
+            ->assertHasNoErrors()->assertSee('in bouw');
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'building']);
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'in bouw'])
+            ->assertHasErrors(['Al opgepakt']);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'user_id' => $this->builder->id, 'body' => 'Status: vraag open → in bouw.']);
+        $this->assertSame(1, DB::table('report_comments')->where('report_id', $report->id)->where('body', 'like', '%→ in bouw%')->count());
+    }
+
+    public function test_pr_link_from_open_question_sets_pr_open(): void
+    {
+        $report = $this->report();
+        DashboardServer::actingAs($this->builder)->tool(SetRequestStatusTool::class, ['request' => $report->code, 'status' => 'vraag open'])->assertHasNoErrors();
+
+        DashboardServer::actingAs($this->builder)->tool(LinkPrTool::class, ['request' => $report->code, 'pr' => '#5'])
+            ->assertHasNoErrors()->assertSee('PR open');
+        $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'pr_open', 'pr_number' => 5]);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'user_id' => $this->builder->id, 'body' => 'Status: vraag open → PR open.']);
     }
 
     public function test_every_tool_decides_its_own_roles(): void

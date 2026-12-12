@@ -18,6 +18,7 @@ Bijwerken na elke gemergde PR.
 - Migratie 0028 mailt eenmalig opnieuw voor meldingen die nog op "vraag open" staan (reactie niet naar degene die de vraag opende). Mails van eerder opgeloste vragen zijn niet te herstellen.
 - Instellingen → Versie (ADR 0044): geïnstalleerde versie (app en MCP-server) naast de nieuwste beschikbare, met "update beschikbaar"; queue vergelijkt elk kwartier met de laatste GitHub Release (of kop van master bij een master-build); geen migratie.
 - Skills-terugval (ADR 0043-aanvulling): tool `get-skill` voor clients die skills over MCP niet laden (o.a. cloudsessies); MCP-server 1.9.0, geen migratie.
+- Bouwer pakt melding ook op vanuit "vraag open" (set-request-status "in bouw", atomair; dubbele claim = "Al opgepakt") en koppelt PR vanuit "vraag open"/"in bouw" (link-pr → "PR open"); MCP-server 1.10.0, geen migratie.
 - Skills over MCP (ADR 0043): `melding-maken`, `melding-bouwen` en `reactie-schrijven` komen via `skills/list` automatisch bij de client, per rol; MCP-server 1.8.0, geen migratie. Tasks en file uploads bewust niet.
 - Markdown-weergave in meldingen, reacties, open vragen en taakkaarten (ADR 0042): eigen veilige parser, geen HTML.
 - `master` als default branch.

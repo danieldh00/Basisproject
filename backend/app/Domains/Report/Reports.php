@@ -466,8 +466,8 @@ final class Reports
     }
 
     /**
-     * Links a pull request (number or github.com URL) and moves accepted/building to PR open. Refused while a question
-     * to the reporter is open: linking would close it silently.
+     * Links a pull request (number or github.com URL) and moves accepted, open question or building to PR open. The
+     * PR itself shows the build went on, so an open question is closed by linking (the status line says so).
      */
     public function linkPr(User $user, Report $report, int $number, ?string $url): Report
     {
@@ -479,9 +479,6 @@ final class Reports
             $locked = $this->lock($report);
             if ($locked->status->isFinal()) {
                 throw new ReportException('final', ['status' => $locked->status->label()]);
-            }
-            if ($locked->status === ReportStatus::Question) {
-                throw new ReportException('answer_question_first');
             }
             if ($locked->pr_number === $number && $locked->pr_url === $url && $locked->status === ReportStatus::PrOpen) {
                 return $locked; // Same PR again: nothing changes, so a retry stays idempotent.
@@ -657,27 +654,23 @@ final class Reports
     }
 
     /** Accepted → building in one conditional update, so only one builder session wins. */
+    /**
+     * Claims a report for building: from "akkoord", or from "vraag open" once the owner has decided the build may go on
+     * (the reporter's or owner's answer normally puts it back to "akkoord", but a decision can be missed). The row lock
+     * makes the claim atomic: a second session finds "in bouw" and gets "already_taken".
+     */
     private function startBuilding(User $user, Report $report): Report
     {
         return DB::transaction(function () use ($user, $report): Report {
-            $updated = Report::query()->whereKey($report->id)->where('status', ReportStatus::Accepted->value)
-                ->update(['status' => ReportStatus::Building->value, 'updated_at' => now()]);
-            if ($updated !== 1) {
-                // The model casts status, so value() already returns the enum.
-                $value = Report::query()->whereKey($report->id)->value('status');
-                $current = $value instanceof ReportStatus ? $value : ReportStatus::tryFrom(is_string($value) ? $value : '');
-                $key = match (true) {
-                    $current === ReportStatus::Question => 'answer_question_first',
-                    $current?->isFinal() === true => 'final',
-                    default => 'already_taken',
-                };
-                throw new ReportException($key, ['status' => $current?->label() ?? '?']);
+            $locked = $this->lock($report);
+            $from = $locked->status;
+            if ($from !== ReportStatus::Accepted && $from !== ReportStatus::Question) {
+                throw new ReportException($from->isFinal() ? 'final' : 'already_taken', ['status' => $from->label()]);
             }
-            $this->addComment($report, $user, 'status', self::statusLine(ReportStatus::Accepted, ReportStatus::Building, null));
-            $building = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
-            $this->tasks->follow($building);
+            $this->changeStatus($locked, $user, ReportStatus::Building, null);
+            $locked->save();
 
-            return $building;
+            return $locked;
         });
     }
 

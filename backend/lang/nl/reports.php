@@ -13,7 +13,7 @@ return [
     'final' => 'De melding staat op ":status" en is afgesloten. Alleen de eigenaar kan hem heropenen.',
     'never_accepted' => 'Terug naar "akkoord" gaat vanzelf als de melder reageert. Zet hem alleen zelf terug vanuit "in bouw" of "PR open".',
     'hand_back_reason_required' => 'Geef een reden mee als je een melding terugzet naar "akkoord" (bijvoorbeeld: PR gesloten zonder merge).',
-    'already_taken' => 'Al opgepakt of niet op "akkoord" (nu: :status). Sla deze melding over.',
+    'already_taken' => 'Al opgepakt (nu: :status). Sla deze melding over.',
     'link_pr_first' => 'Koppel eerst de PR met link-pr; die zet de status op "PR open".',
     'version_required' => 'Geef bij "klaar" het versienummer mee.',
     'reason_required' => 'Geef bij "afgewezen" een reden mee.',
