@@ -3,10 +3,12 @@
 namespace App\Providers;
 
 use App\Domains\Github\App\GithubInstallationLinked;
+use App\Domains\Mail\DefaultMailManager;
 use App\Domains\Mail\GraphTokenProvider;
 use App\Domains\Mail\GraphTransport;
 use App\Domains\Microsoft\MicrosoftConnection;
 use App\Domains\Project\ImportGithubReposJob;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Event;
@@ -23,6 +25,9 @@ class AppServiceProvider extends ServiceProvider
             // The verified Microsoft 365 koppeling (ADR 0045), otherwise the GRAPH_* environment (ADR 0012).
             static fn (): array => MicrosoftConnection::credentials(),
         ));
+
+        // Default mailer follows the verified Microsoft 365 koppeling while MAIL_MAILER is the `log` placeholder.
+        $this->app->extend('mail.manager', static fn (mixed $manager, Application $app): DefaultMailManager => new DefaultMailManager($app));
     }
 
     public function boot(): void
