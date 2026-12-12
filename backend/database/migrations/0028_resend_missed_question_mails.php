@@ -19,7 +19,8 @@ return new class extends Migration
         $reports = DB::table('reports')->where('status', ReportStatus::Question->value)->get(['id', 'reporter_id']);
 
         foreach ($reports as $report) {
-            $openerId = DB::table('report_comments')->where('report_id', $report->id)->where('kind', 'status')
+            $reportId = (string) $report->id;
+            $openerId = DB::table('report_comments')->where('report_id', $reportId)->where('kind', 'status')
                 ->orderByDesc('created_at')->orderByDesc('id')->value('user_id');
             $recipients = [];
             foreach ([$report->reporter_id, $ownerId] as $candidate) {
@@ -28,7 +29,7 @@ return new class extends Migration
                 }
             }
             foreach ($recipients as $recipientId) {
-                NotifyReporterOfQuestion::dispatch($report->id, $recipientId)->delay(now()->addMinute());
+                NotifyReporterOfQuestion::dispatch($reportId, $recipientId)->delay(now()->addMinute());
             }
         }
     }
