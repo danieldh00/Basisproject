@@ -52,7 +52,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Maillog (ADR 0049): every mail that went out.
         Event::listen(MessageSent::class, static function (MessageSent $event): void {
-            MailLog::sent($event->sent);
+            MailLog::sent($event->sent->getSymfonySentMessage());
         });
 
         // Mailer `graph` (ADR 0012): Microsoft Graph sendMail as the configured sender mailbox.

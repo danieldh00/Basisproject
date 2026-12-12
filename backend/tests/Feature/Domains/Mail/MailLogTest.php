@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\PendingCommand;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -90,7 +91,9 @@ final class MailLogTest extends TestCase
         MailLogEntry::query()->create(['status' => 'sent', 'recipients' => 'a@example.test', 'subject' => 'Oud', 'created_at' => now()->subDays(91)]);
         MailLogEntry::query()->create(['status' => 'sent', 'recipients' => 'a@example.test', 'subject' => 'Nieuw', 'created_at' => now()->subDays(89)]);
 
-        $this->artisan('mail:prune-log')->assertSuccessful();
+        $command = $this->artisan('mail:prune-log');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertSuccessful()->run();
 
         $this->assertSame(['Nieuw'], MailLogEntry::query()->pluck('subject')->all());
     }

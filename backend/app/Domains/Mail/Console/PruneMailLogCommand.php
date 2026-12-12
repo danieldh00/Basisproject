@@ -14,7 +14,7 @@ final class PruneMailLogCommand extends Command
 
     public function handle(): int
     {
-        $count = MailLogEntry::query()->where('created_at', '<', now()->subDays(MailLogEntry::RETENTION_DAYS))->delete();
+        $count = (int) MailLogEntry::query()->where('created_at', '<', now()->subDays(MailLogEntry::RETENTION_DAYS))->delete();
         $this->info("{$count} regel(s) verwijderd.");
 
         return self::SUCCESS;

@@ -28,10 +28,11 @@ final class MailLogController
         $entries = $query->get();
 
         $ids = $entries->pluck('report_id')->filter()->unique()->values()->all();
-        $reports = $ids === [] ? collect() : Report::query()->select(['id', 'number', 'project_id'])->whereIn('id', $ids)->get()->keyBy('id');
+        /** @var array<string, Report> $reports */
+        $reports = $ids === [] ? [] : Report::query()->select(['id', 'number', 'project_id'])->whereIn('id', $ids)->get()->keyBy('id')->all();
 
         return new JsonResponse(['data' => $entries->map(static function (MailLogEntry $entry) use ($reports): array {
-            $report = $entry->report_id === null ? null : $reports->get($entry->report_id);
+            $report = $entry->report_id === null ? null : ($reports[$entry->report_id] ?? null);
 
             return [
                 'id' => $entry->id,

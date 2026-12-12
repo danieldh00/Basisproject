@@ -6,6 +6,7 @@ use App\Domains\Report\Report;
 use Illuminate\Support\Str;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Message;
 use Throwable;
 
 /**
@@ -26,7 +27,8 @@ final class MailLog
     private static function write(SentMessage $message, string $status, ?string $error): void
     {
         try {
-            $subject = (string) $message->getOriginalMessage()->getHeaders()->get('Subject')?->getBodyAsString();
+            $original = $message->getOriginalMessage();
+            $subject = $original instanceof Message ? (string) $original->getHeaders()->getHeaderBody('Subject') : '';
             $recipients = implode(', ', array_map(static fn (Address $a): string => $a->getAddress(), $message->getEnvelope()->getRecipients()));
 
             MailLogEntry::query()->create([
