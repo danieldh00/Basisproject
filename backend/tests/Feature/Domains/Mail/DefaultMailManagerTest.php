@@ -3,11 +3,14 @@
 namespace Tests\Feature\Domains\Mail;
 
 use App\Domains\Microsoft\MicrosoftConnection;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 final class DefaultMailManagerTest extends TestCase
 {
+    use RefreshDatabase;
+
     private function connect(string $stage): void
     {
         MicrosoftConnection::query()->create([
