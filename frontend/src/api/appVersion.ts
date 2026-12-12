@@ -30,3 +30,8 @@ export type AppVersion = z.infer<typeof appVersionSchema>
 export function fetchAppVersion(client: ApiClient = api): Promise<AppVersion> {
   return client.request('/api/app/version', { schema: z.object({ data: appVersionSchema }).transform((answer) => answer.data) })
 }
+
+/** Queues a fresh check of the latest version (ADR 0050); the answer arrives later via fetchAppVersion. */
+export function requestVersionCheck(client: ApiClient = api): Promise<void> {
+  return client.request('/api/app/version/check', { method: 'POST', schema: z.object({ data: z.object({ queued: z.boolean() }) }) }).then(() => undefined)
+}

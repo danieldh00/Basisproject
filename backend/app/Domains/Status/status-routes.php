@@ -14,6 +14,11 @@ Route::get('/app/version', VersionController::class)
     ->middleware(['auth:sanctum', 'throttle:60,1,app-version'])
     ->name('app.version');
 
+// "Controleer nu" (ADR 0050): queues a fresh check, the page polls GET /app/version for the new answer.
+Route::post('/app/version/check', [VersionController::class, 'check'])
+    ->middleware(['auth:sanctum', 'throttle:6,1,app-version-check'])
+    ->name('app.version.check');
+
 // "Nu updaten" (ADR 0046). Owner-only; starting needs a recent password confirmation.
 Route::get('/app/update', [UpdateController::class, 'show'])
     ->middleware(['auth:sanctum', 'throttle:120,1,app-update-read'])

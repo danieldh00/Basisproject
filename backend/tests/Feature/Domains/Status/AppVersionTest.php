@@ -5,10 +5,12 @@ namespace Tests\Feature\Domains\Status;
 use App\Domains\Status\AppVersion;
 use App\Domains\Status\CheckLatestVersionJob;
 use App\Models\User;
+use Illuminate\Bus\UniqueLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /** Instellingen → Versie (ADR 0044): installed and latest version, and "update available". */
@@ -118,5 +120,29 @@ final class AppVersionTest extends TestCase
         $this->assertNotNull($latest);
         $this->assertSame('not_found', $latest['error'] ?? null);
         $this->assertSame('v1.4.0', $latest['release']['tag'] ?? null);
+    }
+
+    public function test_owner_can_queue_a_fresh_check(): void
+    {
+        Queue::fake();
+        $this->owner();
+
+        $this->postJson('/api/app/version/check')->assertStatus(202)->assertJsonPath('data.queued', true);
+        Queue::assertPushed(CheckLatestVersionJob::class);
+    }
+
+    public function test_check_is_queued_even_when_a_stale_unique_lock_exists(): void
+    {
+        Cache::lock(UniqueLock::getKey(new CheckLatestVersionJob), 300)->get();
+        Queue::fake();
+        $this->owner();
+
+        $this->postJson('/api/app/version/check')->assertStatus(202);
+        Queue::assertPushed(CheckLatestVersionJob::class);
+    }
+
+    public function test_check_needs_login(): void
+    {
+        $this->withHeaders(self::SPA)->postJson('/api/app/version/check')->assertUnauthorized();
     }
 }
