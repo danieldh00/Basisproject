@@ -9,7 +9,6 @@ use App\Domains\Report\Report;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
-use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -53,7 +52,9 @@ final class ResendMissedQuestionMailsTest extends TestCase
     private function migrate(): void
     {
         $migration = require database_path('migrations/0028_resend_missed_question_mails.php');
-        $this->assertInstanceOf(Migration::class, $migration);
+        if (! is_object($migration) || ! method_exists($migration, 'up')) {
+            $this->fail('Migration 0028 has no up().');
+        }
         $migration->up();
     }
 
