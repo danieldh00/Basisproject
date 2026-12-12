@@ -4,7 +4,6 @@ namespace App\Domains\Mail;
 
 use App\Domains\Report\Report;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 /**
  * GET /api/mail-log (owner only, Instellingen → Maillog, ADR 0049): the latest send attempts, newest first, optionally
@@ -14,7 +13,7 @@ final class MailLogController
 {
     private const int LIMIT = 200;
 
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(ListMailLogRequest $request): JsonResponse
     {
         $failedOnly = $request->query('status') === MailLogEntry::FAILED;
 

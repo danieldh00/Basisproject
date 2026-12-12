@@ -5,12 +5,12 @@ namespace App\Domains\Mail;
 use Closure;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
-use Throwable;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Address;
 use Symfony\Component\Mime\Message;
 use Symfony\Component\Mime\MessageConverter;
+use Throwable;
 
 /**
  * Laravel mail transport `graph`: sends through Microsoft Graph /users/{sender}/sendMail (ADR 0012).

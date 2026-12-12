@@ -74,6 +74,14 @@ final class MailLogTest extends TestCase
         $this->getJson('/api/mail-log?status=failed')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.error', 'kapot');
     }
 
+    public function test_unknown_status_is_422(): void
+    {
+        $this->withHeaders(self::SPA)->actingAs(User::factory()->withTwoFactor()->create());
+
+        $this->getJson('/api/mail-log?status=foo')->assertUnprocessable();
+        $this->getJson('/api/mail-log?status[]=failed')->assertUnprocessable();
+    }
+
     public function test_guest_gets_401(): void
     {
         $this->withHeaders(self::SPA)->getJson('/api/mail-log')->assertUnauthorized();
