@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(true)]
 #[Name('link-pr')]
-#[Description('Koppelt een pull request aan een melding (nummer of GitHub-link) en zet de status op "PR open".')]
+#[Description('Koppelt een pull request aan een melding (nummer of GitHub-link) en zet de status op "PR open". Kan vanuit akkoord, vraag open en in bouw.')]
 final class LinkPrTool extends Tool
 {
     use ReportToolSupport;

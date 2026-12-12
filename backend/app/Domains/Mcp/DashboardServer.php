@@ -43,7 +43,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.9.0')]
+#[Version('1.10.0')]
 #[Instructions(<<<'MD'
     Werkregels staan als skills (melding-maken, melding-bouwen, reactie-schrijven). Laadt je client geen skills, roep dan get-skill aan (zonder argument: alle skills van jouw rol) vóór je een melding maakt of oppakt of een reactie schrijft.
     Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
