@@ -9,6 +9,7 @@ use App\Domains\Report\Report;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -49,11 +50,18 @@ final class ResendMissedQuestionMailsTest extends TestCase
         app(Reports::class)->setStatus($asker, $report, ReportStatus::Question, null, 'Welke knop bedoel je?');
     }
 
+    private function migrate(): void
+    {
+        $migration = require database_path('migrations/0028_resend_missed_question_mails.php');
+        $this->assertInstanceOf(Migration::class, $migration);
+        $migration->up();
+    }
+
     /** @return list<string> recipient ids of the queued jobs for this report */
     private function runMigration(Report $report): array
     {
         Queue::fake();
-        (require database_path('migrations/0028_resend_missed_question_mails.php'))->up();
+        $this->migrate();
         $recipients = [];
         Queue::assertPushed(NotifyReporterOfQuestion::class, function (NotifyReporterOfQuestion $job) use ($report, &$recipients): bool {
             if ($job->reportId === $report->id && $job->recipientId !== null) {
@@ -100,7 +108,7 @@ final class ResendMissedQuestionMailsTest extends TestCase
         $this->file($this->member);
 
         Queue::fake();
-        (require database_path('migrations/0028_resend_missed_question_mails.php'))->up();
+        $this->migrate();
 
         Queue::assertNothingPushed();
     }
