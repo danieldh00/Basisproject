@@ -13,6 +13,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class UseEnglishLocale
 {
+    /**
+     * @param  Closure(Request): Response  $next
+     */
     public function handle(Request $request, Closure $next): Response
     {
         App::setLocale('en');
