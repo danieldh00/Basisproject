@@ -265,7 +265,7 @@ final class McpOAuthTest extends TestCase
         $this->assertStringContainsString('Filing a request', $this->textOf($this->getSkill($token, ['skill' => 'melding-maken'])));
         // Without a name: all skills of the role in one answer (a member: no builder text).
         $all = $this->textOf($this->getSkill($token, []));
-        $this->assertStringContainsString('# Een reactie schrijven', $all);
+        $this->assertStringContainsString('# Writing a comment', $all);
         $this->assertStringNotContainsString('# Meldingen en taken oppakken', $all);
         // A member has no builder skill: an error result, not the text.
         $this->getSkill($token, ['skill' => 'melding-bouwen'])->assertJsonPath('result.isError', true);

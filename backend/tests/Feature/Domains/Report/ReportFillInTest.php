@@ -90,7 +90,7 @@ final class ReportFillInTest extends TestCase
         $this->assertSame('De foutmelding na opslaan', ReportAttachment::query()->value('title'));
 
         DashboardServer::actingAs($this->builder)->tool(GetRequestTool::class, ['request' => $report->code])
-            ->assertHasNoErrors()->assertSee('Schermafbeelding: De foutmelding na opslaan')->assertSee('## Done when');
+            ->assertHasNoErrors()->assertSee('Screenshot: De foutmelding na opslaan')->assertSee('## Done when');
     }
 
     public function test_a_missing_answer_creates_nothing_and_says_what_to_ask(): void

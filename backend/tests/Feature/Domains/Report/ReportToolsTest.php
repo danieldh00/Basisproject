@@ -243,7 +243,7 @@ final class ReportToolsTest extends TestCase
 
         $this->assertDatabaseHas('reports', ['id' => $report->id, 'status' => 'question']);
         DashboardServer::actingAs($this->member)->tool(GetRequestTool::class, ['request' => $report->code])
-            ->assertSee(['Optie A:', 'Optie B:', 'Knop onder']);
+            ->assertSee(['Option A:', 'Option B:', 'Knop onder']);
     }
 
     public function test_one_attachment_cannot_hold_several_options(): void
@@ -413,7 +413,7 @@ final class ReportToolsTest extends TestCase
         }
 
         DashboardServer::actingAs($this->member)->tool(GetRequestTool::class, ['request' => $report->code])
-            ->assertHasNoErrors()->assertSee('Optie A:')->assertSee('Optie H:')->assertSee('Schermafbeelding:');
+            ->assertHasNoErrors()->assertSee('Option A:')->assertSee('Option H:')->assertSee('Screenshot:');
     }
 
     public function test_get_request_keeps_options_and_skips_screenshots_over_the_byte_budget(): void
@@ -428,7 +428,7 @@ final class ReportToolsTest extends TestCase
         DB::table('report_attachments')->where('report_id', $report->id)->where('kind', 'screenshot')->update(['size' => 12 * 1024 * 1024]);
 
         DashboardServer::actingAs($this->member)->tool(GetRequestTool::class, ['request' => $report->code])
-            ->assertHasNoErrors()->assertSee('Optie A:')->assertSee('Schermafbeelding:')->assertSee('1 afbeelding(en) niet meegestuurd');
+            ->assertHasNoErrors()->assertSee('Option A:')->assertSee('Screenshot:')->assertSee('1 image(s) not sent');
     }
 
     public function test_same_pr_twice_writes_nothing_and_all_lines_are_capped(): void
