@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent(false)]
 #[Name('create-project')]
-#[Description('Maakt een nieuw project aan (code PRJ-0001). Controleer eerst met list-projects of het project al bestaat. Met github_repo (eigenaar/repo) volgen issues en activiteit vanzelf.')]
+#[Description('Creates a new project (code PRJ-0001). Check with list-projects first that it does not exist yet. With github_repo (owner/repo) issues and activity follow automatically.')]
 final class CreateProjectTool extends Tool
 {
     public function handle(Request $request, ProjectWork $work, McpAudit $audit): Response
@@ -59,14 +59,14 @@ final class CreateProjectTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'name' => $schema->string()->max(200)->description('Naam van het project')->required(),
-            'description' => $schema->string()->max(10000)->description('Beschrijving (optioneel)'),
+            'name' => $schema->string()->max(200)->description('Project name')->required(),
+            'description' => $schema->string()->max(10000)->description('Description (optional)'),
             'status' => $schema->string()->enum(array_column(ProjectStatus::cases(), 'value'))
-                ->description('planned = gepland (standaard), active = actief, on_hold = gepauzeerd, done = afgerond'),
+                ->description('planned (default), active, on_hold or done'),
             'priority' => $schema->string()->enum(array_column(ProjectPriority::cases(), 'value'))
-                ->description('low, normal (standaard) of high'),
-            'progress' => $schema->integer()->min(0)->max(100)->description('Handmatige voortgang in procenten'),
-            'github_repo' => $schema->string()->max(140)->description('GitHub-repository als eigenaar/repo (optioneel)'),
+                ->description('low, normal (default) or high'),
+            'progress' => $schema->integer()->min(0)->max(100)->description('Manual progress in percent'),
+            'github_repo' => $schema->string()->max(140)->description('GitHub repository as owner/repo (optional)'),
         ];
     }
 }

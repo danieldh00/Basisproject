@@ -51,7 +51,13 @@ enum ReportStatus: string
         return null;
     }
 
-    /** @return list<string> the Dutch labels, for tool descriptions */
+    /** @return list<string> the English values, for MCP tool descriptions and errors */
+    public static function values(): array
+    {
+        return array_map(static fn (self $case): string => $case->value, self::cases());
+    }
+
+    /** @return list<string> the Dutch labels */
     public static function labels(): array
     {
         return array_map(static fn (self $case): string => $case->label(), self::cases());

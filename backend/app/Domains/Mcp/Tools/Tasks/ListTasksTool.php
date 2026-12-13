@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('list-tasks')]
-#[Description('Taken op het takenbord van je projecten, per project in bordvolgorde, met id, project, sectie, titel, status, toelichting (ingekort), GitHub-issue, gekoppelde PR en aantal reacties. Zonder status: alle open taken (te doen, bezig, wacht). Taken van meldingen (TAK-…) staan hier niet: die haal je op met list-open-requests.')]
+#[Description('Tasks on the boards of your projects, per project in board order, with id, project, section, title, status, description (truncated), GitHub issue, linked PR and comment count. Without status: all open tasks (todo, doing, waiting). Tasks of requests (TAK-…) are not listed here: use list-open-requests.')]
 final class ListTasksTool extends Tool
 {
     use TaskToolSupport;
@@ -51,7 +51,7 @@ final class ListTasksTool extends Tool
 
         $list = $queries->list($projectId, $this->visibleProjects($request), $status);
 
-        return Response::json($list + ($list['truncated'] ? ['note' => 'Meer dan '.TaskQueries::LIST_LIMIT.' taken: filter op project of status.'] : []));
+        return Response::json($list + ($list['truncated'] ? ['note' => 'More than '.TaskQueries::LIST_LIMIT.' tasks: filter by project or status.'] : []));
     }
 
     /**
@@ -60,9 +60,9 @@ final class ListTasksTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Alleen dit project: naam ("AquaTech"), code (PRJ-0003) of id. Leeg = al je projecten.'),
+            'project' => $schema->string()->description('Only this project: name ("AquaTech"), code (PRJ-0003) or id. Empty = all your projects.'),
             'status' => $schema->string()->enum(array_map(static fn (TaskStatus $status): string => $status->value, TaskStatus::cases()))
-                ->description('todo (te doen), doing (bezig), waiting (wacht) of done (afgerond). Leeg = alle open taken.'),
+                ->description('todo, doing, waiting or done. Empty = all open tasks.'),
         ];
     }
 }

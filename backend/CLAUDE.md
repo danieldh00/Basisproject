@@ -1,22 +1,23 @@
 # backend/CLAUDE.md
 
-Laravel 13 als pure JSON-API. Geen Blade, geen webroutes. Alles onder `/api`, plus `/sanctum/csrf-cookie`, `/up` en de MCP-koppeling (`/mcp`, `/oauth/*`, `/.well-known/oauth-*`, ADR 0019).
+Laravel 13 as a pure JSON API. No Blade, no web routes. Everything under `/api`, plus `/sanctum/csrf-cookie`, `/up` and the MCP connection (`/mcp`, `/oauth/*`, `/.well-known/oauth-*`, ADR 0019).
 
-## Structuur
+## Structure
 
-- `app/Domains/<Onderwerp>/` per domein:
-  - `<onderwerp>-routes.php` met de routes (automatisch geladen door `routes/api.php`)
-  - `routes/root.php` alleen voor routes buiten `/api` (nu alleen `Mcp`), geladen door `bootstrap/app.php`
-  - controllers, FormRequests, models, services en policies van dat domein, elk in een klein bestand
-- `app/Support/` alleen voor domeinloze bouwstenen zonder models of tabellen (zie `docs/ARCHITECTUUR.md`).
-- `app/Models/User.php` blijft op de standaardplek (Laravel-auth verwacht hem daar).
-- Een domein gebruikt een ander domein alleen via een expliciete service, niet via diens models.
+- `app/Domains/<Topic>/` per domain:
+  - `<topic>-routes.php` with the routes (loaded automatically by `routes/api.php`)
+  - `routes/root.php` only for routes outside `/api` (currently only `Mcp`), loaded by `bootstrap/app.php`
+  - controllers, FormRequests, models, services and policies of that domain, each in a small file
+- `app/Support/` only for domain-less building blocks without models or tables (see `docs/ARCHITECTUUR.md`).
+- `app/Models/User.php` stays in the default place (Laravel auth expects it there).
+- A domain uses another domain only through an explicit service, not through its models.
 
-## Regels
+## Rules
 
-- Elke route: `auth:sanctum` (tenzij bewust publiek), een `throttle`-limiet, en een FormRequest bij invoer.
-- Antwoorden bevatten alleen expliciet gekozen velden (API Resources of arrays), nooit een heel model.
-- Migraties: nieuw bestand `NNNN_<omschrijving>.php` en `database/laatste-migratie.txt` bijwerken.
-  `tests/Unit/MigrationNumberingTest.php` bewaakt dit.
-- `tests/Feature/Fundament/DatabaseConventionsTest.php` bewaakt PostgreSQL, uuid en timestamptz.
-- Tests draaien op PostgreSQL (`app_test`); stel `DB_*` of `DB_URL` in via de omgeving.
+- Every route: `auth:sanctum` (unless deliberately public), a `throttle` limit, and a FormRequest for input.
+- Responses contain only explicitly chosen fields (API Resources or arrays), never a whole model.
+- Migrations: new file `NNNN_<description>.php` and update `database/laatste-migratie.txt`.
+  `tests/Unit/MigrationNumberingTest.php` guards this.
+- `tests/Feature/Fundament/DatabaseConventionsTest.php` guards PostgreSQL, uuid and timestamptz.
+- Tests run on PostgreSQL (`app_test`); set `DB_*` or `DB_URL` via the environment.
+- Text served over MCP (tool descriptions, server instructions, skills in `resources/mcp-skills/`, tool output, `lang/en/`) is English; `/mcp` runs under locale `en` (`UseEnglishLocale`).

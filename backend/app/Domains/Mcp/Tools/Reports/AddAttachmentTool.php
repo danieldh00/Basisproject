@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('add-attachment')]
-#[Description('Zet één mockup bij een melding als volgende optie (A, B, C …). Eén aanroep per optie, met een eigen afbeelding; zet nooit meerdere opties in één afbeelding of titel. Titel, verplicht een afbeelding (png, jpg of webp, base64, max. 5 MB) en optioneel een link naar een artifact op claude.ai of claude.com. De status gaat naar "vraag open"; de melder kiest.')]
+#[Description('Adds one mockup to a request as the next option (A, B, C …). One call per option, each with its own image; never put several options in one image or title. Needs a title and an image (png, jpg or webp, base64, max 5 MB); a link to an artifact on claude.ai or claude.com is optional. Status becomes "question"; the reporter chooses.')]
 final class AddAttachmentTool extends Tool
 {
     use ReportToolSupport;
@@ -43,9 +43,9 @@ final class AddAttachmentTool extends Tool
         }
         $title = McpInput::string($input, 'title') ?? '';
         if ($title === '') {
-            return Response::error('Geef de optie een titel.');
+            return Response::error('Give the option a title.');
         }
-        if (preg_match('/\boptie\s+[a-z]\s*(?:,|\/|&|en|of)\s*[a-z]\b/iu', $title) === 1) {
+        if (preg_match('/\b(?:optie|option)\s+[a-z]\s*(?:,|\/|&|en|of|and|or)\s*[a-z]\b/iu', $title) === 1) {
             return Response::error((string) __('reports.option_title_multiple'));
         }
         $url = McpInput::string($input, 'artifact_url');
@@ -65,7 +65,7 @@ final class AddAttachmentTool extends Tool
         }
         $audit->record($request, 'report_option_added', ['report' => $report->id, 'label' => $label]);
 
-        return Response::json(['request' => $report->code, 'option' => $label, 'status' => 'vraag open']);
+        return Response::json(['request' => $report->code, 'option' => $label, 'status' => 'question']);
     }
 
     /**
@@ -74,10 +74,10 @@ final class AddAttachmentTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
-            'title' => $schema->string()->max(80)->description('Korte titel van deze ene optie (zonder letter; de optieletter volgt vanzelf)')->required(),
-            'image' => $schema->string()->description('Schermafbeelding van de mockup als base64 (png, jpg of webp, max. 5 MB)')->required(),
-            'artifact_url' => $schema->string()->max(300)->description('Optioneel: link naar het artifact (https://claude.ai/… of https://claude.com/…)'),
+            'request' => $schema->string()->description('Request code (TAK-0012)')->required(),
+            'title' => $schema->string()->max(80)->description('Short title of this one option (no letter; the option letter follows automatically)')->required(),
+            'image' => $schema->string()->description('Screenshot of the mockup as base64 (png, jpg or webp, max 5 MB)')->required(),
+            'artifact_url' => $schema->string()->max(300)->description('Optional: link to the artifact (https://claude.ai/… or https://claude.com/…)'),
         ];
     }
 }

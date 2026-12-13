@@ -20,7 +20,7 @@ use Throwable;
 
 #[IsReadOnly]
 #[Name('list-open-requests')]
-#[Description('Lijst van meldingen (bugs en wensen, code TAK-0001) van je projecten, laatst gewijzigd eerst. Zonder status: alle open meldingen.')]
+#[Description('List of requests (bugs and wishes, code TAK-0001) of your projects, last changed first. Without status: all open requests.')]
 final class ListOpenRequestsTool extends Tool
 {
     use ReportToolSupport;
@@ -46,7 +46,7 @@ final class ListOpenRequestsTool extends Tool
         if ($statusText !== null && $statusText !== '') {
             $status = ReportStatus::parse($statusText);
             if ($status === null) {
-                return Response::error((string) __('reports.status_unknown', ['statuses' => implode(', ', ReportStatus::labels())]));
+                return Response::error((string) __('reports.status_unknown', ['statuses' => implode(', ', ReportStatus::values())]));
             }
             $statuses = [$status];
         }
@@ -58,7 +58,7 @@ final class ListOpenRequestsTool extends Tool
                 // UTC: the query binds the moment without its offset, so it must already be in the database time zone.
                 $since = CarbonImmutable::parse($sinceText, 'Europe/Amsterdam')->utc();
             } catch (Throwable) {
-                return Response::error('Ongeldige datum bij since. Gebruik bijvoorbeeld 2026-12-07T21:00:00+01:00.');
+                return Response::error('Invalid date for since. Use for example 2026-12-07T21:00:00+01:00.');
             }
         }
 
@@ -76,7 +76,7 @@ final class ListOpenRequestsTool extends Tool
         $truncated = count($list) > self::MAX_ROWS;
 
         return Response::json(['requests' => array_slice($list, 0, self::MAX_ROWS), 'truncated' => $truncated]
-            + ($truncated ? ['note' => 'Meer dan '.self::MAX_ROWS.' meldingen: filter op project, status of since.'] : []));
+            + ($truncated ? ['note' => 'More than '.self::MAX_ROWS.' requests: filter by project, status or since.'] : []));
     }
 
     /**
@@ -85,9 +85,9 @@ final class ListOpenRequestsTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'status' => $schema->string()->description('Eén status: '.implode(', ', ReportStatus::labels()).'. Leeg = alle open meldingen.'),
-            'since' => $schema->string()->description('Alleen meldingen gewijzigd na dit moment (ISO 8601).'),
-            'project' => $schema->string()->description('Alleen dit project: naam ("AquaTech") of code (PRJ-0003).'),
+            'status' => $schema->string()->description('One status: '.implode(', ', ReportStatus::values()).'. Empty = all open requests.'),
+            'since' => $schema->string()->description('Only requests changed after this moment (ISO 8601).'),
+            'project' => $schema->string()->description('Only this project: name ("AquaTech") or code (PRJ-0003).'),
         ];
     }
 }

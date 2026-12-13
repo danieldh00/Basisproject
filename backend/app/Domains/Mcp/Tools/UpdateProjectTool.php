@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent]
 #[Name('update-project')]
-#[Description('Wijzigt status, handmatige voortgang en/of beschrijving van een project. Velden die je weglaat blijven gelijk. Heeft het project taken, dan volgt de getoonde voortgang de taken.')]
+#[Description('Changes status, manual progress and/or description of a project. Omitted fields stay the same. If the project has tasks, the shown progress follows the tasks.')]
 final class UpdateProjectTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -64,11 +64,11 @@ final class UpdateProjectTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
+            'project' => $schema->string()->description('Project name (e.g. "AquaTech"), project code (PRJ-0003) or id')->required(),
             'status' => $schema->string()->enum(array_column(ProjectStatus::cases(), 'value'))
-                ->description('planned = gepland, active = actief, on_hold = gepauzeerd, done = afgerond'),
-            'progress' => $schema->integer()->min(0)->max(100)->description('Handmatige voortgang in procenten'),
-            'description' => $schema->string()->max(10000)->description('Nieuwe beschrijving; lege tekst wist hem'),
+                ->description('planned, active, on_hold or done'),
+            'progress' => $schema->integer()->min(0)->max(100)->description('Manual progress in percent'),
+            'description' => $schema->string()->max(10000)->description('New description; empty text clears it'),
         ];
     }
 }

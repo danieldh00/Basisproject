@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('comment-request')]
-#[Description('Plaatst een reactie bij een melding (vraag, antwoord of voortgang). Een antwoord van de melder op een open vraag zet de melding terug op "akkoord".')]
+#[Description('Posts a comment on a request (question, answer or progress). A reply from the reporter to an open question sets the request back to "accepted".')]
 final class CommentRequestTool extends Tool
 {
     use ReportToolSupport;
@@ -41,7 +41,7 @@ final class CommentRequestTool extends Tool
         }
         $comment = McpInput::string($input, 'comment') ?? '';
         if ($comment === '') {
-            return Response::error('Een reactie mag niet leeg zijn.');
+            return Response::error('A comment cannot be empty.');
         }
 
         try {
@@ -51,7 +51,7 @@ final class CommentRequestTool extends Tool
         }
         $audit->record($request, 'report_commented', ['report' => $report->id]);
 
-        return Response::json(['request' => $report->code, 'status' => $report->status->label()]);
+        return Response::json(['request' => $report->code, 'status' => $report->status->value]);
     }
 
     /**
@@ -60,8 +60,8 @@ final class CommentRequestTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
-            'comment' => $schema->string()->max(ReportComment::MAX_LENGTH)->description('De reactie, platte tekst')->required(),
+            'request' => $schema->string()->description('Request code (TAK-0012)')->required(),
+            'comment' => $schema->string()->max(ReportComment::MAX_LENGTH)->description('The comment, plain text')->required(),
         ];
     }
 }

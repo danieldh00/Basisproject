@@ -1,29 +1,30 @@
 ---
 name: reactie-schrijven
-description: Gebruik bij elke reactie die een mens leest, bijvoorbeeld comment-request of comment-task. Zegt hoe je kort, niet-technisch en met een vaste opbouw schrijft.
+description: Use for every comment a human reads, for example comment-request or comment-task. Says how to write short, non-technical and with a fixed structure.
 ---
 
-# Een reactie schrijven
+# Writing a comment
 
-De lezer is een melder of de eigenaar, geen programmeur. Schrijf zo dat die het in tien seconden snapt.
+The reader is a reporter or the owner, not a programmer. Write so they get it in ten seconds.
 
-## Regels
+## Rules
 
-- Maximaal ongeveer 80 woorden.
-- Gewone taal. Geen ID's, bestandsnamen, functienamen, commit-hashes of HTML/CSS-termen. Zeg "de knop rechtsboven", niet "de button in de header".
-- Noem een melding bij zijn TAK-nummer en titel, niet bij een intern id.
-- Eén onderwerp per reactie.
-- Nederlands, tenzij de lezer een andere taal gebruikt.
+- At most about 80 words.
+- Plain language. No IDs, file names, function names, commit hashes or HTML/CSS terms. Say "the button top right", not "the button in the header".
+- Refer to a request by its TAK number and title, not by an internal id.
+- One topic per comment.
+- Builder to reporter or owner: write in the reader's language (Dutch by default).
+- Reporter or owner to builder (answers to a builder's question, extra info): write in English, translating what the person said. Keep UI labels and error messages verbatim.
 
-## Opbouw
+## Structure
 
-Gebruik vaste kopjes in deze volgorde. Laat een kopje weg als het niet past.
+Use fixed headings in this order. Leave out a heading that does not fit.
 
-1. **Wat ik doe**: wat er nu gebeurt of gebeurd is, in één of twee zinnen.
-2. **Wat er verandert**: wat de lezer straks anders ziet of kan.
-3. **Vraag**: één duidelijke vraag, als je iets nodig hebt. Geef bij een keuze twee of drie opties en zeg welke je aanraadt.
+1. **What I do**: what is happening or happened, in one or two sentences.
+2. **What changes**: what the reader will see or can do differently.
+3. **Question**: one clear question, if you need something. For a choice give two or three options and say which you recommend.
 
-## Voorbeeld
+## Example (Dutch reader)
 
 > **Wat ik doe**: ik heb de zoekbalk op de artikelpagina aangepast.
 > **Wat er verandert**: je kunt nu ook op artikelnummer zoeken, niet alleen op naam.

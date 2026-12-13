@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('get-project')]
-#[Description('Eén project met beschrijving, voortgang en de secties (id, naam) en alle taken (id, sectie-id, titel, status, afgerond, GitHub-issuenummer). Project op naam, code (PRJ-0003) of id.')]
+#[Description('One project with description, progress, sections (id, name) and all tasks (id, section id, title, status, done, GitHub issue number). Project by name, code (PRJ-0003) or id.')]
 final class GetProjectTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -39,7 +39,7 @@ final class GetProjectTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
+            'project' => $schema->string()->description('Project name (e.g. "AquaTech"), project code (PRJ-0003) or id')->required(),
         ];
     }
 }

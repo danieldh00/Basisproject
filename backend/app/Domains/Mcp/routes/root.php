@@ -11,6 +11,7 @@ use App\Domains\Auth\RequireConfirmedTwoFactor;
 use App\Domains\Mcp\BuilderTokens\AuthenticateBuilderToken;
 use App\Domains\Mcp\DashboardServer;
 use App\Domains\Mcp\RedirectToSpaSignIn;
+use App\Domains\Mcp\UseEnglishLocale;
 use App\Domains\Team\RestrictMembers;
 use Illuminate\Support\Facades\Route;
 use Laravel\Mcp\Facades\Mcp;
@@ -24,6 +25,7 @@ use Laravel\Passport\Http\Middleware\CheckToken;
 
 Mcp::web('/mcp', DashboardServer::class)->name('mcp')->middleware([
     // A builder token (ADR 0034) signs in its builder on the api guard first; any other bearer goes to Passport.
+    UseEnglishLocale::class,
     AuthenticateBuilderToken::class,
     'auth:api',
     CheckToken::using(Registrar::OAUTH_SCOPE),

@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(true)]
 #[Name('link-pr')]
-#[Description('Koppelt een pull request aan een melding (nummer of GitHub-link) en zet de status op "PR open". Kan vanuit akkoord, vraag open en in bouw.')]
+#[Description('Links a pull request to a request (number or GitHub link) and sets the status to "pr_open". Allowed from accepted, question and building.')]
 final class LinkPrTool extends Tool
 {
     use ReportToolSupport;
@@ -50,7 +50,7 @@ final class LinkPrTool extends Tool
         }
         $audit->record($request, 'report_pr_linked', ['report' => $report->id, 'pr' => $pr['number']]);
 
-        return Response::json(['request' => $report->code, 'status' => $report->status->label(), 'pr' => $pr['number']]);
+        return Response::json(['request' => $report->code, 'status' => $report->status->value, 'pr' => $pr['number']]);
     }
 
     /**
@@ -81,8 +81,8 @@ final class LinkPrTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
-            'pr' => $schema->string()->description('PR-nummer (123) of link (https://github.com/eigenaar/repo/pull/123)')->required(),
+            'request' => $schema->string()->description('Request code (TAK-0012)')->required(),
+            'pr' => $schema->string()->description('PR number (123) or link (https://github.com/owner/repo/pull/123)')->required(),
         ];
     }
 }

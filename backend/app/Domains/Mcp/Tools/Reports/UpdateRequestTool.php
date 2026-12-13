@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent(true)]
 #[Name('update-request')]
-#[Description('Past je eigen melding aan zolang hij niet op "klaar" of "afgewezen" staat. Komt er iets bij of klopt iets niet meer, zet het dan in de melding zelf, niet alleen in een reactie. Lees eerst de huidige tekst met get-request en stuur de volledige nieuwe beschrijving terug (de koppen ## blijven staan). Alleen de velden die je meegeeft veranderen. Een nieuwe wens is een nieuwe melding (create-request).')]
+#[Description('Edits your own request while it is not "done" or "rejected". If something is added or no longer true, put it in the request itself, not only in a comment. First read the current text with get-request and send back the full new description (keep the ## headings). Only the fields you pass change. A new wish is a new request (create-request).')]
 final class UpdateRequestTool extends Tool
 {
     use ReportToolSupport;
@@ -39,9 +39,9 @@ final class UpdateRequestTool extends Tool
             'request' => ['required', 'string', 'max:64'],
             'title' => ['nullable', 'string', 'max:200'],
             'description' => ['nullable', 'string', 'max:'.ReportTemplate::MAX_BODY],
-            'priority' => ['nullable', 'string', Rule::in(['laag', 'normaal', 'hoog'])],
+            'priority' => ['nullable', 'string', Rule::in(['laag', 'normaal', 'hoog', 'low', 'normal', 'high'])],
             'page' => ['nullable', 'string', 'max:200'],
-            'device' => ['nullable', 'string', Rule::in(['telefoon', 'pc', 'beide'])],
+            'device' => ['nullable', 'string', Rule::in(['telefoon', 'pc', 'beide', 'phone', 'both'])],
         ]);
         $report = $this->report($request, $reports, McpInput::string($input, 'request') ?? '');
         if ($report instanceof Response) {
@@ -58,15 +58,15 @@ final class UpdateRequestTool extends Tool
         $priority = McpInput::string($input, 'priority');
         if ($priority !== null && $priority !== '') {
             $changes['priority'] = match ($priority) {
-                'laag' => 'low',
-                'hoog' => 'high',
+                'laag', 'low' => 'low',
+                'hoog', 'high' => 'high',
                 default => 'normal',
             };
         }
         $device = McpInput::string($input, 'device');
         if ($device !== null && $device !== '') {
             $changes['device'] = match ($device) {
-                'telefoon' => 'phone',
+                'telefoon', 'phone' => 'phone',
                 'pc' => 'pc',
                 default => null,
             };
@@ -79,7 +79,7 @@ final class UpdateRequestTool extends Tool
         }
         $audit->record($request, 'report_updated', ['report' => $report->id, 'fields' => implode(',', array_keys($changes))]);
 
-        return Response::json(['request' => $updated->code, 'status' => $updated->status->label(), 'updated' => array_keys($changes)]);
+        return Response::json(['request' => $updated->code, 'status' => $updated->status->value, 'updated' => array_keys($changes)]);
     }
 
     /**
@@ -88,12 +88,12 @@ final class UpdateRequestTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'request' => $schema->string()->description('Code van je melding (TAK-0012)')->required(),
-            'title' => $schema->string()->max(200)->description('Nieuwe titel'),
-            'description' => $schema->string()->max(ReportTemplate::MAX_BODY)->description('De volledige nieuwe beschrijving (vervangt de oude)'),
-            'priority' => $schema->string()->enum(['laag', 'normaal', 'hoog'])->description('Nieuwe prioriteit'),
-            'page' => $schema->string()->max(200)->description('Nieuw menupad'),
-            'device' => $schema->string()->enum(['telefoon', 'pc', 'beide'])->description('Nieuw apparaat'),
+            'request' => $schema->string()->description('Code of your request (TAK-0012)')->required(),
+            'title' => $schema->string()->max(200)->description('New title'),
+            'description' => $schema->string()->max(ReportTemplate::MAX_BODY)->description('The full new description (replaces the old one)'),
+            'priority' => $schema->string()->enum(['low', 'normal', 'high'])->description('New priority'),
+            'page' => $schema->string()->max(200)->description('New menu path'),
+            'device' => $schema->string()->enum(['phone', 'pc', 'both'])->description('New device'),
         ];
     }
 }

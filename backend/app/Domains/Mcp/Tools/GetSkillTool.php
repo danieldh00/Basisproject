@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('get-skill')]
-#[Description('Geeft de tekst van een skill met werkregels: melding-maken (een melding indienen), melding-bouwen (meldingen en taken oppakken) of reactie-schrijven (hoe je een reactie schrijft). Lees de skill vóór je het werk doet als je client skills niet zelf laadt. Zonder naam krijg je alle skills die bij jouw rol horen in één keer.')]
+#[Description('Returns the text of a skill with working rules: melding-maken (file a request), melding-bouwen (pick up requests and tasks) or reactie-schrijven (how to write a comment). Read the skill before doing the work if your client does not load skills itself. Without a name you get all skills for your role at once.')]
 final class GetSkillTool extends Tool
 {
     /** @var list<class-string<McpSkill>> */
@@ -55,7 +55,7 @@ final class GetSkillTool extends Tool
             )));
         }
         if (! isset($available[$wanted])) {
-            return Response::error('Onbekende skill "'.$wanted.'". Beschikbaar: '.implode(', ', array_keys($available)).'.');
+            return Response::error('Unknown skill "'.$wanted.'". Available: '.implode(', ', array_keys($available)).'.');
         }
 
         return Response::text($available[$wanted]->read('SKILL.md'));
@@ -67,7 +67,7 @@ final class GetSkillTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'skill' => $schema->string()->description('Naam van de skill: melding-maken, melding-bouwen of reactie-schrijven'),
+            'skill' => $schema->string()->description('Skill name: melding-maken, melding-bouwen or reactie-schrijven'),
         ];
     }
 }

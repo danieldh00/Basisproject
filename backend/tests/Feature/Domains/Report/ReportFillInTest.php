@@ -81,27 +81,27 @@ final class ReportFillInTest extends TestCase
     {
         $report = $this->bug();
 
-        $this->assertStringStartsWith("## Waar\nArtikelen > Alle artikelen > + Artikel\n\n## Adres (URL)", $report->body);
-        foreach (['## Rol van de gebruiker', '## Klaar als', '## Hoort er niet bij', '## Hangt samen met'."\nTAK-0001", '## Stappen om het na te doen', '## Wanneer en hoe vaak'] as $section) {
+        $this->assertStringStartsWith("## Where\nArtikelen > Alle artikelen > + Artikel\n\n## Address (URL)", $report->body);
+        foreach (['## User role', '## Done when', '## Out of scope', '## Related to'."\nTAK-0001", '## Steps to reproduce', '## When and how often'] as $section) {
             $this->assertStringContainsString($section, $report->body);
         }
-        $this->assertStringNotContainsString('Moet hebben', $report->body, 'a question of a wish stays out of a bug');
+        $this->assertStringNotContainsString('Must have', $report->body, 'a question of a wish stays out of a bug');
         $this->assertSame('Artikelen > Alle artikelen > + Artikel', $report->page);
         $this->assertSame('De foutmelding na opslaan', ReportAttachment::query()->value('title'));
 
         DashboardServer::actingAs($this->builder)->tool(GetRequestTool::class, ['request' => $report->code])
-            ->assertHasNoErrors()->assertSee('Schermafbeelding: De foutmelding na opslaan')->assertSee('## Klaar als');
+            ->assertHasNoErrors()->assertSee('Screenshot: De foutmelding na opslaan')->assertSee('## Done when');
     }
 
     public function test_a_missing_answer_creates_nothing_and_says_what_to_ask(): void
     {
         DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => 'Gedeeld', 'type' => 'wens', 'title' => 'Exporteren', 'acceptance' => ' ', 'fallback' => null,
-        ]))->assertHasErrors(['Nog niets aangemaakt', 'Klaar als', 'Als het niet precies zo kan']);
+        ]))->assertHasErrors(['Nothing created yet', 'Done when', 'If it cannot be exactly like this']);
 
         DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => 'Gedeeld', 'type' => 'bug', 'title' => 'Fout', 'no_screenshot_reason' => null,
-        ]))->assertHasErrors(['minstens één schermafbeelding', 'foutmelding']);
+        ]))->assertHasErrors(['at least one screenshot', 'error message']);
 
         $this->assertSame(0, Report::query()->count());
     }
@@ -114,7 +114,7 @@ final class ReportFillInTest extends TestCase
 
         $body = Report::query()->value('body');
         $this->assertIsString($body);
-        $this->assertStringEndsWith("## Geen schermafbeelding\nHet scherm bestaat nog niet.", $body);
+        $this->assertStringEndsWith("## No screenshot\nHet scherm bestaat nog niet.", $body);
     }
 
     public function test_the_reporter_adds_screenshots_to_their_own_open_report_only(): void
@@ -166,7 +166,7 @@ final class ReportFillInTest extends TestCase
             ->assertHasErrors(['niets veranderd']);
         DashboardServer::actingAs($this->member)->tool(UpdateRequestTool::class, [
             'request' => $report->code, 'title' => 'Opslaan faalt in Edge', 'description' => $report->body."\n\n## Browser\nEdge", 'priority' => 'normaal',
-        ])->assertHasNoErrors()->assertSee('vraag open');
+        ])->assertHasNoErrors()->assertSee('question');
 
         $updated = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
         $this->assertSame('Opslaan faalt in Edge', $updated->title);
