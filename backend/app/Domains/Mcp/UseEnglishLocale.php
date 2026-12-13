@@ -16,6 +16,8 @@ final class UseEnglishLocale
     public function handle(Request $request, Closure $next): Response
     {
         App::setLocale('en');
+        // A key without an English text falls back to the Dutch text, never to the raw key.
+        App::setFallbackLocale('nl');
 
         return $next($request);
     }
