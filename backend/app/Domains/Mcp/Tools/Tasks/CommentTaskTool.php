@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent(false)]
 #[Name('comment-task')]
-#[Description('Plaatst een reactie bij een taak: een vraag aan de eigenaar, voortgang of een toelichting. Stel je een vraag, zet de taak daarna op waiting met set-task-status. Een taak van een melding (TAK-…) krijgt zijn reactie bij de melding (comment-request).')]
+#[Description('Posts a comment on a task: a question for the owner, progress or an explanation. If you ask a question, then set the task to waiting with set-task-status. A task of a request (TAK-…) gets its comment on the request (comment-request).')]
 final class CommentTaskTool extends Tool
 {
     use TaskToolSupport;
@@ -62,9 +62,9 @@ final class CommentTaskTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam ("AquaTech"), projectcode (PRJ-0003) of id')->required(),
-            'task' => $schema->string()->format('uuid')->description('Id van de taak (uit list-tasks)')->required(),
-            'text' => $schema->string()->max(TaskComment::MAX_LENGTH)->description('De reactie, in gewone taal')->required(),
+            'project' => $schema->string()->description('Project name ("AquaTech"), project code (PRJ-0003) or id')->required(),
+            'task' => $schema->string()->format('uuid')->description('Task id (from list-tasks)')->required(),
+            'text' => $schema->string()->max(TaskComment::MAX_LENGTH)->description('The comment, in plain language')->required(),
         ];
     }
 }

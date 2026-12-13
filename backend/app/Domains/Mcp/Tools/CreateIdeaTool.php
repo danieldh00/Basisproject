@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('create-idea')]
-#[Description('Legt een nieuw idee vast (status nieuw). Omzetten naar een project gaat via het dashboard.')]
+#[Description('Captures a new idea (status new). Converting it to a project is done in the dashboard.')]
 final class CreateIdeaTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -47,8 +47,8 @@ final class CreateIdeaTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'title' => $schema->string()->max(200)->description('Korte titel')->required(),
-            'description' => $schema->string()->max(10000)->description('Toelichting (optioneel)'),
+            'title' => $schema->string()->max(200)->description('Short title')->required(),
+            'description' => $schema->string()->max(10000)->description('Description (optional)'),
         ];
     }
 }

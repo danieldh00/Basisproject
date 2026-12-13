@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('set-request-status')]
-#[Description('Zet de status van een melding: "vraag open", "in bouw" (vanuit akkoord of vraag open; "al opgepakt" = overslaan), "PR open" (na link-pr), "klaar" (versie verplicht) of "afgewezen" (reden verplicht). Terug naar "akkoord" alleen vanuit "in bouw" of "PR open" (bijvoorbeeld PR gesloten zonder merge), met een reden; die komt in het gesprek.')]
+#[Description('Sets the status of a request: "question", "building" (from accepted or question; "already taken" = skip it), "pr_open" (after link-pr), "done" (version required) or "rejected" (reason required). Back to "accepted" only from "building" or "pr_open" (for example PR closed without merge), with a reason; it goes into the conversation.')]
 final class SetRequestStatusTool extends Tool
 {
     use ReportToolSupport;
@@ -43,7 +43,7 @@ final class SetRequestStatusTool extends Tool
         }
         $status = ReportStatus::parse(McpInput::string($input, 'status') ?? '');
         if ($status === null) {
-            return Response::error((string) __('reports.status_unknown', ['statuses' => implode(', ', ReportStatus::labels())]));
+            return Response::error((string) __('reports.status_unknown', ['statuses' => implode(', ', ReportStatus::values())]));
         }
 
         // Read before the locked change: with two calls at the same moment the audit "from" can be one step behind;
@@ -56,7 +56,7 @@ final class SetRequestStatusTool extends Tool
         }
         $audit->record($request, 'report_status_changed', ['report' => $report->id, 'from' => $from->value, 'to' => $report->status->value]);
 
-        return Response::json(['request' => $report->code, 'status' => $report->status->label()]);
+        return Response::json(['request' => $report->code, 'status' => $report->status->value]);
     }
 
     /**
@@ -65,10 +65,10 @@ final class SetRequestStatusTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
-            'status' => $schema->string()->description('Nieuwe status: vraag open, in bouw, PR open, klaar, afgewezen, of akkoord (alleen terugzetten vanuit in bouw of PR open)')->required(),
-            'version' => $schema->string()->max(40)->description('Versienummer, verplicht bij klaar'),
-            'reason' => $schema->string()->max(1000)->description('Reden, verplicht bij afgewezen en bij terugzetten naar akkoord'),
+            'request' => $schema->string()->description('Request code (TAK-0012)')->required(),
+            'status' => $schema->string()->description('New status: question, building, pr_open, done, rejected, or accepted (only reset from building or pr_open)')->required(),
+            'version' => $schema->string()->max(40)->description('Version number, required for done'),
+            'reason' => $schema->string()->max(1000)->description('Reason, required for rejected and when resetting to accepted'),
         ];
     }
 }

@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('get-task')]
-#[Description('Eén taak met de volledige toelichting, sectie, status, gekoppelde PR en de reacties (oudste eerst). Lees dit vóór je aan een taak begint en opnieuw als hij op "wacht" stond: het antwoord van de eigenaar staat in de reacties.')]
+#[Description('One task with full description, section, status, linked PR and comments (oldest first). Read this before starting a task, and again if it was on waiting: the answer from the owner is in the comments.')]
 final class GetTaskTool extends Tool
 {
     use TaskToolSupport;
@@ -55,8 +55,8 @@ final class GetTaskTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam ("AquaTech"), projectcode (PRJ-0003) of id')->required(),
-            'task' => $schema->string()->format('uuid')->description('Id van de taak (uit list-tasks)')->required(),
+            'project' => $schema->string()->description('Project name ("AquaTech"), project code (PRJ-0003) or id')->required(),
+            'task' => $schema->string()->format('uuid')->description('Task id (from list-tasks)')->required(),
         ];
     }
 }

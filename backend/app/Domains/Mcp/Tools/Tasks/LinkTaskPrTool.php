@@ -18,11 +18,11 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 /**
- * Links the pull request that builds a task (ADR 0037); the card shows it and an open task moves to "bezig".
+ * Links the pull request that builds a task (ADR 0037); the card shows it and an open task moves to doing.
  */
 #[IsIdempotent(true)]
 #[Name('link-task-pr')]
-#[Description('Koppelt een pull request aan een taak (nummer of GitHub-link). De PR staat daarna op het kaartje en een open taak gaat naar doing (bezig). Zet de taak op done met set-task-status zodra de PR gemerged is. Voor een melding (TAK-…) gebruik je link-pr.')]
+#[Description('Links a pull request to a task (number or GitHub link). The PR then shows on the card and an open task moves to doing. Set the task to done with set-task-status once the PR is merged. For a request (TAK-…) use link-pr.')]
 final class LinkTaskPrTool extends Tool
 {
     use TaskToolSupport;
@@ -65,9 +65,9 @@ final class LinkTaskPrTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam ("AquaTech"), projectcode (PRJ-0003) of id')->required(),
-            'task' => $schema->string()->format('uuid')->description('Id van de taak (uit list-tasks)')->required(),
-            'pr' => $schema->string()->description('PR-nummer (123) of link (https://github.com/eigenaar/repo/pull/123)')->required(),
+            'project' => $schema->string()->description('Project name ("AquaTech"), project code (PRJ-0003) or id')->required(),
+            'task' => $schema->string()->format('uuid')->description('Task id (from list-tasks)')->required(),
+            'pr' => $schema->string()->description('PR number (123) or link (https://github.com/owner/repo/pull/123)')->required(),
         ];
     }
 }

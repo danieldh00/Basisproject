@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('list-ideas')]
-#[Description('Lijst van niet-gearchiveerde ideeën, nieuwste eerst. Zonder status alle open ideeën (omgezette niet).')]
+#[Description('List of non-archived ideas, newest first. Without status: all open ideas (not converted ones).')]
 final class ListIdeasTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -42,7 +42,7 @@ final class ListIdeasTool extends Tool
     {
         return [
             'status' => $schema->string()->enum(array_column(IdeaStatus::cases(), 'value'))
-                ->description('new = nieuw, exploring = uitwerken, parked = geparkeerd, converted = omgezet naar project'),
+                ->description('new, exploring, parked or converted (turned into a project)'),
         ];
     }
 }

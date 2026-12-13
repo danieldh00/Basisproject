@@ -10,7 +10,7 @@ use Illuminate\JsonSchema\Types\Type;
  * create-request, so a builder can build without asking back. The answers arrive as separate arguments and are written
  * into the description as sections with a heading; the report itself keeps one text field, so the dashboard, get-request
  * and the task card show everything without a migration. A required question the reporter cannot answer gets
- * "weet ik niet" or "maakt niet uit": then the builder chooses.
+ * "don't know" or "doesn't matter": then the builder chooses.
  */
 final class ReportTemplate
 {
@@ -21,32 +21,32 @@ final class ReportTemplate
     public const int MAX_BODY = 10000;
 
     /**
-     * Every question: argument => [heading, for which type (all, bug or wens), required, explanation for the schema].
+     * Every question: argument => [heading, for which type (all, bug or wish), required, explanation for the schema].
      * The order is the order of the sections in the description.
      *
-     * @var array<string, array{0: string, 1: 'all'|'bug'|'wens', 2: bool, 3: string}>
+     * @var array<string, array{0: string, 1: 'all'|'bug'|'wish', 2: bool, 3: string}>
      */
     public const array QUESTIONS = [
-        'where' => ['Waar', 'all', true, 'Menupad zoals in de app (bijvoorbeeld Artikelen > Alle artikelen > + Artikel)'],
-        'url' => ['Adres (URL)', 'all', false, 'Het adres uit de adresbalk'],
-        'role' => ['Rol van de gebruiker', 'all', true, 'Beheerder, medewerker of klant'],
-        'current' => ['Huidige situatie', 'all', true, 'Wat de melder nu ziet en doet, stap voor stap'],
-        'desired' => ['Gewenste situatie', 'all', true, 'Wat de melder wil zien en doen, stap voor stap'],
-        'acceptance' => ['Klaar als', 'all', true, '1 tot 3 controleerbare zinnen die beginnen met "Klaar als ..."'],
-        'out_of_scope' => ['Hoort er niet bij', 'all', true, 'Wat er NIET bij hoort'],
-        'priority_reason' => ['Waarom deze prioriteit', 'all', true, 'Blokkeert werk, hinderlijk, of mooi meegenomen, en waarom'],
-        'related' => ['Hangt samen met', 'all', false, 'Andere meldingen (TAK-nummers) die ermee samenhangen'],
-        'steps' => ['Stappen om het na te doen', 'bug', true, 'Genummerde stappen om de bug na te doen'],
-        'error' => ['Wat er gebeurde', 'bug', true, 'Wat er gebeurde tegenover wat de melder verwachtte; een foutmelding letterlijk overnemen'],
-        'when' => ['Wanneer en hoe vaak', 'bug', true, 'Datum en tijd, en of het altijd of soms gebeurt'],
-        'subject' => ['Bij welk artikel, klant of order', 'bug', false, 'Naam of nummer, als het alleen daar gebeurt'],
-        'users' => ['Wie gebruikt het en hoe vaak', 'wens', true, 'Wie het gebruikt en hoe vaak'],
-        'must_have' => ['Moet hebben', 'wens', true, 'Wat er zeker in moet, in volgorde van belang'],
-        'nice_to_have' => ['Mag ook', 'wens', false, 'Wat mooi meegenomen is, in volgorde van belang'],
-        'fallback' => ['Als het niet precies zo kan', 'wens', true, 'Liever A, liever B, of eerst vragen'],
-        'examples' => ['Voorbeelden', 'wens', false, 'Gewenste tekst, getallen of indeling, als die vastliggen'],
-        'design' => ['Uiterlijk', 'wens', true, 'Verandert het uiterlijk? Eerst schermopties zien, of de bouwer vrij laten'],
-        'description' => ['Toelichting', 'all', false, 'Al het andere dat de bouwer moet weten'],
+        'where' => ['Where', 'all', true, 'Menu path as in the app (for example Articles > All articles > + Article)'],
+        'url' => ['Address (URL)', 'all', false, 'The address from the address bar'],
+        'role' => ['User role', 'all', true, 'Admin, employee or customer'],
+        'current' => ['Current situation', 'all', true, 'What the reporter sees and does now, step by step'],
+        'desired' => ['Desired situation', 'all', true, 'What the reporter wants to see and do, step by step'],
+        'acceptance' => ['Done when', 'all', true, '1 to 3 checkable sentences starting with "Done when ..."'],
+        'out_of_scope' => ['Out of scope', 'all', true, 'What does NOT belong in it'],
+        'priority_reason' => ['Why this priority', 'all', true, 'Blocks work, annoying, or nice to have, and why'],
+        'related' => ['Related to', 'all', false, 'Other requests (TAK numbers) that are related'],
+        'steps' => ['Steps to reproduce', 'bug', true, 'Numbered steps to reproduce the bug'],
+        'error' => ['What happened', 'bug', true, 'What happened versus what the reporter expected; copy an error message verbatim'],
+        'when' => ['When and how often', 'bug', true, 'Date and time, and whether it always or sometimes happens'],
+        'subject' => ['Which article, customer or order', 'bug', false, 'Name or number, if it only happens there'],
+        'users' => ['Who uses it and how often', 'wish', true, 'Who uses it and how often'],
+        'must_have' => ['Must have', 'wish', true, 'What must be in it, in order of importance'],
+        'nice_to_have' => ['Nice to have', 'wish', false, 'What would be nice, in order of importance'],
+        'fallback' => ['If it cannot be exactly like this', 'wish', true, 'Prefer A, prefer B, or ask first'],
+        'examples' => ['Examples', 'wish', false, 'Desired text, numbers or layout, if fixed'],
+        'design' => ['Appearance', 'wish', true, 'Does the look change? See screen options first, or leave it to the builder'],
+        'description' => ['Notes', 'all', false, 'Anything else the builder needs to know'],
     ];
 
     /**
@@ -110,10 +110,10 @@ final class ReportTemplate
         $entries = [];
         foreach (self::QUESTIONS as $key => [, $for, $required, $explanation]) {
             $when = match (true) {
-                $for === 'all' && $required => 'Verplicht',
-                $for === 'all' => 'Optioneel',
-                $required => 'Verplicht bij een '.$for,
-                default => 'Optioneel bij een '.$for,
+                $for === 'all' && $required => 'Required',
+                $for === 'all' => 'Optional',
+                $required => 'Required for a '.$for,
+                default => 'Optional for a '.$for,
             };
             $entries[$key] = $schema->string()->max(self::MAX_ANSWER)->description($when.'. '.$explanation.'.');
         }

@@ -1,21 +1,21 @@
 # ops/CLAUDE.md
 
-Docker-inrichting en serverwerk voor apps01. Besluit: `docs/adr/0005-docker-deploy-apps01.md`.
-Werkinstructie voor Daniël: `ops/README.md`.
+Docker setup and server work for apps01. Decision: `docs/adr/0005-docker-deploy-apps01.md`.
+Instructions for Daniël: `ops/README.md`.
 
-## Regels
+## Rules
 
-- **Geen hostnamen, IP-adressen, tokens of geheimen** in deze map: de repo is publiek. Alles wat per
-  server verschilt staat in `<stackmap>/.env` en `<stackmap>/secrets/` op de server.
-- Claude voert nooit commando's uit op de server. Serverwerk = een servertaak in `servertaken/`
-  (skill `/servertaak`), die Daniël draait vanaf een vaste commit-SHA.
-- Base images en actions vastgezet op digest/SHA. Bijwerken in een eigen PR.
-- Containers draaien als non-root, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`. Uitzondering: `db`
-  (entrypoint start als root, houdt alleen CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID, niet read_only). Er worden geen
-  poorten op de host gepubliceerd; de enige ingang is de Cloudflare Tunnel. Enige uitzondering: bij
-  `TUNNEL_MODE=loopback` (cloudflared met host-netwerk) publiceert web op `127.0.0.1` (`compose.loopback.yaml`, ADR 0005).
-- De app gebruikt databaserol `app` (alleen DML). Alleen de service `migrate` gebruikt `app_migrate`
-  (DDL). De superuser is alleen voor init en servertaken.
-- Migraties zijn achterwaarts compatibel met de vorige image (expand/contract), zodat terugrollen van
-  images altijd kan.
-- Wijzig je compose of Dockerfiles, draai dan `ops/smoke-test.sh` (CI-job `images` doet dat ook).
+- **No hostnames, IP addresses, tokens or secrets** in this folder: the repo is public. Everything that
+  differs per server lives in `<stackfolder>/.env` and `<stackfolder>/secrets/` on the server.
+- Claude never runs commands on the server. Server work = a server task in `servertaken/`
+  (skill `/servertaak`), which Daniël runs from a fixed commit SHA.
+- Base images and actions pinned to digest/SHA. Update them in their own PR.
+- Containers run as non-root, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`. Exception: `db`
+  (entrypoint starts as root, keeps only CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID, not read_only). No
+  ports are published on the host; the only entrance is the Cloudflare Tunnel. Only exception: with
+  `TUNNEL_MODE=loopback` (cloudflared with host network) web publishes on `127.0.0.1` (`compose.loopback.yaml`, ADR 0005).
+- The app uses database role `app` (DML only). Only the `migrate` service uses `app_migrate`
+  (DDL). The superuser is only for init and server tasks.
+- Migrations are backward compatible with the previous image (expand/contract), so rolling back
+  images is always possible.
+- If you change compose or Dockerfiles, run `ops/smoke-test.sh` (CI job `images` does too).

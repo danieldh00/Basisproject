@@ -1,55 +1,56 @@
 # CLAUDE.md
 
-Persoonlijk dashboard van Daniël voor lopende projecten en ideeën. Eén eigenaar met uitgenodigde leden en bouwers per project (ADR 0026), geen multitenancy.
-Het fundament is bewust zwaar, omdat er nog veel op gebouwd gaat worden.
+Daniël's personal dashboard for running projects and ideas. One owner with invited members and builders per project (ADR 0026), no multitenancy.
+The foundation is deliberately heavy, because a lot will be built on it.
 
-Communicatie, docs en PR-teksten in het Nederlands. Code, identifiers en codecommentaar in het Engels.
+Communication, docs and PR texts in Dutch. Code, identifiers and code comments in English.
 
-## Opbouw
+## Layout
 
-| Map | Inhoud |
+| Folder | Contents |
 |---|---|
-| `backend/` | Laravel 13 (PHP 8.5) als pure JSON-API. Zie `backend/CLAUDE.md`. |
-| `frontend/` | Vue 3 + TypeScript strict + Vite als losse SPA. Zie `frontend/CLAUDE.md`. |
-| `docs/` | Architectuur, besluiten (`docs/adr/`), stand van zaken (`docs/STAND.md`). |
-| `changes/` | Changelog-fragmenten per PR. |
-| `.claude/` | Claude Code-inrichting: vangrails, hooks, skills, subagents. Zie `.claude/CLAUDE.md` en `docs/WERKWIJZE.md`. |
+| `backend/` | Laravel 13 (PHP 8.5) as a pure JSON API. See `backend/CLAUDE.md`. |
+| `frontend/` | Vue 3 + TypeScript strict + Vite as a standalone SPA. See `frontend/CLAUDE.md`. |
+| `docs/` | Architecture, decisions (`docs/adr/`), current state (`docs/STAND.md`). |
+| `changes/` | Changelog fragments per PR. |
+| `.claude/` | Claude Code setup: guardrails, hooks, skills, subagents. See `.claude/CLAUDE.md` and `docs/WERKWIJZE.md`. |
 
-## Harde regels
+## Hard rules
 
-- PostgreSQL overal, ook in tests. Nooit SQLite.
-- Typecontrole: PHPStan/Larastan op level max (backend), `vue-tsc` strict (frontend). Beide in CI.
-- Alle invoer gevalideerd: FormRequests in Laravel (body, query, params), webhooks en env idem.
-  In de frontend Zod voor API-antwoorden zodra er echte data is.
-- Datamodel vanaf de eerste migratie:
-  - id's als `uuid` (`HasUuids`, `$table->uuid('id')->primary()`)
-  - tijden als `timestamptz` (`timestampTz`, `timestampsTz`), opgeslagen in UTC, getoond in Europe/Amsterdam
-  - geld in centen als integer, nooit float of decimal
-- Queries: geen `SELECT *`, geen N+1 (`Model::shouldBeStrict` staat aan buiten productie), alleen benodigde kolommen.
-- Migraties positioneel genummerd (`0001_...`), `backend/database/laatste-migratie.txt` bijwerken.
-  Een migratie die al op `master` staat wordt nooit meer gewijzigd.
-- Eén map per domein (`backend/app/Domains/<Onderwerp>/`), kleine bestanden, harde modulegrenzen.
-- Beslisladder vóór nieuwe code: moet het bestaan, bestaat het al, kan het platform het, pas dan een minimale wijziging.
-  Geen nieuwe dependency zonder onderbouwing in de PR.
-- Nooit direct naar `master` pushen. Elke PR met app-wijzigingen heeft een fragment in `changes/`.
-- Claude-reviews: één echte review per PR (ADR 0038). Alleen blokkerende bevindingen fixen, overige draadjes kort
-  beantwoorden en mergen; geen fix-review-lus. Labels `claude-review-ok`/`claude-security-ok` nooit zelf zetten.
-- Versies en releasenotes maakt alleen de release-workflow (tags + GitHub Releases, `docs/RELEASE.md`). Nooit met de hand taggen.
-- Besluiten vastleggen in `docs/adr/`. `docs/STAND.md` bijwerken in dezelfde PR, vóór de merge; nooit een aparte PR alleen voor STAND.
+- PostgreSQL everywhere, tests included. Never SQLite.
+- Type checking: PHPStan/Larastan at level max (backend), `vue-tsc` strict (frontend). Both in CI.
+- All input validated: FormRequests in Laravel (body, query, params), same for webhooks and env.
+  In the frontend, Zod for API responses once there is real data.
+- Data model from the first migration:
+  - ids as `uuid` (`HasUuids`, `$table->uuid('id')->primary()`)
+  - times as `timestamptz` (`timestampTz`, `timestampsTz`), stored in UTC, shown in Europe/Amsterdam
+  - money in cents as integer, never float or decimal
+- Queries: no `SELECT *`, no N+1 (`Model::shouldBeStrict` is on outside production), only the columns needed.
+- Migrations numbered by position (`0001_...`), update `backend/database/laatste-migratie.txt`.
+  A migration already on `master` is never changed.
+- One folder per domain (`backend/app/Domains/<Topic>/`), small files, hard module boundaries.
+- Decision ladder before new code: must it exist, does it exist already, can the platform do it, only then a minimal change.
+  No new dependency without justification in the PR.
+- Never push directly to `master`. Every PR with app changes has a fragment in `changes/`.
+- Claude reviews: one real review per PR (ADR 0038). Fix blocking findings only, answer other threads briefly
+  and merge; no fix-review loop. Never set the labels `claude-review-ok`/`claude-security-ok` yourself.
+- Versions and release notes come only from the release workflow (tags + GitHub Releases, `docs/RELEASE.md`). Never tag by hand.
+- Record decisions in `docs/adr/`. Update `docs/STAND.md` in the same PR, before the merge; never a separate PR just for STAND.
+- Text that reaches AquaTech builders/reporters via MCP (tool descriptions, server instructions, skills, tool output) is English; the user talks Dutch, the skills make Claude translate what it writes to the dashboard.
 
-## Domeinbegrippen
+## Domain terms
 
-Voorlopig; wordt aangescherpt in Fase 1.
+Provisional; to be sharpened in Phase 1.
 
-| Begrip | Betekenis |
+| Term | Meaning |
 |---|---|
-| Project | Iets waar Daniël actief aan werkt, met een status en voortgang. |
-| Idee | Een losse gedachte of kans die nog geen project is; kan later een project worden. |
-| Eigenaar | Daniël: ziet en beheert alles. Er is precies één eigenaar. |
-| Lid | Uitgenodigde gebruiker die alleen de met hem gedeelde projecten ziet (ADR 0026). |
-| Bouwer | Account voor een eigen Claude die bouwt: alleen eigen account in de app, werk via MCP (ADR 0026). |
+| Project (Project) | Something Daniël actively works on, with a status and progress. |
+| Idea (Idee) | A loose thought or opportunity that is not a project yet; can become a project later. |
+| Owner (Eigenaar) | Daniël: sees and manages everything. There is exactly one owner. |
+| Member (Lid) | Invited user who only sees the projects shared with them (ADR 0026). |
+| Builder (Bouwer) | Account for a Claude that builds: only its own account in the app, work via MCP (ADR 0026). |
 
-## Commando's
+## Commands
 
 ```sh
 # backend
@@ -60,9 +61,9 @@ vendor/bin/phpstan analyse && vendor/bin/pint --test
 cd frontend && npm ci && npm test && npm run type-check && npm run lint
 ```
 
-## Graphify (code-graph voor sessies)
-Hulpmiddel in de sessie: Graphify (`graphifyy`, vaste versie in `.claude/hooks/graphify-start.sh`) bouwt bij sessiestart een kennisgraaf van de code (SessionStart-hook, geen model, geen sleutel; installatie van uv en graphifyy via PyPI, op vaste versie; de hook slaat CI over). Het zit niet in het product.
-- `graphify def NAAM`, `graphify callers NAAM`, `graphify importers BESTAND`, `graphify outline BESTAND`, `graphify query "vraag"` geven file:line zonder brede greps. Leeg antwoord of "not found": val terug op `rg`. Klassenamen staan niet altijd in de graaf: begin met `graphify outline BESTAND` of `query`. `query` geeft ook docs en skills terug: kijk naar `src=`.
-- Verplicht als eerste stap bij `/nieuwe-route`, `/nieuwe-migratie`, `/nieuw-scherm` en in de subagents `map` en `callers`. PostToolUse-hook `graphify-update.sh` ververst de graaf na een wijziging.
-- `graphify-out/` staat in `.gitignore` en wordt nooit gecommit. Na grote wijzigingen: `graphify update .`.
-- Sturing: `.claude/hooks/graphify-guard.sh` geeft bij Grep/Read een hint met graph-treffers (blokkeert nooit). Docs: `graphify section "<kopje>"`. Geen `graphify claude install`.
+## Graphify (code graph for sessions)
+Session tool: Graphify (`graphifyy`, pinned version in `.claude/hooks/graphify-start.sh`) builds a knowledge graph of the code at session start (SessionStart hook, no model, no key; installs uv and graphifyy from PyPI at the pinned version; the hook skips CI). It is not part of the product.
+- `graphify def NAME`, `graphify callers NAME`, `graphify importers FILE`, `graphify outline FILE`, `graphify query "question"` give file:line without broad greps. Empty answer or "not found": fall back to `rg`. Class names are not always in the graph: start with `graphify outline FILE` or `query`. `query` also returns docs and skills: check `src=`.
+- Mandatory first step for `/nieuwe-route`, `/nieuwe-migratie`, `/nieuw-scherm` and in the subagents `map` and `callers`. PostToolUse hook `graphify-update.sh` refreshes the graph after a change.
+- `graphify-out/` is in `.gitignore` and is never committed. After big changes: `graphify update .`.
+- Guidance: `.claude/hooks/graphify-guard.sh` gives a hint with graph hits on Grep/Read (never blocks). Docs: `graphify section "<heading>"`. No `graphify claude install`.

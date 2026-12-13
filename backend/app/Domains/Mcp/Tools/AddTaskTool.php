@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('add-task')]
-#[Description('Voegt een taak toe aan het eind van de takenlijst van een project, of aan het eind van een sectie (bijv. "Woning"). Een sectie die nog niet bestaat, wordt aangemaakt. Optioneel met een toelichting en een status op het takenbord.')]
+#[Description("Adds a task at the end of a project's task list, or at the end of a section (e.g. \"Home\"). A section that does not exist yet is created. Optional description and board status. Write title and description in English, even if the user speaks Dutch.")]
 final class AddTaskTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -66,11 +66,11 @@ final class AddTaskTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
-            'title' => $schema->string()->max(500)->description('Korte, concrete taak, zonder sectienaam ervoor')->required(),
-            'section' => $schema->string()->max(100)->description('Optioneel: naam van de sectie (zoals in get-project onder sections)'),
-            'description' => $schema->string()->max(5000)->description('Optioneel: toelichting onder de titel op het kaartje'),
-            'status' => $schema->string()->enum(['todo', 'doing', 'waiting'])->description('Optioneel: todo (te doen, standaard), doing (bezig) of waiting (wacht)'),
+            'project' => $schema->string()->description('Project name (e.g. "AquaTech"), project code (PRJ-0003) or id')->required(),
+            'title' => $schema->string()->max(500)->description('Short, concrete task, without the section name in front')->required(),
+            'section' => $schema->string()->max(100)->description('Optional: section name (as in get-project under sections)'),
+            'description' => $schema->string()->max(5000)->description('Optional: description under the title on the card'),
+            'status' => $schema->string()->enum(['todo', 'doing', 'waiting'])->description('Optional: todo (default), doing or waiting'),
         ];
     }
 }

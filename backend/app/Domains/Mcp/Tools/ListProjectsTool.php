@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('list-projects')]
-#[Description('Lijst van niet-gearchiveerde projecten (hoogste prioriteit eerst), met status, voortgang en aantal taken. Optioneel één status.')]
+#[Description('List of non-archived projects (highest priority first), with status, progress and task count. Optional single status.')]
 final class ListProjectsTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -42,7 +42,7 @@ final class ListProjectsTool extends Tool
     {
         return [
             'status' => $schema->string()->enum(array_column(ProjectStatus::cases(), 'value'))
-                ->description('planned = gepland, active = actief, on_hold = gepauzeerd, done = afgerond'),
+                ->description('planned, active, on_hold or done'),
         ];
     }
 }

@@ -26,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent]
 #[Name('set-task-status')]
-#[Description('Zet de status van een bestaande taak op het takenbord: todo (te doen), doing (bezig), waiting (wacht) of done (afgerond). Een taak van een melding (TAK-…) volgt de melding: zet daar de status met set-request-status. Een GitHub-taak kan alleen tussen todo, doing en waiting.')]
+#[Description('Sets the status of an existing task on the board: todo, doing, waiting or done. A task of a request (TAK-…) follows the request: set the status there with set-request-status. A GitHub task can only move between todo, doing and waiting.')]
 final class SetTaskStatusTool extends Tool
 {
     use TaskToolSupport;
@@ -66,10 +66,10 @@ final class SetTaskStatusTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
-            'task' => $schema->string()->format('uuid')->description('Id van de taak (uit list-tasks of get-project)')->required(),
+            'project' => $schema->string()->description('Project name (e.g. "AquaTech"), project code (PRJ-0003) or id')->required(),
+            'task' => $schema->string()->format('uuid')->description('Task id (from list-tasks or get-project)')->required(),
             'status' => $schema->string()->enum(array_map(static fn (TaskStatus $status): string => $status->value, TaskStatus::cases()))
-                ->description('todo, doing, waiting of done')->required(),
+                ->description('todo, doing, waiting or done')->required(),
         ];
     }
 }

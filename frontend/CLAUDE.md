@@ -1,58 +1,58 @@
 # frontend/CLAUDE.md
 
-Vue 3 + TypeScript strict + Vite als SPA. Praat met de API via dezelfde origin (`/api`, `/sanctum`).
-In development proxyt Vite die paden naar `php artisan serve` op poort 8000.
+Vue 3 + TypeScript strict + Vite as SPA. Talks to the API on the same origin (`/api`, `/sanctum`).
+In development Vite proxies those paths to `php artisan serve` on port 8000.
 
-## Structuur
+## Structure
 
-- `src/api/<onderwerp>.ts`: API-client per domein. Elk antwoord heeft een Zod-schema; types komen uit
-  `z.infer`, nooit los ernaast getypt. Voorbeeld: `src/api/projects.ts`.
-- `src/api/http.ts`: gedeelde client (`api.request(pad, { method, body, schema })`). Regelt Sanctum-CSRF
-  (`XSRF-TOKEN` → `X-XSRF-TOKEN`, één retry bij 419) en same-origin cookies. Nooit zelf `fetch` aanroepen.
-  Een 401 (zie hieronder) of een 403 `two_factor_required` meldt de client aan de handler uit
-  `src/router/index.ts` (sessie wissen en naar `/inloggen`, of naar `/instellingen/beveiliging` en de gebruiker op de achtergrond
-  opnieuw ophalen met `resyncSession()`); de fout gaat daarna gewoon door.
-  Een 401 is verwacht (geen sessieverloop) bij `/api/me`, inloggen, de 2FA-uitdaging en uitloggen.
-- `src/api/errors.ts`: `ApiError` (met Nederlandse `userMessage`), `ApiValidationError` (422, `fieldErrors`)
-  en `ApiContractError` (antwoord wijkt af van het schema).
-- `src/session.ts`: ingelogde gebruiker (`session.user`), `refreshSession()`, `resyncSession()` (achtergrond-herlaad na een
-  403, negeert antwoorden van vóór een uitlog), `signOut()`, `safeRedirect()`.
-- `src/router/guard.ts`: routes zijn standaard privé; publiek met `meta: { public: true }`. Zonder 2FA
-  kan de eigenaar alleen naar `/instellingen/beveiliging` (ADR 0011).
-- `src/composables/useSubmit.ts`: formulierverzending met `busy`, `error` en `fieldError(veld)` uit 422.
-- `src/views/`: schermen (één per route). `src/components/`: herbruikbare onderdelen.
-- Mobiel (ADR 0032): onder 720 px klapt het hoofdmenu in en toont een bord één kolom tegelijk (statusknoppen); onder
-  1024 px is een open zijpaneel het hele scherm. Houd de vaste opbouw `.head` + `.layout.with-panel` met `.list-area`
-  (of `.board-area`) en `.panel-area` aan, dan werkt dat vanzelf (`main.css`, `router/scroll.ts`). E2e-flows die op beide
-  breedtes lopen gebruiken `e2e/support/phone.ts`.
-- Instellingen (ADR 0025): alles wat je één keer instelt is een child-route van `/instellingen` met een regel in
-  `SettingsView.vue` (zijmenu); niet in het hoofdmenu (`AppHeader.vue`).
-- Tests naast de code in `__tests__/`. `src/__tests__/fake-api.ts`: `fakeApi(routes)` voor een eigen
-  client, `stubFetch(routes)` voor componenten die de gedeelde `api` gebruiken.
+- `src/api/<topic>.ts`: API client per domain. Every response has a Zod schema; types come from
+  `z.infer`, never typed separately next to it. Example: `src/api/projects.ts`.
+- `src/api/http.ts`: shared client (`api.request(path, { method, body, schema })`). Handles Sanctum CSRF
+  (`XSRF-TOKEN` → `X-XSRF-TOKEN`, one retry on 419) and same-origin cookies. Never call `fetch` yourself.
+  A 401 (see below) or a 403 `two_factor_required` is reported by the client to the handler from
+  `src/router/index.ts` (clear the session and go to `/inloggen`, or go to `/instellingen/beveiliging` and re-fetch the user
+  in the background with `resyncSession()`); the error then continues as normal.
+  A 401 is expected (not a session expiry) on `/api/me`, sign-in, the 2FA challenge and sign-out.
+- `src/api/errors.ts`: `ApiError` (with Dutch `userMessage`), `ApiValidationError` (422, `fieldErrors`)
+  and `ApiContractError` (response deviates from the schema).
+- `src/session.ts`: signed-in user (`session.user`), `refreshSession()`, `resyncSession()` (background reload after a
+  403, ignores responses from before a sign-out), `signOut()`, `safeRedirect()`.
+- `src/router/guard.ts`: routes are private by default; public with `meta: { public: true }`. Without 2FA
+  the owner can only go to `/instellingen/beveiliging` (ADR 0011).
+- `src/composables/useSubmit.ts`: form submission with `busy`, `error` and `fieldError(field)` from 422.
+- `src/views/`: screens (one per route). `src/components/`: reusable parts.
+- Mobile (ADR 0032): below 720 px the main menu collapses and a board shows one column at a time (status buttons); below
+  1024 px an open side panel is the whole screen. Keep the fixed structure `.head` + `.layout.with-panel` with `.list-area`
+  (or `.board-area`) and `.panel-area`, then this works by itself (`main.css`, `router/scroll.ts`). E2e flows that run at both
+  widths use `e2e/support/phone.ts`.
+- Settings (ADR 0025): everything you set once is a child route of `/instellingen` with a line in
+  `SettingsView.vue` (side menu); not in the main menu (`AppHeader.vue`).
+- Tests next to the code in `__tests__/`. `src/__tests__/fake-api.ts`: `fakeApi(routes)` for an own
+  client, `stubFetch(routes)` for components that use the shared `api`.
 
-## Regels
+## Rules
 
-- Geen `any`; ESLint `strictTypeChecked` en `vue-tsc` moeten schoon zijn.
-- Visueel werk: eerst een mockup met 3 opties, dan pas bouwen.
-- Teksten in het Nederlands. Tijden tonen in Europe/Amsterdam.
+- No `any`; ESLint `strictTypeChecked` and `vue-tsc` must be clean.
+- Visual work: a mockup with 3 options first, only then build.
+- UI texts in Dutch. Show times in Europe/Amsterdam.
 
 ## Tests
 
-| Soort | Waar | Commando |
+| Kind | Where | Command |
 |---|---|---|
 | Unit (Vitest) | `src/**/__tests__/` | `npm test` |
 | E2e, layout, axe (Playwright) | `e2e/` | `npm run test:e2e` |
 
-- Playwright draait tegen de productiebuild (`vite preview`) op 1440 en 375 px. De API wordt per test
-  gemockt (`e2e/support/api-mock.ts`, bezoeker `owner`, `guest` of `owner-without-2fa`); er is geen
-  backend nodig.
-- Nieuwe route? Voeg het scherm toe aan `e2e/support/screens.ts` (met `visitor` als het niet de
-  ingelogde eigenaar is). Dan krijgt het automatisch een
-  layouttest (overflow, overlap, afgekapte tekst, klikdoelen ≥ 24 px; DOM/CSS, geen screenshots) en een
-  axe-controle (WCAG 2.2 AA).
-- Op een PR draaien alleen de gewijzigde schermen; bij gedeelde code (componenten, stijlen, router,
-  testsetup) alle schermen. 's Nachts en op `master` draait de volledige suite (`.github/workflows/e2e.yml`).
-- Bewust overlappende elementen (overlays) krijgen `data-layout-ignore`.
-- Een bewust zijwaarts scrollende container (zoals de recordtabel van een bron) krijgt `data-layout-scroll-x`; zonder dat attribuut
-  meldt de controle horizontaal scrollen, ook in een verticale scrollzone.
-- Lokaal met een voorgeïnstalleerde Chromium: `PW_CHROMIUM_PATH=/pad/naar/chrome npm run test:e2e`.
+- Playwright runs against the production build (`vite preview`) at 1440 and 375 px. The API is mocked per test
+  (`e2e/support/api-mock.ts`, visitor `owner`, `guest` or `owner-without-2fa`); no
+  backend needed.
+- New route? Add the screen to `e2e/support/screens.ts` (with `visitor` if it is not the
+  signed-in owner). It then automatically gets a
+  layout test (overflow, overlap, truncated text, click targets ≥ 24 px; DOM/CSS, no screenshots) and an
+  axe check (WCAG 2.2 AA).
+- On a PR only the changed screens run; for shared code (components, styles, router,
+  test setup) all screens. At night and on `master` the full suite runs (`.github/workflows/e2e.yml`).
+- Deliberately overlapping elements (overlays) get `data-layout-ignore`.
+- A deliberately sideways-scrolling container (such as a source's record table) gets `data-layout-scroll-x`; without that attribute
+  the check reports horizontal scrolling, also inside a vertical scroll zone.
+- Locally with a preinstalled Chromium: `PW_CHROMIUM_PATH=/path/to/chrome npm run test:e2e`.

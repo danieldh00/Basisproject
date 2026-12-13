@@ -50,7 +50,7 @@ trait TaskToolSupport
         }
         $choices = app(ProjectWork::class)->choices($within);
 
-        return Response::error(__('mcp.project_not_found').($choices === [] ? '' : ' Kies uit: '.implode(', ', $choices).'.'));
+        return Response::error(__('mcp.project_not_found').($choices === [] ? '' : ' Choose from: '.implode(', ', $choices).'.'));
     }
 
     /**

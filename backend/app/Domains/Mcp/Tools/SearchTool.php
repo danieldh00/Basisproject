@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('search')]
-#[Description('Zoekt in projecten, taken en ideeën op naam, titel, beschrijving of code (PRJ-0003, IDE-0007), ook bij een tikfout. Optioneel alleen items met alle opgegeven tags. Gearchiveerde items alleen met archived = true.')]
+#[Description('Searches projects, tasks and ideas by name, title, description or code (PRJ-0003, IDE-0007), typo-tolerant. Optionally only items with all given tags. Archived items only with archived = true.')]
 final class SearchTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -55,9 +55,9 @@ final class SearchTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'query' => $schema->string()->description('Zoekterm, minstens 2 tekens (mag leeg met tags)'),
-            'tags' => $schema->array()->items($schema->string())->description('Alleen items met al deze tags, bijv. ["hobby"]'),
-            'archived' => $schema->boolean()->description('Ook gearchiveerde projecten en ideeën (standaard false)'),
+            'query' => $schema->string()->description('Search term, at least 2 characters (may be empty with tags)'),
+            'tags' => $schema->array()->items($schema->string())->description('Only items with all these tags, e.g. ["hobby"]'),
+            'archived' => $schema->boolean()->description('Include archived projects and ideas (default false)'),
         ];
     }
 }

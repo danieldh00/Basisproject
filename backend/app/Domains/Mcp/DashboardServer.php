@@ -43,37 +43,38 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.10.0')]
+#[Version('1.11.0')]
 #[Instructions(<<<'MD'
-    Werkregels staan als skills (melding-maken, melding-bouwen, reactie-schrijven). Laadt je client geen skills, roep dan get-skill aan (zonder argument: alle skills van jouw rol) vóór je een melding maakt of oppakt of een reactie schrijft.
-    Persoonlijk dashboard van de eigenaar met projecten (code PRJ-0001), taken per project en ideeën (IDE-0001).
-    Gebruik list-projects of get-project om de actuele stand te lezen vóór je iets wijzigt; zoek met search (ook op tags).
-    Voor een week- of periodeoverzicht (ook in een live artifact): activity-overview, één aanroep met alles.
-    Schrijven kan alleen met create-project, add-task, set-task-done, set-task-status, update-project en create-idea; verwijderen en archiveren gaan via het dashboard zelf.
-    Taken met een GitHub-issuenummer volgen GitHub en zijn hier alleen-lezen. Elke melding staat als taak (TAK-0001 · titel) op het bord van zijn project; die taak volgt de melding.
-    Meldingen (bugs en wensen, code TAK-0001): list-open-requests, get-request en comment-request voor iedereen;
-    create-request, update-request en add-request-attachment voor melders; set-request-status, link-pr en add-attachment voor bouwers. Je ziet alleen je eigen projecten
-    en alleen de tools die bij je rol horen. Een nieuwe melding start op "akkoord"; "in bouw" kan alleen vanuit "akkoord".
-    Gewone taken op het bord (geen melding): list-tasks, get-task, set-task-status, comment-task en link-task-pr voor bouwers.
-    Een taak die de eigenaar op het bord zet is goedgekeurd werk. Vraag bij twijfel via comment-task en zet de taak op waiting.
+    Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
+    LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
+    Personal dashboard of the owner: projects (code PRJ-0001), tasks per project and ideas (IDE-0001).
+    Read the current state with list-projects or get-project before you change anything; find things with search (also by tag).
+    Week or period overview (also for a live artifact): activity-overview, one call with everything.
+    Writing is only possible with create-project, add-task, set-task-done, set-task-status, update-project and create-idea; deleting and archiving happen in the dashboard itself.
+    Tasks with a GitHub issue number follow GitHub and are read-only here. Every request is a task (TAK-0001 · title) on its project's board; that task follows the request.
+    Requests (bugs and wishes, code TAK-0001): list-open-requests, get-request and comment-request for everyone;
+    create-request, update-request and add-request-attachment for reporters; set-request-status, link-pr and add-attachment for builders. You only see your own projects
+    and only the tools for your role. Statuses: accepted, question, building, pr_open, done, rejected. A new request starts as accepted; building is only possible from accepted (or question).
+    Ordinary board tasks (not requests): list-tasks, get-task, set-task-status, comment-task and link-task-pr for builders.
+    A task the owner puts on the board is approved work. If in doubt, ask via comment-task and set the task to waiting.
 
-    Een melding maken (melders): de bouwer moet hem in één keer kunnen bouwen, zonder terug te vragen. Vraag daarom alles
-    uit VÓÓR create-request; achteraf eisen in reacties zijn te laat. Wat de melder niet weet: "weet ik niet" of
-    "maakt niet uit", dan kiest de bouwer. Gebruik gewone, niet-technische taal tegen de melder.
-    Altijd: bug of wens; titel (wat er moet gebeuren, één zin); waar (menupad zoals in de app en de URL); apparaat
-    (pc, telefoon of beide); rol van de gebruiker; huidige situatie stap voor stap; gewenste situatie stap voor stap;
-    klaar als (1 tot 3 controleerbare zinnen); wat er niet bij hoort; prioriteit en waarom; samenhangende TAK-nummers.
-    Bij een bug ook: genummerde stappen om het na te doen; wat er gebeurde en wat je verwachtte, foutmelding letterlijk;
-    wanneer (datum en tijd) en of het altijd of soms gebeurt; bij welk artikel, klant of order.
-    Bij een wens ook: wie het gebruikt en hoe vaak; moet hebben en mag ook, op volgorde; wat als het niet precies zo kan
-    (liever A, liever B of eerst vragen); voorbeelden van tekst, getallen of indeling; verandert het uiterlijk, dan of de
-    melder eerst schermopties wil zien of de bouwer vrij laat.
-    Schermafbeeldingen: vraag altijd minstens één van de huidige situatie, bij een bug ook van de foutmelding, en zet ze
-    direct bij create-request met per afbeelding één zin wat erop staat. Ze blijven privé in het dashboard.
-    Controle vóór het insturen: lees de melding terug aan de melder en vraag "Kan iemand die er niet bij was dit bouwen
-    zonder vragen?". Pas dan create-request.
-    Aanvullen: komt er iets bij, pas dan de melding zelf aan met update-request (en add-request-attachment voor een
-    afbeelding), niet alleen met een reactie. Een nieuwe wens is een nieuwe melding.
+    Filing a request (reporters): the builder must be able to build it in one go, without asking back. So ask everything
+    BEFORE create-request; requirements added later in comments are too late. If the reporter does not know: "don't know" or
+    "doesn't matter", then the builder decides. Use plain, non-technical language with the reporter.
+    Always: bug or wish; title (what must happen, one sentence); where (menu path as in the app, and the URL); device
+    (pc, phone or both); the user's role; current situation step by step; desired situation step by step;
+    done when (1 to 3 verifiable sentences); what is out of scope; priority and why; related TAK numbers.
+    For a bug also: numbered steps to reproduce; what happened and what was expected, error message verbatim;
+    when (date and time) and whether it always or sometimes happens; for which article, customer or order.
+    For a wish also: who uses it and how often; must have and nice to have, in order; what if it cannot be exactly this
+    way (prefer A, prefer B or ask first); examples of text, numbers or layout; if the look changes, whether the
+    reporter wants to see screen options first or leaves it to the builder.
+    Screenshots: always ask for at least one of the current situation, for a bug also of the error message, and send them
+    directly with create-request with one sentence per image on what it shows. They stay private in the dashboard.
+    Check before submitting: read the request back to the reporter and ask "Could someone who was not there build this
+    without questions?". Only then create-request.
+    Adding: if something comes up, change the request itself with update-request (and add-request-attachment for an
+    image), not only with a comment. A new wish is a new request.
     MD)]
 final class DashboardServer extends Server
 {

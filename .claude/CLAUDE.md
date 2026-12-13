@@ -1,23 +1,23 @@
 # .claude/CLAUDE.md
 
-Claude Code-inrichting van dit project. Werkwijze voor mensen en agents: `docs/WERKWIJZE.md`.
+Claude Code setup of this project. Working method for people and agents: `docs/WERKWIJZE.md`.
 
-| Pad | Inhoud |
+| Path | Contents |
 |---|---|
-| `settings.json` | permissies (allow: test, lint, typecheck, lezende git), hooks, vastgezette plugin |
-| `hooks/guard.mjs` | PreToolUse-vangrails; één regel per bestand in `hooks/rules/` |
-| `hooks/lint-file.mjs` | PostToolUse: ESLint (frontend) of Pint (backend) op het net bewerkte bestand |
-| `hooks/graphify-start.sh`, `hooks/graphify-update.sh` | Graphify: graph bouwen bij sessiestart; PostToolUse ververst hem na een wijziging (achtergrond, max 1 per 30 s). Beide slaan CI over en blokkeren nooit. De hooks staan ook in `scripts/graphify-install.sh` (Windows: `.ps1`, start dezelfde bash): wijzig een hook dus in beide |
-| `hooks/graphify-guard.sh` | PreToolUse (Bash\|Grep, Read\|Glob) en SessionStart `compact`: hint met graph-treffers via `graphify hook-guard`; blokkeert nooit, stil zonder graph of in CI. Ook in `scripts/graphify-install.sh` |
-| `hooks/session-start.sh` | SessionStart: git hooks, testdatabase, `TEST_DATABASE_URL`, `npm ci`, `composer install` |
-| `hooks/__tests__/` | `node --test`-tests; elke regel heeft een eigen testbestand (afgedwongen door `guard.test.mjs`) |
+| `settings.json` | permissions (allow: test, lint, typecheck, read-only git), hooks, pinned plugin |
+| `hooks/guard.mjs` | PreToolUse guardrails; one rule per file in `hooks/rules/` |
+| `hooks/lint-file.mjs` | PostToolUse: ESLint (frontend) or Pint (backend) on the file just edited |
+| `hooks/graphify-start.sh`, `hooks/graphify-update.sh` | Graphify: build the graph at session start; PostToolUse refreshes it after a change (background, max 1 per 30 s). Both skip CI and never block. The hooks also live in `scripts/graphify-install.sh` (Windows: `.ps1`, starts the same bash): so change a hook in both |
+| `hooks/graphify-guard.sh` | PreToolUse (Bash\|Grep, Read\|Glob) and SessionStart `compact`: hint with graph hits via `graphify hook-guard`; never blocks, silent without a graph or in CI. Also in `scripts/graphify-install.sh` |
+| `hooks/session-start.sh` | SessionStart: git hooks, test database, `TEST_DATABASE_URL`, `npm ci`, `composer install` |
+| `hooks/__tests__/` | `node --test` tests; every rule has its own test file (enforced by `guard.test.mjs`) |
 | `skills/` | `/nieuwe-migratie`, `/nieuwe-route`, `/nieuw-scherm`, `/servertaak`, `/pr-afronden` |
 | `agents/` | subagents `map`, `callers`, `tests`, `design` |
 
-## Regels
+## Rules
 
-- Hooks in plain Node (ESM, `.mjs`, JSDoc) zonder dependencies; draaien op Node 22+.
-- Nieuwe vangrail: bestand in `hooks/rules/` met `name` en `check(input)`, registreren in `guard.mjs`,
-  test in `hooks/__tests__/<regel>.test.mjs`. Zonder test faalt `guard.test.mjs`.
-- Een vangrail die terecht iets blokkeert omzeil je niet; pas de aanpak aan of stem af met Daniël.
-- `other-projects.local.txt` en `settings.local.json` zijn lokaal en staan in `.gitignore`.
+- Hooks in plain Node (ESM, `.mjs`, JSDoc) without dependencies; run on Node 22+.
+- New guardrail: file in `hooks/rules/` with `name` and `check(input)`, register in `guard.mjs`,
+  test in `hooks/__tests__/<rule>.test.mjs`. Without a test `guard.test.mjs` fails.
+- A guardrail that rightly blocks something is not bypassed; change the approach or check with Daniël.
+- `other-projects.local.txt` and `settings.local.json` are local and in `.gitignore`.

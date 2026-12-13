@@ -4,6 +4,8 @@ Bijwerken na elke gemergde PR.
 
 ## Gedaan
 
+- MCP in het Engels (ADR 0051): tools, instructies, skills en uitvoer van `/mcp` zijn Engels onder locale `en`; skills laten Claude meldingen en taken in het Engels schrijven terwijl de gebruiker Nederlands praat. Statussen in uitvoer: accepted/question/building/pr_open/done/rejected. CLAUDE.md-bestanden Engels. MCP-server 1.11.0, geen migratie.
+
 - Versie nu controleren (ADR 0050): knop "Controleer op nieuwe versie" onder Instellingen → Versie zet de controle direct klaar en toont het nieuwe antwoord zodra de worker klaar is; geen migratie.
 - Maillog (ADR 0049, migratie 0029): Instellingen → Maillog toont per verstuurde of mislukte mail tijd, ontvanger, onderwerp, foutmelding en link naar de melding; alleen eigenaar, 90 dagen bewaard (`mail:prune-log`). Niets op het meldingscherm.
 - Mails in de stijl van het dashboard (`MailLayout`: kaart, oranje knop, donkere stand, tabelopmaak met inline CSS voor Outlook); geldt voor open-vraagmail, beveiligingsmelding en testmail.

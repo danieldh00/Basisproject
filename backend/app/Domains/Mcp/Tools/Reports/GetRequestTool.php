@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('get-request')]
-#[Description('Eén melding volledig: alle velden, de beschrijving met de ingevulde vragen (koppen ##), alle reacties en statuswijzigingen, en de afbeeldingen (schermafbeeldingen met hun beschrijving en opties A, B, C) als afbeelding. Lees bij een bouw alles, ook de afbeeldingen.')]
+#[Description('One request in full: all fields, the description with the answered questions (## headings), all comments and status changes, and the images (screenshots with their description, and options A, B, C). When building, read everything, images included.')]
 final class GetRequestTool extends Tool
 {
     use ReportToolSupport;
@@ -45,12 +45,12 @@ final class GetRequestTool extends Tool
         $responses = [Response::json(['request' => $reports->detail($report, $this->actor($request))])];
         $images = $reports->images($report, self::MAX_IMAGES, self::MAX_IMAGE_BYTES);
         foreach ($images['images'] as $image) {
-            $caption = $image['kind'] === 'option' ? 'Optie '.$image['label'] : 'Schermafbeelding';
+            $caption = $image['kind'] === 'option' ? 'Option '.$image['label'] : 'Screenshot';
             $responses[] = Response::text($caption.($image['title'] !== null ? ': '.$image['title'] : ':'));
             $responses[] = Response::image($image['data'], $image['mime']);
         }
         if ($images['skipped'] > 0) {
-            $responses[] = Response::text($images['skipped'].' afbeelding(en) niet meegestuurd: samen te groot voor één antwoord. Ze staan wel in de lijst attachments en in het dashboard.');
+            $responses[] = Response::text($images['skipped'].' image(s) not sent: together too large for one answer. They are in the attachments list and in the dashboard.');
         }
 
         return new ResponseFactory($responses);
@@ -62,7 +62,7 @@ final class GetRequestTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'request' => $schema->string()->description('Code van de melding (TAK-0012)')->required(),
+            'request' => $schema->string()->description('Request code (TAK-0012)')->required(),
         ];
     }
 }

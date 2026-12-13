@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent]
 #[Name('set-task-done')]
-#[Description('Vinkt een taak af (done=true) of zet hem weer open (done=false). Taken met een GitHub-issuenummer kunnen alleen op GitHub.')]
+#[Description('Marks a task done (done=true) or reopens it (done=false). Tasks with a GitHub issue number can only change on GitHub.')]
 final class SetTaskDoneTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -55,9 +55,9 @@ final class SetTaskDoneTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech"), projectcode (PRJ-0003) of id')->required(),
-            'task' => $schema->string()->format('uuid')->description('Id van de taak (uit get-project)')->required(),
-            'done' => $schema->boolean()->description('true = afgerond, false = weer open')->required(),
+            'project' => $schema->string()->description('Project name (e.g. "AquaTech"), project code (PRJ-0003) or id')->required(),
+            'task' => $schema->string()->format('uuid')->description('Task id (from get-project)')->required(),
+            'done' => $schema->boolean()->description('true = done, false = open again')->required(),
         ];
     }
 }

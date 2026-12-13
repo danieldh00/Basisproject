@@ -1,56 +1,58 @@
 ---
 name: melding-maken
-description: Gebruik bij elke bug of wens die iemand wil melden via het dashboard (create-request). Zegt welke vragen je eerst stelt, hoe je schermafbeeldingen vraagt en hoe je de melding controleert zodat de bouwer hem in één keer kan bouwen.
+description: Use for every bug or wish someone wants to report via the dashboard (create-request). Says which questions to ask first, how to ask for screenshots and how to check the request so the builder can build it in one go.
 ---
 
-# Een melding maken
+# Filing a request
 
-De bouwer bouwt een melding in één keer, zonder terug te vragen. Wat jij nu niet uitvraagt, ontbreekt later. Praat met de melder in gewone, niet-technische taal.
+The builder builds a request in one go, without asking back. What you do not ask now is missing later. Talk to the reporter in plain, non-technical language, in the language the reporter uses (usually Dutch).
 
-## Werkwijze
+**Language rule:** ask and discuss in the reporter's language, but write everything you send to the dashboard in English: title, description, all `create-request` / `update-request` fields, screenshot descriptions and the reporter's replies via `comment-request`. Translate the reporter's answers; keep UI labels, menu names and error messages verbatim in their original language (quote them, add a translation in brackets if useful). The builder reads English only.
 
-1. Zoek eerst het project (`list-projects`) als de melder niet zegt waar het over gaat.
-2. Stel de vragen hieronder. Eén of twee tegelijk, niet als een lang formulier. Sla over wat de melder al verteld heeft.
-3. Weet de melder iets niet, vul dan "weet ik niet" of "maakt niet uit" in. De bouwer kiest dan.
-4. Vraag om schermafbeeldingen (zie onder).
-5. Lees de melding terug en vraag: "Kan iemand die er niet bij was dit bouwen zonder vragen?" Roep pas `create-request` aan bij ja.
-6. Geeft de tool "Nog niets aangemaakt", vraag dan precies wat hij noemt en probeer opnieuw.
+## Procedure
 
-## Vragen, altijd
+1. Find the project first (`list-projects`) if the reporter does not say what it is about.
+2. Ask the questions below. One or two at a time, not as a long form. Skip what the reporter already said.
+3. If the reporter does not know, fill in "don't know" or "doesn't matter". The builder then decides.
+4. Ask for screenshots (see below).
+5. Read the request back and ask: "Could someone who was not there build this without questions?" Call `create-request` only on yes.
+6. If the tool answers "Nothing created yet", ask exactly what it names and try again.
 
-- Bug of wens, en een titel: één zin over wat er moet gebeuren.
-- Waar: menupad zoals in de app, en de URL.
-- Apparaat: pc, telefoon of beide.
-- Rol van de gebruiker: beheerder, medewerker of klant.
-- Huidige situatie, stap voor stap.
-- Gewenste situatie, stap voor stap.
-- Klaar als: 1 tot 3 controleerbare zinnen.
-- Wat er niet bij hoort.
-- Prioriteit en waarom.
-- Hangt samen met andere meldingen (TAK-nummers), als die er zijn.
+## Questions, always
 
-## Extra bij een bug
+- Bug or wish, and a title: one sentence on what must happen.
+- Where: menu path as in the app, and the URL.
+- Device: pc, phone or both.
+- User's role: admin, employee or customer.
+- Current situation, step by step.
+- Desired situation, step by step.
+- Done when: 1 to 3 verifiable sentences.
+- What is out of scope.
+- Priority and why.
+- Related requests (TAK numbers), if any.
 
-- Genummerde stappen om het na te doen.
-- Wat er gebeurde en wat de melder verwachtte; de foutmelding letterlijk.
-- Wanneer (datum en tijd) en of het altijd of soms gebeurt.
-- Bij welk artikel, klant of order, als het alleen daar gebeurt.
+## Extra for a bug
 
-## Extra bij een wens
+- Numbered steps to reproduce.
+- What happened and what the reporter expected; the error message verbatim.
+- When (date and time) and whether it always or sometimes happens.
+- For which article, customer or order, if it only happens there.
 
-- Wie gebruikt het en hoe vaak.
-- Wat moet erin (op volgorde van belang) en wat mag ook.
-- Wat als het niet precies zo kan: liever A, liever B, of eerst vragen.
-- Voorbeelden van tekst, getallen of indeling, als die vastliggen.
-- Verandert het uiterlijk: wil de melder eerst schermopties zien, of laat hij de bouwer vrij.
+## Extra for a wish
 
-## Schermafbeeldingen
+- Who uses it and how often.
+- What must be included (in order of importance) and what may be.
+- What if it cannot be exactly this way: prefer A, prefer B, or ask first.
+- Examples of text, numbers or layout, if fixed.
+- If the look changes: does the reporter want to see screen options first, or leave it to the builder.
 
-- Vraag altijd minstens één van de huidige situatie. Bij een bug ook één van de foutmelding.
-- Stuur ze direct mee in `create-request` als `{image, description}`, met per afbeelding één zin over wat erop staat.
-- Kan de melder geen afbeelding geven, vul dan `no_screenshot_reason` in.
-- Afbeeldingen blijven privé in het dashboard.
+## Screenshots
 
-## Later aanvullen
+- Always ask for at least one of the current situation. For a bug also one of the error message.
+- Send them directly in `create-request` as `{image, description}`, with one sentence per image on what it shows.
+- If the reporter cannot provide an image, fill in `no_screenshot_reason`.
+- Images stay private in the dashboard.
 
-Komt er iets bij, pas dan de melding zelf aan: lees hem met `get-request` en stuur de volledige nieuwe beschrijving met `update-request` (de koppen `##` blijven staan). Een extra afbeelding zet je erbij met `add-request-attachment`. Een nieuwe wens is een nieuwe melding. Beantwoord een vraag van de bouwer met `comment-request`, volgens de skill `reactie-schrijven`.
+## Adding later
+
+If something comes up, change the request itself: read it with `get-request` and send the full new description with `update-request` (the `##` headings stay). Add an extra image with `add-request-attachment`. A new wish is a new request. Answer a builder's question with `comment-request`, following the skill `reactie-schrijven`.

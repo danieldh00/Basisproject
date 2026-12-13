@@ -23,18 +23,19 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[IsIdempotent(false)]
 #[Name('create-request')]
 #[Description(<<<'TXT'
-    Maakt een melding (bug of wens) voor een project dat met je gedeeld is. De melding start op "akkoord" en een bouwer
-    pakt hem op zonder terug te vragen. Vraag daarom VÓÓR deze aanroep alles uit bij de melder, in gewone taal:
-    altijd waar (menupad en URL), apparaat, rol, huidige en gewenste situatie stap voor stap, wanneer het klaar is
-    (1 tot 3 controleerbare zinnen), wat er niet bij hoort, prioriteit en waarom, en samenhangende TAK-nummers.
-    Bij een bug ook: genummerde stappen, wat er gebeurde (foutmelding letterlijk), wanneer en hoe vaak, en bij welk
-    artikel/klant/order. Bij een wens ook: wie het gebruikt en hoe vaak, moet hebben en mag ook (op volgorde), wat als
-    het niet precies zo kan, voorbeelden, en of het uiterlijk verandert (eerst schermopties of bouwer vrij).
-    Weet de melder iets niet, vul dan "weet ik niet" of "maakt niet uit" in; dan kiest de bouwer.
-    Vraag altijd om minstens één schermafbeelding van de huidige situatie, en bij een bug ook van de foutmelding; geef
-    per afbeelding een korte beschrijving. Lees de melding daarna terug aan de melder en vraag: "Kan iemand die er niet
-    bij was dit bouwen zonder vragen?" Pas dan aanroepen. Ontbreekt een verplicht antwoord, dan maakt de tool niets aan
-    en noemt hij wat je nog moet vragen.
+    Creates a request (bug or wish) for a project shared with you. Ask the reporter in their own language, but send every
+    field in English (translate; keep UI labels and error messages verbatim). The request starts as "accepted" and a builder
+    picks it up without asking back. So BEFORE this call, ask the reporter for everything, in plain language:
+    always where (menu path and URL), device, role, current and desired situation step by step, done-when
+    (1 to 3 checkable sentences), what is out of scope, priority and why, and related TAK numbers.
+    For a bug also: numbered steps, what happened (error message verbatim), when and how often, and for which
+    article/customer/order. For a wish also: who uses it and how often, must-have and nice-to-have (in order), what if
+    it cannot be exactly like this, examples, and whether the look changes (screen options first, or builder decides).
+    If the reporter does not know something, enter "don't know" or "doesn't matter"; the builder then decides.
+    Always ask for at least one screenshot of the current situation, and for a bug also of the error message; give each
+    image a short description. Then read the request back to the reporter and ask: "Could someone who was not there
+    build this without questions?" Only then call. If a required answer is missing, the tool creates nothing and
+    names what you still need to ask.
     TXT)]
 final class CreateRequestTool extends Tool
 {
@@ -66,12 +67,12 @@ final class CreateRequestTool extends Tool
             return $this->projectNotFound($request, $reports);
         }
         $title = McpInput::string($input, 'title') ?? '';
-        $templateType = McpInput::string($input, 'type') === 'bug' ? 'bug' : 'wens';
+        $templateType = McpInput::string($input, 'type') === 'bug' ? 'bug' : 'wish';
         $missing = ReportTemplate::missing($input, $templateType);
         if ($title === '' || $missing !== []) {
-            $ask = $title === '' ? ['titel (wat er moet gebeuren, in één zin)', ...$missing] : $missing;
+            $ask = $title === '' ? ['title (what must happen, in one sentence)', ...$missing] : $missing;
 
-            return Response::error('Nog niets aangemaakt. Vraag de melder eerst nog naar: '.implode(', ', $ask).'. Weet de melder het niet, vul dan "weet ik niet" of "maakt niet uit" in.');
+            return Response::error('Nothing created yet. First ask the reporter for: '.implode(', ', $ask).'. If the reporter does not know, enter "don\'t know" or "doesn\'t matter".');
         }
 
         $screenshots = $this->screenshots($input['screenshots'] ?? []);
@@ -80,15 +81,15 @@ final class CreateRequestTool extends Tool
         }
         $noScreenshot = McpInput::string($input, 'no_screenshot_reason') ?? '';
         if ($screenshots === [] && $noScreenshot === '') {
-            return Response::error('Nog niets aangemaakt. Vraag de melder om minstens één schermafbeelding van de huidige situatie'.($templateType === 'bug' ? ' en van de foutmelding' : '').'. Kan dat echt niet, geef dan in no_screenshot_reason op waarom.');
+            return Response::error('Nothing created yet. Ask the reporter for at least one screenshot of the current situation'.($templateType === 'bug' ? ' and of the error message' : '').'. If that is really impossible, give the reason in no_screenshot_reason.');
         }
 
         $body = ReportTemplate::body($input, $templateType);
         if ($screenshots === []) {
-            $body .= "\n\n## Geen schermafbeelding\n".$noScreenshot;
+            $body .= "\n\n## No screenshot\n".$noScreenshot;
         }
         if (mb_strlen($body) > ReportTemplate::MAX_BODY) {
-            return Response::error('De melding is te lang (hoogstens '.ReportTemplate::MAX_BODY.' tekens samen). Maak de antwoorden korter.');
+            return Response::error('The request is too long (at most '.ReportTemplate::MAX_BODY.' characters in total). Shorten the answers.');
         }
 
         $type = $templateType === 'bug' ? 'bug' : 'wish';
@@ -119,7 +120,7 @@ final class CreateRequestTool extends Tool
         }
         $audit->record($request, 'report_created', ['report' => $report->id, 'project' => $projectId, 'screenshots' => count($screenshots)]);
 
-        return Response::json(['request' => $report->code, 'status' => $report->status->label(), 'screenshots' => count($screenshots)]);
+        return Response::json(['request' => $report->code, 'status' => $report->status->value, 'screenshots' => count($screenshots)]);
     }
 
     /**
@@ -137,13 +138,13 @@ final class CreateRequestTool extends Tool
         }
         // One MCP call is one HTTP body, capped at 8 MB (post_max_size): screenshots together stay below that.
         if (array_sum(array_map(static fn (array $item): int => strlen($item[0]), $items)) > self::MAX_SCREENSHOT_BASE64) {
-            return Response::error('De schermafbeeldingen zijn samen te groot (hoogstens 5 MB per aanroep). Verklein ze of stuur er minder; met add-request-attachment kun je er later één voor één bij zetten.');
+            return Response::error('The screenshots are too large together (at most 5 MB per call). Shrink them or send fewer; use add-request-attachment to add them one by one later.');
         }
         $screenshots = [];
         foreach ($items as $index => [$base64, $description]) {
             $image = ReportImage::fromBase64($base64);
             if (is_string($image)) {
-                return Response::error('Schermafbeelding '.($index + 1).': '.__('reports.'.$image));
+                return Response::error('Screenshot '.($index + 1).': '.__('reports.'.$image));
             }
             $screenshots[] = [...$image, 'description' => $description];
         }
@@ -157,18 +158,18 @@ final class CreateRequestTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'project' => $schema->string()->description('Projectnaam (bijvoorbeeld "AquaTech") of projectcode (PRJ-0003)')->required(),
-            'type' => $schema->string()->enum(['bug', 'wens'])->description('bug of wens')->required(),
-            'title' => $schema->string()->max(200)->description('Wat er moet gebeuren, in één zin')->required(),
-            'priority' => $schema->string()->enum(['laag', 'normaal', 'hoog'])->description('hoog = blokkeert werk, normaal = hinderlijk, laag = mooi meegenomen')->required(),
-            'device' => $schema->string()->enum(['telefoon', 'pc', 'beide'])->description('Op welk apparaat')->required(),
-            'page' => $schema->string()->max(200)->description('Kort menupad voor de lijst; leeg = het begin van "where"'),
+            'project' => $schema->string()->description('Project name (for example "AquaTech") or project code (PRJ-0003)')->required(),
+            'type' => $schema->string()->enum(['bug', 'wish'])->description('bug or wish')->required(),
+            'title' => $schema->string()->max(200)->description('What must happen, in one sentence')->required(),
+            'priority' => $schema->string()->enum(['low', 'normal', 'high'])->description('high = blocks work, normal = annoying, low = nice to have')->required(),
+            'device' => $schema->string()->enum(['phone', 'pc', 'both'])->description('On which device')->required(),
+            'page' => $schema->string()->max(200)->description('Short menu path for the list; empty = the start of "where"'),
             ...ReportTemplate::schema($schema),
             'screenshots' => $schema->array()->items($schema->object([
-                'image' => $schema->string()->description('Base64 van een png, jpg of webp')->required(),
-                'description' => $schema->string()->max(ReportAttachment::MAX_DESCRIPTION)->description('Eén zin: wat staat erop')->required(),
-            ]))->description('Minstens één, hoogstens '.ReportAttachment::MAX_SCREENSHOTS.' schermafbeeldingen, samen max. 5 MB: de huidige situatie, en bij een bug ook de foutmelding'),
-            'no_screenshot_reason' => $schema->string()->max(500)->description('Alleen als er echt geen schermafbeelding kan: waarom niet'),
+                'image' => $schema->string()->description('Base64 of a png, jpg or webp')->required(),
+                'description' => $schema->string()->max(ReportAttachment::MAX_DESCRIPTION)->description('One sentence: what is on it')->required(),
+            ]))->description('At least one, at most '.ReportAttachment::MAX_SCREENSHOTS.' screenshots, max 5 MB together: the current situation, and for a bug also the error message'),
+            'no_screenshot_reason' => $schema->string()->max(500)->description('Only if a screenshot is really impossible: why not'),
         ];
     }
 }

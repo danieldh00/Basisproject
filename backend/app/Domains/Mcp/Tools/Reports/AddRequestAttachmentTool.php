@@ -24,7 +24,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent(false)]
 #[Name('add-request-attachment')]
-#[Description('Zet een schermafbeelding bij je eigen melding (png, jpg of webp, base64, max. 5 MB), met één zin wat erop staat. Kan zolang de melding niet op "klaar" of "afgewezen" staat, tot '.ReportAttachment::MAX_SCREENSHOTS.' per melding. De afbeelding blijft privé in het dashboard.')]
+#[Description('Adds a screenshot to your own request (png, jpg or webp, base64, max 5 MB), with one sentence on what it shows. Allowed while the request is not "done" or "rejected", up to '.ReportAttachment::MAX_SCREENSHOTS.' per request. The image stays private in the dashboard.')]
 final class AddRequestAttachmentTool extends Tool
 {
     use ReportToolSupport;
@@ -62,7 +62,7 @@ final class AddRequestAttachmentTool extends Tool
         }
         $audit->record($request, 'report_screenshot_added', ['report' => $report->id]);
 
-        return Response::json(['request' => $report->code, 'screenshot' => 'toegevoegd']);
+        return Response::json(['request' => $report->code, 'screenshot' => 'added']);
     }
 
     /**
@@ -71,9 +71,9 @@ final class AddRequestAttachmentTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'request' => $schema->string()->description('Code van je melding (TAK-0012)')->required(),
-            'image' => $schema->string()->description('Schermafbeelding als base64 (png, jpg of webp, max. 5 MB)')->required(),
-            'description' => $schema->string()->max(ReportAttachment::MAX_DESCRIPTION)->description('Eén zin: wat staat erop')->required(),
+            'request' => $schema->string()->description('Code of your request (TAK-0012)')->required(),
+            'image' => $schema->string()->description('Screenshot as base64 (png, jpg or webp, max 5 MB)')->required(),
+            'description' => $schema->string()->max(ReportAttachment::MAX_DESCRIPTION)->description('One sentence: what is on it')->required(),
         ];
     }
 }
