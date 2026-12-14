@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Takenbord: kaartje toont de volledige taakomschrijving weer (CSS-afkapping op 3 regels weg); opslag via MCP `add-task` en UI was ongewijzigd. Geen migratie.
 ## Gedaan
 
 - MCP in het Engels (ADR 0051): tools, instructies, skills en uitvoer van `/mcp` zijn Engels onder locale `en`; skills laten Claude meldingen en taken in het Engels schrijven terwijl de gebruiker Nederlands praat. Statussen in uitvoer: accepted/question/building/pr_open/done/rejected. CLAUDE.md-bestanden Engels. MCP-server 1.11.0, geen migratie.

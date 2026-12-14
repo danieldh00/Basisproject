@@ -517,17 +517,11 @@ a.meta {
 }
 
 .description {
-  display: -webkit-box;
   margin: 0;
-  overflow: hidden;
   font-size: 0.8125rem;
   line-height: 1.4;
   color: var(--color-text-muted);
-  white-space: pre-line;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
 }
 
 .edit {
