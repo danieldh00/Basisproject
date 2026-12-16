@@ -23,5 +23,6 @@ export const full = {
   release_url: 'https://github.com/daniel/dashboard/releases/tag/v0.3.0',
   release_at: '2026-12-05T12:00:00Z',
   attempted_at: '2026-12-07T10:00:00Z',
+  repo_snapshot: { feature_count: 12, truncated: false, truncated_reason: null, error: null, fetched_at: '2026-12-07T10:00:00Z' },
 }
 

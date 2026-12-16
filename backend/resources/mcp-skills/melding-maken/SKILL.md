@@ -11,7 +11,7 @@ The builder builds a request in one go, without asking back. What you do not ask
 
 ## Procedure
 
-1. Find the project first (`list-projects`) if the reporter does not say what it is about.
+1. Find the project first (`list-projects`) if the reporter does not say what it is about. If you are the owner (you have `search-repo`), search the words of the wish before you ask questions, so you can say "this part exists, what is missing?" and do not file a duplicate.
 2. Ask the questions below. One or two at a time, not as a long form. Skip what the reporter already said.
 3. If the reporter does not know, fill in "don't know" or "doesn't matter". The builder then decides.
 4. Ask for screenshots (see below).

@@ -36,6 +36,24 @@ describe('ProjectActivity', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('tells how many features Claude can read and warns when the snapshot is cut off', async () => {
+    stubFetch({ [`GET ${url}`]: [200, { data: full }] })
+    const ok = mountPanel()
+    await flushPromises()
+    expect(ok.text()).toContain('12 features in docs/features')
+    expect(ok.text()).not.toContain('Onvolledig')
+
+    stubFetch({ [`GET ${url}`]: [200, { data: { ...full, repo_snapshot: { ...full.repo_snapshot, truncated: true, truncated_reason: 'features' } } }] })
+    const cut = mountPanel()
+    await flushPromises()
+    expect(cut.text()).toContain('Onvolledig: er zijn meer featurebestanden dan de limiet.')
+
+    stubFetch({ [`GET ${url}`]: [200, { data: { ...full, repo_snapshot: null } }] })
+    const none = mountPanel()
+    await flushPromises()
+    expect(none.text()).toContain('Nog niet gelezen')
+  })
+
   it('does not poll without a recent sync', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     vi.setSystemTime(new Date('2026-12-07T12:00:05Z'))

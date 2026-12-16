@@ -74,19 +74,36 @@ final class RepoSnapshotFetch
             $docs[] = ['path' => $path, 'text' => $text];
         }
         $featureBytes = 0;
-        foreach ($featurePaths as $path) {
+        $featureCount = 0;
+        $tooLarge = false;
+        foreach (array_slice($featurePaths, 0, RepoSnapshotBuilder::MAX_FEATURES) as $path) {
             $text = $this->client->file($token, $repo, $branch, $path);
-            if ($text === null || ! RepoSnapshotBuilder::safeText($text) || $featureBytes + strlen($text) > RepoSnapshotBuilder::MAX_FEATURES_BYTES) {
+            if ($text === null || ! RepoSnapshotBuilder::safeText($text)) {
+                continue;
+            }
+            if ($featureBytes + strlen($text) > RepoSnapshotBuilder::MAX_FEATURES_BYTES) {
+                $tooLarge = true;
+
                 continue;
             }
             $featureBytes += strlen($text);
+            $featureCount++;
             $docs[] = ['path' => $path, 'text' => $text];
         }
+        $reason = match (true) {
+            $tree['truncated'] => 'tree',
+            count($paths) >= RepoSnapshotBuilder::MAX_PATHS => 'paths',
+            count($featurePaths) > RepoSnapshotBuilder::MAX_FEATURES => 'features',
+            $tooLarge => 'size',
+            default => null,
+        };
 
         $snapshot->forceFill([
             'tree_sha' => $tree['sha'],
             'commit_sha' => $this->client->commit($token, $repo, $branch),
-            'truncated' => $tree['truncated'] || count($paths) >= RepoSnapshotBuilder::MAX_PATHS,
+            'truncated' => $reason !== null,
+            'truncated_reason' => $reason,
+            'feature_count' => $featureCount,
             'paths' => implode("\n", $paths),
             'modules' => RepoSnapshotBuilder::modules($paths),
             'docs' => $docs,

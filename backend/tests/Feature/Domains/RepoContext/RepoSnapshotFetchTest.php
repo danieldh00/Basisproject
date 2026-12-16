@@ -6,9 +6,11 @@ use App\Domains\Github\GithubSyncError;
 use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\GithubActivityFetch;
 use App\Domains\Project\Project;
+use App\Domains\Project\ProjectGithubActivity;
 use App\Domains\RepoContext\ProjectRepoSnapshot;
 use App\Domains\RepoContext\RefreshRepoSnapshotJob;
 use App\Domains\RepoContext\RepoSnapshotFetch;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -126,6 +128,69 @@ final class RepoSnapshotFetchTest extends TestCase
         $snapshot = ProjectRepoSnapshot::query()->where('project_id', $project->id)->firstOrFail();
         $this->assertSame(['docs/features/export.md', 'docs/features/mail.md'], array_column($snapshot->docs ?? [], 'path'));
         Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/contents/README.md'));
+    }
+
+    public function test_a_cut_off_snapshot_says_why(): void
+    {
+        $project = $this->project();
+        $this->fakeGithub();
+        $this->fake([self::API.'/git/trees/master*' => [['sha' => self::TREE, 'truncated' => true, 'tree' => [['type' => 'blob', 'path' => 'README.md']]], 200]] + $this->routes);
+
+        app(RepoSnapshotFetch::class)->fetch($project);
+
+        $snapshot = ProjectRepoSnapshot::query()->where('project_id', $project->id)->firstOrFail();
+        $this->assertTrue($snapshot->truncated);
+        $this->assertSame('tree', $snapshot->truncated_reason);
+    }
+
+    public function test_more_feature_files_than_the_limit_are_cut_off_and_reported(): void
+    {
+        $project = $this->project();
+        $paths = array_map(static fn (int $number): array => ['type' => 'blob', 'path' => sprintf('docs/features/f%04d.md', $number)], range(1, 501));
+        $text = "# Feature\n\nDoes something.\n";
+        $this->fakeGithub([
+            self::API.'/git/trees/master*' => [['sha' => self::TREE, 'tree' => $paths], 200],
+            self::API.'/contents/docs/features/*' => [['encoding' => 'base64', 'content' => base64_encode($text), 'size' => strlen($text)], 200],
+        ]);
+
+        app(RepoSnapshotFetch::class)->fetch($project);
+
+        $snapshot = ProjectRepoSnapshot::query()->where('project_id', $project->id)->firstOrFail();
+        $this->assertSame(500, $snapshot->feature_count);
+        $this->assertTrue($snapshot->truncated);
+        $this->assertSame('features', $snapshot->truncated_reason);
+    }
+
+    public function test_a_complete_snapshot_is_not_marked_truncated(): void
+    {
+        $project = $this->project();
+        $this->fakeGithub();
+
+        app(RepoSnapshotFetch::class)->fetch($project);
+
+        $snapshot = ProjectRepoSnapshot::query()->where('project_id', $project->id)->firstOrFail();
+        $this->assertFalse($snapshot->truncated);
+        $this->assertNull($snapshot->truncated_reason);
+        $this->assertSame(0, $snapshot->feature_count);
+    }
+
+    public function test_the_project_panel_endpoint_reports_the_snapshot_without_its_documents(): void
+    {
+        $project = $this->project();
+        $this->fakeGithub();
+        app(RepoSnapshotFetch::class)->fetch($project);
+        $activity = new ProjectGithubActivity(['project_id' => $project->id, 'github_repo' => 'daniel/dashboard']);
+        $activity->forceFill(['unavailable' => [], 'fetched_at' => now(), 'attempted_at' => now()])->save();
+        $this->actingAs(User::factory()->withTwoFactor()->create());
+
+        $this->getJson("/api/projects/{$project->id}/activity")->assertOk()
+            ->assertJsonPath('data.repo_snapshot.feature_count', 0)
+            ->assertJsonPath('data.repo_snapshot.truncated', false)
+            ->assertJsonPath('data.repo_snapshot.error', null)
+            ->assertJsonMissingPath('data.repo_snapshot.docs');
+
+        ProjectRepoSnapshot::query()->delete();
+        $this->getJson("/api/projects/{$project->id}/activity")->assertOk()->assertJsonPath('data.repo_snapshot', null);
     }
 
     public function test_an_unchanged_tree_reads_no_files_again(): void

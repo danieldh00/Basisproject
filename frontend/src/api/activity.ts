@@ -35,7 +35,28 @@ export const activitySummarySchema = z.object({
 })
 export type ActivitySummary = z.infer<typeof activitySummarySchema>
 
+/** Why the repository snapshot for Claude is cut off (ADR 0052). */
+export const snapshotTruncatedReasons = ['tree', 'paths', 'features', 'size'] as const
+
+export const snapshotTruncatedLabels: Record<(typeof snapshotTruncatedReasons)[number], string> = {
+  tree: 'GitHub levert niet alle bestanden aan',
+  paths: 'de repo heeft meer dan 5000 bestanden',
+  features: 'er zijn meer featurebestanden dan de limiet',
+  size: 'de featurebestanden zijn samen te groot',
+}
+
+/** The repository snapshot Claude reads over MCP; null until it was read once. */
+export const repoSnapshotSchema = z.object({
+  feature_count: z.number().int().min(0).nullable(),
+  truncated: z.boolean(),
+  truncated_reason: z.enum(snapshotTruncatedReasons).nullable(),
+  error: z.enum(githubSyncErrors).nullable(),
+  fetched_at: utcTimestamp.nullable(),
+})
+export type RepoSnapshot = z.infer<typeof repoSnapshotSchema>
+
 export const activitySchema = activitySummarySchema.extend({
+  repo_snapshot: repoSnapshotSchema.nullable(),
   default_branch: chars(255).nullable(),
   ci_url: githubUrl.nullable(),
   ci_at: utcTimestamp.nullable(),

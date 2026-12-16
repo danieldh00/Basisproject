@@ -53,3 +53,17 @@ MCP-tool kan GitHub niet tijdens een verzoek aanroepen. Alleen de queue mag dat.
   `melding-maken` (bij `possible_existing`: de melder vragen of het iets bestaands uitbreidt en dat in de melding zetten).
 - Niet gedaan: een CI-controle die een PR met nieuwe route of migratie zonder wijziging in `FEATURES.md` markeert. Pas
   toevoegen als het bestand in de praktijk veroudert.
+
+## Aanvulling: index, geen limiet op aantal, melding bij afkappen (MCP-server 1.13.0, migratie 0031)
+
+Aanleiding: `get-repo-context` van een project gaf 80 featurebestanden (precies de limiet) met `truncated: false`.
+
+- **Limiet:** geen limiet van 80 meer. Veiligheidsgrens 500 featurebestanden (elk bestand is een GitHub-verzoek) en 300 KB tekst samen.
+- **Afkappen is zichtbaar:** `truncated` wordt waar, met `truncated_reason` (`tree`, `paths`, `features`, `size`) en een zin in
+  `truncated_note` in de tooluitvoer. Migratie 0031: kolommen `feature_count` en `truncated_reason` (alleen uitbreiden).
+  Het projectpaneel ("Context voor Claude" onder Activiteit op GitHub) toont het aantal features en een waarschuwing bij afkappen.
+- **Samenvatting is een index:** `get-repo-context` geeft per feature alleen bestandsnaam, naam en de eerste zin. De volledige tekst komt
+  uit `search-repo` of `detail=full`. Dat blijft klein bij honderden features.
+- **`search-repo` op het juiste moment:** de uitvoer van `get-repo-context` bevat `next_step`; de beschrijvingen van beide tools, de
+  serverinstructies, de skills `melding-bouwen` en `melding-maken` en `/pr-afronden` vragen om zoeken op de woorden van het idee en
+  synoniemen vóór plannen en bouwen, en opnieuw vóór een nieuwe klasse, component, tabel of helper.
