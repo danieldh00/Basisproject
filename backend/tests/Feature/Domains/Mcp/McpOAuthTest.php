@@ -199,8 +199,8 @@ final class McpOAuthTest extends TestCase
         $names = array_column($tools, 'name');
         sort($names);
         $this->assertSame([
-            'add-attachment', 'comment-request', 'comment-task', 'get-request', 'get-skill', 'get-task', 'link-pr', 'link-task-pr',
-            'list-open-requests', 'list-tasks', 'set-request-status', 'set-task-status',
+            'add-attachment', 'comment-request', 'comment-task', 'get-repo-context', 'get-request', 'get-skill', 'get-task', 'link-pr', 'link-task-pr',
+            'list-open-requests', 'list-tasks', 'search-repo', 'set-request-status', 'set-task-status',
         ], $names);
     }
 
