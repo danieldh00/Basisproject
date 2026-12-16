@@ -7,6 +7,10 @@ description: Use when picking up requests (list-open-requests, set-request-statu
 
 Statuses: accepted, question, building, pr_open, done, rejected.
 
+## Check what exists first
+
+Before you start, and before you decide how to build something, call `get-repo-context` for the project (and `search-repo` for the words of the task). It shows what the repository already contains: features, modules, ADRs. Reuse and extend what exists; do not build it a second time. If the work overlaps with an existing feature, say so in the PR (what you reuse, what is new). If the snapshot says `stale` or is missing, check the repository itself.
+
 ## Requests
 
 1. `list-open-requests`; pick up only requests with status `accepted`. A request starts as `accepted`; the owner has then approved it.

@@ -44,3 +44,12 @@ MCP-tool kan GitHub niet tijdens een verzoek aanroepen. Alleen de queue mag dat.
 - `add-task` en `create-request` voegen `possible_existing` toe als regels uit `docs/FEATURES.md` (of `docs/STAND.md`) of
   ADR-titels minstens twee betekenisvolle woorden delen met de titel. Dat is een hint na het aanmaken, geen blokkade.
   Melders (leden) krijgen alleen regels uit `docs/FEATURES.md`, ingekort, zonder ADR-titels of andere documenten.
+
+## Aanvulling deel 3: conventie en skills
+
+- `docs/FEATURES.md`: één regel per feature (naam, een zin, paden, ADR), bron van betekenis naast de snapshot van paden.
+  Eerste vulling uit `STAND.md` en de ADR's. `/pr-afronden` vraagt de regel bij te werken in dezelfde PR als de feature.
+- Skills `melding-bouwen` ("eerst `get-repo-context` en `search-repo`, hergebruik, noem overlap in de PR") en
+  `melding-maken` (bij `possible_existing`: de melder vragen of het iets bestaands uitbreidt en dat in de melding zetten).
+- Niet gedaan: een CI-controle die een PR met nieuwe route of migratie zonder wijziging in `FEATURES.md` markeert. Pas
+  toevoegen als het bestand in de praktijk veroudert.

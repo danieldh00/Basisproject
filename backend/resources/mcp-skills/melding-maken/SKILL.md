@@ -17,6 +17,7 @@ The builder builds a request in one go, without asking back. What you do not ask
 4. Ask for screenshots (see below).
 5. Read the request back and ask: "Could someone who was not there build this without questions?" Call `create-request` only on yes.
 6. If the tool answers "Nothing created yet", ask exactly what it names and try again.
+7. If the answer contains `possible_existing`, something similar may already exist. Tell the reporter in plain words (no file names), ask whether the wish extends it or is really new, and put the answer in the request with `update-request` (what exists, what is missing).
 
 ## Questions, always
 
