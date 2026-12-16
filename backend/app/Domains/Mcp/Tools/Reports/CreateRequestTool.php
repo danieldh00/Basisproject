@@ -6,6 +6,7 @@ use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpInput;
 use App\Domains\Mcp\McpRoles;
 use App\Domains\Project\ProjectWork;
+use App\Domains\RepoContext\RepoContextReader;
 use App\Domains\Report\ReportAttachment;
 use App\Domains\Report\ReportException;
 use App\Domains\Report\ReportImage;
@@ -49,7 +50,7 @@ final class CreateRequestTool extends Tool
         return McpRoles::reporter();
     }
 
-    public function handle(Request $request, Reports $reports, McpAudit $audit): Response
+    public function handle(Request $request, Reports $reports, McpAudit $audit, RepoContextReader $repo): Response
     {
         $input = $request->validate([
             'project' => ['required', 'string', 'max:64'],
@@ -120,7 +121,11 @@ final class CreateRequestTool extends Tool
         }
         $audit->record($request, 'report_created', ['report' => $report->id, 'project' => $projectId, 'screenshots' => count($screenshots)]);
 
-        return Response::json(['request' => $report->code, 'status' => $report->status->value, 'screenshots' => count($screenshots)]);
+        // A hint, never a block: features that look like this one, so the reporter can say it extends something that exists.
+        $existing = $repo->overlap($projectId, $title, featuresOnly: ! McpRoles::builder());
+
+        return Response::json(['request' => $report->code, 'status' => $report->status->value, 'screenshots' => count($screenshots)]
+            + ($existing === [] ? [] : ['possible_existing' => $existing, 'note' => 'These existing features look like this request. If one really overlaps, add it to the request with update-request (what exists, what is missing).']));
     }
 
     /**
