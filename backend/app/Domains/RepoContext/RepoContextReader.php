@@ -19,6 +19,9 @@ final class RepoContextReader
     /** Characters of document text in a summary, per document and in total. */
     private const int SUMMARY_DOC = 6000;
 
+    /** The feature files together are the most useful part of the summary. */
+    private const int SUMMARY_FEATURES = 20000;
+
     private const int SUMMARY_MODULES = 80;
 
     /** Words that say nothing about which feature a title is about. */
@@ -39,7 +42,7 @@ final class RepoContextReader
         if ($snapshot === null) {
             return null;
         }
-        $docs = $snapshot->docs ?? [];
+        [$docs, $featureFiles] = self::split($snapshot->docs ?? []);
         $modules = $snapshot->modules ?? [];
         $shownModules = $full ? $modules : array_slice(array_values(array_filter($modules, static fn (array $module): bool => substr_count($module['path'], '/') <= 1)), 0, self::SUMMARY_MODULES);
 
@@ -50,11 +53,16 @@ final class RepoContextReader
             'commit' => $snapshot->commit_sha,
             ...$this->freshness($snapshot),
             'truncated' => $snapshot->truncated,
-            'has_features_file' => in_array('docs/FEATURES.md', array_column($docs, 'path'), true),
+            'has_features_file' => $featureFiles !== [] || in_array('docs/FEATURES.md', array_column($docs, 'path'), true),
+            'feature_files' => count($featureFiles),
             'documents' => array_map(static fn (array $doc): array => [
                 'path' => $doc['path'],
-                'text' => $full ? $doc['text'] : mb_strimwidth($doc['text'], 0, self::SUMMARY_DOC, "\n…(cut: use detail=full)"),
-            ], $docs),
+                'text' => $full ? $doc['text'] : mb_strimwidth($doc['text'], 0, $doc['path'] === 'docs/features/*.md' ? self::SUMMARY_FEATURES : self::SUMMARY_DOC, "\n…(cut: use detail=full)"),
+            ], $featureFiles === [] ? $docs : [...$docs, [
+                // One file per feature (docs/features/*.md), shown as one document.
+                'path' => 'docs/features/*.md',
+                'text' => implode("\n\n", array_map(static fn (array $doc): string => '['.basename($doc['path'])."]\n".trim($doc['text']), $featureFiles)),
+            ]]),
             'modules' => $shownModules,
             'adrs' => array_map(static fn (array $adr): string => sprintf('%04d %s', $adr['number'], $adr['title']), $snapshot->adrs ?? []),
         ];
@@ -104,7 +112,7 @@ final class RepoContextReader
      * Existing features that look like the given title: lines of the features file (or the state file) and ADR titles
      * that share at least two significant words with it (one, when the title has only one). A hint for the person who
      * files or plans the work, not a verdict; empty when there is no snapshot or nothing matches. $featuresOnly (for
-     * reporters, who get no repository content): only lines of docs/FEATURES.md, shortened, and no ADR titles.
+     * reporters, who get no repository content): only lines of the feature files (docs/features/ or docs/FEATURES.md), shortened, and no ADR titles.
      *
      * @return list<string>
      */
@@ -118,13 +126,15 @@ final class RepoContextReader
         $need = min(2, count($words));
         $hits = [];
         foreach ($snapshot->docs ?? [] as $doc) {
-            if (! in_array($doc['path'], $featuresOnly ? ['docs/FEATURES.md'] : ['docs/FEATURES.md', 'docs/STAND.md'], true)) {
+            $perFeature = str_starts_with($doc['path'], 'docs/features/');
+            if (! $perFeature && ! in_array($doc['path'], $featuresOnly ? ['docs/FEATURES.md'] : ['docs/FEATURES.md', 'docs/STAND.md'], true)) {
                 continue;
             }
             foreach (preg_split('/\R/', $doc['text']) ?: [] as $line) {
                 $score = self::score($line, $words);
-                if ($score >= $need && preg_match('/^\s*(?:[-*]|\d+\.|\|)/', $line) === 1) {
-                    $hits[] = [$score, $doc['path'].': '.mb_strimwidth(trim($line, " \t-*|"), 0, $featuresOnly ? 120 : 200, '…')];
+                // A list line in the shared files; any text line in a feature file (those are not lists).
+                if ($score >= $need && ($perFeature ? trim($line) !== '---' : preg_match('/^\s*(?:[-*]|\d+\.|\|)/', $line) === 1)) {
+                    $hits[] = [$score, $doc['path'].': '.mb_strimwidth(trim($line, " \t-*|#"), 0, $featuresOnly ? 120 : 200, '…')];
                 }
             }
         }
@@ -137,6 +147,20 @@ final class RepoContextReader
         usort($hits, static fn (array $left, array $right): int => $right[0] <=> $left[0]);
 
         return array_slice(array_values(array_unique(array_column($hits, 1))), 0, $limit);
+    }
+
+    /**
+     * The documents apart from the one-file-per-feature ones (docs/features/*.md).
+     *
+     * @param  list<array{path: string, text: string}>  $docs
+     * @return array{0: list<array{path: string, text: string}>, 1: list<array{path: string, text: string}>}
+     */
+    private static function split(array $docs): array
+    {
+        $features = array_values(array_filter($docs, static fn (array $doc): bool => str_starts_with($doc['path'], 'docs/features/')));
+        $others = array_values(array_filter($docs, static fn (array $doc): bool => ! str_starts_with($doc['path'], 'docs/features/')));
+
+        return [$others, $features];
     }
 
     private function snapshot(string $projectId): ?ProjectRepoSnapshot

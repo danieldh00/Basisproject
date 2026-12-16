@@ -102,6 +102,21 @@ final class RepoContextToolsTest extends TestCase
             ->assertOk()->assertDontSee(['ExcelWriter.php', 'Mail log']);
     }
 
+    public function test_feature_files_are_shown_as_one_document_and_found_by_the_hint(): void
+    {
+        ProjectRepoSnapshot::query()->where('project_id', $this->shared->id)->update(['docs' => json_encode([
+            ['path' => 'docs/features/invoicing.md', 'text' => "# Invoicing\n\nCreates PDF invoices for customers.\n"],
+            ['path' => 'docs/features/mail.md', 'text' => "# Mail\n\nSends reports by mail.\n"],
+        ])]);
+
+        DashboardServer::actingAs($this->builder)->tool(GetRepoContextTool::class, ['project' => 'AquaTech'])
+            ->assertOk()->assertSee(['docs/features/*.md', 'Creates PDF invoices', '"feature_files":2', '"has_features_file":true']);
+        DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => 'AquaTech', 'title' => 'Make PDF invoices'])
+            ->assertOk()->assertSee(['possible_existing', 'docs/features/invoicing.md: Creates PDF invoices for customers.']);
+        DashboardServer::actingAs($this->builder)->tool(SearchRepoTool::class, ['project' => 'AquaTech', 'query' => 'invoices'])
+            ->assertOk()->assertSee('docs/features/invoicing.md');
+    }
+
     public function test_a_stale_snapshot_is_reported(): void
     {
         ProjectRepoSnapshot::query()->where('project_id', $this->shared->id)->update(['fetched_at' => now()->subDays(2)]);

@@ -38,6 +38,13 @@ final class RepoSnapshotBuilderTest extends TestCase
         $this->assertSame(['docs/FEATURES.md', 'docs/STAND.md', 'README.md', 'backend/CLAUDE.md'], $docs);
     }
 
+    public function test_feature_paths_are_one_file_per_feature_without_the_readme(): void
+    {
+        $found = RepoSnapshotBuilder::featurePaths(['docs/features/README.md', 'docs/features/mail.md', 'docs/features/export.md', 'docs/features/deep/x.md', 'docs/features/notes.txt', 'docs/FEATURES.md']);
+
+        $this->assertSame(['docs/features/mail.md', 'docs/features/export.md'], $found);
+    }
+
     public function test_adr_titles_come_from_file_names(): void
     {
         $adrs = RepoSnapshotBuilder::adrs(['docs/adr/0043-skills-over-mcp.md', 'docs/adr/0002-api-spa-sanctum.md', 'docs/adr/README.md', 'docs/other/0001-x.md']);

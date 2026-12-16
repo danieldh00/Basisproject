@@ -43,11 +43,11 @@ MCP-tool kan GitHub niet tijdens een verzoek aanroepen. Alleen de queue mag dat.
   geeft alles wat bewaard is. `search-repo` vereist dat elk woord van de zoekvraag matcht.
 - `add-task` en `create-request` voegen `possible_existing` toe als regels uit `docs/FEATURES.md` (of `docs/STAND.md`) of
   ADR-titels minstens twee betekenisvolle woorden delen met de titel. Dat is een hint na het aanmaken, geen blokkade.
-  Melders (leden) krijgen alleen regels uit `docs/FEATURES.md`, ingekort, zonder ADR-titels of andere documenten.
+  Melders (leden) krijgen alleen regels uit de feature-bestanden, ingekort, zonder ADR-titels of andere documenten.
 
 ## Aanvulling deel 3: conventie en skills
 
-- `docs/FEATURES.md`: één regel per feature (naam, een zin, paden, ADR), bron van betekenis naast de snapshot van paden.
+- Features: één bestand per feature in `docs/features/<naam>.md` (naam, een zin, paden, ADR), bron van betekenis naast de snapshot van paden. Eén bestand per feature, zodat parallelle PR's niet op één gedeelde lijst conflicteren (Daniël 2026-12-16). Bestaat `docs/features/`, dan leest de snapshot alleen die bestanden (max 80, samen 150 KB) en slaat README, STAND en CLAUDE.md over; anders valt hij terug op `docs/FEATURES.md` en die documenten. Paden, modulekaart en ADR-titels komen altijd uit de boom.
   Eerste vulling uit `STAND.md` en de ADR's. `/pr-afronden` vraagt de regel bij te werken in dezelfde PR als de feature.
 - Skills `melding-bouwen` ("eerst `get-repo-context` en `search-repo`, hergebruik, noem overlap in de PR") en
   `melding-maken` (bij `possible_existing`: de melder vragen of het iets bestaands uitbreidt en dat in de melding zetten).

@@ -110,6 +110,24 @@ final class RepoSnapshotFetchTest extends TestCase
         $this->assertNotNull($snapshot->fetched_at);
     }
 
+    public function test_with_feature_files_only_those_are_read(): void
+    {
+        $project = $this->project();
+        $blob = static fn (string $path): array => ['type' => 'blob', 'path' => $path];
+        $file = static fn (string $text): array => [['encoding' => 'base64', 'content' => base64_encode($text), 'size' => strlen($text)], 200];
+        $this->fakeGithub([
+            self::API.'/git/trees/master*' => [['sha' => self::TREE, 'tree' => [$blob('README.md'), $blob('docs/features/README.md'), $blob('docs/features/mail.md'), $blob('docs/features/export.md')]], 200],
+            self::API.'/contents/docs/features/mail.md*' => $file("# Mail\n\nSends mail.\n"),
+            self::API.'/contents/docs/features/export.md*' => $file("# Export\n\nExports to Excel.\n"),
+        ]);
+
+        $this->assertNull(app(RepoSnapshotFetch::class)->fetch($project));
+
+        $snapshot = ProjectRepoSnapshot::query()->where('project_id', $project->id)->firstOrFail();
+        $this->assertSame(['docs/features/export.md', 'docs/features/mail.md'], array_column($snapshot->docs ?? [], 'path'));
+        Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), '/contents/README.md'));
+    }
+
     public function test_an_unchanged_tree_reads_no_files_again(): void
     {
         $project = $this->project();

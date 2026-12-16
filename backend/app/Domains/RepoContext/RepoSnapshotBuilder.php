@@ -21,6 +21,11 @@ final class RepoSnapshotBuilder
 
     public const int MAX_DOCS_BYTES = 100_000;
 
+    /** Feature files (docs/features/<name>.md, one per feature, so parallel PRs do not conflict): count and total size. */
+    public const int MAX_FEATURES = 80;
+
+    public const int MAX_FEATURES_BYTES = 150_000;
+
     /** Folders that say nothing about what the product does. */
     private const string NOISE = '#(^|/)(node_modules|vendor|dist|build|coverage|storage|bootstrap/cache|\.git|\.idea|\.vscode|\.cache|__pycache__|graphify-out)(/|$)#';
 
@@ -100,6 +105,19 @@ final class RepoSnapshotBuilder
         });
 
         return array_slice($found, 0, self::MAX_DOCS);
+    }
+
+    /**
+     * One-file-per-feature documents (docs/features/<name>.md, not the README), in name order, at most MAX_FEATURES.
+     *
+     * @param  list<string>  $paths  already passed through keep()
+     * @return list<string>
+     */
+    public static function featurePaths(array $paths): array
+    {
+        $found = array_values(array_filter($paths, static fn (string $path): bool => preg_match('#^docs/features/(?!README\.md$)[^/]+\.md$#i', $path) === 1));
+
+        return array_slice($found, 0, self::MAX_FEATURES);
     }
 
     /**

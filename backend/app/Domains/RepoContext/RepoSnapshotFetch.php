@@ -63,12 +63,23 @@ final class RepoSnapshotFetch
         $paths = RepoSnapshotBuilder::keep($tree['paths']);
         $docs = [];
         $bytes = 0;
-        foreach (RepoSnapshotBuilder::docPaths($paths) as $path) {
+        // With one file per feature, those say what exists and the general documents are skipped: fewer requests, less noise.
+        $featurePaths = RepoSnapshotBuilder::featurePaths($paths);
+        foreach ($featurePaths === [] ? RepoSnapshotBuilder::docPaths($paths) : [] as $path) {
             $text = $this->client->file($token, $repo, $branch, $path);
             if ($text === null || ! RepoSnapshotBuilder::safeText($text) || $bytes + strlen($text) > RepoSnapshotBuilder::MAX_DOCS_BYTES) {
                 continue;
             }
             $bytes += strlen($text);
+            $docs[] = ['path' => $path, 'text' => $text];
+        }
+        $featureBytes = 0;
+        foreach ($featurePaths as $path) {
+            $text = $this->client->file($token, $repo, $branch, $path);
+            if ($text === null || ! RepoSnapshotBuilder::safeText($text) || $featureBytes + strlen($text) > RepoSnapshotBuilder::MAX_FEATURES_BYTES) {
+                continue;
+            }
+            $featureBytes += strlen($text);
             $docs[] = ['path' => $path, 'text' => $text];
         }
 
