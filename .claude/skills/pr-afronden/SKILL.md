@@ -20,7 +20,7 @@ description: Rond een branch af tot een mergeklare PR: checks lokaal, changes-fr
    ```
    Nooit zelf taggen of releases maken: dat doet de release-workflow (tags `vX.Y.Z` + GitHub Releases).
 3. Docs: nieuw besluit in `docs/adr/NNNN-<onderwerp>.md`; nieuwe handmatige GitHub-stap in
-   `docs/GITHUB-INSTELLINGEN.md`. Nieuwe, gewijzigde of vervallen feature: regel in `docs/FEATURES.md` (naam, een zin, paden,
+   `docs/GITHUB-INSTELLINGEN.md`. Nieuwe, gewijzigde of vervallen feature: bestand in `docs/features/<naam>.md` (naam, een zin, paden,
    ADR); Claude leest dat bestand via de MCP-tools om dubbel werk te voorkomen. `docs/STAND.md` bijwerken in deze PR (gedaan, volgende pakketten); nooit een aparte PR alleen voor STAND.
 4. PR-tekst in het Nederlands volgens `.github/pull_request_template.md`: wat en waarom, pakketcode
    (bijv. P0.4), checklist eerlijk ingevuld, nieuwe dependencies onderbouwd.
