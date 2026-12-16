@@ -7,6 +7,7 @@ use App\Domains\Mcp\McpInput;
 use App\Domains\Mcp\McpRoles;
 use App\Domains\Project\ProjectWork;
 use App\Domains\Project\TaskStatus;
+use App\Domains\RepoContext\RepoContextReader;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ final class AddTaskTool extends Tool
         return McpRoles::owner();
     }
 
-    public function handle(Request $request, ProjectWork $work, McpAudit $audit): Response
+    public function handle(Request $request, ProjectWork $work, McpAudit $audit, RepoContextReader $repo): Response
     {
         $input = $request->validate([
             'project' => ['required', 'string', 'max:64'],
@@ -57,7 +58,9 @@ final class AddTaskTool extends Tool
         });
         $audit->record($request, 'task_added', ['project' => $projectId, 'task' => $task['id']]);
 
-        return Response::json(['project' => $work->label($projectId), 'task' => $task]);
+        $existing = $repo->overlap($projectId, $title);
+
+        return Response::json(['project' => $work->label($projectId), 'task' => $task] + ($existing === [] ? [] : ['possible_existing' => $existing, 'note' => 'These existing features look like this task. Check them (get-repo-context, search-repo) and mention the overlap in the task if it is real.']));
     }
 
     /**

@@ -12,6 +12,7 @@ Communication, docs and PR texts in Dutch. Code, identifiers and code comments i
 | `backend/` | Laravel 13 (PHP 8.5) as a pure JSON API. See `backend/CLAUDE.md`. |
 | `frontend/` | Vue 3 + TypeScript strict + Vite as a standalone SPA. See `frontend/CLAUDE.md`. |
 | `docs/` | Architecture, decisions (`docs/adr/`), current state (`docs/STAND.md`). |
+| `docs/FEATURES.md` | One line per existing feature, read by Claude over MCP to avoid building things twice. Update it with every feature PR. |
 | `changes/` | Changelog fragments per PR. |
 | `.claude/` | Claude Code setup: guardrails, hooks, skills, subagents. See `.claude/CLAUDE.md` and `docs/WERKWIJZE.md`. |
 

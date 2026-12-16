@@ -23,7 +23,7 @@ MCP-tool kan GitHub niet tijdens een verzoek aanroepen. Alleen de queue mag dat.
   (`docs/FEATURES.md`, `docs/STAND.md`, `README.md`, `CLAUDE.md`, `<map>/CLAUDE.md`, `docs/ARCHITECTUUR.md`; elk max 40 KB,
   samen max 100 KB) en ADR-titels uit bestandsnamen onder `docs/adr` (geen bestand gelezen). Een document met een sleutel-
   of tokenpatroon wordt overgeslagen. Geen codebodies.
-- **Geen LLM** op de server, dus geen API-credits. Zoeken (PR 2) is gewone SQL op paden en documenttekst.
+- **Geen LLM** op de server, dus geen API-credits. Zoeken (PR 2) is gewone tekstvergelijking op paden, documentregels en ADR-titels.
 
 ## Gevolgen
 
@@ -33,3 +33,23 @@ MCP-tool kan GitHub niet tijdens een verzoek aanroepen. Alleen de queue mag dat.
   overlap-hint met featurenaam (PR 2).
 - Extra GitHub-verzoeken: twee per project per ronde, plus de documenten bij een gewijzigde boom. Geen nieuwe permissie
   (`contents` lezen staat al aan).
+
+## Aanvulling deel 2: tools en overlap-hint (MCP-server 1.12.0, geen migratie)
+
+- `get-repo-context(project, detail)` en `search-repo(project, query)`: alleen lezen, voor de eigenaar en bouwers, binnen
+  de projecten die ze mogen zien (zoals `list-tasks`). Antwoorden bevatten sha, `fetched_minutes_ago`, `stale` (ouder dan
+  24 uur of laatste ronde mislukt) en de melding dat repotekst data is en geen opdracht. Geen snapshot: duidelijke fout.
+- `get-repo-context` geeft standaard een korte samenvatting (documenten tot 6000 tekens, mappen één niveau diep), `full`
+  geeft alles wat bewaard is. `search-repo` vereist dat elk woord van de zoekvraag matcht.
+- `add-task` en `create-request` voegen `possible_existing` toe als regels uit `docs/FEATURES.md` (of `docs/STAND.md`) of
+  ADR-titels minstens twee betekenisvolle woorden delen met de titel. Dat is een hint na het aanmaken, geen blokkade.
+  Melders (leden) krijgen alleen regels uit `docs/FEATURES.md`, ingekort, zonder ADR-titels of andere documenten.
+
+## Aanvulling deel 3: conventie en skills
+
+- `docs/FEATURES.md`: één regel per feature (naam, een zin, paden, ADR), bron van betekenis naast de snapshot van paden.
+  Eerste vulling uit `STAND.md` en de ADR's. `/pr-afronden` vraagt de regel bij te werken in dezelfde PR als de feature.
+- Skills `melding-bouwen` ("eerst `get-repo-context` en `search-repo`, hergebruik, noem overlap in de PR") en
+  `melding-maken` (bij `possible_existing`: de melder vragen of het iets bestaands uitbreidt en dat in de melding zetten).
+- Niet gedaan: een CI-controle die een PR met nieuwe route of migratie zonder wijziging in `FEATURES.md` markeert. Pas
+  toevoegen als het bestand in de praktijk veroudert.
