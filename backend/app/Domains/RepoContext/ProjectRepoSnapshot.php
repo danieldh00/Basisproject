@@ -17,6 +17,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $tree_sha
  * @property string|null $commit_sha
  * @property bool $truncated
+ * @property int|null $feature_count feature files stored (docs/features)
+ * @property string|null $truncated_reason tree|paths|features|size
  * @property string|null $paths
  * @property list<array{path: string, files: int}>|null $modules
  * @property list<array{path: string, text: string}>|null $docs
@@ -32,7 +34,7 @@ final class ProjectRepoSnapshot extends Model
     protected $table = 'project_repo_snapshots';
 
     /** Everything the tools return; queries select exactly these. */
-    public const array COLUMNS = ['id', 'project_id', 'github_repo', 'default_branch', 'tree_sha', 'commit_sha', 'truncated', 'paths', 'modules', 'docs', 'adrs', 'error', 'fetched_at', 'attempted_at'];
+    public const array COLUMNS = ['id', 'project_id', 'github_repo', 'default_branch', 'tree_sha', 'commit_sha', 'truncated', 'feature_count', 'truncated_reason', 'paths', 'modules', 'docs', 'adrs', 'error', 'fetched_at', 'attempted_at'];
 
     /** @var list<string> */
     protected $fillable = ['project_id', 'github_repo'];
@@ -44,6 +46,7 @@ final class ProjectRepoSnapshot extends Model
     {
         return [
             'truncated' => 'boolean',
+            'feature_count' => 'integer',
             'modules' => 'array',
             'docs' => 'array',
             'adrs' => 'array',

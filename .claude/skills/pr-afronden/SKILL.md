@@ -5,6 +5,9 @@ description: Rond een branch af tot een mergeklare PR: checks lokaal, changes-fr
 
 # PR afronden
 
+0. Voor je bouwt: zoek eerst of het al bestaat. Lees `docs/features/` en zoek op de woorden van het idee en synoniemen
+   (`rg -il <woord> docs/features backend frontend`, of via MCP `search-repo`); zoek opnieuw voor je een nieuwe klasse, component,
+   tabel of helper maakt. Noem in de PR wat je hergebruikt.
 1. Lokaal groen (alleen wat geraakt is, en de rest als het snel kan):
    - backend: `php artisan test`, `vendor/bin/phpstan analyse`, `vendor/bin/pint --test`
    - frontend: `npm test`, `npm run type-check`, `npm run lint`

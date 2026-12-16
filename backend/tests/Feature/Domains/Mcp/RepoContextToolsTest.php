@@ -109,12 +109,24 @@ final class RepoContextToolsTest extends TestCase
             ['path' => 'docs/features/mail.md', 'text' => "# Mail\n\nSends reports by mail.\n"],
         ])]);
 
+        // The summary is an index (name and one line per feature); the full text only comes with detail=full.
         DashboardServer::actingAs($this->builder)->tool(GetRepoContextTool::class, ['project' => 'AquaTech'])
-            ->assertOk()->assertSee(['docs/features/*.md', 'Creates PDF invoices', '"feature_files":2', '"has_features_file":true']);
+            ->assertOk()->assertSee(['Invoicing', 'invoicing.md', 'Creates PDF invoices for customers.', '"feature_files":2', '"has_features_file":true', 'search-repo', '"truncated":false'])
+            ->assertDontSee('docs\/features\/*.md')->assertDontSee('docs/features/*.md');
+        DashboardServer::actingAs($this->builder)->tool(GetRepoContextTool::class, ['project' => 'AquaTech', 'detail' => 'full'])
+            ->assertOk()->assertSee(['docs/features/*.md', '[invoicing.md]']);
         DashboardServer::actingAs($this->owner)->tool(AddTaskTool::class, ['project' => 'AquaTech', 'title' => 'Make PDF invoices'])
             ->assertOk()->assertSee(['possible_existing', 'docs/features/invoicing.md: Creates PDF invoices for customers.']);
         DashboardServer::actingAs($this->builder)->tool(SearchRepoTool::class, ['project' => 'AquaTech', 'query' => 'invoices'])
             ->assertOk()->assertSee('docs/features/invoicing.md');
+    }
+
+    public function test_a_truncated_snapshot_says_so_and_why(): void
+    {
+        ProjectRepoSnapshot::query()->where('project_id', $this->shared->id)->update(['truncated' => true, 'truncated_reason' => 'features']);
+
+        DashboardServer::actingAs($this->builder)->tool(GetRepoContextTool::class, ['project' => 'AquaTech'])
+            ->assertOk()->assertSee(['"truncated":true', 'truncated_note', 'more feature files than the limit']);
     }
 
     public function test_a_stale_snapshot_is_reported(): void

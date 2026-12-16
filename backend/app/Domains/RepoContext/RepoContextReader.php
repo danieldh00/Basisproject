@@ -19,8 +19,13 @@ final class RepoContextReader
     /** Characters of document text in a summary, per document and in total. */
     private const int SUMMARY_DOC = 6000;
 
-    /** The feature files together are the most useful part of the summary. */
-    private const int SUMMARY_FEATURES = 20000;
+    /** Why a snapshot is cut off (truncated_reason), said to Claude. */
+    private const array TRUNCATED = [
+        'tree' => 'GitHub cut the file list off, so paths and folders are missing.',
+        'paths' => 'the repository has more files than the 5000 that are kept, so some paths are missing.',
+        'features' => 'there are more feature files than the limit, so some features are missing.',
+        'size' => 'the feature files together are larger than the limit, so some features are missing.',
+    ];
 
     private const int SUMMARY_MODULES = 80;
 
@@ -46,6 +51,18 @@ final class RepoContextReader
         $modules = $snapshot->modules ?? [];
         $shownModules = $full ? $modules : array_slice(array_values(array_filter($modules, static fn (array $module): bool => substr_count($module['path'], '/') <= 1)), 0, self::SUMMARY_MODULES);
 
+        $documents = array_map(static fn (array $doc): array => [
+            'path' => $doc['path'],
+            'text' => $full ? $doc['text'] : mb_strimwidth($doc['text'], 0, self::SUMMARY_DOC, "\n…(cut: use detail=full)"),
+        ], $docs);
+        if ($full && $featureFiles !== []) {
+            // One file per feature (docs/features/*.md), in full as one document; the summary only has the index.
+            $documents[] = [
+                'path' => 'docs/features/*.md',
+                'text' => implode("\n\n", array_map(static fn (array $doc): string => '['.basename($doc['path'])."]\n".trim($doc['text']), $featureFiles)),
+            ];
+        }
+
         return [
             'notice' => self::NOTICE,
             'repository' => $snapshot->github_repo,
@@ -53,16 +70,12 @@ final class RepoContextReader
             'commit' => $snapshot->commit_sha,
             ...$this->freshness($snapshot),
             'truncated' => $snapshot->truncated,
+            ...($snapshot->truncated ? ['truncated_reason' => $snapshot->truncated_reason, 'truncated_note' => 'This snapshot is incomplete: '.(self::TRUNCATED[$snapshot->truncated_reason ?? ''] ?? 'some content was left out.')] : []),
             'has_features_file' => $featureFiles !== [] || in_array('docs/FEATURES.md', array_column($docs, 'path'), true),
             'feature_files' => count($featureFiles),
-            'documents' => array_map(static fn (array $doc): array => [
-                'path' => $doc['path'],
-                'text' => $full ? $doc['text'] : mb_strimwidth($doc['text'], 0, $doc['path'] === 'docs/features/*.md' ? self::SUMMARY_FEATURES : self::SUMMARY_DOC, "\n…(cut: use detail=full)"),
-            ], $featureFiles === [] ? $docs : [...$docs, [
-                // One file per feature (docs/features/*.md), shown as one document.
-                'path' => 'docs/features/*.md',
-                'text' => implode("\n\n", array_map(static fn (array $doc): string => '['.basename($doc['path'])."]\n".trim($doc['text']), $featureFiles)),
-            ]]),
+            'features' => array_map(self::indexEntry(...), $featureFiles),
+            'next_step' => 'The features list is an index (name and one line). Before you plan, file or build something, call search-repo with the words of the idea (and synonyms) to read the matching feature, file or module; detail=full returns every document in full.',
+            'documents' => $documents,
             'modules' => $shownModules,
             'adrs' => array_map(static fn (array $adr): string => sprintf('%04d %s', $adr['number'], $adr['title']), $snapshot->adrs ?? []),
         ];
@@ -147,6 +160,35 @@ final class RepoContextReader
         usort($hits, static fn (array $left, array $right): int => $right[0] <=> $left[0]);
 
         return array_slice(array_values(array_unique(array_column($hits, 1))), 0, $limit);
+    }
+
+    /**
+     * One line of the feature index: the file, its name (first heading) and its first sentence line.
+     *
+     * @param  array{path: string, text: string}  $doc
+     * @return array{file: string, name: string, about: string}
+     */
+    private static function indexEntry(array $doc): array
+    {
+        $name = null;
+        $about = null;
+        foreach (preg_split('/\R/', $doc['text']) ?: [] as $line) {
+            $line = trim($line);
+            if ($line === '' || $line === '---') {
+                continue;
+            }
+            if ($name === null && str_starts_with($line, '#')) {
+                $name = trim($line, "# \t");
+
+                continue;
+            }
+            if (preg_match('/^(?:where|adr)\s*:/i', $line) !== 1) {
+                $about = mb_strimwidth($line, 0, 160, '…');
+                break;
+            }
+        }
+
+        return ['file' => basename($doc['path']), 'name' => $name ?? basename($doc['path'], '.md'), 'about' => $about ?? ''];
     }
 
     /**

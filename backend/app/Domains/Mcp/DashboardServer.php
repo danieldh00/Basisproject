@@ -45,7 +45,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.12.0')]
+#[Version('1.13.0')]
 #[Instructions(<<<'MD'
     Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
@@ -59,7 +59,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     and only the tools for your role. Statuses: accepted, question, building, pr_open, done, rejected. A new request starts as accepted; building is only possible from accepted (or question).
     Ordinary board tasks (not requests): list-tasks, get-task, set-task-status, comment-task and link-task-pr for builders.
     A task the owner puts on the board is approved work. If in doubt, ask via comment-task and set the task to waiting.
-    Before you plan, file or build a feature, check what already exists: get-repo-context and search-repo (owner and builders). add-task and create-request also list possible_existing features that look like the title; if one fits, say so instead of building it twice.
+    Before you plan, file or build a feature, check what already exists (owner and builders): get-repo-context for the index of features, then search-repo with the words of the idea and its synonyms, and again before you add a new class, component, table or helper. add-task and create-request also list possible_existing features that look like the title; if one fits, say so instead of building it twice.
 
     Filing a request (reporters): the builder must be able to build it in one go, without asking back. So ask everything
     BEFORE create-request; requirements added later in comments are too late. If the reporter does not know: "don't know" or

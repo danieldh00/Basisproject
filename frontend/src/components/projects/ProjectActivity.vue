@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { fetchActivity, liveVersion, openPullsText, type ProjectActivity } from '@/api/activity'
+import { fetchActivity, liveVersion, openPullsText, snapshotTruncatedLabels, type ProjectActivity } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { githubSyncErrorLabels } from '@/api/projects'
 import { formatDateTime } from '@/format'
@@ -206,6 +206,36 @@ onBeforeUnmount(() => {
           Koppelingen
         </RouterLink>.
       </p>
+      <div>
+        <h4>Context voor Claude</h4>
+        <p
+          v-if="activity.repo_snapshot === null"
+          class="hint"
+        >
+          Nog niet gelezen. Dat gebeurt binnen 10 minuten.
+        </p>
+        <template v-else>
+          <p class="hint">
+            {{ activity.repo_snapshot.feature_count ?? 0 }} features in docs/features<template v-if="activity.repo_snapshot.fetched_at">, gelezen {{ formatDateTime(activity.repo_snapshot.fetched_at) }}</template>.
+            <template v-if="(activity.repo_snapshot.feature_count ?? 0) === 0">
+              Zonder die map leest Claude alleen README, STAND en paden.
+            </template>
+          </p>
+          <p
+            v-if="activity.repo_snapshot.truncated"
+            class="form-error"
+          >
+            Onvolledig: {{ activity.repo_snapshot.truncated_reason ? snapshotTruncatedLabels[activity.repo_snapshot.truncated_reason] : 'een deel is weggelaten' }}.
+          </p>
+          <p
+            v-if="activity.repo_snapshot.error"
+            class="form-error"
+          >
+            {{ githubSyncErrorLabels[activity.repo_snapshot.error] }}
+          </p>
+        </template>
+      </div>
+
       <p
         v-if="activity.fetched_at"
         class="hint"

@@ -9,7 +9,11 @@ Statuses: accepted, question, building, pr_open, done, rejected.
 
 ## Check what exists first
 
-Before you start, and before you decide how to build something, call `get-repo-context` for the project (and `search-repo` for the words of the task). It shows what the repository already contains: features, modules, ADRs. Reuse and extend what exists; do not build it a second time. If the work overlaps with an existing feature, say so in the PR (what you reuse, what is new). If the snapshot says `stale` or is missing, check the repository itself.
+1. Before you plan: `get-repo-context` for the project. It gives an index of the features (name and one line), folders and ADR titles.
+2. Then `search-repo` with the nouns of the task and their synonyms (for example "export" and "excel"; "mail" and "notification"). Do at least two searches. Read what matches; the index only has one line per feature.
+3. Search again before you add something new: a class, component, table, route or helper. Reuse and extend what exists; do not build it a second time.
+4. If the work overlaps with an existing feature, say so in the PR (what you reuse, what is new).
+5. If the snapshot says `stale`, `truncated` or is missing, also look in the repository itself.
 
 ## Requests
 
