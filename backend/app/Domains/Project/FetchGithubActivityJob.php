@@ -2,6 +2,7 @@
 
 namespace App\Domains\Project;
 
+use App\Domains\RepoContext\RefreshRepoSnapshotJob;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -29,7 +30,10 @@ final class FetchGithubActivityJob implements ShouldBeUniqueUntilProcessing, Sho
     {
         $project = Project::query()->select(Project::COLUMNS)->find($this->projectId);
         if ($project !== null && $project->archived_at === null) {
-            $fetch->fetch($project);
+            // The repository snapshot (ADR 0052) follows the activity: same token, same ten-minute rhythm.
+            if ($fetch->fetch($project) === null && $project->github_repo !== null) {
+                RefreshRepoSnapshotJob::dispatch($project->id);
+            }
         }
     }
 }

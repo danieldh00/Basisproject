@@ -1,0 +1,35 @@
+# ADR 0052: Repo-context voor de MCP-koppeling
+
+- Status: geaccepteerd (Daniël 2026-12-16, "Maak maar", op het voorstel "Repo-context voor de MCP-koppeling")
+- Datum: 2026-12-16
+- Bouwt voort op: ADR 0019 (MCP-koppeling), 0021 (GitHub App), 0022 (GitHub-activiteit), 0043 (skills over MCP)
+
+## Context
+
+Claude die via de koppeling meldingen en taken opstelt, ziet de repo van een project niet. Daardoor kan een feature
+worden aangevraagd of gebouwd die al (deels) bestaat. De app-container heeft geen egress (ADR 0012, 0022): een
+MCP-tool kan GitHub niet tijdens een verzoek aanroepen. Alleen de queue mag dat.
+
+## Besluit
+
+- Drie delen, in drie PR's: (1) een snapshot van de repo per project, (2) MCP-tools en een overlap-hint die de snapshot
+  lezen, (3) de conventie `docs/FEATURES.md` en de skillregel "eerst zoeken".
+- **Snapshot (dit ADR, PR 1):** tabel `project_repo_snapshots` (migratie 0030), één rij per project, overschreven. De job
+  `RefreshRepoSnapshotJob` volgt elke geslaagde `FetchGithubActivityJob` (elke 10 minuten). Eén verzoek voor de
+  standaardbranch en één voor de boom; alleen als de boom veranderd is volgen de commit-sha en maximaal zes
+  documentatiebestanden. Mislukt een run, dan blijft de oude snapshot staan en komt de foutcode erbij.
+- **Wat erin zit:** paden (max 5000, zonder `node_modules`, `vendor`, build-uitvoer en bestanden die op geheimen lijken),
+  een modulekaart (mappen tot drie niveaus met aantal bestanden, max 300), documenten uit een vaste lijst
+  (`docs/FEATURES.md`, `docs/STAND.md`, `README.md`, `CLAUDE.md`, `<map>/CLAUDE.md`, `docs/ARCHITECTUUR.md`; elk max 40 KB,
+  samen max 100 KB) en ADR-titels uit bestandsnamen onder `docs/adr` (geen bestand gelezen). Een document met een sleutel-
+  of tokenpatroon wordt overgeslagen. Geen codebodies.
+- **Geen LLM** op de server, dus geen API-credits. Zoeken (PR 2) is gewone SQL op paden en documenttekst.
+
+## Gevolgen
+
+- Een snapshot loopt tot ongeveer 10 minuten achter. Tools (PR 2) tonen sha en leeftijd.
+- Publieke repo (ADR 0003): niets uit de snapshot komt in de repo of in PR's terug.
+- Rechten: de snapshot volgt het rolfilter per project. Leden en melders krijgen geen repo-context, alleen de
+  overlap-hint met featurenaam (PR 2).
+- Extra GitHub-verzoeken: twee per project per ronde, plus de documenten bij een gewijzigde boom. Geen nieuwe permissie
+  (`contents` lezen staat al aan).

@@ -5,6 +5,7 @@ Bijwerken na elke gemergde PR.
 - Takenbord: kaartje toont de volledige taakomschrijving weer (CSS-afkapping op 3 regels weg); opslag via MCP `add-task` en UI was ongewijzigd. Geen migratie.
 ## Gedaan
 
+- Repo-context voor MCP, deel 1 (ADR 0052, migratie 0030): de queue bewaart per project een snapshot van de gekoppelde repo (paden, modulekaart, `docs/FEATURES.md`/`STAND.md`/README/CLAUDE.md, ADR-titels) in `project_repo_snapshots`, ververst na elke GitHub-activiteitsronde als de boom veranderd is. Nog niet via MCP bereikbaar: tools `get-repo-context` en `search-repo` volgen in deel 2, de conventie en skillregel in deel 3.
 - MCP in het Engels (ADR 0051): tools, instructies, skills en uitvoer van `/mcp` zijn Engels onder locale `en`; skills laten Claude meldingen en taken in het Engels schrijven terwijl de gebruiker Nederlands praat. Statussen in uitvoer: accepted/question/building/pr_open/done/rejected. CLAUDE.md-bestanden Engels. MCP-server 1.11.0, geen migratie.
 - Versie nu controleren (ADR 0050): knop "Controleer op nieuwe versie" onder Instellingen → Versie zet de controle direct klaar en toont het nieuwe antwoord zodra de worker klaar is; geen migratie.
 - Maillog (ADR 0049, migratie 0029): Instellingen → Maillog toont per verstuurde of mislukte mail tijd, ontvanger, onderwerp, foutmelding en link naar de melding; alleen eigenaar, 90 dagen bewaard (`mail:prune-log`). Niets op het meldingscherm.
