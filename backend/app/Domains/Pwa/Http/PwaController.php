@@ -41,7 +41,7 @@ final class PwaController
         foreach (PwaPart::values() as $name) {
             /** @var array{enabled: bool, roles: list<string>} $row */
             $row = $request->validated("parts.$name");
-            $parts[$name] = ['enabled' => (bool) $row['enabled'], 'roles' => array_values($row['roles'])];
+            $parts[$name] = ['enabled' => (bool) $row['enabled'], 'roles' => $row['roles']];
         }
 
         DB::transaction(function () use ($request, $parts, $owner, $audit): void {

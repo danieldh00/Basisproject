@@ -4,6 +4,7 @@ namespace Tests\Feature\Domains\Pwa;
 
 use App\Domains\Audit\AuditEntry;
 use App\Domains\Pwa\PwaInviteMail;
+use App\Domains\Pwa\PwaPart;
 use App\Domains\Pwa\PwaSettings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -31,7 +32,7 @@ final class PwaAccessTest extends TestCase
         $this->withHeaders(['Referer' => 'http://localhost/', 'Origin' => 'http://localhost']);
     }
 
-    /** @return array<string, mixed> */
+    /** @return array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>} */
     private function payload(bool $enabled = true, ?string $part = null, bool $partOn = true): array
     {
         $parts = [];
@@ -45,6 +46,7 @@ final class PwaAccessTest extends TestCase
         return ['enabled' => $enabled, 'parts' => $parts];
     }
 
+    /** @param  array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>}  $payload */
     private function save(array $payload): void
     {
         $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])
@@ -65,7 +67,7 @@ final class PwaAccessTest extends TestCase
     {
         $builder = User::factory()->builder()->withTwoFactor()->create();
         $this->actingAs($builder)->getJson('/api/pwa/config')->assertForbidden();
-        $this->assertFalse(app(PwaSettings::class)->allows($builder, \App\Domains\Pwa\PwaPart::Start));
+        $this->assertFalse(app(PwaSettings::class)->allows($builder, PwaPart::Start));
     }
 
     public function test_owner_switches_a_part_off_and_it_follows_everywhere(): void

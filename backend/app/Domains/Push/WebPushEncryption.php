@@ -60,7 +60,7 @@ final class WebPushEncryption
             throw new RuntimeException('Encryption failed');
         }
 
-        return $salt.pack('N', self::RECORD_SIZE).chr(strlen($senderPublic)).$senderPublic.$encrypted.$tag;
+        return $salt.pack('N', self::RECORD_SIZE).pack('C', strlen($senderPublic)).$senderPublic.$encrypted.$tag;
     }
 
     public static function newKey(): OpenSSLAsymmetricKey

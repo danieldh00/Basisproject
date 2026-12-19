@@ -28,7 +28,7 @@ final class RequirePwaPart
             return $next($request);
         }
 
-        $part = is_string($header) ? PwaPart::tryFrom($header) : null;
+        $part = PwaPart::tryFrom($header);
         if ($part === null || ! $this->settings->allows($user, $part)) {
             return new JsonResponse(['message' => __('pwa.part_off'), 'code' => 'pwa_part_off'], 403);
         }

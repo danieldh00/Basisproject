@@ -39,8 +39,9 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
         return $this->reportId.':'.($this->recipientId ?? '');
     }
 
-    public function handle(Reports $reports, ReportPush $push): void
+    public function handle(Reports $reports, ?ReportPush $push = null): void
     {
+        $push ??= app(ReportPush::class);
         $report = Report::query()->select(Report::COLUMNS)->find($this->reportId);
         if ($report === null || $report->status !== ReportStatus::Question || ($report->reporter_id === null && $this->recipientId === null)) {
             return;

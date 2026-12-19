@@ -53,9 +53,11 @@ final class PushTest extends TestCase
         $first = $this->actingAs($this->owner)->getJson('/api/pwa/push')->assertOk()->json('data.public_key');
         $second = $this->actingAs($this->owner)->getJson('/api/pwa/push')->json('data.public_key');
 
+        $this->assertIsString($first);
         $this->assertSame($first, $second);
         $this->assertSame(65, strlen((string) Base64Url::decode($first)));
-        $stored = (string) DB::table('app_settings')->where('key', 'vapid')->value('value');
+        $stored = DB::table('app_settings')->where('key', 'vapid')->value('value');
+        $this->assertIsString($stored);
         $this->assertStringNotContainsString('BEGIN', $stored);
     }
 
@@ -139,10 +141,13 @@ final class PushTest extends TestCase
         app()->call([new SendPushJob($this->owner->id, ['title' => 'Open vraag', 'body' => 'TAK-0001', 'url' => '/pwa/meldingen/x', 'tag' => 't']), 'handle']);
 
         Http::assertSent(function (Request $request): bool {
+            $authorization = $request->header('Authorization')[0] ?? '';
+            assert(is_string($authorization));
+
             return $request->url() === self::ENDPOINT
                 && $request->hasHeader('Content-Encoding', 'aes128gcm')
-                && str_starts_with($request->header('Authorization')[0] ?? '', 'vapid t=')
-                && str_contains($request->header('Authorization')[0] ?? '', ', k='.app(Vapid::class)->publicKey())
+                && str_starts_with($authorization, 'vapid t=')
+                && str_contains($authorization, ', k='.app(Vapid::class)->publicKey())
                 && ! str_contains($request->body(), 'Open vraag');
         });
     }
