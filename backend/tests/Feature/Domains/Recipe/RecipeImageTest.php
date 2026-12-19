@@ -140,11 +140,10 @@ final class RecipeImageTest extends TestCase
     public function test_something_that_is_not_an_image_or_does_not_exist_is_reported(): void
     {
         $recipe = $this->recipe();
-        Http::fake([self::URL => Http::response('<html>hello</html>', 200, ['Content-Type' => 'image/jpeg'])]);
+        Http::fake([self::URL => Http::sequence()->push('<html>hello</html>', 200, ['Content-Type' => 'image/jpeg'])->push('', 404)]);
         $this->runJob($recipe);
         $this->assertSame('not_image', $recipe->refresh()->image_error);
 
-        Http::fake([self::URL => Http::response('', 404)]);
         $this->runJob($recipe);
         $this->assertSame('download', $recipe->refresh()->image_error);
 
