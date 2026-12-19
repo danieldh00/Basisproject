@@ -3,7 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
-// A recipes account (ADR 0061): a person who only reads recipes in the mobile app.
+// A recipes account (ADR 0062): a person who only reads recipes in the mobile app.
 return new class extends Migration
 {
     public function up(): void

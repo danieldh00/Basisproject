@@ -5,7 +5,7 @@ namespace App\Domains\Team;
 /**
  * Role of an account (ADR 0026). There is one owner; members are invited by the owner and only see their projects.
  * A builder is an account for an AI builder (its own Claude): it sees no screens apart from its own account and works
- * through the builder tools over MCP (ADR 0028). A recipes account (ADR 0061) is a person who only reads recipes and
+ * through the builder tools over MCP (ADR 0028). A recipes account (ADR 0062) is a person who only reads recipes and
  * cooks in the mobile app: no projects, no reports, no MCP.
  */
 enum UserRole: string

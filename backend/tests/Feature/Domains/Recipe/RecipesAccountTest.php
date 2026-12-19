@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
 /**
- * The recipes account (ADR 0061): reads recipes and cooks in the app, nothing else, enforced on the server.
+ * The recipes account (ADR 0062): reads recipes and cooks in the app, nothing else, enforced on the server.
  */
 final class RecipesAccountTest extends TestCase
 {

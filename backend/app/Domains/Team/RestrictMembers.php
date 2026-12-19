@@ -40,7 +40,7 @@ final class RestrictMembers
     ];
 
     /**
-     * Route names a recipes account may call (ADR 0061): its own account, the app's push, and reading recipes with the
+     * Route names a recipes account may call (ADR 0062): its own account, the app's push, and reading recipes with the
      * cook timers. No archive, no projects, no reports.
      */
     public const array RECIPES_ALLOWED = [
