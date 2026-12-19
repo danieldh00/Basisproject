@@ -5,6 +5,8 @@ Recipes per cooking device (kamado, Instant Pot Pro, Le Creuset, RVS pan) and sa
 Where: `backend/app/Domains/Recipe`, `backend/app/Domains/Mcp/Tools/Recipes`, `frontend/src/pwa/views/Recipe*.vue`, `frontend/src/pwa/views/CookView.vue`, `frontend/src/pwa/recipes`
 ADR: 0054, 0058, 0059, 0060, 0061
 
+Photo download safety net: `recipes:fetch-images` (every 5 min) re-queues recipes that still wait for their photo; any job failure ends as `image_error` (`download` or `job:<class>`), never as an endless "pending".
+
 Push when a cook-view step timer ends: `CookTimerController` (`POST`/`DELETE /api/recipes/timers`), `CookTimerScheduler`, `SendCookTimerJob` (delayed job, cancelled through a cache token), sent via `PushNotifier`.
 
 Ingredient lines can name the step they are used in (`step`, column `step_position`); the cook view shows them with that step ("Nodig voor deze stap") and as a hint under "Straks".

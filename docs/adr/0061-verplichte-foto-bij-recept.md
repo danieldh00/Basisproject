@@ -20,3 +20,17 @@
   De API toont `has_image` (lijst) en `image.status` (`ready`, `pending`, `failed`, `none`) met de foutcode.
 - Een mislukte download zet `image_error`; het recept blijft bruikbaar zonder foto. Een nieuwe `image_url` bij een update
   vervangt de foto; een verouderde taak doet niets.
+
+## Aanvulling 2026-12-19: een recept blijft nooit eeuwig "pending"
+
+Na de eerste deploy bleven 15 recepten op `image.status = pending` staan zonder fout. De oorzaak is vanuit de code niet
+met zekerheid aan te wijzen; wel was er een gat: alleen een `ConnectionException` zette `image_error`, elke andere
+uitzondering liet het recept op `pending`. Besluit:
+
+- `FetchRecipeImageJob::failed()` zet bij elke uitzondering een `image_error` (`download` bij een verbindingsfout,
+  anders `job:<klassenaam>`) en logt een waarschuwing. `get-recipe` toont dus altijd waarom het niet lukte.
+- Een tijdslimiet van 45 s op de taak (onder de 60 s van de worker) en een tweede kopie van de taak doet niets als de foto
+  er al staat.
+- **Vangnet:** `recipes:fetch-images` draait elke 5 minuten (scheduler) en zet de download opnieuw klaar voor elk niet
+  gearchiveerd recept met een link, zonder opgeslagen foto voor die link en zonder fout. De taak is uniek per recept en
+  link (`ShouldBeUnique`, 15 minuten), dus dit stapelt niet op. Een deploy of herstart van de worker verliest zo geen foto's.
