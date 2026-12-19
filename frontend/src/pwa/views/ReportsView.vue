@@ -78,7 +78,7 @@ function show(next: ReportFilter): void {
       v-if="reports.data.value?.length === 0"
       class="hint"
     >
-      Geen meldingen.
+      Geen taken.
     </p>
   </main>
 </template>

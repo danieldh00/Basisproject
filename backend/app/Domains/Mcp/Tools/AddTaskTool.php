@@ -36,7 +36,7 @@ final class AddTaskTool extends Tool
             'project' => ['required', 'string', 'max:64'],
             'title' => ['required', 'string', 'max:500'],
             'section' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'status' => ['sometimes', 'nullable', Rule::in([TaskStatus::Todo->value, TaskStatus::Doing->value, TaskStatus::Waiting->value])],
         ]);
         $projectId = ProjectWork::resolve(McpInput::string($input, 'project') ?? '');
@@ -72,7 +72,7 @@ final class AddTaskTool extends Tool
             'project' => $schema->string()->description('Project name (e.g. "AquaTech"), project code (PRJ-0003) or id')->required(),
             'title' => $schema->string()->max(500)->description('Short, concrete task, without the section name in front')->required(),
             'section' => $schema->string()->max(100)->description('Optional: section name (as in get-project under sections)'),
-            'description' => $schema->string()->max(5000)->description('Optional: description under the title on the card'),
+            'description' => $schema->string()->max(10000)->description('Optional: description under the title on the card'),
             'status' => $schema->string()->enum(['todo', 'doing', 'waiting'])->description('Optional: todo (default), doing or waiting'),
         ];
     }

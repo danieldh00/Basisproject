@@ -5,26 +5,38 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api/errors'
 import { listReports, reportCardRoute, reportSummarySchema, waitsFor, type ReportDetail, type ReportFilter, type ReportSummary } from '@/api/reports'
 import ReportInbox from '@/components/reports/ReportInbox.vue'
+import TaskChips from '@/components/tasks/TaskChips.vue'
+import { fitsChip, taskChips, type ChipFacts, type TaskChip } from '@/components/tasks/task-board'
 
 /**
- * Meldingen (design "Meldingen C", ADR 0029): an inbox with what waits for you on top, the conversation on the right.
- * Owner and members; a member only sees the reports of their own projects.
+ * Taken (design "Meldingen C" and the filter chips of "Taken", ADR 0029, 0057): every task of every project, the ones
+ * you filed too, in one list with what waits for you on top and the conversation on the right. The chips are the same
+ * as on a project's board. Owner and members; a member only sees the tasks of their own projects.
  */
 const route = useRoute()
 const router = useRouter()
 
 const reports = ref<ReportSummary[] | null>(null)
 const loadError = ref<string | null>(null)
-const filter = ref<ReportFilter>('open')
-const filters: readonly { value: ReportFilter; label: string }[] = [
-  { value: 'open', label: 'Open' },
-  { value: 'closed', label: 'Afgesloten' },
-  { value: 'all', label: 'Alles' },
-]
+const chip = ref<TaskChip>('all')
+/** "Klaar" reads the closed tasks, every other chip the open ones. */
+const filter = computed<ReportFilter>(() => (chip.value === 'done' ? 'closed' : 'open'))
+const chipCounts = computed(() => {
+  const counts: Partial<Record<TaskChip, number>> = {}
+  if (chip.value !== 'done') for (const key of taskChips) if (key !== 'done') counts[key] = (reports.value ?? []).filter((report) => fitsChip(key, factsOf(report))).length
+  return counts
+})
+
+function factsOf(report: ReportSummary): ChipFacts {
+  return { done: report.status === 'klaar' || report.status === 'afgewezen', waitingOnYou: waitsFor(report), reported: report.reported }
+}
+
+const shown = computed(() => (reports.value ?? []).filter((report) => fitsChip(chip.value, factsOf(report))))
 
 const selectedId = computed(() => (typeof route.params.id === 'string' ? route.params.id : null))
 const panelOpen = computed(() => route.name === 'report' || route.name === 'report-new')
 const waitingCount = computed(() => (reports.value ?? []).filter((report) => waitsFor(report)).length)
+
 
 async function load(): Promise<void> {
   loadError.value = null
@@ -38,6 +50,7 @@ async function load(): Promise<void> {
 }
 
 onMounted(load)
+// Only "Klaar" reads another list from the server; the other chips filter the open tasks they already have.
 watch(filter, load)
 
 /** Keeps the inbox row in step with what the conversation shows, without reloading the whole list. */
@@ -59,7 +72,7 @@ function fitsFilter(status: ReportSummary['status'], active: ReportFilter): bool
 }
 
 async function onCreated(report: ReportDetail): Promise<void> {
-  if (filter.value === 'closed') filter.value = 'open'
+  if (chip.value === 'done') chip.value = 'all'
   onChanged(report)
   // The report lives on as a card on its project's board (ADR 0033).
   await router.push(reportCardRoute(report))
@@ -69,7 +82,7 @@ async function onCreated(report: ReportDetail): Promise<void> {
 <template>
   <div class="head">
     <h1>
-      Meldingen
+      Taken
       <span
         v-if="waitingCount > 0"
         class="badge"
@@ -83,22 +96,11 @@ async function onCreated(report: ReportDetail): Promise<void> {
     </RouterLink>
   </div>
 
-  <div
+  <TaskChips
+    v-model="chip"
     class="filters"
-    role="group"
-    aria-label="Welke meldingen"
-  >
-    <button
-      v-for="item in filters"
-      :key="item.value"
-      type="button"
-      class="btn btn-secondary"
-      :aria-pressed="filter === item.value"
-      @click="filter = item.value"
-    >
-      {{ item.label }}
-    </button>
-  </div>
+    :counts="chipCounts"
+  />
 
   <div
     class="layout"
@@ -110,23 +112,23 @@ async function onCreated(report: ReportDetail): Promise<void> {
         class="form-error"
         role="alert"
       >
-        Meldingen laden mislukt: {{ loadError }}
+        Taken laden mislukt: {{ loadError }}
       </p>
       <p
         v-else-if="reports === null"
         class="hint"
       >
-        Meldingen laden…
+        Taken laden…
       </p>
       <p
-        v-else-if="reports.length === 0"
+        v-else-if="shown.length === 0"
         class="hint"
       >
-        {{ filter === 'open' ? 'Geen open meldingen.' : 'Geen meldingen met dit filter.' }}
+        {{ chip === 'all' ? 'Geen open taken.' : 'Geen taken met dit filter.' }}
       </p>
       <ReportInbox
         v-else
-        :reports="reports"
+        :reports="shown"
         :selected-id="selectedId"
       />
     </div>
@@ -165,15 +167,7 @@ async function onCreated(report: ReportDetail): Promise<void> {
 }
 
 .filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
   margin: 16px 0;
-}
-
-.filters .btn[aria-pressed='true'] {
-  background: var(--color-inverse-bg);
-  color: var(--color-inverse-text);
 }
 
 .layout {

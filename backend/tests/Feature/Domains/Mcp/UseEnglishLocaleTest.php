@@ -27,7 +27,7 @@ final class UseEnglishLocaleTest extends TestCase
     {
         App::setLocale('en');
 
-        foreach (['tasks.github_managed', 'tasks.report_managed', 'tasks.limit', 'tasks.section_limit', 'tasks.report_comments', 'tasks.report_task', 'tasks.comment_limit', 'team.blocked', 'team.not_found', 'team.owner_only', 'tags.changed_concurrently'] as $key) {
+        foreach (['tasks.github_managed', 'tasks.report_managed', 'tasks.limit', 'tasks.section_limit', 'team.blocked', 'team.not_found', 'team.owner_only', 'tags.changed_concurrently'] as $key) {
             $this->assertNotSame($key, __($key), $key);
             $this->assertSame(__($key), trans($key, [], 'en'), $key.' needs an English text');
         }

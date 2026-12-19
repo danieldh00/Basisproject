@@ -316,7 +316,7 @@ describe('TasksBoard', () => {
       [`GET ${base}`]: [200, {
         data: [card],
         sections: [],
-        reports: { [reportId]: { id: reportId, code: 'TAK-0002', status: 'vraag open', waiting_on: 'reporter', reporter: 'Compagnon', mine: false } },
+        reports: { [reportId]: { id: reportId, code: 'TAK-0002', status: 'vraag open', waiting_on: 'reporter', reporter: 'Compagnon', reported: true, mine: false } },
       }],
     })
     const wrapper = await mountBoard('status')
@@ -328,13 +328,45 @@ describe('TasksBoard', () => {
     expect(shown.get('.title').text()).toBe('Knop werkt niet')
     expect(shown.get('.title a').attributes('href')).toBe(`/projecten/${project.id}/melding/${reportId}`)
     expect(shown.find('input[type="checkbox"]').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Taken met een TAK-code zijn meldingen')
+    expect(wrapper.text()).toContain('Taken van een melder volgen hun gesprek')
 
     // Dropping it on another status column does nothing: the report decides.
     await shown.trigger('dragstart')
     await wrapper.findAll('.column')[1]?.trigger('drop')
     await flushPromises()
     expect(calls.some((c) => c.startsWith('PATCH'))).toBe(false)
+  })
+
+  it('filters the board with the chips: waiting for you, from reporters, done', async () => {
+    const own = task(1, { title: 'Eigen taak', report_id: '0193a1c2-7d4e-7f00-8a00-000000000801' })
+    const asked = task(2, { title: 'Gemelde vraag', report_id: '0193a1c2-7d4e-7f00-8a00-000000000802', status: 'waiting' })
+    const finished = task(3, { title: 'Klaar werk', report_id: '0193a1c2-7d4e-7f00-8a00-000000000803', done: true, done_at: '2026-12-07T11:00:00Z' })
+    const card = (id: string, code: string, extra: Record<string, unknown>) => ({ id, code, status: 'akkoord', waiting_on: null, reporter: null, reported: false, mine: false, ...extra })
+    stubFetch({
+      [`GET ${base}`]: [200, {
+        data: [own, asked, finished],
+        sections: [],
+        reports: {
+          [own.report_id ?? '']: card(own.id, 'TAK-0001', {}),
+          [asked.report_id ?? '']: card(asked.id, 'TAK-0002', { status: 'vraag open', waiting_on: 'you', reporter: 'Jij', reported: true, mine: true }),
+          [finished.report_id ?? '']: card(finished.id, 'TAK-0003', { status: 'klaar' }),
+        },
+      }],
+    })
+    const wrapper = await mountBoard('status')
+    const titles = () => wrapper.findAll('.task-card .title').map((title) => title.text())
+    const chip = (label: string) => wrapper.findAll('.chip').find((item) => item.text().startsWith(label))
+    expect(titles()).toHaveLength(3)
+
+    await chip('Wacht op jou')?.trigger('click')
+    expect(titles()).toEqual(['Gemelde vraag'])
+    await chip('Van melders')?.trigger('click')
+    expect(titles()).toEqual(['Gemelde vraag'])
+    await chip('Klaar')?.trigger('click')
+    expect(titles()).toEqual(['Klaar werk'])
+    await chip('Alles')?.trigger('click')
+    expect(titles()).toHaveLength(3)
+    expect(chip('Wacht op jou')?.get('.chip-count').text()).toBe('1')
   })
 
   it('reloads the cards when the opened report changed', async () => {

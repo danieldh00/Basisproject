@@ -8,10 +8,13 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
-/** Reading reports in the dashboard: the inbox, one conversation and its images (ADR 0029). */
+/** Reading tasks in the dashboard: the Taken screen, one conversation and its images (ADR 0029, 0057). */
 final class ReportController
 {
     use ReportHttp;
+
+    /** The Taken screen shows every task of every project; the list of one answer is capped. */
+    private const int LIST_LIMIT = 300;
 
     public function index(ListReportsRequest $request, Reports $reports): JsonResponse
     {
@@ -22,10 +25,10 @@ final class ReportController
         };
         $project = $request->validated('project');
 
-        return new JsonResponse(['data' => $reports->list($this->user($request), $statuses, null, is_string($project) ? $project : null)]);
+        return new JsonResponse(['data' => $reports->list($this->user($request), $statuses, null, is_string($project) ? $project : null, self::LIST_LIMIT)]);
     }
 
-    /** Number of open questions waiting for the signed-in user: the counter next to Meldingen in the menu. */
+    /** Number of open questions waiting for the signed-in user: the counter next to Taken in the menu. */
     public function waiting(Request $request, Reports $reports): JsonResponse
     {
         return new JsonResponse(['data' => ['count' => $reports->waitingCount($this->user($request))]]);

@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * The report workflow (ADR 0028), shared by the MCP tools and later the Meldingen screen. Every method takes the acting
+ * The report workflow (ADR 0028), shared by the MCP tools and the Taken screen; every task is a report (ADR 0057). Every method takes the acting
  * user and only touches reports of projects that user may see: the owner sees all, a member or builder only the
  * projects shared with them. A refused rule throws ReportException; nothing is written then.
  *
@@ -203,11 +203,12 @@ final class Reports
 
     /**
      * Who has to act on an open question: `you` when the viewer filed the report (they answer), `reporter` for everyone
-     * else. Null when no question is open (ADR 0033).
+     * else. Null when no question is open (ADR 0033) and for a task nobody filed: its "vraag open" is the owner's own
+     * "wacht" column, not a question to someone (ADR 0057).
      */
     public static function waitingOn(Report $report, User $viewer): ?string
     {
-        if ($report->status !== ReportStatus::Question) {
+        if ($report->status !== ReportStatus::Question || $report->reporter_id === null) {
             return null;
         }
 
@@ -462,10 +463,11 @@ final class Reports
                 throw new ReportException('link_pr_first');
             }
             if ($to === ReportStatus::Done) {
-                if ($version === null || $version === '') {
+                // A task without reporter (the owner's own, a GitHub issue) needs no version (ADR 0057).
+                if (($version === null || $version === '') && $locked->reporter_id !== null) {
                     throw new ReportException('version_required');
                 }
-                $locked->version = $version;
+                $locked->version = $version === '' ? null : $version;
             }
             if ($to === ReportStatus::Rejected) {
                 if ($reason === null || $reason === '') {
@@ -738,6 +740,10 @@ final class Reports
         $comment->body = $body;
         $comment->via = $via ?? self::via($user);
         $comment->save();
+        if ($kind === 'comment') {
+            // The card shows the number without a count per task on every list; the row is locked by the caller.
+            DB::table('project_tasks')->where('id', $report->id)->increment('comment_count');
+        }
     }
 
     /**
@@ -801,13 +807,19 @@ final class Reports
             'project_id' => $report->project_id,
             'code' => $report->code,
             'project' => $codes[$report->project_id] ?? null,
-            'type' => $report->type === 'bug' ? 'bug' : 'wens',
+            'type' => match ($report->type) {
+                null => null,
+                'bug' => 'bug',
+                default => 'wens',
+            },
             'priority' => match ($report->priority) {
+                null => null,
                 'low' => 'laag',
                 'high' => 'hoog',
                 default => 'normaal',
             },
             'status' => $report->status->label(),
+            'reported' => $report->reporter_id !== null,
             'title' => $report->title,
             'page' => $report->page,
             'device' => match ($report->device) {

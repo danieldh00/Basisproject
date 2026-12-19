@@ -79,3 +79,37 @@ export function prefixOf(title: string): string | null {
 export function prefixedCount(tasks: readonly Task[]): number {
   return tasks.filter((t) => t.section_id === null && t.github_issue_number === null && prefixOf(t.title) !== null).length
 }
+
+/** The filter chips of every task list (ADR 0057): the same on the Taken screen and on a project's board. */
+export const taskChips = ['all', 'waiting', 'reported', 'done'] as const
+export type TaskChip = (typeof taskChips)[number]
+
+export const taskChipLabels: Record<TaskChip, string> = {
+  all: 'Alles',
+  waiting: 'Wacht op jou',
+  reported: 'Van melders',
+  done: 'Klaar',
+}
+
+/** What a chip looks at. */
+export interface ChipFacts {
+  done: boolean
+  /** An open question waits for the viewer. */
+  waitingOnYou: boolean
+  /** A reporter filed it. */
+  reported: boolean
+}
+
+/** Whether a task belongs under a chip: "Wacht op jou" and "Van melders" show open tasks only, "Klaar" the done ones. */
+export function fitsChip(chip: TaskChip, facts: ChipFacts): boolean {
+  switch (chip) {
+    case 'all':
+      return true
+    case 'waiting':
+      return !facts.done && facts.waitingOnYou
+    case 'reported':
+      return !facts.done && facts.reported
+    case 'done':
+      return facts.done
+  }
+}

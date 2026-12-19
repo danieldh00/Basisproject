@@ -76,7 +76,7 @@ describe('AppHeader', () => {
     await router.push('/instellingen/beveiliging')
     const wrapper = mount(AppHeader, { global: { plugins: [router] } })
     const labels = wrapper.findAll('.nav-link').map((link) => link.text())
-    expect(labels).toEqual(['Overzicht', 'Projecten', 'Ideeën', 'Meldingen', 'Bronnen', 'Instellingen', 'Uitloggen'])
+    expect(labels).toEqual(['Overzicht', 'Projecten', 'Ideeën', 'Taken', 'Bronnen', 'Instellingen', 'Uitloggen'])
     const active = wrapper.findAll('.nav-link.router-link-active').map((link) => link.text())
     expect(active).toEqual(['Instellingen'])
   })
@@ -138,7 +138,7 @@ describe('AppHeader', () => {
     expect(wrapper.get('.menu-toggle').text()).toContain('Menu: Ideeën')
   })
 
-  it('shows how many questions wait on the user next to Meldingen and hides it at zero', async () => {
+  it('shows how many questions wait on the user next to Taken and hides it at zero', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     const calls = stubFetch({ 'GET /api/reports/waiting': [200, { data: { count: 2 } }] })
     const router = makeRouter()
@@ -147,7 +147,7 @@ describe('AppHeader', () => {
     await flushPromises()
 
     expect(calls).toContain('GET /api/reports/waiting')
-    const link = wrapper.findAll('.nav-link').find((item) => item.text().startsWith('Meldingen'))
+    const link = wrapper.findAll('.nav-link').find((item) => item.text().startsWith('Taken'))
     expect(link?.get('.nav-badge').text()).toBe('2')
     expect(link?.text()).toContain('2 vragen wachten op jou')
 

@@ -394,7 +394,7 @@ final class ReportToolsTest extends TestCase
 
         DB::table('project_tasks')->insert(array_map(fn (int $i): array => [
             'id' => (string) Str::uuid7(), 'project_id' => $this->shared->id, 'reporter_id' => $this->member->id, 'type' => 'bug',
-            'priority' => 'normal', 'title' => 't'.$i, 'body' => 'b', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now(),
+            'priority' => 'normal', 'title' => 't'.$i, 'description' => 'b', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now(),
         ], range(1, 499)));
         DashboardServer::actingAs($this->member)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => $this->shared->code, 'type' => 'bug', 'title' => 'Eén te veel', 'description' => 'y',
@@ -455,7 +455,7 @@ final class ReportToolsTest extends TestCase
     {
         DB::table('project_tasks')->insert(array_map(fn (int $i): array => [
             'id' => (string) Str::uuid7(), 'project_id' => $this->shared->id, 'reporter_id' => $this->member->id, 'type' => 'bug',
-            'priority' => 'normal', 'title' => 't'.$i, 'body' => 'b', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now(),
+            'priority' => 'normal', 'title' => 't'.$i, 'description' => 'b', 'status' => 'accepted', 'created_at' => now(), 'updated_at' => now(),
         ], range(1, 101)));
         DashboardServer::actingAs($this->builder)->tool(ListOpenRequestsTool::class, [])->assertSee('"truncated":true');
 

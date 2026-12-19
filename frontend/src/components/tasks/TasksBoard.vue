@@ -24,8 +24,9 @@ import {
 import GithubSyncStatus from '@/components/projects/GithubSyncStatus.vue'
 
 import TaskArchive from './TaskArchive.vue'
+import TaskChips from './TaskChips.vue'
 import TaskColumn from './TaskColumn.vue'
-import { columnsOf, prefixedCount, sectionNames, statusColumnsOf, type TaskChange } from './task-board'
+import { columnsOf, fitsChip, prefixedCount, sectionNames, statusColumnsOf, type ChipFacts, type TaskChange, type TaskChip } from './task-board'
 
 /**
  * Task board of one project (ADR 0031): every task is its own card. Two views of the same cards: per status
@@ -80,12 +81,34 @@ interface BoardColumn {
   sectionId: string | null
 }
 
-const columns = computed(() => columnsOf(tasks.value ?? [], sections.value))
+/** The chip above the board (ADR 0057): the same filters as the Taken screen. */
+const chip = ref<TaskChip>('all')
+
+function factsOf(task: Task): ChipFacts {
+  const card = task.report_id === null ? undefined : reports.value[task.report_id]
+  return { done: task.done, waitingOnYou: card?.waiting_on === 'you', reported: card?.reported === true }
+}
+
+/** Whether a reporter filed the task: its column follows the conversation. */
+function isReported(task: Task): boolean {
+  return factsOf(task).reported
+}
+
+const visibleTasks = computed(() => (tasks.value ?? []).filter((task) => fitsChip(chip.value, factsOf(task))))
+const chipCounts = computed(() => {
+  const counts: Record<TaskChip, number> = { all: 0, waiting: 0, reported: 0, done: 0 }
+  for (const task of tasks.value ?? []) {
+    for (const key of Object.keys(counts) as TaskChip[]) if (fitsChip(key, factsOf(task))) counts[key]++
+  }
+  return counts
+})
+
+const columns = computed(() => columnsOf(visibleTasks.value, sections.value))
 const names = computed(() => sectionNames(sections.value))
 
 const boardColumns = computed<BoardColumn[]>(() => {
   if (view.value === 'status') {
-    return statusColumnsOf(tasks.value ?? []).map((column, index) => {
+    return statusColumnsOf(visibleTasks.value).map((column, index) => {
       const shown = column.status === 'done' ? column.tasks.slice(0, DONE_SHOWN) : column.tasks
       return {
         id: column.status,
@@ -292,8 +315,8 @@ function onDrop(column: BoardColumn, beforeId: string | null): Promise<void> {
     if (status === task.status) return Promise.resolve()
     // A closed issue stays done and an open one cannot be ticked off here: GitHub decides (same as the card's choices).
     if (task.github_issue_number !== null && (task.done || status === 'done')) return Promise.resolve()
-    // A report card's column follows the report (ADR 0033).
-    if (task.report_id !== null) return Promise.resolve()
+    // A task a reporter filed follows its conversation (ADR 0033).
+    if (isReported(task)) return Promise.resolve()
     return act(async () => {
       replaceTask(await updateTask(projectId.value, task.id, { status }))
     }, task.id)
@@ -433,6 +456,12 @@ function onDismiss(): void {
         Per sectie
       </button>
     </div>
+
+    <TaskChips
+      v-model="chip"
+      :counts="chipCounts"
+      label="Welke taken op het bord"
+    />
 
     <form
       v-if="addingSection"
@@ -594,10 +623,10 @@ function onDismiss(): void {
       Taken met een #nummer volgen GitHub: sluit of heropen het issue daar. Bezig, wacht en een sectie kiezen kan hier wel.
     </p>
     <p
-      v-if="tasks?.some((t) => t.report_id !== null)"
+      v-if="tasks?.some((t) => isReported(t))"
       class="hint"
     >
-      Taken met een TAK-code zijn meldingen: open het kaartje voor het gesprek. Hun kolom volgt de status van de melding.
+      Elke taak heeft een TAK-code en een gesprek: open het kaartje. Taken van een melder volgen hun gesprek: hun kolom wijzigt met de status.
     </p>
   </section>
 </template>

@@ -17,11 +17,11 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
- * The tasks on the boards of your projects (ADR 0037), so a builder's routine can pick up ordinary tasks next to reports.
+ * The tasks on the boards of your projects (ADR 0037), so a builder's routine can pick up tasks; a task and a request are one thing (ADR 0057).
  */
 #[IsReadOnly]
 #[Name('list-tasks')]
-#[Description('Tasks on the boards of your projects, per project in board order, with id, project, section, title, status, description (truncated), GitHub issue, linked PR and comment count. Without status: all open tasks (todo, doing, waiting). Tasks of requests (TAK-…) are not listed here: use list-open-requests.')]
+#[Description('Tasks on the boards of your projects, per project in board order, with id, project, section, title, status, description (truncated), GitHub issue, linked PR and comment count. Without status: all open tasks (todo, doing, waiting). Requests are tasks too and are listed here with their code (TAK-…); list-open-requests shows the same items.')]
 final class ListTasksTool extends Tool
 {
     use TaskToolSupport;

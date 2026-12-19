@@ -12,17 +12,19 @@ use App\Domains\Mcp\Tools\Tasks\ListTasksTool;
 use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\Task;
-use App\Domains\Project\TaskComment;
+use App\Domains\Project\TaskComments;
 use App\Domains\Project\TaskQueries;
 use App\Domains\Project\TaskStatus;
+use App\Domains\Report\ReportComment;
 use App\Domains\Report\Reports;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Builders pick up ordinary tasks from the board (ADR 0037): list, read, move, ask and link a PR, only on the projects
- * they work on. Report cards stay with the report tools.
+ * Builders pick up tasks from the board (ADR 0037): list, read, move, ask and link a PR, only on the projects they
+ * work on. A task and a request are one thing (ADR 0057): the task tools are aliases that work on the same rows and
+ * the same conversation as the request tools.
  */
 final class TaskToolsTest extends TestCase
 {
@@ -76,7 +78,7 @@ final class TaskToolsTest extends TestCase
         ]);
     }
 
-    public function test_list_tasks_shows_open_tasks_of_own_projects_only_and_skips_report_cards(): void
+    public function test_list_tasks_shows_open_tasks_of_own_projects_only_and_includes_requests(): void
     {
         $this->task($this->shared, 'Export naar Excel', TaskStatus::Todo, str_repeat('lang ', 100));
         $this->task($this->shared, 'Bezig ermee', TaskStatus::Doing);
@@ -87,8 +89,8 @@ final class TaskToolsTest extends TestCase
         ], []);
 
         DashboardServer::actingAs($this->builder)->tool(ListTasksTool::class, [])
-            ->assertOk()->assertSee(['Export naar Excel', 'Bezig ermee', $this->shared->code.' AquaTech', '…'])
-            ->assertDontSee(['Al klaar', 'Geheime taak', 'Wens van compagnon']);
+            ->assertOk()->assertSee(['Export naar Excel', 'Bezig ermee', 'Wens van compagnon', $this->shared->code.' AquaTech', 'TAK-', '…'])
+            ->assertDontSee(['Al klaar', 'Geheime taak']);
         DashboardServer::actingAs($this->builder)->tool(ListTasksTool::class, ['project' => 'aquatech', 'status' => 'doing'])
             ->assertOk()->assertSee('Bezig ermee')->assertDontSee('Export naar Excel');
         DashboardServer::actingAs($this->builder)->tool(ListTasksTool::class, ['project' => 'AquaTech', 'status' => 'done'])
@@ -107,8 +109,16 @@ final class TaskToolsTest extends TestCase
 
         DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => 'AquaTech', 'task' => strtoupper($task->id)])
             ->assertOk()->assertSee(['EINDE', 'Welke kolommen?', 'AquaTech-bouwer', 'mcp', '"comments_truncated":false']);
-        // A count above what comes back marks the older replies as left out.
-        Task::query()->whereKey($task->id)->update(['comment_count' => 150]);
+        // A full page of lines marks older ones as left out.
+        for ($line = 0; $line < TaskComments::LIST_LIMIT; $line++) {
+            $comment = new ReportComment;
+            $comment->report_id = $task->id;
+            $comment->user_id = $this->owner->id;
+            $comment->kind = 'comment';
+            $comment->body = 'Regel '.$line;
+            $comment->via = 'dashboard';
+            $comment->save();
+        }
         DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => 'AquaTech', 'task' => $task->id])
             ->assertOk()->assertSee('"comments_truncated":true');
         $secret = $this->task($this->other, 'Geheim');
@@ -118,37 +128,46 @@ final class TaskToolsTest extends TestCase
             ->assertHasErrors(['Project niet gevonden']);
     }
 
-    public function test_comment_task_counts_audits_and_refuses_report_cards_and_other_projects(): void
+    public function test_comment_task_counts_audits_and_works_on_requests_too(): void
     {
         $task = $this->task($this->shared, 'Export naar Excel');
         DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => 'AquaTech', 'task' => $task->id, 'text' => '  Vraag  '])
-            ->assertOk();
+            ->assertOk()->assertSee('TAK-');
         $this->assertSame(1, $task->refresh()->comment_count);
-        $this->assertDatabaseHas('project_task_comments', ['task_id' => $task->id, 'user_id' => $this->builder->id, 'body' => 'Vraag', 'via' => 'mcp']);
+        $this->assertDatabaseHas('report_comments', ['report_id' => $task->id, 'user_id' => $this->builder->id, 'kind' => 'comment', 'body' => 'Vraag', 'via' => 'mcp']);
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.task_commented', 'user_id' => $this->builder->id]);
 
         DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => 'AquaTech', 'task' => $task->id, 'text' => '   '])
             ->assertHasErrors();
 
+        // A request is a task: the same tool reaches its conversation.
         $report = app(Reports::class)->create($this->owner, $this->shared->id, [
             'type' => 'wish', 'priority' => 'normal', 'title' => 'Wens', 'body' => 'Graag', 'page' => null, 'device' => null,
         ], []);
-        $card = Task::query()->where('report_id', $report->id)->sole();
-        DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => 'AquaTech', 'task' => $card->id, 'text' => 'x'])
-            ->assertHasErrors([__('tasks.report_comments')]);
-        DashboardServer::actingAs($this->builder)->tool(GetTaskTool::class, ['project' => 'AquaTech', 'task' => $card->id])
-            ->assertHasErrors([__('tasks.report_task')]);
+        DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => 'AquaTech', 'task' => $report->id, 'text' => 'Welke kleur?'])
+            ->assertOk();
+        $this->assertDatabaseHas('report_comments', ['report_id' => $report->id, 'body' => 'Welke kleur?']);
 
         $secret = $this->task($this->other, 'Geheim');
         DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => $this->other->code, 'task' => $secret->id, 'text' => 'x'])
             ->assertHasErrors(['Project niet gevonden']);
-        $this->assertSame(0, TaskComment::query()->where('task_id', $secret->id)->count());
+        DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => 'AquaTech', 'task' => $secret->id, 'text' => 'x'])
+            ->assertHasErrors(['Taak niet gevonden']);
+        $this->assertSame(0, ReportComment::query()->where('report_id', $secret->id)->count());
     }
 
     public function test_comment_task_stops_at_the_cap(): void
     {
         $task = $this->task($this->shared, 'Vol');
-        Task::query()->whereKey($task->id)->update(['comment_count' => TaskComment::MAX_PER_TASK]);
+        for ($line = 0; $line < ReportComment::MAX_PER_REPORT; $line++) {
+            $comment = new ReportComment;
+            $comment->report_id = $task->id;
+            $comment->user_id = $this->owner->id;
+            $comment->kind = 'comment';
+            $comment->body = 'Regel '.$line;
+            $comment->via = 'dashboard';
+            $comment->save();
+        }
 
         DashboardServer::actingAs($this->builder)->tool(CommentTaskTool::class, ['project' => 'AquaTech', 'task' => $task->id, 'text' => 'nog één'])
             ->assertHasErrors(['maximum']);
@@ -169,6 +188,23 @@ final class TaskToolsTest extends TestCase
         DashboardServer::actingAs($this->builder)->tool(SetTaskStatusTool::class, ['project' => 'AquaTech', 'task' => $secret->id, 'status' => 'done'])
             ->assertHasErrors(['Taak niet gevonden']);
         $this->assertNull($secret->refresh()->done_at);
+
+        // A task a reporter filed follows its conversation: the status changes with set-request-status.
+        $report = app(Reports::class)->create($this->owner, $this->shared->id, [
+            'type' => 'wish', 'priority' => 'normal', 'title' => 'Wens', 'body' => 'Graag', 'page' => null, 'device' => null,
+        ], []);
+        DashboardServer::actingAs($this->builder)->tool(SetTaskStatusTool::class, ['project' => 'AquaTech', 'task' => $report->id, 'status' => 'waiting'])
+            ->assertHasErrors([__('tasks.report_managed')]);
+    }
+
+    public function test_the_board_status_of_an_ordinary_task_moves_its_request_status_along(): void
+    {
+        $task = $this->task($this->shared, 'Export naar Excel');
+        $this->assertSame('accepted', $task->refresh()->status);
+        foreach (['doing' => 'building', 'waiting' => 'question', 'done' => 'done', 'todo' => 'accepted'] as $board => $status) {
+            DashboardServer::actingAs($this->builder)->tool(SetTaskStatusTool::class, ['project' => 'AquaTech', 'task' => $task->id, 'status' => $board])->assertOk();
+            $this->assertSame($status, $task->refresh()->status);
+        }
     }
 
     public function test_archived_project_is_not_found_for_a_builder(): void
@@ -186,22 +222,23 @@ final class TaskToolsTest extends TestCase
             ->assertOk()->assertSee('Oud werk');
     }
 
-    public function test_link_task_pr_sets_the_pr_and_moves_an_open_task_to_doing(): void
+    public function test_link_task_pr_is_link_pr_on_a_task(): void
     {
         $task = $this->task($this->shared, 'Export naar Excel', TaskStatus::Waiting);
         DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, [
             'project' => 'AquaTech', 'task' => $task->id, 'pr' => 'https://github.com/eigenaar/aquatech/pull/512/',
-        ])->assertOk()->assertSee(['512', 'doing']);
+        ])->assertOk()->assertSee(['512', 'pr_open']);
         $task->refresh();
         $this->assertSame(512, $task->pr_number);
         $this->assertSame('https://github.com/eigenaar/aquatech/pull/512', $task->pr_url);
         $this->assertSame('doing', $task->stage);
+        $this->assertSame('pr_open', $task->status);
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.task_pr_linked', 'user_id' => $this->builder->id]);
 
+        // A closed task cannot get a PR: reopen it first.
         $done = $this->task($this->shared, 'Klaar', TaskStatus::Done);
-        DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $done->id, 'pr' => '#7'])->assertOk();
-        $this->assertNotNull($done->refresh()->done_at);
-        $this->assertSame(7, $done->pr_number);
+        DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $done->id, 'pr' => '#7'])
+            ->assertHasErrors([__('reports.final', ['status' => 'klaar'])]);
 
         DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $task->id, 'pr' => 'https://example.com/pull/1'])
             ->assertHasErrors([__('reports.pr_invalid')]);
@@ -209,9 +246,8 @@ final class TaskToolsTest extends TestCase
         $report = app(Reports::class)->create($this->owner, $this->shared->id, [
             'type' => 'wish', 'priority' => 'normal', 'title' => 'Wens', 'body' => 'Graag', 'page' => null, 'device' => null,
         ], []);
-        $card = Task::query()->where('report_id', $report->id)->sole();
-        DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $card->id, 'pr' => '3'])
-            ->assertHasErrors([__('tasks.report_managed')]);
+        DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $report->id, 'pr' => '3'])->assertOk();
+        $this->assertSame(3, $report->refresh()->pr_number);
     }
 
     public function test_list_marks_a_cut_off_list(): void

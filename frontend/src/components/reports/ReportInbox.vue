@@ -8,9 +8,9 @@ import { formatDateTime } from '@/format'
 import ReportStatusPill from './ReportStatusPill.vue'
 
 /**
- * Inbox (design "Meldingen C", ADR 0033): what waits for you on top (an open question on your own report), the rest
- * below, most recently changed first (the order the API sends). Every row says for whom an open question waits and
- * opens the report's card on its project's board, where the conversation lives.
+ * List of the Taken screen (design "Meldingen C", ADR 0033, 0057): what waits for you on top (an open question on your
+ * own report), the rest below, most recently changed first (the order the API sends). Every row says for whom an open
+ * question waits and opens the task's card on its project's board, where the conversation lives.
  */
 const props = defineProps<{ reports: readonly ReportSummary[]; selectedId: string | null }>()
 
@@ -19,7 +19,7 @@ const others = computed(() => props.reports.filter((report) => !waitsFor(report)
 const groups = computed(() =>
   [
     { key: 'waiting', title: 'Wacht op jou', items: waiting.value },
-    { key: 'others', title: waiting.value.length > 0 ? 'Overige meldingen' : 'Meldingen', items: others.value },
+    { key: 'others', title: waiting.value.length > 0 ? 'Overige taken' : 'Taken', items: others.value },
   ].filter((group) => group.items.length > 0),
 )
 </script>
@@ -57,8 +57,7 @@ const groups = computed(() =>
               :class="{ you: report.waiting_on === 'you' }"
             >{{ waitingLabel(report) }}</span>
             <span class="meta">
-              {{ report.type }} · {{ report.priority }}<template v-if="report.project"> · {{ report.project }}</template>
-              · {{ report.comments }} {{ report.comments === 1 ? 'reactie' : 'reacties' }} · {{ formatDateTime(report.updated_at) }}
+              <template v-if="report.type !== null">{{ report.type }}<template v-if="report.priority !== null"> · {{ report.priority }}</template> · </template>{{ report.project ?? '' }}<template v-if="report.project"> · </template>{{ report.comments }} {{ report.comments === 1 ? 'reactie' : 'reacties' }} · {{ formatDateTime(report.updated_at) }}
             </span>
           </RouterLink>
         </li>
