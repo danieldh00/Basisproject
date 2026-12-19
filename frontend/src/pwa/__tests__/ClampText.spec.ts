@@ -36,4 +36,18 @@ describe('ClampText', () => {
     expect(wrapper.get('button').text()).toBe('Minder')
     expect(wrapper.get('button').attributes('aria-expanded')).toBe('true')
   })
+
+  it('measures again when the text grows after the first render', async () => {
+    heights(40, 40)
+    const wrapper = mount(ClampText, { props: { lines: 3 }, slots: { default: 'Kort' } })
+    await wrapper.vm.$nextTick()
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('button').exists()).toBe(false)
+
+    vi.restoreAllMocks()
+    heights(300, 80)
+    await wrapper.setProps({ lines: 2 })
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('button').exists()).toBe(true)
+  })
 })
