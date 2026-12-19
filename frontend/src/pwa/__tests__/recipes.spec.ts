@@ -23,6 +23,7 @@ const summary: RecipeSummary = {
   scale_label: 'Varkensschouder',
   total_minutes: 720,
   temperature_c: 110,
+  has_image: true,
   archived_at: null,
   created_at: '2026-12-19T08:00:00Z',
   updated_at: '2026-12-19T08:00:00Z',
@@ -93,6 +94,11 @@ describe('recipe screens', () => {
     const { wrapper } = await mountAt(RecipeListView, '/recepten/kamado', { appliance: 'kamado' })
     expect(wrapper.text()).toContain('Pulled pork')
     expect(wrapper.text()).toContain('12 uur')
+  })
+
+  it('shows the photo only when the recipe has one', async () => {
+    const { wrapper } = await mountAt(RecipeView, `/recepten/${recipe.id}`, { id: recipe.id })
+    expect(wrapper.get('img.hero').attributes('src')).toContain(`/api/recipes/${recipe.id}/image?v=`)
   })
 
   it('scales the ingredients with the amount stepper, and only the lines that scale', async () => {

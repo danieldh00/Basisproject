@@ -16,6 +16,7 @@ const summary = {
   scale_label: 'Varkensschouder',
   total_minutes: 720,
   temperature_c: 110,
+  has_image: true,
   archived_at: null,
   created_at: '2026-12-19T08:00:00Z',
   updated_at: '2026-12-19T08:00:00Z',

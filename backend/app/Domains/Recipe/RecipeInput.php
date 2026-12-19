@@ -29,6 +29,8 @@ final class RecipeInput
             'total_minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:20000'],
             'temperature_c' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000'],
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            // A photo of the dish is mandatory for a new recipe (Daniël 2026-12-19); the queue worker downloads it (ADR 0061).
+            'image_url' => [$required, 'string', 'max:1000', 'url:https', 'regex:#^https://[^\s/@]+(:443)?(/\S*)?$#i'],
             'ingredients' => [$create ? 'required' : 'sometimes', 'array', 'min:1', 'max:100'],
             'ingredients.*.name' => ['required', 'string', 'max:200'],
             'ingredients.*.quantity' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999'],

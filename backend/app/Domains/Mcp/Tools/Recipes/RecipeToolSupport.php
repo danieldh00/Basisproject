@@ -18,6 +18,7 @@ final class RecipeToolSupport
     public static function schema(JsonSchema $schema, bool $create): array
     {
         $title = $schema->string()->max(200)->description('Recipe title');
+        $image = $schema->string()->max(1000)->description('REQUIRED for a new recipe: https link to a real photo of this dish from the internet (a direct link to a jpg, png or webp, ideally at least 800 px wide, from a recipe site or Wikimedia Commons). The server downloads it in the background; get-recipe shows image.status (pending, ready or failed with an error). On update: a new link replaces the photo.');
         $appliance = $schema->string()->enum(Appliance::values())->description('Cooking device: kamado, instant_pot_pro, le_creuset, stainless_pan or sauce (sauces are a group of their own)');
 
         return [
@@ -31,6 +32,7 @@ final class RecipeToolSupport
             'total_minutes' => $schema->integer()->min(1)->description('Total time in minutes'),
             'temperature_c' => $schema->integer()->min(0)->description('Main temperature in °C (kamado, oven)'),
             'notes' => $schema->string()->max(5000)->description('Tips and notes'),
+            'image_url' => $create ? $image->required() : $image,
             'ingredients' => self::ingredients($schema, $create),
             'steps' => self::steps($schema, $create),
         ];
