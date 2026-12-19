@@ -266,11 +266,20 @@ async function onSubmit(): Promise<void> {
 .auto-status {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-height: var(--target-min);
   margin-top: 6px;
   font-size: 0.8125rem;
   font-weight: 400;
   color: var(--color-text-muted);
+}
+
+.auto-status input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  accent-color: var(--color-accent);
 }
 
 .progress-from-tasks {
