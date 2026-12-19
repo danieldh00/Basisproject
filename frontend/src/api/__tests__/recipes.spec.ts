@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeApi } from '@/__tests__/fake-api'
 
 import { ApiContractError } from '../errors'
-import { archiveRecipe, fetchRecipe, listRecipes } from '../recipes'
+import { archiveRecipe, fetchRecipe, listRecipes, startCookTimer, stopCookTimer } from '../recipes'
 
 const summary = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000001',
@@ -50,5 +50,16 @@ describe('recipes api', () => {
   it('rejects an answer that breaks the contract', async () => {
     const client = fakeApi({ [`GET /api/recipes/${summary.id}`]: [200, { data: { ...detail, steps: [{ position: 1, body: 'x', heat_level: 12 }] } }] })
     await expect(fetchRecipe(summary.id, client)).rejects.toBeInstanceOf(ApiContractError)
+  })
+
+  it('plans and cancels the push for a step timer', async () => {
+    const client = fakeApi({
+      'POST /api/recipes/timers': [200, { data: { scheduled: true } }],
+      'DELETE /api/recipes/timers': [200, { data: { scheduled: false } }],
+    })
+    await expect(startCookTimer({ recipeId: summary.id, position: 2, seconds: 600.4, amount: 1500 }, client)).resolves.toBeUndefined()
+    await expect(startCookTimer({ recipeId: summary.id, position: 2, seconds: 0, amount: null }, client)).resolves.toBeUndefined()
+    await expect(startCookTimer({ recipeId: summary.id, position: 2, seconds: 60, amount: Number.NaN }, client)).resolves.toBeUndefined()
+    await expect(stopCookTimer({ recipeId: summary.id, position: 2 }, client)).resolves.toBeUndefined()
   })
 })

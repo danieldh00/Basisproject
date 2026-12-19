@@ -164,4 +164,11 @@ describe('recipe screens', () => {
     await press('Reset')
     expect(stopCookTimer).toHaveBeenCalledTimes(2)
   })
+
+  it('plans the push without an amount when the recipe is cooked as written', async () => {
+    const { wrapper } = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1`, { id: recipe.id })
+    await wrapper.findAll('button').find((candidate) => candidate.text() === 'Start')?.trigger('click')
+    await flushPromises()
+    expect(startCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2, seconds: 3600, amount: null }, expect.anything())
+  })
 })
