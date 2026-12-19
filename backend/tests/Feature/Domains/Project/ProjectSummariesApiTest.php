@@ -124,7 +124,7 @@ final class ProjectSummariesApiTest extends TestCase
         $summary = $this->summaryOf($project);
         $this->assertSame(['Bezig ermee', 'Wacht op iets', 'Eerste te doen'], $summary('top_tasks.*.title'));
         $this->assertSame(['doing', 'waiting', 'todo'], $summary('top_tasks.*.status'));
-        // Every task is a report (ADR 0056): it has a code, but nobody waits on it.
+        // Every task is a report (ADR 0057): it has a code, but nobody waits on it.
         $this->assertNotNull($summary('top_tasks.0.report.code'));
         $this->assertNull($summary('top_tasks.0.report.waiting_on'));
     }

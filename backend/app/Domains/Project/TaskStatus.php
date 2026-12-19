@@ -39,7 +39,7 @@ enum TaskStatus: string
         self::syncReportStatus($task);
     }
 
-    /** The report status a task gets when its board status is set by hand and it has no finer one yet (ADR 0056). */
+    /** The report status a task gets when its board status is set by hand and it has no finer one yet (ADR 0057). */
     public function defaultReportStatus(): string
     {
         return match ($this) {
@@ -64,7 +64,7 @@ enum TaskStatus: string
     /**
      * Keeps the report status in step with stage and done_at: a status that already shows as the task's board status
      * stays (a "PR open" task that moves within "bezig" keeps it); any other becomes the default of the board status.
-     * Every writer of stage or done_at calls this, so the two never diverge (ADR 0056).
+     * Every writer of stage or done_at calls this, so the two never diverge (ADR 0057).
      */
     public static function syncReportStatus(Task $task): void
     {

@@ -2,7 +2,7 @@
 import { taskChips, taskChipLabels, type TaskChip } from './task-board'
 
 /**
- * The filter chips of every task list (design "Taken", ADR 0056): Alles, Wacht op jou, Van melders, Klaar. Used on the
+ * The filter chips of every task list (design "Taken", ADR 0057): Alles, Wacht op jou, Van melders, Klaar. Used on the
  * Taken screen and on a project's board, so both filter the same way. `counts` is optional.
  */
 const props = defineProps<{ modelValue: TaskChip; counts?: Partial<Record<TaskChip, number>>; label?: string }>()

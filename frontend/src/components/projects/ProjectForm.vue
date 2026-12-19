@@ -24,6 +24,7 @@ const form = reactive<Required<Omit<ProjectInput, 'github_repo'>> & { github_rep
   name: props.project?.name ?? '',
   description: props.project?.description ?? '',
   status: props.project?.status ?? 'planned',
+  status_auto: props.project?.status_auto ?? true,
   priority: props.project?.priority ?? 'normal',
   // The hand-set value, also while tasks drive progress, so it survives until the tasks are gone.
   progress: props.project?.manual_progress ?? 0,
@@ -38,9 +39,11 @@ const { refresh: refreshTags } = useTags()
 async function onSubmit(): Promise<void> {
   // A tag still in the field counts; an invalid one stops the save with its message.
   if (tagInput.value?.add() === false) return
-  const { progress, ...rest } = form
+  const { progress, status, ...rest } = form
   const input: ProjectInput = {
     ...rest,
+    // Automatic: the server picks the status from the activity, so none is sent.
+    ...(form.status_auto ? {} : { status }),
     // With tasks the server computes progress; keep the hand-set value as fallback for when they are gone.
     ...(props.project?.progress_from_tasks === true ? {} : { progress }),
     name: form.name.trim(),
@@ -111,15 +114,23 @@ async function onSubmit(): Promise<void> {
           id="project-status"
           v-model="form.status"
           class="input"
+          :disabled="form.status_auto"
         >
           <option
-            v-for="status in projectStatuses"
-            :key="status"
-            :value="status"
+            v-for="option in projectStatuses"
+            :key="option"
+            :value="option"
           >
-            {{ projectStatusLabels[status] }}
+            {{ projectStatusLabels[option] }}
           </option>
         </select>
+        <label class="auto-status">
+          <input
+            v-model="form.status_auto"
+            type="checkbox"
+          >
+          Automatisch (actief bij activiteit in de laatste 14 dagen)
+        </label>
       </div>
       <div class="form">
         <label for="project-priority">Prioriteit</label>
@@ -249,6 +260,25 @@ async function onSubmit(): Promise<void> {
 
 .range {
   min-height: var(--target-min);
+  accent-color: var(--color-accent);
+}
+
+.auto-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target-min);
+  margin-top: 6px;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+.auto-status input {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
   accent-color: var(--color-accent);
 }
 

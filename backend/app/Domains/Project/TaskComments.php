@@ -6,7 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Reads the conversation of a task for the MCP task tools (ADR 0037). Since ADR 0056 every task has the same
+ * Reads the conversation of a task for the MCP task tools (ADR 0037). Since ADR 0057 every task has the same
  * conversation as a report (`report_comments`); writing a line goes through the report service (Reports::comment).
  */
 final class TaskComments

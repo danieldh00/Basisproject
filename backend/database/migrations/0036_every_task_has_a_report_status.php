@@ -5,7 +5,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Step 2 of merging reports and tasks (ADR 0056): every task gets what a report has.
+ * Step 2 of merging reports and tasks (ADR 0057): every task gets what a report has.
  * - `status` is filled for the ordinary tasks (done → klaar, wacht → vraag open, bezig → in bouw, otherwise akkoord) and
  *   becomes required with default 'accepted', so `report_id` (generated from it) is now the id of every task;
  * - a task without reporter may be done without a version;
@@ -54,6 +54,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new RuntimeException('Migration 0035 merges the task conversation into the report conversation and cannot be reversed.');
+        throw new RuntimeException('Migration 0036 merges the task conversation into the report conversation and cannot be reversed.');
     }
 };

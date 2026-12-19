@@ -15,7 +15,7 @@ import type { TaskChange } from './task-board'
  * place (title, description, status, section, delete); the selects are also the keyboard way to move a card.
  * GitHub issue tasks follow GitHub (ADR 0017): no title, description, done or delete here; their open column can
  * change. `readonly` (members, ADR 0026): no checkbox, no editing, no dragging.
- * Every task is a report too (ADR 0056): the card shows its code and status, and "Gesprek" (or the number of replies)
+ * Every task is a report too (ADR 0057): the card shows its code and status, and "Gesprek" (or the number of replies)
  * opens the conversation beside the board (also for members, who answer there). A task a reporter filed (ADR 0033) follows
  * that conversation: its title opens it, no checkbox and no editing; dragging only moves it between sections.
  * A builder can work on an ordinary task too (ADR 0037): its linked PR shows next to the title row.
@@ -27,7 +27,7 @@ const props = defineProps<{
   /** The small heading above the title: a section name, a status label or nothing. */
   kicker: string | null
   repo: string | null
-  /** Code, status and who has to act (every task has them, ADR 0056). */
+  /** Code, status and who has to act (every task has them, ADR 0057). */
   report?: ReportCard | null
   projectId: string
   busy: boolean

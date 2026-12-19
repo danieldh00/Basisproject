@@ -8,7 +8,7 @@ import { formatDateTime } from '@/format'
 import ReportStatusPill from './ReportStatusPill.vue'
 
 /**
- * List of the Taken screen (design "Meldingen C", ADR 0033, 0056): what waits for you on top (an open question on your
+ * List of the Taken screen (design "Meldingen C", ADR 0033, 0057): what waits for you on top (an open question on your
  * own report), the rest below, most recently changed first (the order the API sends). Every row says for whom an open
  * question waits and opens the task's card on its project's board, where the conversation lives.
  */

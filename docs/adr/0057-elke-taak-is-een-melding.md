@@ -1,4 +1,4 @@
-# ADR 0056: Elke taak is een melding, scherm Taken
+# ADR 0057: Elke taak is een melding, scherm Taken
 
 - Status: geaccepteerd (Daniël 2026-12-19: "Elke melding/taak moet hetzelfde zijn", keuze "C + A": scherm Taken met filterchips en dezelfde chips op het projectbord)
 - Datum: 2026-12-19
@@ -12,7 +12,7 @@ twee schermen (Meldingen en het bord) en twee reeksen MCP-tools.
 
 ## Besluit
 
-- **Elke taak heeft een meldingstatus.** `project_tasks.status` is verplicht (standaard `accepted`). Migratie 0035
+- **Elke taak heeft een meldingstatus.** `project_tasks.status` is verplicht (standaard `accepted`). Migratie 0036
   vult hem voor bestaande taken: klaar → `done`, wacht → `question`, bezig → `building`, anders `accepted`.
   Bord en melding blijven in gelijke pas: `TaskStatus::applyTo` en de GitHub-sync zetten ook `status` (alleen als de
   huidige status niet al bij de bordkolom past, dus "PR open" blijft bij "bezig"); `ReportTasks::applyBoard` zet
@@ -41,7 +41,7 @@ twee schermen (Meldingen en het bord) en twee reeksen MCP-tools.
 
 ## Gevolgen
 
-- Migratie 0035 is niet terug te draaien. Oude MCP-clients die `comment-task` gebruikten krijgen een ander antwoord
+- Migratie 0036 is niet terug te draaien. Oude MCP-clients die `comment-task` gebruikten krijgen een ander antwoord
   (`request`, `task`, `status` in plaats van `comment`); namen en argumenten blijven.
 - Leden en bouwers die een project zien, zien nu ook de gewone taken van de eigenaar in het scherm Taken en kunnen er
   reageren (zoals op elke melding); wijzigen blijft aan de eigenaar.

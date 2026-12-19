@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * A report (melding, ADR 0028): a bug or wish for one project. Code TAK-0001 from `number`. Since ADR 0055 a report is a
- * row of `project_tasks` (the board card IS the report) and since ADR 0056 every task is one: an ordinary task has no
+ * row of `project_tasks` (the board card IS the report) and since ADR 0057 every task is one: an ordinary task has no
  * reporter, type or priority. The text of a report (`body`) is the task's `description`.
  *
  * @property string $id
@@ -72,12 +72,12 @@ final class Report extends Model
 
     protected static function booted(): void
     {
-        // Every row has a status since ADR 0056; the scope stays as a guard for rows written by older code.
+        // Every row has a status since ADR 0057; the scope stays as a guard for rows written by older code.
         self::addGlobalScope('report', static fn (Builder $query) => $query->whereNotNull('project_tasks.status'));
     }
 
     /**
-     * The report text lives in the task's `description` column (ADR 0056).
+     * The report text lives in the task's `description` column (ADR 0057).
      *
      * @return Attribute<string|null, string|null>
      */

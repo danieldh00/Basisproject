@@ -23,7 +23,7 @@ use Tests\TestCase;
 
 /**
  * Builders pick up tasks from the board (ADR 0037): list, read, move, ask and link a PR, only on the projects they
- * work on. A task and a request are one thing (ADR 0056): the task tools are aliases that work on the same rows and
+ * work on. A task and a request are one thing (ADR 0057): the task tools are aliases that work on the same rows and
  * the same conversation as the request tools.
  */
 final class TaskToolsTest extends TestCase

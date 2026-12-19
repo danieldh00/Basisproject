@@ -81,7 +81,7 @@ interface BoardColumn {
   sectionId: string | null
 }
 
-/** The chip above the board (ADR 0056): the same filters as the Taken screen. */
+/** The chip above the board (ADR 0057): the same filters as the Taken screen. */
 const chip = ref<TaskChip>('all')
 
 function factsOf(task: Task): ChipFacts {

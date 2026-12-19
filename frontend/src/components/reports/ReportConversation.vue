@@ -17,7 +17,7 @@ import ReportTimeline from './ReportTimeline.vue'
 import { MAX_SCREENSHOTS } from './screenshots'
 
 /**
- * One task with its conversation (design "Meldingen C", right side; every task is a report, ADR 0056): an open question on top (ADR 0033) with the options to
+ * One task with its conversation (design "Meldingen C", right side; every task is a report, ADR 0057): an open question on top (ADR 0033) with the options to
  * choose from right below it, the report, its screenshots, the conversation and a reply box. Routed, so it can be linked: as the
  * opened card on a project's board (`/projecten/:id/melding/:reportId`) or in the Taken screen.
  */

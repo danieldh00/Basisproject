@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 /**
  * Adds a line to a task's conversation (ADR 0037). Alias of comment-request: a task and a request are one thing and
- * share the conversation (ADR 0056).
+ * share the conversation (ADR 0057).
  */
 #[IsIdempotent(false)]
 #[Name('comment-task')]

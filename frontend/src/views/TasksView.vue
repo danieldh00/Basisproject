@@ -9,7 +9,7 @@ import TaskChips from '@/components/tasks/TaskChips.vue'
 import { fitsChip, taskChips, type ChipFacts, type TaskChip } from '@/components/tasks/task-board'
 
 /**
- * Taken (design "Meldingen C" and the filter chips of "Taken", ADR 0029, 0056): every task of every project, the ones
+ * Taken (design "Meldingen C" and the filter chips of "Taken", ADR 0029, 0057): every task of every project, the ones
  * you filed too, in one list with what waits for you on top and the conversation on the right. The chips are the same
  * as on a project's board. Owner and members; a member only sees the tasks of their own projects.
  */

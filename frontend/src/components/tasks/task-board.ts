@@ -80,7 +80,7 @@ export function prefixedCount(tasks: readonly Task[]): number {
   return tasks.filter((t) => t.section_id === null && t.github_issue_number === null && prefixOf(t.title) !== null).length
 }
 
-/** The filter chips of every task list (ADR 0056): the same on the Taken screen and on a project's board. */
+/** The filter chips of every task list (ADR 0057): the same on the Taken screen and on a project's board. */
 export const taskChips = ['all', 'waiting', 'reported', 'done'] as const
 export type TaskChip = (typeof taskChips)[number]
 

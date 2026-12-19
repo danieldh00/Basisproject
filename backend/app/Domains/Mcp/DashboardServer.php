@@ -87,6 +87,12 @@ use Laravel\Mcp\Server\Attributes\Version;
     MD)]
 final class DashboardServer extends Server
 {
+    /**
+     * tools/list pages at 15 by default and clients that do not follow the cursor lose the tools past the first page
+     * (the recipe tools went missing that way). Every tool fits on one page; ToolListPageSizeTest keeps it that way.
+     */
+    public int $defaultPaginationLength = 50;
+
     /** @var array<int, class-string<Server\Tool>> */
     protected array $tools = [
         ListProjectsTool::class,

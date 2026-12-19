@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Reads tasks across the board for builders (ADR 0037): the open tasks of the projects someone may see, and one task
- * with its section and conversation. Since ADR 0056 a task and a request are the same thing: every task is listed,
+ * with its section and conversation. Since ADR 0057 a task and a request are the same thing: every task is listed,
  * with its TAK code and request status.
  */
 final class TaskQueries

@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 /**
- * Links the pull request that builds a task (ADR 0037). Alias of link-pr (ADR 0056): the task becomes "PR open".
+ * Links the pull request that builds a task (ADR 0037). Alias of link-pr (ADR 0057): the task becomes "PR open".
  */
 #[IsIdempotent(true)]
 #[Name('link-task-pr')]

@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 /**
- * The tasks on the boards of your projects (ADR 0037), so a builder's routine can pick up tasks; a task and a request are one thing (ADR 0056).
+ * The tasks on the boards of your projects (ADR 0037), so a builder's routine can pick up tasks; a task and a request are one thing (ADR 0057).
  */
 #[IsReadOnly]
 #[Name('list-tasks')]

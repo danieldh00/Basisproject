@@ -11,7 +11,7 @@ use App\Domains\Tag\TagLinks;
 final class ProjectResource
 {
     /**
-     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_doing: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, code: string, name: string, description: string|null, status: string, status_auto: bool, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_doing: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
      */
     public static function make(Project $project): array
     {
@@ -37,7 +37,7 @@ final class ProjectResource
 
     /**
      * @param  list<array{id: string, name: string, color: string}>  $tags
-     * @return array{id: string, code: string, name: string, description: string|null, status: string, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_doing: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
+     * @return array{id: string, code: string, name: string, description: string|null, status: string, status_auto: bool, priority: string, progress: int, manual_progress: int, progress_from_tasks: bool, tasks_done: int, tasks_doing: int, tasks_total: int, github_repo: string|null, github_synced_at: string|null, github_sync_attempted_at: string|null, github_sync_error: string|null, tags: list<array{id: string, name: string, color: string}>, archived_at: string|null, created_at: string, updated_at: string}
      */
     private static function shape(Project $project, array $tags): array
     {
@@ -47,6 +47,7 @@ final class ProjectResource
             'name' => $project->name,
             'description' => $project->description,
             'status' => $project->status->value,
+            'status_auto' => $project->status_auto,
             'priority' => $project->priority->value,
             'progress' => $project->effectiveProgress(),
             'manual_progress' => $project->progress,

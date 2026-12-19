@@ -29,7 +29,7 @@ export const taskSchema = z.object({
   done_at: utcTimestamp.nullable(),
   position: z.number().int().min(0),
   github_issue_number: z.number().int().positive().nullable(),
-  /** The id again: every task is a report with a status and a conversation (ADR 0056). */
+  /** The id again: every task is a report with a status and a conversation (ADR 0057). */
   report_id: z.uuid().nullable(),
   /** The pull request that builds this task (ADR 0037). */
   pr_number: z.number().int().positive().nullable(),
@@ -52,7 +52,7 @@ export const taskSectionSchema = z.object({
 
 export type TaskSection = z.infer<typeof taskSectionSchema>
 
-/** What the card of a task shows (ADR 0033, 0056): code, status and who has to act on an open question. */
+/** What the card of a task shows (ADR 0033, 0057): code, status and who has to act on an open question. */
 export const reportCardSchema = z.object({
   id: z.uuid(),
   code: z.string().regex(/^TAK-\d{4,}$/),

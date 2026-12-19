@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $archived_at off the board (ADR 0039); only set while done_at is set
  * @property int $position
  * @property int|null $github_issue_number
- * @property string $report_id the id again, as a generated column: every task is a report (ADR 0055, 0056)
+ * @property string $report_id the id again, as a generated column: every task is a report (ADR 0055, 0057)
  * @property int $number the TAK number of the task
  * @property string|null $reporter_id who filed it; null for the owner's own and GitHub tasks
  * @property string|null $status the report status (accepted, question, building, pr_open, done, rejected) that stage and done_at follow; null only on a model that is not saved yet

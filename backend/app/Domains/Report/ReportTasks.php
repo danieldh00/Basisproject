@@ -34,7 +34,7 @@ final class ReportTasks
 
     /**
      * What a board shows on the cards: code, status, who has to act and the reporter, keyed by task id (every task is a
-     * report, ADR 0056; `reported` tells whether a reporter filed it).
+     * report, ADR 0057; `reported` tells whether a reporter filed it).
      * One query for the reports and one for the reporters' names, however many cards (ADR 0033).
      *
      * @param  list<string>  $reportIds  the report ids of the board's cards
@@ -65,7 +65,7 @@ final class ReportTasks
     }
 
     /**
-     * Open reports (tasks a reporter filed, ADR 0056) per project and how many of them wait for the viewer (an open question on a report they filed), for
+     * Open reports (tasks a reporter filed, ADR 0057) per project and how many of them wait for the viewer (an open question on a report they filed), for
      * the projects overview (ADR 0036). One query, however many projects.
      *
      * @param  list<string>  $projectIds
