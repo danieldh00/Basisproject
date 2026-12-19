@@ -6,6 +6,7 @@ use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\Task;
 use App\Domains\Report\Report;
+use App\Domains\Report\ReportException;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
@@ -66,7 +67,8 @@ final class ReportCardsTest extends TestCase
         $report = $this->file();
         $card = $this->card($report);
 
-        $this->assertSame($report->code.' · Knop werkt niet', $card->title);
+        $this->assertSame('Knop werkt niet', $card->title);
+        $this->assertSame($report->id, $card->id);
         $this->assertSame('todo', $card->stage);
         $this->assertNull($card->done_at);
 
@@ -182,7 +184,7 @@ final class ReportCardsTest extends TestCase
             ->assertJsonPath('data.open_question.asked_by', 'AquaTech-bouwer');
     }
 
-    public function test_a_full_board_still_takes_the_report_without_a_card(): void
+    public function test_a_full_board_refuses_a_new_report(): void
     {
         $now = now();
         Task::query()->insert(array_map(fn (int $i): array => [
@@ -190,13 +192,8 @@ final class ReportCardsTest extends TestCase
             'created_at' => $now, 'updated_at' => $now,
         ], range(1, Task::MAX_PER_PROJECT)));
 
-        $report = $this->ask($this->file());
-
-        $this->assertSame(ReportStatus::Question, $report->status);
-        $this->assertSame(0, Task::query()->where('report_id', $report->id)->count());
-        $this->actingAs($this->member)->getJson("/api/reports/{$report->id}")->assertOk()
-            ->assertJsonPath('data.task_id', null)
-            ->assertJsonPath('data.open_question.body', 'Welke knop bedoel je?');
+        $this->expectException(ReportException::class);
+        $this->file();
     }
 
     public function test_the_status_line_and_its_pattern_belong_together(): void
