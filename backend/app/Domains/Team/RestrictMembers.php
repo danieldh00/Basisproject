@@ -54,6 +54,7 @@ final class RestrictMembers
         'pwa.push.destroy',
         'recipes.index',
         'recipes.show',
+        'recipes.image',
         'recipes.timers.store',
         'recipes.timers.destroy',
     ];
