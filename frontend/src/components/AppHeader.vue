@@ -6,7 +6,7 @@ import { fetchWaitingCount } from '@/api/reports'
 import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
-import { isBuilder, isMember, session, signOut } from '@/session'
+import { isBuilder, isMember, isRecipes, session, signOut } from '@/session'
 
 interface NavItem {
   label: string
@@ -29,7 +29,7 @@ const items: readonly NavItem[] = [
 
 /** A member sees only Projecten, Taken and their own account (ADR 0026, ADR 0029). */
 const visibleItems = computed(() =>
-  isBuilder.value
+  isBuilder.value || isRecipes.value
     ? [{ label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' }]
     : isMember.value
     ? [
@@ -83,7 +83,7 @@ let waitingRequest = 0
 
 async function refreshWaiting(): Promise<void> {
   const request = ++waitingRequest
-  if (!session.user || isBuilder.value) {
+  if (!session.user || isBuilder.value || isRecipes.value) {
     waitingCount.value = 0
     return
   }
@@ -132,7 +132,7 @@ async function onSignOut(): Promise<void> {
       <span aria-hidden="true">{{ menuOpen ? '✕' : '☰' }}</span>
       Menu<template v-if="currentLabel && !menuOpen">: {{ currentLabel }}</template>
     </button>
-    <SearchBox v-if="session.user && !isMember && !isBuilder" />
+    <SearchBox v-if="session.user && !isMember && !isBuilder && !isRecipes" />
     <nav
       v-if="session.user"
       id="hoofdmenu"

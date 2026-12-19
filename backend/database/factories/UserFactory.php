@@ -63,6 +63,14 @@ class UserFactory extends Factory
     }
 
     /**
+     * A recipes account: only reads recipes in the mobile app (ADR 0061).
+     */
+    public function recipes(): static
+    {
+        return $this->state(fn (array $attributes) => ['role' => UserRole::Recipes]);
+    }
+
+    /**
      * Owner with confirmed TOTP 2FA, required for every API route except /api/me and /api/status (RequireConfirmedTwoFactor).
      */
     public function withTwoFactor(): static

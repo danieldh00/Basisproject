@@ -10,7 +10,7 @@ export const userSchema = z.object({
   id: z.uuid(),
   name: z.string().max(100),
   email: z.email(),
-  role: z.enum(['owner', 'member', 'builder']),
+  role: z.enum(['owner', 'member', 'builder', 'recipes']),
   two_factor_enabled: z.boolean(),
   blocked_at: z.iso.datetime().nullable(),
   project_ids: z.array(z.uuid()).max(200),
@@ -30,8 +30,8 @@ export interface UserInput {
   project_ids: string[]
 }
 
-/** Roles the owner can give: a member (person) or a builder (an AI builder's own account, MCP only). */
-export type InvitableRole = 'member' | 'builder'
+/** Roles the owner can give: a member (person), a builder (an AI builder's own account, MCP only) or recipes (only recipes in the app). */
+export type InvitableRole = 'member' | 'builder' | 'recipes'
 
 export function listUsers(client: ApiClient = api): Promise<User[]> {
   return client.request('/api/users', { schema: listSchema })

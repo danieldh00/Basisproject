@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink, RouterView } from 'vue-router'
-import { isBuilder, isMember, session } from '@/session'
+import { isBuilder, isMember, isRecipes, session } from '@/session'
 
 /**
  * Instellingen (ADR 0025): everything that is set up once lives here, apart from the daily screens.
@@ -22,7 +22,7 @@ const parts = [
 
 // Without 2FA the guard only allows Account en beveiliging, so the other parts would just bounce back.
 // A member or builder only has their own account here (ADR 0026).
-const onlyAccount = computed(() => session.user?.two_factor_enabled === false || isMember.value || isBuilder.value)
+const onlyAccount = computed(() => session.user?.two_factor_enabled === false || isMember.value || isBuilder.value || isRecipes.value)
 const visibleParts = computed(() => (onlyAccount.value ? parts.filter((part) => part.to.name === 'security') : parts))
 </script>
 

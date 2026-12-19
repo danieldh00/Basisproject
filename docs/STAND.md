@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Recepten-account (ADR 0062, migratie 0039): nieuwe rol `recipes` in Instellingen → Gebruikers. Ziet in de telefoon-app alleen Recepten (en Push voor kooktimers), kan koken maar niet archiveren; geen projecten, meldingen, desktop-schermen (alleen eigen account) of MCP. Server dwingt af via `RestrictMembers::RECIPES_ALLOWED` en een vaste scope in `PwaSettings`. Tweestaps blijft verplicht. Backendtests alleen in CI.
 - Verplichte foto bij recept (ADR 0061, migratie 0038, MCP-server 1.16.0): `create-recipe` eist `image_url` (https); de queue-worker haalt hem op met SSRF-controle (alleen publieke https-adressen, IP vastgezet, max 5 MB, hercodering) en bewaart hem in `recipe_images`; de receptpagina toont de foto bovenaan. Bestaande recepten krijgen een foto zodra Claude `update-recipe` met `image_url` aanroept. Backendtests alleen in CI.
 - App, takenbord per project (geen ADR, geen migratie): compacte lijst met samenvattingsregel en voortgangsbalk; tik opent een blad met de volledige tekst per sectie, status en "Melding bekijken"; statuskeuze per kaart vervangen door die in het blad. Lokaal alleen frontendtests, type-check en lint; niet op een echte telefoon bekeken.
 - Kooksessie blijft open (ADR 0060, geen migratie): stap, hoeveelheid en timers worden op het toestel bewaard; balk "Je kookt nog" bovenaan de app leidt terug naar de stap; kruisje of "Klaar" stopt de sessie en annuleert de pushes. Ingrediënten per stap vallen terug op naamsvermelding in de staptekst voor recepten zonder `step`. Alleen frontendtests lokaal.
