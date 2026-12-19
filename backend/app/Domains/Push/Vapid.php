@@ -34,7 +34,7 @@ final class Vapid
         $claims = Base64Url::encode((string) json_encode(['aud' => $audience, 'exp' => time() + 12 * 3600, 'sub' => $this->subject()]));
         $input = $header.'.'.$claims;
         $der = '';
-        if (! openssl_sign($input, $der, $pair['private'], OPENSSL_ALGO_SHA256)) {
+        if (! openssl_sign($input, $der, $pair['private'], OPENSSL_ALGO_SHA256) || ! is_string($der)) {
             throw new RuntimeException('Could not sign the VAPID token');
         }
 
@@ -61,7 +61,9 @@ final class Vapid
         if ($stored === null) {
             $key = WebPushEncryption::newKey();
             $pem = '';
-            openssl_pkey_export($key, $pem);
+            if (! openssl_pkey_export($key, $pem) || ! is_string($pem)) {
+                throw new RuntimeException('Could not export the VAPID key');
+            }
             // Two requests creating it at once: the first insert wins, the loser reads that one back.
             DB::table('app_settings')->insertOrIgnore([
                 'id' => (string) Str::uuid7(),

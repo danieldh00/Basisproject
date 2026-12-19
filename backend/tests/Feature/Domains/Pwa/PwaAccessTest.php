@@ -32,15 +32,18 @@ final class PwaAccessTest extends TestCase
         $this->withHeaders(['Referer' => 'http://localhost/', 'Origin' => 'http://localhost']);
     }
 
-    /** @return array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>} */
-    private function payload(bool $enabled = true, ?string $part = null, bool $partOn = true): array
+    /**
+     * @param  string|null  $part  a part to switch (see $partOn) ...
+     * @param  string|null  $ownerOnly  ... and a part that only the owner role may use
+     * @return array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>}
+     */
+    private function payload(bool $enabled = true, ?string $part = null, bool $partOn = true, ?string $ownerOnly = null): array
     {
         $parts = [];
         foreach (['start', 'projects', 'reports', 'capture', 'push'] as $name) {
-            $parts[$name] = ['enabled' => true, 'roles' => $name === 'capture' ? ['owner'] : ['owner', 'member']];
-        }
-        if ($part !== null) {
-            $parts[$part]['enabled'] = $partOn;
+            /** @var list<string> $roles */
+            $roles = $name === 'capture' || $name === $ownerOnly ? ['owner'] : ['owner', 'member'];
+            $parts[$name] = ['enabled' => $name !== $part || $partOn, 'roles' => $roles];
         }
 
         return ['enabled' => $enabled, 'parts' => $parts];
@@ -91,9 +94,7 @@ final class PwaAccessTest extends TestCase
 
     public function test_role_link_is_enforced_on_the_server(): void
     {
-        $payload = $this->payload();
-        $payload['parts']['reports']['roles'] = ['owner'];
-        $this->save($payload);
+        $this->save($this->payload(ownerOnly: 'reports'));
 
         $this->actingAs($this->member)->getJson('/api/pwa/config')->assertJsonPath('data.parts', ['start', 'projects', 'push']);
         $this->actingAs($this->member)->getJson('/api/reports', ['X-Pwa-Part' => 'reports'])->assertForbidden()->assertJsonPath('code', 'pwa_part_off');
