@@ -51,7 +51,7 @@ const recipes = useLive(() => (known.value === null ? Promise.resolve([]) : list
       v-if="recipes.data.value?.length === 0"
       class="hint"
     >
-      Nog geen recepten. Laat Claude er een inschieten via MCP.
+      Nog geen recepten. Maak er een aan of laat Claude er een inschieten via MCP.
     </p>
   </main>
 </template>

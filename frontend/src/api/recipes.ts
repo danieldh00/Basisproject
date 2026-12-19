@@ -3,7 +3,8 @@ import { z } from 'zod'
 import { api, type ApiClient } from './http'
 
 /**
- * Client for the recipe tracker (ADR 0054). Recipes are written over MCP; the app only reads them (and archives).
+ * Client for the recipe tracker (ADR 0054). Recipes are written over MCP or by hand in the app (`createRecipe`); the app
+ * also reads and archives them.
  * Every answer is validated against the backend contract.
  */
 export const appliances = ['kamado', 'instant_pot_pro', 'le_creuset', 'stainless_pan', 'sauce'] as const
@@ -86,6 +87,11 @@ export function listRecipes(appliance: Appliance | null = null, client: ApiClien
 
 export function fetchRecipe(id: string, client: ApiClient = api): Promise<Recipe> {
   return client.request(`/api/recipes/${encodeURIComponent(id)}`, { schema: oneSchema })
+}
+
+/** Writes a recipe by hand (owner only); `body` is built by `toPayload` (pwa/recipes/draft.ts). */
+export function createRecipe(body: Record<string, unknown>, client: ApiClient = api): Promise<Recipe> {
+  return client.request('/api/recipes', { method: 'POST', body, schema: oneSchema })
 }
 
 export function archiveRecipe(id: string, client: ApiClient = api): Promise<void> {

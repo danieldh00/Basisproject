@@ -1,9 +1,9 @@
 # Recipe tracker
 
-Recipes per cooking device (kamado, Instant Pot Pro, Le Creuset, RVS pan) and sauces, added by Claude over MCP and cooked from the phone app with an amount stepper, heat levels, timers and drawn steps.
+Recipes per cooking device (kamado, Instant Pot Pro, Le Creuset, RVS pan) and sauces, added by Claude over MCP or by hand in the app (wizard) and cooked from the phone app with an amount stepper, heat levels, timers and drawn steps.
 
 Where: `backend/app/Domains/Recipe`, `backend/app/Domains/Mcp/Tools/Recipes`, `frontend/src/pwa/views/Recipe*.vue`, `frontend/src/pwa/views/CookView.vue`, `frontend/src/pwa/recipes`
-ADR: 0054, 0058, 0059, 0060, 0061
+ADR: 0054, 0058, 0059, 0060, 0061, 0064
 
 Photo download safety net: `recipes:fetch-images` (every 5 min) re-queues recipes that still wait for their photo; any job failure ends as `image_error` (`download` or `job:<class>`), never as an endless "pending".
 
@@ -14,3 +14,5 @@ Ingredient lines can name the step they are used in (`step`, column `step_positi
 The cooking session stays open when you leave the cook view (`frontend/src/pwa/recipes/cookSession.ts`, `CookBanner.vue`): step, amount and timers are kept in localStorage and a banner leads back.
 
 Every recipe has a photo: `create-recipe` requires `image_url` (https); `FetchRecipeImageJob` downloads it on the queue worker with SSRF guards (`RecipeImageFetcher`, `PublicHost`), re-encodes it via `ReportImage` and stores it in `recipe_images`; `GET /api/recipes/{recipe}/image` serves it and the recipe page shows it as hero (ADR 0061).
+
+By hand: `POST /api/recipes` (`StoreRecipeController`, `StoreRecipeRequest`) uses the same `RecipeInput` rules and `RecipeWriter::create` as `create-recipe`; the photo is an uploaded `image` (base64, shrunk by the phone, stored directly with `source_url` `upload:<uuid>`) or an `image_url`. Wizard: `frontend/src/pwa/views/NewRecipeView.vue`, `frontend/src/pwa/recipes/draft.ts`, `photo.ts`. Owner only (ADR 0064).
