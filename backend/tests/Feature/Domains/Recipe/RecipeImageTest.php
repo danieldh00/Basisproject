@@ -15,6 +15,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -177,5 +178,60 @@ final class RecipeImageTest extends TestCase
         $this->assertSame(0, RecipeImage::query()->count());
 
         DashboardServer::actingAs($this->owner)->tool(GetRecipeTool::class, ['recipe_id' => $recipe->id])->assertOk()->assertSee('new.jpg');
+    }
+
+    public function test_a_job_that_breaks_for_another_reason_ends_as_failed_and_not_as_pending(): void
+    {
+        $recipe = $this->recipe();
+        Http::fake(static fn () => throw new RuntimeException('boom'));
+
+        try {
+            FetchRecipeImageJob::dispatchSync($recipe->id, self::URL);
+            $this->fail('The exception should reach the caller.');
+        } catch (RuntimeException) {
+            // The queue gives up after the last try and calls failed().
+        }
+
+        $this->assertSame('job:RuntimeException', $recipe->refresh()->image_error);
+        $this->actingAs($this->owner)->getJson('/api/recipes/'.$recipe->id)->assertOk()
+            ->assertJsonPath('data.image.status', 'failed')->assertJsonPath('data.image.error', 'job:RuntimeException');
+    }
+
+    public function test_a_second_copy_of_the_job_does_nothing_when_the_photo_is_already_stored(): void
+    {
+        $recipe = $this->recipe();
+        Http::fake([self::URL => Http::response($this->jpeg(), 200)]);
+        $this->runJob($recipe);
+        $this->runJob($recipe);
+
+        Http::assertSentCount(1);
+        $this->assertSame(1, RecipeImage::query()->count());
+    }
+
+    public function test_the_sweep_queues_only_recipes_that_still_wait_for_their_photo(): void
+    {
+        Queue::fake();
+        $waiting = $this->recipe('https://93.184.216.34/a.jpg');
+        $failed = $this->recipe('https://93.184.216.34/b.jpg');
+        $failed->forceFill(['image_error' => 'download'])->save();
+        $done = $this->recipe('https://93.184.216.34/c.jpg');
+        RecipeImage::query()->create(['recipe_id' => $done->id, 'mime' => 'image/jpeg', 'width' => 1, 'height' => 1, 'size' => 1, 'content' => 'AA==', 'source_url' => 'https://93.184.216.34/c.jpg']);
+        $archived = $this->recipe('https://93.184.216.34/d.jpg');
+        $archived->forceFill(['archived_at' => now()])->save();
+        $stale = $this->recipe('https://93.184.216.34/e.jpg');
+        RecipeImage::query()->create(['recipe_id' => $stale->id, 'mime' => 'image/jpeg', 'width' => 1, 'height' => 1, 'size' => 1, 'content' => 'AA==', 'source_url' => 'https://93.184.216.34/old.jpg']);
+
+        $this->artisan('recipes:fetch-images')->expectsOutput('2 foto-downloads klaargezet.')->assertSuccessful();
+
+        Queue::assertPushed(FetchRecipeImageJob::class, 2);
+        Queue::assertPushed(FetchRecipeImageJob::class, fn (FetchRecipeImageJob $job): bool => $job->recipeId === $waiting->id);
+        Queue::assertPushed(FetchRecipeImageJob::class, fn (FetchRecipeImageJob $job): bool => $job->recipeId === $stale->id);
+    }
+
+    public function test_the_job_is_unique_per_recipe_and_link(): void
+    {
+        $one = new FetchRecipeImageJob('a', 'https://93.184.216.34/a.jpg');
+        $this->assertSame($one->uniqueId(), (new FetchRecipeImageJob('a', 'https://93.184.216.34/a.jpg'))->uniqueId());
+        $this->assertNotSame($one->uniqueId(), (new FetchRecipeImageJob('a', 'https://93.184.216.34/b.jpg'))->uniqueId());
     }
 }
