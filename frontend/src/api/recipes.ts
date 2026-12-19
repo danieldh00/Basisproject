@@ -41,6 +41,7 @@ export const recipeSummarySchema = z.object({
   scale_label: z.string().nullable(),
   total_minutes: z.number().int().nullable(),
   temperature_c: z.number().int().nullable(),
+  has_image: z.boolean(),
   archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,
   updated_at: utcTimestamp,

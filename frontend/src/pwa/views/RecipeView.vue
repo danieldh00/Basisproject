@@ -83,6 +83,12 @@ async function archive(): Promise<void> {
       Laden…
     </p>
     <template v-else-if="amount !== null">
+      <img
+        v-if="recipe.data.value.has_image"
+        class="hero"
+        :src="`/api/recipes/${recipe.data.value.id}/image?v=${encodeURIComponent(recipe.data.value.updated_at)}`"
+        :alt="`Foto van ${recipe.data.value.title}`"
+      >
       <h1>{{ recipe.data.value.title }}</h1>
       <p
         v-if="recipe.data.value.summary"
@@ -209,6 +215,15 @@ async function archive(): Promise<void> {
 </template>
 
 <style scoped>
+.hero {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

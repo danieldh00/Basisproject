@@ -3,6 +3,7 @@
 use App\Domains\Recipe\ArchiveRecipeController;
 use App\Domains\Recipe\CookTimerController;
 use App\Domains\Recipe\ListRecipesController;
+use App\Domains\Recipe\RecipeImageController;
 use App\Domains\Recipe\ShowRecipeController;
 use Illuminate\Support\Facades\Route;
 
@@ -16,6 +17,7 @@ Route::middleware(['auth:sanctum'])->prefix('recipes')->name('recipes.')->group(
     Route::middleware('throttle:120,1,recipes-read')->group(function (): void {
         Route::get('/', ListRecipesController::class)->name('index');
         Route::get('/{recipe}', ShowRecipeController::class)->whereUuid('recipe')->name('show');
+        Route::get('/{recipe}/image', RecipeImageController::class)->whereUuid('recipe')->name('image');
     });
     Route::post('/{recipe}/archive', ArchiveRecipeController::class)->whereUuid('recipe')->middleware('throttle:60,1,recipes-write')->name('archive');
 });

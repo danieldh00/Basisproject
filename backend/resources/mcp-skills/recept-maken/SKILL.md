@@ -15,6 +15,15 @@ and the tool fields are English. Call `list-recipes` first so you do not add a r
 whatever pan it is made in. A pan recipe also gets `heat_source`: `ceramic` (the owner's hob, levels 1 to 9), `induction`,
 `gas`, `electric` or `oven`. Ask which one when the recipe is for the stainless pan and you do not know.
 
+## Photo (mandatory)
+
+- Every new recipe needs `image_url`: a real photo of this dish from the internet. Search the web for the dish name, pick a
+  direct link to a `.jpg`, `.png` or `.webp` (https, at least 800 px wide, the finished dish, no text overlay or logo).
+  Recipe sites and Wikimedia Commons work well. Never invent a link.
+- The server downloads the photo in the background and keeps its own copy. `create-recipe` answers `image.status: pending`;
+  `get-recipe` shows `ready`, or `failed` with an `error` (`blocked_host`, `not_image`, `too_large`, `download`, ...). On
+  `failed`, find another link and send it with `update-recipe` (`image_url`).
+
 ## Quantities and scaling
 
 - Write all quantities for `scale_amount`. With meat or fish as the main part: `scale_by: "weight"`, `scale_amount` in
