@@ -233,7 +233,7 @@ Bijwerken na elke gemergde PR.
   privé in het dashboard.
 - Reactie van de eigenaar op een vraag van de bouwer telt als antwoord (geen migratie, ADR 0041): de melding gaat terug naar akkoord en de open vraag verdwijnt (`open_question.owner_answers`). Het meldingnummer en de sluitknop van een geopende melding zijn weer zichtbaar op de telefoon (`.panel-head` i.p.v. `.head`).
 - CI overslaan bij alleen documentwijzigingen (geen migratie, ADR 0044): PR's die alleen `*.md` in de root, `docs/**` en `changes/**` wijzigen slaan test, coverage, typecheck, lint, build, e2e, images, trivy, semgrep en codeql over (job `changes`); overgeslagen jobs tellen als geslaagd voor de ruleset.
-- Meldingen en taken in één tabel (ADR 0055, migratie 0034, stap 1): een melding is nu een rij in `project_tasks` met dezelfde id; `reports` is weg, elke taak heeft een TAK-nummer, `report_id` is een berekende kolom. Geen zichtbare wijziging. Stap 2 (gewone taken met status, gesprek en schermafbeeldingen, scherm Taken met filters, MCP-aliassen) volgt in dezelfde thread.
+- Meldingen en taken in één tabel (ADR 0054, migratie 0033, stap 1): een melding is nu een rij in `project_tasks` met dezelfde id; `reports` is weg, elke taak heeft een TAK-nummer, `report_id` is een berekende kolom. Geen zichtbare wijziging. Stap 2 (gewone taken met status, gesprek en schermafbeeldingen, scherm Taken met filters, MCP-aliassen) volgt in dezelfde thread.
 
 ## Volgende
 

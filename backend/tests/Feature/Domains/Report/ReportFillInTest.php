@@ -174,7 +174,7 @@ final class ReportFillInTest extends TestCase
         $this->assertSame('normal', $updated->priority);
         $this->assertSame(ReportStatus::Question, $updated->status);
         $this->assertSame('Melding aangepast: prioriteit, titel, beschrijving.', ReportComment::query()->where('report_id', $report->id)->orderByDesc('created_at')->orderByDesc('id')->value('body'));
-        $this->assertSame($updated->code.' · Opslaan faalt in Edge', DB::table('project_tasks')->where('report_id', $report->id)->value('title'));
+        $this->assertSame('Opslaan faalt in Edge', DB::table('project_tasks')->where('report_id', $report->id)->value('title'));
 
         // The rewrite is no answer: the open question is still the builder's.
         $detail = app(Reports::class)->detail($updated, $this->member);

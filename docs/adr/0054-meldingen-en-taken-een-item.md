@@ -1,4 +1,4 @@
-# ADR 0055: Melding en taak worden één item
+# ADR 0054: Melding en taak worden één item
 
 - Status: geaccepteerd (Daniël 2026-12-19: "Elke melding/taak moet hetzelfde zijn. Voeg dat gewoon samen", keuze "Echt één item", scherm Taken + filterchips)
 - Datum: 2026-12-19
@@ -12,7 +12,7 @@ nieuwe functie en een verschil dat Daniël niet wil zien.
 
 ## Besluit
 
-Stap 1 (deze wijziging, migratie 0034, geen gedragswijziging):
+Stap 1 (deze wijziging, migratie 0033, geen gedragswijziging):
 
 - Een melding is een rij in `project_tasks` met dezelfde id als de melding. De oude kaartrijen verdwijnen; commentaar,
   bijlagen, mail- en auditregels wijzen daardoor naar dezelfde id als eerst (hun foreign keys verwijzen nu naar

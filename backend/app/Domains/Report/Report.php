@@ -71,7 +71,7 @@ final class Report extends Model
 
     protected static function booted(): void
     {
-        static::addGlobalScope('report', static fn (Builder $query) => $query->whereNotNull('project_tasks.status'));
+        self::addGlobalScope('report', static fn (Builder $query) => $query->whereNotNull('project_tasks.status'));
     }
 
     /**
