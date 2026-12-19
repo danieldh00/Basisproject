@@ -46,7 +46,7 @@ final class PwaSettings
             return false;
         }
         $settings = $this->all();
-        // A recipes account (ADR 0062) has a fixed scope: Recipes and Push, no matter what the roles list says.
+        // A recipes account (ADR 0061) has a fixed scope: Recipes and Push, no matter what the roles list says.
         if ($user->role === UserRole::Recipes) {
             return $settings['enabled']
                 && in_array($part, [PwaPart::Recipes, PwaPart::Push], true)
