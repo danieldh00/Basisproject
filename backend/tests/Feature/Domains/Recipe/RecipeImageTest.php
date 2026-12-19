@@ -55,7 +55,7 @@ final class RecipeImageTest extends TestCase
         return (string) ob_get_clean();
     }
 
-    private function run(Recipe $recipe, string $url = self::URL): void
+    private function runJob(Recipe $recipe, string $url = self::URL): void
     {
         app()->call([new FetchRecipeImageJob($recipe->id, $url), 'handle']);
     }
@@ -80,7 +80,7 @@ final class RecipeImageTest extends TestCase
         $recipe = $this->recipe();
         Http::fake([self::URL => Http::response($this->jpeg(), 200, ['Content-Type' => 'image/jpeg'])]);
 
-        $this->run($recipe);
+        $this->runJob($recipe);
 
         $stored = RecipeImage::query()->whereKey($recipe->id)->sole();
         $this->assertSame('image/jpeg', $stored->mime);
@@ -100,12 +100,12 @@ final class RecipeImageTest extends TestCase
         Http::fake();
         foreach (['https://10.0.0.5/a.jpg', 'https://127.0.0.1/a.jpg', 'https://169.254.169.254/latest', 'https://192.168.1.10/a.jpg', 'https://[::1]/a.jpg'] as $url) {
             $recipe = $this->recipe($url);
-            $this->run($recipe, $url);
+            $this->runJob($recipe, $url);
             $this->assertSame('blocked_host', $recipe->refresh()->image_error, $url);
         }
         foreach (['http://93.184.216.34/a.jpg', 'https://93.184.216.34:8443/a.jpg'] as $url) {
             $recipe = $this->recipe($url);
-            $this->run($recipe, $url);
+            $this->runJob($recipe, $url);
             $this->assertSame('blocked_url', $recipe->refresh()->image_error, $url);
         }
         Http::assertNothingSent();
@@ -117,7 +117,7 @@ final class RecipeImageTest extends TestCase
         $recipe = $this->recipe();
         Http::fake([self::URL => Http::response('', 302, ['Location' => 'https://10.0.0.5/secret.jpg'])]);
 
-        $this->run($recipe);
+        $this->runJob($recipe);
 
         $this->assertSame('blocked_host', $recipe->refresh()->image_error);
         Http::assertSentCount(1);
@@ -131,7 +131,7 @@ final class RecipeImageTest extends TestCase
             'https://93.184.216.34/final.jpg' => Http::response($this->jpeg(), 200),
         ]);
 
-        $this->run($recipe);
+        $this->runJob($recipe);
 
         $this->assertNull($recipe->refresh()->image_error);
         $this->assertSame(1, RecipeImage::query()->count());
@@ -141,11 +141,11 @@ final class RecipeImageTest extends TestCase
     {
         $recipe = $this->recipe();
         Http::fake([self::URL => Http::response('<html>hello</html>', 200, ['Content-Type' => 'image/jpeg'])]);
-        $this->run($recipe);
+        $this->runJob($recipe);
         $this->assertSame('not_image', $recipe->refresh()->image_error);
 
         Http::fake([self::URL => Http::response('', 404)]);
-        $this->run($recipe);
+        $this->runJob($recipe);
         $this->assertSame('download', $recipe->refresh()->image_error);
 
         $this->actingAs($this->owner)->getJson('/api/recipes/'.$recipe->id)->assertOk()->assertJsonPath('data.image.status', 'failed')->assertJsonPath('data.image.error', 'download')->assertJsonPath('data.has_image', false);
@@ -158,7 +158,7 @@ final class RecipeImageTest extends TestCase
         Http::fake([self::URL => Http::response('', 503)]);
 
         $this->expectException(ConnectionException::class);
-        $this->run($recipe);
+        $this->runJob($recipe);
     }
 
     public function test_a_newer_link_replaces_the_photo_and_an_outdated_download_does_nothing(): void
@@ -173,7 +173,7 @@ final class RecipeImageTest extends TestCase
         Queue::assertPushed(FetchRecipeImageJob::class, fn (FetchRecipeImageJob $job): bool => $job->url === 'https://93.184.216.34/new.jpg');
 
         Http::fake();
-        $this->run($recipe, self::URL);
+        $this->runJob($recipe, self::URL);
         Http::assertNothingSent();
         $this->assertSame(0, RecipeImage::query()->count());
 
