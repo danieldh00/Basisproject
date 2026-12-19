@@ -57,7 +57,9 @@ final class UnifiedTaskTest extends TestCase
             ->assertJsonPath('data.priority', null)
             ->assertJsonPath('data.body', 'Als Excel.')
             ->assertJsonPath('data.waiting_on', null);
-        $this->assertMatchesRegularExpression('/^TAK-\d{4,}$/', (string) $this->getJson("/api/reports/{$id}")->json('data.code'));
+        $code = $this->getJson("/api/reports/{$id}")->json('data.code');
+        $this->assertIsString($code);
+        $this->assertMatchesRegularExpression('/^TAK-\d{4,}$/', $code);
 
         $this->getJson('/api/reports')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.reported', false);
         // The board shows the same code and status on the card.
@@ -98,7 +100,12 @@ final class UnifiedTaskTest extends TestCase
         ], []);
 
         $this->actingAs($this->owner)->getJson('/api/reports')->assertOk()->assertJsonCount(2, 'data');
-        $reported = collect($this->getJson('/api/reports')->json('data'))->mapWithKeys(fn (array $row): array => [$row['id'] => $row['reported']]);
+        $reported = [];
+        /** @var list<array{id: string, reported: bool}> $rows */
+        $rows = $this->getJson('/api/reports')->json('data');
+        foreach ($rows as $row) {
+            $reported[$row['id']] = $row['reported'];
+        }
         $this->assertFalse($reported[$own]);
         $this->assertTrue($reported[$filed->id]);
 
@@ -120,7 +127,7 @@ final class UnifiedTaskTest extends TestCase
     {
         $shared = $this->ownTask('Zichtbaar');
         $private = Project::query()->create(['name' => 'Privé', 'status' => 'active']);
-        $hidden = $this->postJson("/api/projects/{$private->id}/tasks", ['title' => 'Verborgen'])->assertCreated()->json('data.id');
+        $hidden = (string) $this->postJson("/api/projects/{$private->id}/tasks", ['title' => 'Verborgen'])->assertCreated()->json('data.id');
 
         $this->actingAs($this->member)->getJson('/api/reports')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $shared);
         $this->getJson("/api/reports/{$hidden}")->assertNotFound();

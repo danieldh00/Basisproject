@@ -81,11 +81,11 @@ final class ReportFillInTest extends TestCase
     {
         $report = $this->bug();
 
-        $this->assertStringStartsWith("## Where\nArtikelen > Alle artikelen > + Artikel\n\n## Address (URL)", $report->body);
+        $this->assertStringStartsWith("## Where\nArtikelen > Alle artikelen > + Artikel\n\n## Address (URL)", (string) $report->body);
         foreach (['## User role', '## Done when', '## Out of scope', '## Related to'."\nTAK-0001", '## Steps to reproduce', '## When and how often'] as $section) {
-            $this->assertStringContainsString($section, $report->body);
+            $this->assertStringContainsString($section, (string) $report->body);
         }
-        $this->assertStringNotContainsString('Must have', $report->body, 'a question of a wish stays out of a bug');
+        $this->assertStringNotContainsString('Must have', (string) $report->body, 'a question of a wish stays out of a bug');
         $this->assertSame('Artikelen > Alle artikelen > + Artikel', $report->page);
         $this->assertSame('De foutmelding na opslaan', ReportAttachment::query()->value('title'));
 
@@ -170,7 +170,7 @@ final class ReportFillInTest extends TestCase
 
         $updated = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
         $this->assertSame('Opslaan faalt in Edge', $updated->title);
-        $this->assertStringEndsWith("## Browser\nEdge", $updated->body);
+        $this->assertStringEndsWith("## Browser\nEdge", (string) $updated->body);
         $this->assertSame('normal', $updated->priority);
         $this->assertSame(ReportStatus::Question, $updated->status);
         $this->assertSame('Melding aangepast: prioriteit, titel, beschrijving.', ReportComment::query()->where('report_id', $report->id)->orderByDesc('created_at')->orderByDesc('id')->value('body'));
