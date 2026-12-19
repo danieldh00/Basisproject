@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeApi } from '@/__tests__/fake-api'
 
 import { ApiContractError } from '../errors'
-import { archiveProject, createProject, fetchProject, listProjects, normalizeGithubRepo, restoreProject, startGithubSync, updateProject, type Project } from '../projects'
+import { archiveProject, createProject, fetchProject, listProjects, normalizeGithubRepo, restoreProject, showsProgress, startGithubSync, updateProject, type Project } from '../projects'
 
 const project: Project = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000010',
@@ -11,6 +11,7 @@ const project: Project = {
   name: 'Dashboard bouwen',
   description: null,
   status: 'active',
+  status_auto: false,
   priority: 'high',
   progress: 40,
   manual_progress: 40,
@@ -80,5 +81,14 @@ describe('projects api', () => {
     ['   ', null],
   ])('normalizes the repository %j', (input, expected) => {
     expect(normalizeGithubRepo(input)).toBe(expected)
+  })
+})
+
+describe('showsProgress', () => {
+  it('hides the percentage of an active project with tasks, shows it elsewhere', () => {
+    expect(showsProgress({ status: 'active', tasks_total: 261 })).toBe(false)
+    expect(showsProgress({ status: 'active', tasks_total: 0 })).toBe(true)
+    expect(showsProgress({ status: 'planned', tasks_total: 5 })).toBe(true)
+    expect(showsProgress({ status: 'done', tasks_total: 5 })).toBe(true)
   })
 })

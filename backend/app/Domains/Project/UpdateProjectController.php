@@ -14,6 +14,10 @@ final class UpdateProjectController
         $model = Project::findForApi($project);
         /** @var array<string, mixed> $attributes */
         $attributes = $request->safe()->except('tags');
+        // A status picked by hand stops the automatic status, unless the request says otherwise.
+        if (isset($attributes['status']) && ! isset($attributes['status_auto'])) {
+            $attributes['status_auto'] = false;
+        }
         $model->fill($attributes);
         $tags = TagName::fromValidated($request->validated('tags'));
         // GitHub treats owner/name case-insensitively: a casing fix keeps the issue tasks (and their order).

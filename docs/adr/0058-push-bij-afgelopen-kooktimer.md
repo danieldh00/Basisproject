@@ -1,4 +1,4 @@
-# ADR 0057: Push als een kooktimer afloopt
+# ADR 0058: Push als een kooktimer afloopt
 
 - Status: geaccepteerd (Daniël 2026-12-19: "Push als timer afloopt is goed")
 - Datum: 2026-12-19

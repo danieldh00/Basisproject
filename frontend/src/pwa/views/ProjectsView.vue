@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { RouterLink } from 'vue-router'
 
-import { listProjects, projectStatusLabels } from '@/api/projects'
+import { listProjects, projectStatusLabels, showsProgress } from '@/api/projects'
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
@@ -39,7 +39,10 @@ const projects = useLive(() => listProjects({}, client))
             <span class="title">{{ project.name }}</span>
             <span class="meta">{{ projectStatusLabels[project.status] }} · {{ project.tasks_done }}/{{ project.tasks_total }} taken</span>
           </span>
-          <span class="pill">{{ project.progress }}%</span>
+          <span
+            v-if="showsProgress(project)"
+            class="pill"
+          >{{ project.progress }}%</span>
         </RouterLink>
       </li>
     </ul>
