@@ -64,7 +64,8 @@ final class StoreRecipeTest extends TestCase
             ->assertJsonCount(2, 'data.steps')
             ->assertJsonPath('data.ingredients.0.step', 2);
 
-        $id = (string) $response->json('data.id');
+        $id = $response->json('data.id');
+        $this->assertIsString($id);
         $this->assertSame(1, RecipeImage::query()->where('recipe_id', $id)->count());
         $this->get('/api/recipes/'.$id.'/image')->assertOk()->assertHeader('Content-Type', 'image/png');
         Queue::assertNothingPushed();
@@ -96,9 +97,11 @@ final class StoreRecipeTest extends TestCase
     public function test_rules_of_the_mcp_tool_apply(): void
     {
         $this->actingAs(User::factory()->withTwoFactor()->create());
-        $payload = $this->payload() + ['image' => $this->png()];
-        $payload['steps'][1]['heat_level'] = 12;
-        $payload['appliance'] = 'microwave';
+        $payload = array_replace($this->payload(), [
+            'appliance' => 'microwave',
+            'steps' => [['body' => 'Rub inwrijven.'], ['body' => 'Roken.', 'heat_level' => 12]],
+            'image' => $this->png(),
+        ]);
 
         $this->postJson('/api/recipes', $payload)->assertUnprocessable()->assertJsonValidationErrors(['appliance', 'steps.1.heat_level']);
     }
