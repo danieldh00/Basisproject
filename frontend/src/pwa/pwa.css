@@ -370,3 +370,37 @@ label {
   align-items: flex-start;
   gap: 10px;
 }
+
+/* Long text is cut to a few lines (ClampText); the toggle opens all of it. */
+.clamp-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--lines, 4);
+  line-clamp: var(--lines, 4);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.clamp-text.open {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.clamp-toggle {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-accent-text, #7c2d12);
+  font: inherit;
+  font-weight: 600;
+}
+
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
