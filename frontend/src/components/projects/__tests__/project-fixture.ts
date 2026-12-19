@@ -12,6 +12,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     name: `Project ${n}`,
     description: null,
     status: 'active',
+    status_auto: false,
     priority: 'normal',
     progress: 0,
     manual_progress: 0,

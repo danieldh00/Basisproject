@@ -62,6 +62,7 @@ test('creates a project and opens its page', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Nieuw project' })).toBeFocused()
 
   await page.getByLabel('Naam').fill('Back-up naar off-site')
+  await page.getByLabel('Automatisch').uncheck()
   await page.getByLabel('Status', { exact: true }).selectOption({ label: 'Actief' })
   await page.getByRole('button', { name: 'Aanmaken' }).click()
 

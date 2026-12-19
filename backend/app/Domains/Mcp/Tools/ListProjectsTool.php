@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('list-projects')]
-#[Description('List of non-archived projects (highest priority first), with status, progress and task count. Optional single status.')]
+#[Description('List of non-archived projects (highest priority first), with status (status_auto = follows recent activity, last 14 days), progress and task count. Optional single status.')]
 final class ListProjectsTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */

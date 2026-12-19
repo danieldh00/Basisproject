@@ -27,7 +27,7 @@ describe('ProjectForm', () => {
     await wrapper.get('form').trigger('submit')
     await flushPromises()
 
-    expect(bodies).toEqual([{ name: 'Back-up', description: null, status: 'planned', priority: 'normal', progress: 0, github_repo: null, tags: [] }])
+    expect(bodies).toEqual([{ name: 'Back-up', description: null, status_auto: true, priority: 'normal', progress: 0, github_repo: null, tags: [] }])
     expect(wrapper.emitted('saved')).toEqual([[created]])
   })
 
@@ -44,6 +44,30 @@ describe('ProjectForm', () => {
     expect(wrapper.get('#project-name').attributes('aria-invalid')).toBe('true')
     expect(wrapper.emitted('saved')).toBeUndefined()
   })
+  it('sends the chosen status once automatic is switched off', async () => {
+    const project = makeProject({ status_auto: true })
+    const bodies: Record<string, unknown>[] = []
+    stubFetch({ [`PATCH /api/projects/${project.id}`]: [200, { data: project }] })
+    const fetcher = globalThis.fetch
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (typeof init?.body === 'string') bodies.push(JSON.parse(init.body) as Record<string, unknown>)
+      return fetcher(input, init)
+    })
+    const wrapper = mount(ProjectForm, { props: { project } })
+
+    expect(wrapper.get('#project-status').attributes('disabled')).toBeDefined()
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodies[0]).toMatchObject({ status_auto: true })
+    expect(bodies[0]).not.toHaveProperty('status')
+
+    await wrapper.get('.auto-status input').setValue(false)
+    await wrapper.get('#project-status').setValue('on_hold')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodies[1]).toMatchObject({ status_auto: false, status: 'on_hold' })
+  })
+
   it('shows progress from tasks instead of the slider, and does not send it', async () => {
     const project = makeProject({ progress: 67, progress_from_tasks: true, tasks_done: 2, tasks_total: 3 })
     const bodies: unknown[] = []
