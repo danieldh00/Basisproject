@@ -12,6 +12,7 @@ export const partRoutes: Record<Exclude<PwaPartName, 'push'>, string> = {
   projects: 'projects',
   reports: 'reports',
   capture: 'capture',
+  recipes: 'recipes',
 }
 
 declare module 'vue-router' {
@@ -47,6 +48,28 @@ const router = createRouter({
       meta: { part: 'reports', detail: true, title: 'Melding' },
     },
     { path: '/vastleggen', name: 'capture', component: () => import('./views/CaptureView.vue'), meta: { part: 'capture', title: 'Vastleggen' } },
+    { path: '/recepten', name: 'recipes', component: () => import('./views/RecipesView.vue'), meta: { part: 'recipes', title: 'Recepten' } },
+    {
+      path: '/recepten/:appliance(kamado|instant_pot_pro|le_creuset|stainless_pan|sauce)',
+      name: 'recipe-list',
+      component: () => import('./views/RecipeListView.vue'),
+      props: true,
+      meta: { part: 'recipes', detail: true, title: 'Recepten' },
+    },
+    {
+      path: '/recepten/:id([0-9a-f-]{36})',
+      name: 'recipe',
+      component: () => import('./views/RecipeView.vue'),
+      props: true,
+      meta: { part: 'recipes', detail: true, title: 'Recept' },
+    },
+    {
+      path: '/recepten/:id([0-9a-f-]{36})/koken',
+      name: 'cook',
+      component: () => import('./views/CookView.vue'),
+      props: true,
+      meta: { part: 'recipes', detail: true, title: 'Koken' },
+    },
     { path: '/meer', name: 'more', component: () => import('./views/MoreView.vue'), meta: { title: 'Meer' } },
     { path: '/niet-beschikbaar', name: 'unavailable', component: () => import('./views/UnavailableView.vue'), meta: { title: 'Niet beschikbaar' } },
     { path: '/:rest(.*)*', redirect: { name: 'start' } },

@@ -14,6 +14,7 @@ enum PwaPart: string
     case Projects = 'projects';
     case Reports = 'reports';
     case Capture = 'capture';
+    case Recipes = 'recipes';
     case Push = 'push';
 
     /**
@@ -24,7 +25,7 @@ enum PwaPart: string
     public function defaultRoles(): array
     {
         return match ($this) {
-            self::Capture => [UserRole::Owner->value],
+            self::Capture, self::Recipes => [UserRole::Owner->value],
             default => [UserRole::Owner->value, UserRole::Member->value],
         };
     }

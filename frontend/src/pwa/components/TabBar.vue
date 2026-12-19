@@ -21,6 +21,7 @@ const tabs = computed(() => {
     { part: 'start', name: partRoutes.start, label: 'Start', icon: 'M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z' },
     { part: 'projects', name: partRoutes.projects, label: 'Projecten', icon: 'M5 4h14v4H5zM5 10h14v4H5zM5 16h14v4H5z' },
     { part: 'reports', name: partRoutes.reports, label: 'Meldingen', icon: 'M4 5h16v11H9l-5 4z' },
+    { part: 'recipes', name: partRoutes.recipes, label: 'Recepten', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4' },
     { part: 'capture', name: partRoutes.capture, label: 'Vastleggen', icon: 'M12 5v14M5 12h14' },
   ] as const
   const visible = all.filter((tab) => hasPart(tab.part))
@@ -90,7 +91,7 @@ const tabs = computed(() => {
   min-width: 0;
   border-radius: 18px;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 600;
   text-decoration: none;
 }
