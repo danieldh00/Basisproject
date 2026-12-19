@@ -37,7 +37,10 @@ final class ProjectAutoStatusTest extends TestCase
 
     private function statusOf(Project $project): string
     {
-        return (string) DB::table('projects')->where('id', $project->id)->value('status');
+        $status = DB::table('projects')->where('id', $project->id)->value('status');
+        $this->assertIsString($status);
+
+        return $status;
     }
 
     private function applyAuto(): int
