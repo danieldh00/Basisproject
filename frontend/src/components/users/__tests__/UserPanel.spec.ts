@@ -104,7 +104,8 @@ describe('UserPanel', () => {
     await button('Annuleren')?.trigger('click')
 
     expect(button('Verwijderen')).toBeDefined()
-    expect(calls).toEqual([])
+    // Only the read of the app rights on opening the panel; nothing is changed.
+    expect(calls.filter((call) => !call.startsWith('GET '))).toEqual([])
   })
 
   it('mails the app invitation to a member', async () => {

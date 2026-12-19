@@ -7,6 +7,7 @@ import type { Project } from '@/api/projects'
 import { sendPwaInvite } from '@/api/pwa'
 import { createUser, deleteUser, newInvitation, resetTwoFactor, setBlocked, updateUser, type InvitableRole, type User } from '@/api/users'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
+import UserAppRights from '@/components/users/UserAppRights.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
 /**
@@ -332,6 +333,11 @@ async function copyLink(): Promise<void> {
       >
         {{ saving.error.value }}
       </p>
+
+      <UserAppRights
+        v-if="user && user.role === 'member'"
+        :user-id="user.id"
+      />
 
       <div
         v-if="user"
