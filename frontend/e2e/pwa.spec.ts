@@ -67,6 +67,21 @@ test('opens a project, has a back arrow and an action bar above the tab bar, and
   await expect(page).toHaveURL(/\/pwa\/projecten$/)
 })
 
+test('cuts a long project description and opens it with "Meer lezen"', async ({ page }) => {
+  const state = await mockApi(page)
+  const project = state.projects.find((item) => item.id === PROJECT)
+  if (project) project.description = 'Een lange beschrijving die flink doorgaat. '.repeat(40)
+  await page.goto(`/pwa/projecten/${PROJECT}`)
+  const text = page.locator('.clamp-text').first()
+  await expect(page.getByRole('button', { name: 'Meer lezen' })).toBeVisible()
+  const cut = (await text.boundingBox())?.height ?? 0
+  expect(cut).toBeLessThan(120)
+  expect(await noSidewaysScroll(page)).toBe(true)
+  await page.getByRole('button', { name: 'Meer lezen' }).click()
+  expect((await text.boundingBox())?.height ?? 0).toBeGreaterThan(cut)
+  await expect(page.getByRole('button', { name: 'Minder' })).toBeVisible()
+})
+
 test('the logo goes to the start screen', async ({ page }) => {
   await mockApi(page)
   await page.goto('/pwa/projecten')

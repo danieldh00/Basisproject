@@ -7,6 +7,7 @@ import { createTask, listTasks, taskStatusLabels, taskStatuses, updateTask, type
 import { useSubmit } from '@/composables/useSubmit'
 import { session } from '@/session'
 
+import ClampText from '../components/ClampText.vue'
 import { clientFor } from '../client'
 import { useLive } from '../live'
 import { offline, useDirty } from '../state'
@@ -61,12 +62,13 @@ function onStatus(task: Task, event: Event): void {
     <h1 v-if="project.data.value">
       {{ project.data.value.name }}
     </h1>
-    <p
+    <ClampText
       v-if="project.data.value?.description"
       class="hint"
+      :lines="3"
     >
       {{ project.data.value.description }}
-    </p>
+    </ClampText>
     <div
       class="segmented"
       role="group"
@@ -119,7 +121,7 @@ function onStatus(task: Task, event: Event): void {
           <span class="title">{{ task.title }}</span>
           <span
             v-if="task.description"
-            class="meta"
+            class="meta clamp-2"
           >{{ task.description }}</span>
           <span
             v-if="task.report_id"
