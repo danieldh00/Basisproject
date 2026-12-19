@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 
 import { partRoutes } from '../router'
 import { hasPart } from '../state'
@@ -9,6 +9,13 @@ import { hasPart } from '../state'
  * Floating tab bar with a translucent blur: Start first, only the parts the user may open, and "Meer" last.
  * "Vastleggen" is the plus button in the middle of the thumb zone.
  */
+const route = useRoute()
+
+/** The tab of the part the screen belongs to (a project page keeps Projecten lit); More has no part. */
+function isActive(tab: { part: string | null; name: string }): boolean {
+  return tab.part === null ? route.name === tab.name : route.meta.part === tab.part
+}
+
 const tabs = computed(() => {
   const all = [
     { part: 'start', name: partRoutes.start, label: 'Start', icon: 'M4 11l8-7 8 7v8a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z' },
@@ -31,6 +38,8 @@ const tabs = computed(() => {
       :key="tab.name"
       :to="{ name: tab.name }"
       class="tab"
+      :class="{ active: isActive(tab) }"
+      :aria-current="isActive(tab) ? 'page' : undefined"
     >
       <svg
         viewBox="0 0 24 24"
@@ -86,8 +95,8 @@ const tabs = computed(() => {
   text-decoration: none;
 }
 
-.tab.router-link-active {
+.tab.active {
   background: var(--color-highlight);
-  color: var(--color-accent);
+  color: #7c2d12;
 }
 </style>

@@ -114,6 +114,9 @@ async function install(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
   padding: 8px var(--gap-page) 0;
 }
 

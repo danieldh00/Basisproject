@@ -172,6 +172,13 @@ async function onConfirmed(): Promise<void> {
   min-height: 32px;
 }
 
+/* Targets of at least 24 px (WCAG 2.2). */
+.check input {
+  width: 24px;
+  height: 24px;
+  margin: 0;
+}
+
 fieldset {
   margin: 8px 0 0;
   padding: 0;

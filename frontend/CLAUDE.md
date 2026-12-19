@@ -27,6 +27,10 @@ In development Vite proxies those paths to `php artisan serve` on port 8000.
   widths use `e2e/support/phone.ts`.
 - Settings (ADR 0025): everything you set once is a child route of `/instellingen` with a line in
   `SettingsView.vue` (side menu); not in the main menu (`AppHeader.vue`).
+- Mobile app (ADR 0053): `pwa.html` + `src/pwa/` is a second entry under `/pwa/` (own router, bundle, service worker
+  `pwa-sw.template.js` filled in by the plugin in `vite.config.ts`). Call the API with `clientFor('<part>')` so the server can
+  enforce the part switches; never link to the desktop app from there. Writes are disabled offline, never queued.
+  Icons and startup images: `node scripts/pwa-assets.mjs`.
 - Tests next to the code in `__tests__/`. `src/__tests__/fake-api.ts`: `fakeApi(routes)` for an own
   client, `stubFetch(routes)` for components that use the shared `api`.
 

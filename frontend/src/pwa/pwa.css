@@ -105,6 +105,10 @@ h2 {
   gap: 14px;
   padding: 12px var(--gap-page) var(--tabbar-space);
   min-width: 0;
+  /* A phone app: on a wide screen it stays a readable column. */
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
 }
 
 /* A detail screen has an action bar above the tab bar: leave room for it. */
