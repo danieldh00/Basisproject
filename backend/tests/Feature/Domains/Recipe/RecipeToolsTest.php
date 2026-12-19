@@ -12,6 +12,7 @@ use App\Domains\Recipe\RecipeIngredient;
 use App\Domains\Recipe\RecipeStep;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ final class RecipeToolsTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Queue::fake(); // the photo download (ADR 0061) has its own tests
         $this->owner = User::factory()->withTwoFactor()->create();
     }
 
@@ -38,6 +40,7 @@ final class RecipeToolsTest extends TestCase
         return $overrides + [
             'appliance' => 'kamado',
             'title' => 'Pulled pork',
+            'image_url' => 'https://upload.example.org/pulled-pork.jpg',
             'scale_by' => 'weight',
             'scale_amount' => 1800,
             'scale_label' => 'Pork shoulder',

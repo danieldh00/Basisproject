@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A recipe for one cooking device (ADR 0054). Quantities scale on one number: the servings, or the weight in grams of
@@ -23,6 +24,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $total_minutes
  * @property int|null $temperature_c
  * @property string|null $notes
+ * @property string|null $image_url the link Claude sent for the photo (ADR 0061)
+ * @property string|null $image_error why the last download failed
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -31,10 +34,10 @@ final class Recipe extends Model
 {
     use HasUuids;
 
-    public const array COLUMNS = ['id', 'appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'archived_at', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'archived_at', 'created_at', 'updated_at'];
 
     /** @var list<string> */
-    protected $fillable = ['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes'];
+    protected $fillable = ['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error'];
 
     /**
      * @return array<string, string>
@@ -59,6 +62,12 @@ final class Recipe extends Model
         return $this->hasMany(RecipeIngredient::class);
     }
 
+    /** @return HasOne<RecipeImage, $this> */
+    public function image(): HasOne
+    {
+        return $this->hasOne(RecipeImage::class);
+    }
+
     /** @return HasMany<RecipeStep, $this> */
     public function steps(): HasMany
     {
@@ -68,7 +77,7 @@ final class Recipe extends Model
     /** @return Builder<self> */
     public static function queryForApi(): Builder
     {
-        return self::query()->select(self::COLUMNS);
+        return self::query()->select(self::COLUMNS)->withExists(['image as has_image' => static fn (Builder $query) => $query->whereColumn('recipe_images.source_url', 'recipes.image_url')]);
     }
 
     /** One recipe with ingredients and steps, or ModelNotFoundException (404). */

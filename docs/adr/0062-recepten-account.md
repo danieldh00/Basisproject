@@ -1,4 +1,4 @@
-# ADR 0061: Recepten-account (rol die alleen recepten ziet)
+# ADR 0062: Recepten-account (rol die alleen recepten ziet)
 
 - Status: geaccepteerd (Daniël 2026-12-19: "een gebruiker voor in de pwa die alleen de recepten kan zien")
 - Datum: 2026-12-19
@@ -14,7 +14,7 @@
 - **Server dwingt af.** `RestrictMembers::RECIPES_ALLOWED`: eigen account, push, recepten lezen en kooktimers. Al het
   andere is 403 (deny by default). Archiveren blijft eigenaar. Geen toegang tot MCP (`McpRoles::role()` geeft `null`).
 - **Desktop:** alleen "Account" (net als een bouwer). Tweestaps blijft verplicht, zoals voor elk account.
-- **Migratie 0038:** `users_role_check` uitgebreid met `recipes`.
+- **Migratie 0039:** `users_role_check` uitgebreid met `recipes`.
 
 ## Niet gedaan
 

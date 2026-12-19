@@ -28,6 +28,7 @@ final class RecipeResource
             'total_minutes' => $recipe->total_minutes,
             'temperature_c' => $recipe->temperature_c,
             'archived_at' => $recipe->archived_at?->toIso8601ZuluString(),
+            'has_image' => (bool) $recipe->getAttribute('has_image'),
             'created_at' => $recipe->created_at->toIso8601ZuluString(),
             'updated_at' => $recipe->updated_at->toIso8601ZuluString(),
         ];
@@ -40,6 +41,7 @@ final class RecipeResource
     {
         return self::summary($recipe) + [
             'notes' => $recipe->notes,
+            'image' => ['status' => self::imageStatus($recipe), 'source_url' => $recipe->image_url, 'error' => $recipe->image_error],
             'ingredients' => $recipe->ingredients->map(static fn (RecipeIngredient $line): array => [
                 'name' => $line->name,
                 'quantity' => $line->quantity === null ? null : (float) $line->quantity,
@@ -68,5 +70,15 @@ final class RecipeResource
     public static function collection(Collection $recipes): array
     {
         return array_values($recipes->map(static fn (Recipe $recipe): array => self::summary($recipe))->all());
+    }
+
+    /** ready: stored; failed: the last download failed (see `error`); pending: the worker has not finished yet; none: no link. */
+    private static function imageStatus(Recipe $recipe): string
+    {
+        if ((bool) $recipe->getAttribute('has_image') && $recipe->image_error === null) {
+            return 'ready';
+        }
+
+        return $recipe->image_error !== null ? 'failed' : ($recipe->image_url !== null ? 'pending' : 'none');
     }
 }

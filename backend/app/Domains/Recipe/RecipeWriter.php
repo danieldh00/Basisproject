@@ -19,6 +19,7 @@ final class RecipeWriter
         return DB::transaction(function () use ($input): Recipe {
             $recipe = Recipe::query()->create($this->attributes($input));
             $this->replaceLists($recipe, $input);
+            $this->fetchImage($recipe, $input);
 
             return Recipe::findDetailed($recipe->id);
         });
@@ -32,6 +33,7 @@ final class RecipeWriter
         return DB::transaction(function () use ($recipe, $input): Recipe {
             $recipe->fill($this->attributes($input))->save();
             $this->replaceLists($recipe, $input);
+            $this->fetchImage($recipe, $input);
 
             return Recipe::findDetailed($recipe->id);
         });
@@ -43,7 +45,20 @@ final class RecipeWriter
      */
     private function attributes(array $input): array
     {
-        return array_intersect_key($input, array_flip(['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes']));
+        return array_intersect_key($input, array_flip(['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url']))
+            + (isset($input['image_url']) ? ['image_error' => null] : []);
+    }
+
+    /**
+     * A new photo link is downloaded by the queue worker once the recipe is saved (ADR 0061); the old photo stays until then.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function fetchImage(Recipe $recipe, array $input): void
+    {
+        if (isset($input['image_url']) && is_string($input['image_url'])) {
+            FetchRecipeImageJob::dispatch($recipe->id, $input['image_url'])->afterCommit();
+        }
     }
 
     /**

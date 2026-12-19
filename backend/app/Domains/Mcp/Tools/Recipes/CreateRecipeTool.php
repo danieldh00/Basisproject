@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('create-recipe')]
-#[Description('Adds a recipe to the recipe tracker: one cooking device (kamado, instant_pot_pro, le_creuset, stainless_pan) or a sauce, with ingredients and steps. Quantities are written for scale_amount (servings, or grams of the main ingredient) and the app scales them. Give every step a timer, heat level or temperature where it applies, a "done_when" cue and, if you can, an illustration_svg. Read the skill recept-maken first (get-skill if your client does not load skills). Write titles, ingredients and steps in the language of the user (usually Dutch).')]
+#[Description('Adds a recipe to the recipe tracker: one cooking device (kamado, instant_pot_pro, le_creuset, stainless_pan) or a sauce, with ingredients and steps. Quantities are written for scale_amount (servings, or grams of the main ingredient) and the app scales them. A photo of the dish is mandatory: find a real one on the internet and pass its https link as image_url. Give every step a timer, heat level or temperature where it applies, a "done_when" cue and, if you can, an illustration_svg. Read the skill recept-maken first (get-skill if your client does not load skills). Write titles, ingredients and steps in the language of the user (usually Dutch).')]
 final class CreateRecipeTool extends Tool
 {
     /** Owner only: recipes are personal. */
