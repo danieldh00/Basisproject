@@ -66,6 +66,6 @@ final class RecipeResource
      */
     public static function collection(Collection $recipes): array
     {
-        return $recipes->map(static fn (Recipe $recipe): array => self::summary($recipe))->values()->all();
+        return array_values($recipes->map(static fn (Recipe $recipe): array => self::summary($recipe))->all());
     }
 }

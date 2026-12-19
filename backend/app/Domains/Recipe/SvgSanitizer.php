@@ -63,8 +63,8 @@ final class SvgSanitizer
             return null;
         }
         $target = $into->createElement((string) $source->localName);
-        foreach (iterator_to_array($source->attributes ?? []) as $attribute) {
-            if ($attribute instanceof DOMAttr && self::attributeAllowed($attribute)) {
+        foreach ($source->attributes ?? [] as $attribute) {
+            if (self::attributeAllowed($attribute)) {
                 $target->setAttribute($attribute->name, $attribute->value);
             }
         }

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Recipe;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 
 /**
@@ -12,7 +13,7 @@ final class ArchiveRecipeController
     public function __invoke(string $recipe): JsonResponse
     {
         $model = Recipe::queryForApi()->findOrFail($recipe);
-        $model->archived_at ??= now();
+        $model->archived_at ??= CarbonImmutable::now();
         $model->save();
 
         return new JsonResponse(['data' => RecipeResource::summary($model)]);
