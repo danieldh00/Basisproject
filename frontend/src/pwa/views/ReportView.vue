@@ -5,6 +5,7 @@ import { attachmentUrl, authorNote, commentOnReport, fetchReport } from '@/api/r
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
+import ClampText from '../components/ClampText.vue'
 import { clientFor } from '../client'
 import { useLive } from '../live'
 import { offline, useDirty } from '../state'
@@ -47,15 +48,20 @@ async function send(): Promise<void> {
         </p>
         <h1>{{ report.data.value.title }}</h1>
       </div>
-      <p class="bubble">
+      <ClampText
+        class="bubble"
+        :lines="8"
+      >
         {{ report.data.value.body }}
-      </p>
+      </ClampText>
       <section
         v-if="report.data.value.open_question"
         class="bubble question"
       >
         <span class="who">Open vraag van {{ report.data.value.open_question.asked_by ?? 'Claude' }}</span>
-        {{ report.data.value.open_question.body ?? 'Kies een optie op de computer.' }}
+        <ClampText :lines="8">
+          {{ report.data.value.open_question.body ?? 'Kies een optie op de computer.' }}
+        </ClampText>
       </section>
       <img
         v-for="attachment in report.data.value.attachments"
@@ -74,7 +80,9 @@ async function send(): Promise<void> {
           class="bubble"
         >
           <span class="who">{{ comment.author ?? 'Onbekend' }}<template v-if="authorNote(comment.author_role, comment.via)"> · {{ authorNote(comment.author_role, comment.via) }}</template> · {{ formatDateTime(comment.created_at) }}</span>
-          {{ comment.body }}
+          <ClampText :lines="8">
+            {{ comment.body }}
+          </ClampText>
         </li>
       </ul>
     </template>
