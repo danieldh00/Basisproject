@@ -68,6 +68,24 @@
 		}
 	}
 
+	# The mobile app (ADR 0053): own entry pwa.html under /pwa. Real files (service worker, manifest, icons, startup
+	# images) are served as they are; every other /pwa path is the app. The worker and manifest are never cached.
+	@pwaFiles path /pwa/sw.js /pwa/manifest.webmanifest /pwa/icons/* /pwa/splash/*
+	handle @pwaFiles {
+		root * /srv
+		@pwaNoCache path /pwa/sw.js /pwa/manifest.webmanifest
+		header @pwaNoCache Cache-Control "no-cache"
+		file_server
+	}
+
+	@pwaApp path /pwa /pwa/*
+	handle @pwaApp {
+		root * /srv
+		header Cache-Control "no-cache"
+		rewrite * /pwa.html
+		file_server
+	}
+
 	handle {
 		root * /srv
 		# Hashed build assets can be cached forever; index.html never.

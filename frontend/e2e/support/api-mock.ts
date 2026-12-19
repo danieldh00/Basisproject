@@ -26,6 +26,8 @@ export interface MockState {
   tags: MockTag[]
   /** In-memory task sections per project id. */
   sections: Record<string, MockSection[]>
+  /** The parts of the mobile app (/pwa) the mocked server lets the visitor open. */
+  pwaParts: string[]
 }
 
 export interface MockSection {
@@ -236,7 +238,7 @@ function withTaskCounts(project: MockProject, tasks: MockTask[] | undefined): Mo
  * The returned state is mutable: a test (or a mocked login) can switch the visitor mid-flow.
  */
 export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<MockState> {
-  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks(), tags: sampleTags(), sections: {} }
+  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks(), tags: sampleTags(), sections: {}, pwaParts: ['start', 'projects', 'reports', 'capture', 'push'] }
   await mockProjects(page, state)
   await mockTags(page, state)
   await mockSearch(page, state)
@@ -318,6 +320,23 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   )
   await page.route('**/api/auth/user/confirmed-password-status', (route) => route.fulfill({ json: { confirmed: true } }))
   await page.route('**/api/account/notifications', (route) => route.fulfill({ json: { data: { notify_questions: true } } }))
+  await page.route('**/api/pwa/config', (route) =>
+    route.fulfill({ json: { data: { enabled: true, parts: state.pwaParts } } }),
+  )
+  await page.route('**/api/pwa/settings', (route) => {
+    const part = (roles: string[]) => ({ enabled: true, roles })
+    return route.fulfill({
+      json: {
+        data: {
+          enabled: true,
+          parts: { start: part(['owner', 'member']), projects: part(['owner', 'member']), reports: part(['owner', 'member']), capture: part(['owner']), push: part(['owner', 'member']) },
+        },
+      },
+    })
+  })
+  await page.route('**/api/pwa/push*', (route) =>
+    route.fulfill({ json: { data: { public_key: 'B'.repeat(87), subscribed: false } } }),
+  )
   await page.route('**/api/access', (route) =>
     route.fulfill({ json: { data: { configured: false, enabled: true, through_access: false, updated_at: null } } }),
   )

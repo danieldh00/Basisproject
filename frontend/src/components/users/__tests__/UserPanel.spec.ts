@@ -106,4 +106,27 @@ describe('UserPanel', () => {
     expect(button('Verwijderen')).toBeDefined()
     expect(calls).toEqual([])
   })
+
+  it('mails the app invitation to a member', async () => {
+    const calls = stubFetch({ [`POST /api/pwa/users/${member.id}/invite`]: [200, { data: { sent: true } }] })
+    const router = makeRouter()
+    await router.push(`/instellingen/gebruikers/${member.id}`)
+    const wrapper = mount(UserPanel, { props: { user: member, projects: [] }, global: { plugins: [router] } })
+
+    const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'App-uitnodiging mailen')
+    await button?.trigger('click')
+    await flushPromises()
+
+    expect(calls).toContain(`POST /api/pwa/users/${member.id}/invite`)
+    expect(wrapper.text()).toContain('Uitnodiging voor de app is onderweg')
+  })
+
+  it('offers no app invitation for a builder account', async () => {
+    stubFetch({})
+    const router = makeRouter()
+    await router.push(`/instellingen/gebruikers/${member.id}`)
+    const wrapper = mount(UserPanel, { props: { user: { ...member, role: 'builder' }, projects: [] }, global: { plugins: [router] } })
+
+    expect(wrapper.text()).not.toContain('App-uitnodiging mailen')
+  })
 })

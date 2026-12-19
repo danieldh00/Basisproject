@@ -20,6 +20,7 @@ async function mountAt(path: string) {
           { path: 'bronnen', name: 'external-sources-manage', component: part('Bronnen') },
           { path: 'tags', name: 'tags', component: part('Tags') },
           { path: 'ai-koppeling', name: 'mcp-clients', component: part('AI-koppeling') },
+          { path: 'app', name: 'pwa-settings', component: part('App') },
           { path: 'maillog', name: 'mail-log', component: part('Maillog') },
           { path: 'versie', name: 'app-version', component: part('Versie') },
           { path: 'gebruikers', name: 'users', component: part('Gebruikers') },
@@ -42,7 +43,7 @@ describe('SettingsView', () => {
   it('shows a labelled side menu with every part and the chosen part next to it', async () => {
     const wrapper = await mountAt('/instellingen/bronnen')
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Instellingen')
-    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'Tags', 'AI-koppeling', 'Gebruikers', 'Maillog', 'Versie', 'Account en beveiliging'])
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'Tags', 'AI-koppeling', 'Gebruikers', 'App', 'Maillog', 'Versie', 'Account en beveiliging'])
     expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Bronnen')
     expect(wrapper.get('.settings-content h1').text()).toBe('Bronnen')
   })

@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import type { Project } from '@/api/projects'
+import { sendPwaInvite } from '@/api/pwa'
 import { createUser, deleteUser, newInvitation, resetTwoFactor, setBlocked, updateUser, type InvitableRole, type User } from '@/api/users'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { useSubmit } from '@/composables/useSubmit'
@@ -96,6 +97,15 @@ async function invite(): Promise<void> {
     emit('saved', answer.data)
     showLink(answer.invitation_url)
   })
+}
+
+/** Mails the link to the mobile app; no password needed, it only sends a mail to the user's own address. */
+const appInviteSent = ref(false)
+async function mailAppInvite(): Promise<void> {
+  const current = props.user
+  if (current === null) return
+  appInviteSent.value = false
+  appInviteSent.value = await saving.run(() => sendPwaInvite(current.id))
 }
 
 async function toggleBlocked(): Promise<void> {
@@ -322,6 +332,22 @@ async function copyLink(): Promise<void> {
         >
           Nieuwe uitnodigingslink
         </button>
+        <button
+          v-if="user.role !== 'builder'"
+          type="button"
+          class="btn btn-secondary"
+          :disabled="saving.busy.value || user.blocked_at !== null"
+          @click="mailAppInvite"
+        >
+          App-uitnodiging mailen
+        </button>
+        <p
+          v-if="appInviteSent"
+          role="status"
+          class="hint"
+        >
+          Uitnodiging voor de app is onderweg.
+        </p>
         <button
           type="button"
           class="btn btn-secondary"

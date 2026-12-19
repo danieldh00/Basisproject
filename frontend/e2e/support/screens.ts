@@ -14,6 +14,16 @@ export interface Screen {
 }
 
 export const screens: Screen[] = [
+  // The mobile app under /pwa (ADR 0053).
+  { name: 'pwa-start', path: '/pwa/', view: 'src/pwa/views/StartView.vue' },
+  { name: 'pwa-projects', path: '/pwa/projecten', view: 'src/pwa/views/ProjectsView.vue' },
+  { name: 'pwa-project', path: '/pwa/projecten/0193a1c2-7d4e-7f00-8b00-000000000001', view: 'src/pwa/views/ProjectView.vue' },
+  { name: 'pwa-reports', path: '/pwa/meldingen', view: 'src/pwa/views/ReportsView.vue' },
+  { name: 'pwa-report', path: '/pwa/meldingen/0193a1c2-7d4e-7f00-8c00-000000000001', view: 'src/pwa/views/ReportView.vue' },
+  { name: 'pwa-capture', path: '/pwa/vastleggen', view: 'src/pwa/views/CaptureView.vue' },
+  { name: 'pwa-more', path: '/pwa/meer', view: 'src/pwa/views/MoreView.vue' },
+  { name: 'pwa-login', path: '/pwa/inloggen', view: 'src/pwa/views/LoginView.vue', visitor: 'guest' },
+  { name: 'pwa-settings', path: '/instellingen/app', view: 'src/views/PwaSettingsView.vue' },
   { name: 'home', path: '/', view: 'src/views/HomeView.vue' },
   { name: 'projects', path: '/projecten', view: 'src/views/ProjectsView.vue' },
   { name: 'project', path: '/projecten/0193a1c2-7d4e-7f00-8b00-000000000001', view: 'src/views/ProjectView.vue' },

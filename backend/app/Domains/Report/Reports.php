@@ -9,7 +9,9 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * The report workflow (ADR 0028), shared by the MCP tools and later the Meldingen screen. Every method takes the acting
@@ -367,6 +369,14 @@ final class Reports
             // Read back: the code (TAK-0001) comes from the identity column the database filled in.
             $stored = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
             $this->tasks->createFor($stored);
+            // Push to the owner's phone (ADR 0053), after the commit and best effort: a push problem never fails a report.
+            DB::afterCommit(static function () use ($stored, $user): void {
+                try {
+                    app(ReportPush::class)->newReport($stored, $user);
+                } catch (Throwable $error) {
+                    Log::warning('Push voor nieuwe melding mislukt', ['error' => $error::class]);
+                }
+            });
 
             return $stored;
         });

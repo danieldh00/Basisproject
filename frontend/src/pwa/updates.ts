@@ -1,0 +1,74 @@
+import { ref } from 'vue'
+
+import { formOpen } from './state'
+
+/**
+ * Silent updates (ADR 0053). The new service worker waits; on launch and when the app comes back to the front it takes
+ * over and the page reloads, unless a form has unsent input: then the banner "Update beschikbaar" shows and the reload
+ * waits for a tap. Nothing shows when there is no form.
+ */
+export const updateWaiting = ref(false)
+
+let waiting: ServiceWorker | null = null
+
+function applyIfPossible(): void {
+  if (waiting === null) return
+  if (formOpen.value) {
+    updateWaiting.value = true
+    return
+  }
+  waiting.postMessage({ type: 'SKIP_WAITING' })
+}
+
+/** The banner button: the user chose to update now. */
+export function applyUpdate(): void {
+  waiting?.postMessage({ type: 'SKIP_WAITING' })
+}
+
+export async function registerServiceWorker(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return
+  const registration = await navigator.serviceWorker.register('/pwa/sw.js', { scope: '/pwa/' })
+  const hadController = navigator.serviceWorker.controller !== null
+
+  const track = (worker: ServiceWorker): void => {
+    worker.addEventListener('statechange', () => {
+      if (worker.state === 'installed' && navigator.serviceWorker.controller !== null) {
+        waiting = worker
+        applyIfPossible()
+      }
+    })
+  }
+  if (registration.waiting !== null && hadController) {
+    waiting = registration.waiting
+    applyIfPossible()
+  }
+  registration.addEventListener('updatefound', () => {
+    if (registration.installing !== null) track(registration.installing)
+  })
+
+  let reloading = false
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return
+    reloading = true
+    window.location.reload()
+  })
+
+  const check = (): void => {
+    void registration.update().catch(() => undefined)
+    applyIfPossible()
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') check()
+  })
+  window.addEventListener('online', check)
+  check()
+}
+
+/** Wipes the cached API answers (sign-out, or another user signing in on this device). */
+export async function clearCachedData(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return
+  const controller = navigator.serviceWorker.controller
+  controller?.postMessage({ type: 'CLEAR_DATA' })
+  // Also from the page: the worker may be asleep.
+  if ('caches' in window) await caches.delete('pwa-data').catch(() => false)
+}
