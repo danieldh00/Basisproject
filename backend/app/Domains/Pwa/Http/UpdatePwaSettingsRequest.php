@@ -14,7 +14,13 @@ final class UpdatePwaSettingsRequest extends FormRequest
      */
     public function rules(): array
     {
+        $parts = [];
+        foreach (PwaPart::values() as $name) {
+            $parts["parts.$name"] = ['required'];
+        }
+
         return [
+            ...$parts,
             'enabled' => ['required', 'boolean'],
             'parts' => ['required', 'array:'.implode(',', PwaPart::values())],
             'parts.*' => ['required', 'array:enabled,roles'],

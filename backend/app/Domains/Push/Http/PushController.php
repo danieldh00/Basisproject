@@ -10,6 +10,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 /**
  * Push subscriptions of the signed-in user (ADR 0053). Every action first checks that the push part is on for this
@@ -41,16 +42,23 @@ final class PushController
         $data = $request->validated();
         $hash = PushSubscription::hashOf($data['endpoint']);
 
-        // Same endpoint again (the browser renews it, or another user signed in on this phone): the row moves to this user.
-        PushSubscription::query()->updateOrCreate(
-            ['endpoint_hash' => $hash],
-            [
+        // Same endpoint again (the browser renews it, or another user signed in on this phone): the row moves to this
+        // user. One statement, so two simultaneous sign-ups on one endpoint cannot collide.
+        $now = now();
+        PushSubscription::query()->upsert(
+            [[
+                'id' => (string) Str::uuid(),
                 'user_id' => $user->id,
                 'endpoint' => $data['endpoint'],
+                'endpoint_hash' => $hash,
                 'p256dh' => $data['keys']['p256dh'],
                 'auth' => $data['keys']['auth'],
                 'user_agent' => mb_substr((string) $request->userAgent(), 0, 255) ?: null,
-            ],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]],
+            ['endpoint_hash'],
+            ['user_id', 'endpoint', 'p256dh', 'auth', 'user_agent', 'updated_at'],
         );
 
         return new JsonResponse(['data' => ['subscribed' => true]], 201);
