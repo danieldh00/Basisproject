@@ -6,3 +6,6 @@ ea3346a3753424ad6812aba801f70218b327b6c4:backend/tests/Feature/Domains/Auth/Crea
 # Public test vector of RFC 8291 section 5 (WebPushEncryptionTest, ADR 0053): the auth secret and the PEM wrapper around the RFC's example key. Never real secrets.
 16c003de6783d05044455c7a198eb8b96c6da15e:backend/tests/Unit/Domains/Push/WebPushEncryptionTest.php:generic-api-key:18
 16c003de6783d05044455c7a198eb8b96c6da15e:backend/tests/Unit/Domains/Push/WebPushEncryptionTest.php:private-key:31
+# Same RFC 8291 test vector after the squash merge of PR 121 (the commit above no longer exists on master).
+d07dfa99edec61b03b67ea99b485c0904786bf7e:backend/tests/Unit/Domains/Push/WebPushEncryptionTest.php:generic-api-key:18
+d07dfa99edec61b03b67ea99b485c0904786bf7e:backend/tests/Unit/Domains/Push/WebPushEncryptionTest.php:private-key:31
