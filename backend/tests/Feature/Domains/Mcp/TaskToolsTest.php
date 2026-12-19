@@ -238,7 +238,7 @@ final class TaskToolsTest extends TestCase
         // A closed task cannot get a PR: reopen it first.
         $done = $this->task($this->shared, 'Klaar', TaskStatus::Done);
         DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $done->id, 'pr' => '#7'])
-            ->assertHasErrors(['closed']);
+            ->assertHasErrors([__('reports.final', ['status' => 'klaar'])]);
 
         DashboardServer::actingAs($this->builder)->tool(LinkTaskPrTool::class, ['project' => 'AquaTech', 'task' => $task->id, 'pr' => 'https://example.com/pull/1'])
             ->assertHasErrors([__('reports.pr_invalid')]);

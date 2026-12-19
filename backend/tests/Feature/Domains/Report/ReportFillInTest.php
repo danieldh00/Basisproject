@@ -112,7 +112,7 @@ final class ReportFillInTest extends TestCase
             'project' => 'Gedeeld', 'type' => 'wens', 'title' => 'Exporteren', 'no_screenshot_reason' => 'Het scherm bestaat nog niet.',
         ]))->assertHasNoErrors();
 
-        $body = Report::query()->value('body');
+        $body = Report::query()->value('description');
         $this->assertIsString($body);
         $this->assertStringEndsWith("## No screenshot\nHet scherm bestaat nog niet.", $body);
     }
