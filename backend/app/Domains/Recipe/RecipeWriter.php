@@ -3,6 +3,7 @@
 namespace App\Domains\Recipe;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Creates and replaces recipes (ADR 0054). Ingredients and steps are replaced as a whole when a list is sent: the
@@ -13,13 +14,22 @@ final class RecipeWriter
 {
     /**
      * @param  array<string, mixed>  $input  validated with RecipeInput::rules(true)
+     * @param  array{mime: string, width: int, height: int, size: int, content: string}|null  $upload  a clean photo from ReportImage, instead of `image_url`
      */
-    public function create(array $input): Recipe
+    public function create(array $input, ?array $upload = null): Recipe
     {
-        return DB::transaction(function () use ($input): Recipe {
+        return DB::transaction(function () use ($input, $upload): Recipe {
+            // An uploaded photo is stored right away under a marker as link; a link is downloaded by the queue worker.
+            if ($upload !== null) {
+                $input['image_url'] = 'upload:'.Str::uuid()->toString();
+            }
             $recipe = Recipe::query()->create($this->attributes($input));
             $this->replaceLists($recipe, $input);
-            $this->fetchImage($recipe, $input);
+            if ($upload !== null && isset($input['image_url']) && is_string($input['image_url'])) {
+                RecipeImage::query()->create(['recipe_id' => $recipe->id, 'source_url' => $input['image_url']] + $upload);
+            } else {
+                $this->fetchImage($recipe, $input);
+            }
 
             return Recipe::findDetailed($recipe->id);
         });

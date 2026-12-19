@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { appliances, applianceLabels, listRecipes } from '@/api/recipes'
+import { isRecipes } from '@/session'
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
@@ -40,6 +41,13 @@ const counts = computed(() => {
     >
       {{ recipes.data.value?.length ?? 0 }} recepten
     </p>
+    <RouterLink
+      v-if="!isRecipes"
+      :to="{ name: 'recipe-new' }"
+      class="btn primary"
+    >
+      + Nieuw recept
+    </RouterLink>
     <ul class="list">
       <li
         v-for="appliance in appliances"

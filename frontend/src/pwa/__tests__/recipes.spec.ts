@@ -60,6 +60,7 @@ function makeRouter() {
     routes: [
       { path: '/', name: 'start', component: page },
       { path: '/recepten', name: 'recipes', component: page },
+      { path: '/recepten/nieuw', name: 'recipe-new', component: page },
       { path: '/recepten/:appliance', name: 'recipe-list', component: page },
       { path: '/recepten/:id', name: 'recipe', component: page },
       { path: '/recepten/:id/koken', name: 'cook', component: page },

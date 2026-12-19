@@ -50,6 +50,12 @@ const router = createRouter({
     { path: '/vastleggen', name: 'capture', component: () => import('./views/CaptureView.vue'), meta: { part: 'capture', title: 'Vastleggen' } },
     { path: '/recepten', name: 'recipes', component: () => import('./views/RecipesView.vue'), meta: { part: 'recipes', title: 'Recepten' } },
     {
+      path: '/recepten/nieuw',
+      name: 'recipe-new',
+      component: () => import('./views/NewRecipeView.vue'),
+      meta: { part: 'recipes', detail: true, title: 'Nieuw recept' },
+    },
+    {
       path: '/recepten/:appliance(kamado|instant_pot_pro|le_creuset|stainless_pan|sauce)',
       name: 'recipe-list',
       component: () => import('./views/RecipeListView.vue'),
@@ -107,6 +113,8 @@ router.beforeEach(async (to) => {
   if (!pwaConfig.enabled) return to.name === 'unavailable' ? true : { name: 'unavailable' }
   if (to.name === 'unavailable') return fallback()
   const part = to.meta.part
+  // Writing recipes is the owner's; the recipes account has no link to the wizard and the server refuses it too.
+  if (to.name === 'recipe-new' && user.role !== 'owner') return { name: 'recipes' }
   if (part !== undefined && !hasPart(part)) return to.name === 'more' ? true : fallback()
   return true
 })
