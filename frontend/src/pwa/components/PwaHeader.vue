@@ -25,7 +25,7 @@ const initials = computed(() => {
 })
 
 function back(): void {
-  const parent = route.name === 'report' ? 'reports' : 'projects'
+  const parent = route.name === 'report' ? 'reports' : route.meta.part === 'recipes' ? 'recipes' : 'projects'
   if (window.history.state && typeof window.history.state === 'object' && 'back' in window.history.state && window.history.state.back) router.back()
   else void router.push({ name: parent })
 }

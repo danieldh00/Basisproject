@@ -40,8 +40,8 @@ final class PwaAccessTest extends TestCase
     private function payload(bool $enabled = true, ?string $part = null, bool $partOn = true, ?string $ownerOnly = null): array
     {
         $parts = [];
-        foreach (['start', 'projects', 'reports', 'capture', 'push'] as $name) {
-            $roles = $name === 'capture' || $name === $ownerOnly ? ['owner'] : ['owner', 'member'];
+        foreach (['start', 'projects', 'reports', 'capture', 'recipes', 'push'] as $name) {
+            $roles = $name === 'capture' || $name === 'recipes' || $name === $ownerOnly ? ['owner'] : ['owner', 'member'];
             $parts[$name] = ['enabled' => $name !== $part || $partOn, 'roles' => $roles];
         }
 
@@ -60,7 +60,7 @@ final class PwaAccessTest extends TestCase
     {
         $this->actingAs($this->owner)->getJson('/api/pwa/config')->assertOk()
             ->assertJsonPath('data.enabled', true)
-            ->assertJsonPath('data.parts', ['start', 'projects', 'reports', 'capture', 'push']);
+            ->assertJsonPath('data.parts', ['start', 'projects', 'reports', 'capture', 'recipes', 'push']);
         $this->actingAs($this->member)->getJson('/api/pwa/config')->assertOk()
             ->assertJsonPath('data.parts', ['start', 'projects', 'reports', 'push']);
     }
@@ -76,7 +76,7 @@ final class PwaAccessTest extends TestCase
     {
         $this->save($this->payload(part: 'reports', partOn: false));
 
-        $this->actingAs($this->owner)->getJson('/api/pwa/config')->assertJsonPath('data.parts', ['start', 'projects', 'capture', 'push']);
+        $this->actingAs($this->owner)->getJson('/api/pwa/config')->assertJsonPath('data.parts', ['start', 'projects', 'capture', 'recipes', 'push']);
         $this->actingAs($this->owner)->getJson('/api/reports', ['X-Pwa-Part' => 'reports'])->assertForbidden()->assertJsonPath('code', 'pwa_part_off');
         // The desktop app sends no header and is not affected.
         $this->actingAs($this->owner)->getJson('/api/reports')->assertOk();

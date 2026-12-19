@@ -1,0 +1,91 @@
+import { z } from 'zod'
+
+import { api, type ApiClient } from './http'
+
+/**
+ * Client for the recipe tracker (ADR 0054). Recipes are written over MCP; the app only reads them (and archives).
+ * Every answer is validated against the backend contract.
+ */
+export const appliances = ['kamado', 'instant_pot_pro', 'le_creuset', 'stainless_pan', 'sauce'] as const
+export type Appliance = (typeof appliances)[number]
+
+export const applianceLabels: Record<Appliance, string> = {
+  kamado: 'Kamado',
+  instant_pot_pro: 'Instant Pot Pro',
+  le_creuset: 'Le Creuset',
+  stainless_pan: 'RVS pan',
+  sauce: 'Sauzen',
+}
+
+export const heatSources = ['ceramic', 'induction', 'gas', 'electric', 'oven'] as const
+export type HeatSource = (typeof heatSources)[number]
+
+export const heatSourceLabels: Record<HeatSource, string> = {
+  ceramic: 'Keramische kookplaat',
+  induction: 'Inductie',
+  gas: 'Gas',
+  electric: 'Elektrisch',
+  oven: 'Oven',
+}
+
+const utcTimestamp = z.iso.datetime()
+
+export const recipeSummarySchema = z.object({
+  id: z.uuid(),
+  appliance: z.enum(appliances),
+  title: z.string().min(1).max(200),
+  summary: z.string().nullable(),
+  heat_source: z.enum(heatSources).nullable(),
+  scale_by: z.enum(['servings', 'weight']),
+  scale_amount: z.number().int().min(1),
+  scale_label: z.string().nullable(),
+  total_minutes: z.number().int().nullable(),
+  temperature_c: z.number().int().nullable(),
+  archived_at: utcTimestamp.nullable(),
+  created_at: utcTimestamp,
+  updated_at: utcTimestamp,
+})
+
+export const recipeSchema = recipeSummarySchema.extend({
+  notes: z.string().nullable(),
+  ingredients: z.array(
+    z.object({
+      name: z.string(),
+      quantity: z.number().nullable(),
+      unit: z.string().nullable(),
+      scales: z.boolean(),
+      note: z.string().nullable(),
+    }),
+  ),
+  steps: z.array(
+    z.object({
+      position: z.number().int(),
+      body: z.string(),
+      timer_seconds: z.number().int().nullable(),
+      timer_scales: z.boolean(),
+      heat_level: z.number().int().min(1).max(9).nullable(),
+      temperature_c: z.number().int().nullable(),
+      done_when: z.string().nullable(),
+      illustration_svg: z.string().nullable(),
+    }),
+  ),
+})
+
+export type RecipeSummary = z.infer<typeof recipeSummarySchema>
+export type Recipe = z.infer<typeof recipeSchema>
+
+const listSchema = z.object({ data: z.array(recipeSummarySchema) }).transform((answer) => answer.data)
+const oneSchema = z.object({ data: recipeSchema }).transform((answer) => answer.data)
+
+export function listRecipes(appliance: Appliance | null = null, client: ApiClient = api): Promise<RecipeSummary[]> {
+  const suffix = appliance === null ? '' : `?appliance=${appliance}`
+  return client.request(`/api/recipes${suffix}`, { schema: listSchema })
+}
+
+export function fetchRecipe(id: string, client: ApiClient = api): Promise<Recipe> {
+  return client.request(`/api/recipes/${encodeURIComponent(id)}`, { schema: oneSchema })
+}
+
+export function archiveRecipe(id: string, client: ApiClient = api): Promise<void> {
+  return client.request(`/api/recipes/${encodeURIComponent(id)}/archive`, { method: 'POST', schema: z.object({ data: recipeSummarySchema }) }).then(() => undefined)
+}
