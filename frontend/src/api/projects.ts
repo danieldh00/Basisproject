@@ -27,6 +27,8 @@ export const projectSchema = z.object({
   name: z.string().min(1).max(200),
   description: z.string().max(10000).nullable(),
   status: projectStatusSchema,
+  /** The status follows recent activity (last 14 days) until it is set by hand (ADR 0056). */
+  status_auto: z.boolean(),
   priority: projectPrioritySchema,
   /** Done/total of the tasks once the project has tasks (ADR 0016), else the value set by hand. */
   progress: z.number().int().min(0).max(100),
@@ -75,6 +77,8 @@ export interface ProjectInput {
   name: string
   description?: string | null
   status?: ProjectStatus
+  /** true: the status follows the activity; the server ignores nothing, so send no status then. */
+  status_auto?: boolean
   priority?: ProjectPriority
   progress?: number
   github_repo?: string | null
@@ -84,6 +88,14 @@ export interface ProjectInput {
 
 const oneSchema = z.object({ data: projectSchema }).transform((answer) => answer.data)
 const listSchema = z.object({ data: z.array(projectSchema) }).transform((answer) => answer.data)
+
+/**
+ * A percentage says something for work that ends. An active project with tasks keeps going, so its done/total
+ * share is misleading (ADR 0056): show the task counts instead. Hand-set progress without tasks always shows.
+ */
+export function showsProgress(project: Pick<Project, 'status' | 'tasks_total'>): boolean {
+  return project.tasks_total === 0 || project.status !== 'active'
+}
 
 /** Dutch labels for the SPA. */
 export const projectStatusLabels: Record<ProjectStatus, string> = {

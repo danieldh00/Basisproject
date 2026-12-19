@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent]
 #[Name('update-project')]
-#[Description('Changes status, manual progress and/or description of a project. Omitted fields stay the same. If the project has tasks, the shown progress follows the tasks.')]
+#[Description('Changes status, manual progress and/or description of a project. Omitted fields stay the same. The status normally follows recent activity (commits, pull requests, tasks in the last 14 days); setting a status by hand stops that, unless status_auto is true. If the project has tasks, the shown progress follows the tasks.')]
 final class UpdateProjectTool extends Tool
 {
     /** Owner only: members and builders get the report tools (ADR 0028). */
@@ -35,12 +35,13 @@ final class UpdateProjectTool extends Tool
             'status' => ['sometimes', Rule::enum(ProjectStatus::class)],
             'progress' => ['sometimes', 'integer', 'between:0,100'],
             'description' => ['sometimes', 'string', 'max:10000'],
+            'status_auto' => ['sometimes', 'boolean'],
         ]);
         $projectId = ProjectWork::resolve(McpInput::string($input, 'project') ?? '');
         if ($projectId === null) {
             return Response::error(__('mcp.project_not_found'));
         }
-        if (! isset($input['status']) && ! isset($input['progress']) && ! isset($input['description'])) {
+        if (! isset($input['status']) && ! isset($input['progress']) && ! isset($input['description']) && ! isset($input['status_auto'])) {
             return Response::error(__('mcp.nothing_to_change'));
         }
 
@@ -49,10 +50,11 @@ final class UpdateProjectTool extends Tool
             ProjectStatus::tryFrom(McpInput::string($input, 'status') ?? ''),
             McpInput::int($input, 'progress'),
             McpInput::string($input, 'description'),
+            isset($input['status_auto']) ? filter_var($input['status_auto'], FILTER_VALIDATE_BOOLEAN) : null,
         );
         $audit->record($request, 'project_updated', [
             'project' => $projectId,
-            'fields' => implode(',', array_keys(array_intersect_key($input, array_flip(['status', 'progress', 'description'])))),
+            'fields' => implode(',', array_keys(array_intersect_key($input, array_flip(['status', 'progress', 'description', 'status_auto'])))),
         ]);
 
         return Response::json(['project' => $project]);
@@ -69,6 +71,7 @@ final class UpdateProjectTool extends Tool
                 ->description('planned, active, on_hold or done'),
             'progress' => $schema->integer()->min(0)->max(100)->description('Manual progress in percent'),
             'description' => $schema->string()->max(10000)->description('New description; empty text clears it'),
+            'status_auto' => $schema->boolean()->description('true: let the status follow recent activity again; false: keep the status as set'),
         ];
     }
 }

@@ -28,6 +28,9 @@ Schedule::command('app:check-latest-version')->everyFifteenMinutes()->withoutOve
 Schedule::command('passport:purge')->dailyAt('03:40')->withoutOverlapping(30);
 Schedule::command('mcp:prune-clients')->dailyAt('03:45')->withoutOverlapping(30);
 
+// The project status follows the recent activity (ADR 0056).
+Schedule::command('projects:auto-status')->hourly()->withoutOverlapping(30);
+
 // Done tasks leave the board a day after they were done (ADR 0039).
 Schedule::command('tasks:archive-done')->hourly()->withoutOverlapping(30);
 

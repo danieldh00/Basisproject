@@ -69,6 +69,10 @@ final class ProjectWork
     {
         $tags = TagName::fromValidated($attributes['tags'] ?? null);
         unset($attributes['tags']);
+        // A status chosen at creation is by hand: it does not follow the activity.
+        if (isset($attributes['status']) && ! isset($attributes['status_auto'])) {
+            $attributes['status_auto'] = false;
+        }
         $project = DB::transaction(function () use ($attributes, $tags): Project {
             $project = Project::query()->create($attributes);
             if ($tags !== null) {
@@ -98,6 +102,7 @@ final class ProjectWork
             'status' => ['sometimes', Rule::enum(ProjectStatus::class)],
             'priority' => ['sometimes', Rule::enum(ProjectPriority::class)],
             'progress' => ['sometimes', 'integer', 'between:0,100'],
+            'status_auto' => ['sometimes', 'boolean'],
             'github_repo' => ['nullable', 'string', 'max:140', 'regex:'.Project::GITHUB_REPO_PATTERN, 'not_regex:/\/\.\.?$/'],
             ...TagName::listRules(),
         ];
@@ -251,11 +256,15 @@ final class ProjectWork
      *
      * @return array<string, mixed> the ProjectResource shape
      */
-    public function update(string $projectId, ?ProjectStatus $status, ?int $progress, ?string $description): array
+    public function update(string $projectId, ?ProjectStatus $status, ?int $progress, ?string $description, ?bool $statusAuto = null): array
     {
         $project = Project::findForApi($projectId);
         if ($status !== null) {
             $project->status = $status;
+            // A status set by hand stops the automatic status, unless asked otherwise.
+            $project->status_auto = $statusAuto ?? false;
+        } elseif ($statusAuto !== null) {
+            $project->status_auto = $statusAuto;
         }
         if ($progress !== null) {
             $project->progress = $progress;

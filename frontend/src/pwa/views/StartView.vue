@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { listProjects } from '@/api/projects'
+import { listProjects, showsProgress } from '@/api/projects'
 import { listReports } from '@/api/reports'
 import { greeting } from '@/format'
 import { session } from '@/session'
@@ -49,7 +49,10 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
               <span class="title">{{ project.name }}</span>
               <span class="meta">{{ project.tasks_done }}/{{ project.tasks_total }} taken</span>
             </span>
-            <span class="pill">{{ project.progress }}%</span>
+            <span
+            v-if="showsProgress(project)"
+            class="pill"
+          >{{ project.progress }}%</span>
           </RouterLink>
         </li>
       </ul>

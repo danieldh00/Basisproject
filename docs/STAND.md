@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Projectstatus volgt activiteit (ADR 0056, migratie 0035, PR volgt): elk uur `projects:auto-status`; actief bij een wijziging in 14 dagen (project, taak, commit of PR), gepauzeerd bij stilte, klaar en gearchiveerd blijven; zelf gekozen status zet `status_auto` uit (formulier "Automatisch", MCP `status_auto`). Actieve projecten met taken tonen "N open" i.p.v. een percentage. Niet gedaan: de 14 dagen instelbaar maken. Let op: de eerste run zet handmatig actieve projecten zonder activiteit op Gepauzeerd.
 - Receptentracker (ADR 0054, migratie 0033, MCP-server 1.14.0): recepten per kookapparaat en sauzen in `recipes`, `recipe_ingredients` en `recipe_steps`; Claude schrijft via `create-recipe` en `update-recipe`, de PWA (onderdeel `recipes`, standaard alleen eigenaar) toont tegels per apparaat, een receptpagina met hoeveelheidsschuif (ingrediënten en tijden schalen mee) en een kookmodus met stand 1 tot 9, timers, "klaar als" en een kaart "Straks" met de volgende stap. Stap-illustraties zijn SVG's die Claude tekent en de server zuivert (`SvgSanitizer`). Niet gedaan: recepten bewerken of toevoegen vanuit de app (alleen via MCP), foto's (geen beeld-API), terugzetten uit het archief. Maxima van de standen voor inductie, gas en elektrisch zijn onbekend; alleen keramisch is "van 9". Lokaal niet visueel gecontroleerd op een echte telefoon.
 - Takenbord: kaartje toont de volledige taakomschrijving weer (CSS-afkapping op 3 regels weg); opslag via MCP `add-task` en UI was ongewijzigd. Geen migratie.
 ## Gedaan

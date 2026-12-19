@@ -2,7 +2,7 @@
 import { RouterLink } from 'vue-router'
 
 import type { ActivitySummary } from '@/api/activity'
-import { projectPriorityLabels, type Project } from '@/api/projects'
+import { projectPriorityLabels, showsProgress, type Project } from '@/api/projects'
 import TagList from '@/components/tags/TagList.vue'
 
 import ActivityBadges from './ActivityBadges.vue'
@@ -33,13 +33,14 @@ defineProps<{ project: Project; selected: boolean; activity?: ActivitySummary | 
     />
     <span class="progress">
       <span
+        v-if="showsProgress(project)"
         class="bar"
         aria-hidden="true"
       ><span
         class="fill"
         :style="{ width: `${String(project.progress)}%` }"
       /></span>
-      <span class="pct">{{ project.tasks_total > 0 ? `${String(project.tasks_done)}/${String(project.tasks_total)} taken` : `${String(project.progress)}%` }}<template v-if="project.tasks_doing > 0"> · {{ project.tasks_doing }} bezig</template></span>
+      <span class="pct">{{ !showsProgress(project) ? `${String(project.tasks_total - project.tasks_done)} open` : project.tasks_total > 0 ? `${String(project.tasks_done)}/${String(project.tasks_total)} taken` : `${String(project.progress)}%` }}<template v-if="project.tasks_doing > 0"> · {{ project.tasks_doing }} bezig</template></span>
     </span>
   </RouterLink>
 </template>
