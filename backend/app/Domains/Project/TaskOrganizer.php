@@ -124,14 +124,14 @@ final class TaskOrganizer
     /**
      * Turns "prefix: rest" titles of tasks without a section into sections (ADR 0031). Matching an existing
      * section is case-insensitive; the first spelling names a new section. GitHub tasks keep their title (GitHub
-     * owns it) and are left alone. Returns how many tasks moved and how many sections were made.
+     * owns it) and so do reports (the reporter owns it, ADR 0055); both are left alone. Returns how many tasks moved and how many sections were made.
      *
      * @return array{tasks: int, sections: int}
      */
     public function sectionsFromPrefixes(string $projectId): array
     {
         return $this->locked($projectId, function () use ($projectId): array {
-            $tasks = Task::forProject($projectId, ['id', 'title'])->whereNull('section_id')->whereNull('github_issue_number')->get();
+            $tasks = Task::forProject($projectId, ['id', 'title'])->whereNull('section_id')->whereNull('github_issue_number')->whereNull('report_id')->get();
             $made = 0;
             $moved = 0;
             $known = [];
