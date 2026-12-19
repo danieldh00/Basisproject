@@ -88,11 +88,10 @@ final class CookTimerPushTest extends TestCase
 
     private function lastJob(): SendCookTimerJob
     {
-        $pushed = Queue::pushedJobs()[SendCookTimerJob::class] ?? [];
-        $job = end($pushed);
-        $this->assertIsArray($job);
-        $this->assertInstanceOf(SendCookTimerJob::class, $job['job']);
+        $pushed = Queue::pushed(SendCookTimerJob::class)->values();
+        $job = $pushed->last();
+        $this->assertInstanceOf(SendCookTimerJob::class, $job);
 
-        return $job['job'];
+        return $job;
     }
 }
