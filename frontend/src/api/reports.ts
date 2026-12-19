@@ -41,7 +41,7 @@ const summaryShape = {
 export const reportSummarySchema = z.object({ ...summaryShape, comments: z.number().int() })
 
 /** Account roles as the backend sends them; a builder is the account of an AI builder (ADR 0026). */
-const roleSchema = z.enum(['owner', 'member', 'builder']).nullable()
+const roleSchema = z.enum(['owner', 'member', 'builder', 'recipes']).nullable()
 /** Where a line came from (ADR 0033): through the AI connection (a Claude), the dashboard, a reply by e-mail (ADR 0045), or unknown (older lines). */
 const viaSchema = z.enum(['mcp', 'dashboard', 'mail']).nullable()
 

@@ -43,6 +43,12 @@ describe('reports api', () => {
     await expect(setReportStatus(report.id, 'rejected', 'dubbel', client)).resolves.toEqual(report)
   })
 
+  it('accepts a report whose author was moved to the recipes role', async () => {
+    const report = makeReport()
+    const client = fakeApi({ [`GET /api/reports/${report.id}`]: [200, { data: { ...report, asked_by_role: 'recipes' } }] })
+    await expect(fetchReport(report.id, client)).resolves.toMatchObject({ asked_by_role: 'recipes' })
+  })
+
   it('rejects an answer with an unknown status', async () => {
     const report = makeReport()
     const client = fakeApi({ [`GET /api/reports/${report.id}`]: [200, { data: { ...report, status: 'nieuw' } }] })
