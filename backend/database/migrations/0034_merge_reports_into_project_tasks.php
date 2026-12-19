@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Reports (meldingen) and tasks become one item (ADR 0054). Until now a report lived in `reports` and showed up on the
+ * Reports (meldingen) and tasks become one item (ADR 0055). Until now a report lived in `reports` and showed up on the
  * board as a card in `project_tasks` (ADR 0033). From here the report IS the task row:
  * - every report becomes a `project_tasks` row that keeps the report's id, so comments, attachments, mail rows and
  *   audit lines keep pointing at the same id; the old card rows are removed;
