@@ -37,7 +37,7 @@ final class Recipe extends Model
     public const array COLUMNS = ['id', 'appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'archived_at', 'created_at', 'updated_at'];
 
     /** @var list<string> */
-    protected $fillable = ['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url'];
+    protected $fillable = ['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error'];
 
     /**
      * @return array<string, string>
