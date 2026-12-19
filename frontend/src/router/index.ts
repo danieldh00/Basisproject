@@ -185,6 +185,12 @@ const router = createRouter({
               name: 'bouwtokens',
               component: () => import('../components/koppelingen/BuilderTokensPanel.vue'),
             },
+            {
+              // Boodschappenlijst (ADR 0063): address and token of the list app, for "Naar lijstje" on a recipe.
+              path: 'boodschappenlijst',
+              name: 'boodschappenlijst',
+              component: () => import('../components/koppelingen/ShoppingListPanel.vue'),
+            },
           ],
         },
         {

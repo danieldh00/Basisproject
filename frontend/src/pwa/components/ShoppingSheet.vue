@@ -1,0 +1,282 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+
+import { ApiError } from '@/api/errors'
+import type { Recipe } from '@/api/recipes'
+import { fetchShoppingListStatus, fetchShoppingLists, sendToShoppingList, type SendResult, type ShoppingListChoice } from '@/api/shoppingList'
+
+import { clientFor } from '../client'
+import { ingredientAmount } from '../recipes/scale'
+import { offline } from '../state'
+
+/**
+ * "Naar lijstje" (ADR 0063): a bottom sheet on the recipe page that sends the ingredients, in the chosen amount, to a
+ * list of the shopping list app. Staples (salt, oil, ...) and "to taste" lines start unchecked. The button only shows
+ * when the owner has linked the list app; a recipes account gets a refusal and sees nothing.
+ */
+const props = defineProps<{ recipe: Recipe; scaleFactor: number }>()
+
+const client = clientFor('recipes')
+const available = ref(false)
+const open = ref(false)
+const lists = ref<ShoppingListChoice[]>([])
+const list = ref<string | null>(null)
+const picked = ref<boolean[]>([])
+const loading = ref(false)
+const sending = ref(false)
+const error = ref<string | null>(null)
+const result = ref<SendResult | null>(null)
+
+const STAPLES = /^(zout|peper|olie|olijfolie|zonnebloemolie|boter|suiker|water|bloem|zwarte peper|zeezout)\b/i
+
+onMounted(async () => {
+  try {
+    available.value = (await fetchShoppingListStatus(client)).configured
+  } catch {
+    available.value = false
+  }
+})
+
+const lines = computed(() =>
+  props.recipe.ingredients.map((line) => ({
+    name: line.name,
+    amount: line.quantity === null ? 'naar smaak' : ingredientAmount(line, props.scaleFactor),
+    quantity: line.quantity === null ? null : line.scales ? line.quantity * props.scaleFactor : line.quantity,
+    unit: line.unit,
+  })),
+)
+const chosen = computed(() => picked.value.filter(Boolean).length)
+
+async function show(): Promise<void> {
+  open.value = true
+  result.value = null
+  error.value = null
+  picked.value = lines.value.map((line) => line.quantity !== null && !STAPLES.test(line.name.trim()))
+  if (lists.value.length > 0) return
+  loading.value = true
+  try {
+    lists.value = await fetchShoppingLists(client)
+    list.value = lists.value[0]?.entity_id ?? null
+    if (lists.value.length === 0) error.value = 'De lijstenapp heeft nog geen lijsten.'
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.userMessage : 'Lijsten ophalen mislukt.'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function send(): Promise<void> {
+  if (list.value === null || chosen.value === 0) return
+  sending.value = true
+  error.value = null
+  try {
+    const items = lines.value
+      .filter((_, index) => picked.value[index])
+      .map((line) => ({ name: line.name, quantity: line.quantity === null ? null : Math.round(line.quantity * 1000) / 1000, unit: line.unit }))
+    result.value = await sendToShoppingList({ list: list.value, source: props.recipe.title, items }, client)
+  } catch (caught) {
+    error.value = caught instanceof ApiError ? caught.userMessage : 'Versturen mislukt.'
+  } finally {
+    sending.value = false
+  }
+}
+
+function skipped(done: SendResult): number {
+  return done.skipped.length
+}
+</script>
+
+<template>
+  <template v-if="available">
+    <button
+      type="button"
+      class="btn"
+      :disabled="offline"
+      @click="show"
+    >
+      Naar lijstje
+    </button>
+
+    <div
+      v-if="open"
+      class="backdrop"
+      @click.self="open = false"
+    >
+      <section
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lijstje-titel"
+      >
+        <header>
+          <h2 id="lijstje-titel">
+            Naar lijstje
+          </h2>
+          <button
+            type="button"
+            class="close"
+            aria-label="Sluiten"
+            @click="open = false"
+          >
+            ×
+          </button>
+        </header>
+
+        <p
+          v-if="loading"
+          class="hint"
+        >
+          Lijsten laden…
+        </p>
+
+        <template v-if="result === null && lists.length > 0">
+          <div
+            class="chips"
+            role="radiogroup"
+            aria-label="Lijst"
+          >
+            <button
+              v-for="choice in lists"
+              :key="choice.entity_id"
+              type="button"
+              class="pill"
+              role="radio"
+              :aria-checked="list === choice.entity_id"
+              :class="{ on: list === choice.entity_id }"
+              @click="list = choice.entity_id"
+            >
+              {{ choice.name }} · {{ choice.open_count }}
+            </button>
+          </div>
+
+          <ul class="lines">
+            <li
+              v-for="(line, index) in lines"
+              :key="index"
+            >
+              <label>
+                <input
+                  v-model="picked[index]"
+                  type="checkbox"
+                >
+                <span>{{ line.name }}</span>
+                <span class="qty">{{ line.amount }}</span>
+              </label>
+            </li>
+          </ul>
+          <p class="hint">
+            Zout, olie en "naar smaak" staan standaard uit. Wat al op het lijstje staat, wordt niet dubbel gezet.
+          </p>
+        </template>
+
+        <p
+          v-if="result !== null"
+          class="done"
+          role="status"
+        >
+          {{ result.added + result.reopened }} toegevoegd{{ skipped(result) > 0 ? `, ${skipped(result)} stonden er al` : '' }}.
+        </p>
+        <p
+          v-if="error"
+          class="form-error"
+          role="alert"
+        >
+          {{ error }}
+        </p>
+
+        <div class="actions">
+          <button
+            v-if="result === null"
+            type="button"
+            class="btn primary grow"
+            :disabled="sending || offline || list === null || chosen === 0"
+            @click="send"
+          >
+            {{ sending ? 'Versturen…' : `${chosen} naar lijstje` }}
+          </button>
+          <button
+            v-else
+            type="button"
+            class="btn primary grow"
+            @click="open = false"
+          >
+            Klaar
+          </button>
+        </div>
+      </section>
+    </div>
+  </template>
+</template>
+
+<style scoped>
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  background: rgb(0 0 0 / 40%);
+}
+
+.sheet {
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: var(--color-surface, #fff);
+}
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.close {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  font-size: 1.6rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.pill.on {
+  background: var(--color-highlight);
+  color: #fff;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.lines .qty {
+  margin-left: auto;
+  color: var(--color-muted, #666);
+}
+
+.done {
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  margin-top: 12px;
+}
+</style>
