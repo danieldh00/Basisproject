@@ -20,13 +20,13 @@ final class RecipeWriter
     {
         return DB::transaction(function () use ($input, $upload): Recipe {
             // An uploaded photo is stored right away under a marker as link; a link is downloaded by the queue worker.
-            $marker = $upload === null ? null : 'upload:'.Str::uuid()->toString();
-            if ($marker !== null) {
+            $marker = 'upload:'.Str::uuid()->toString();
+            if ($upload !== null) {
                 $input['image_url'] = $marker;
             }
             $recipe = Recipe::query()->create($this->attributes($input));
             $this->replaceLists($recipe, $input);
-            if ($upload !== null && $marker !== null) {
+            if ($upload !== null) {
                 RecipeImage::query()->create(['recipe_id' => $recipe->id, 'source_url' => $marker] + $upload);
             } else {
                 $this->fetchImage($recipe, $input);
