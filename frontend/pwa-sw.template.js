@@ -5,7 +5,6 @@
 //   asks for it (SKIP_WAITING), so a form with unsent input is never reloaded under the user.
 // - API answers asked for by the app (header X-Pwa-Part) are fetched network-first; offline the last answer is shown.
 //   They are removed on sign-out (CLEAR_DATA). Writes are never cached or queued.
-/* eslint-env serviceworker */
 const VERSION = '__VERSION__'
 const SHELL = `pwa-shell-${VERSION}`
 const DATA = 'pwa-data'

@@ -20,7 +20,7 @@ final class UpdatePwaSettingsRequest extends FormRequest
             'parts.*' => ['required', 'array:enabled,roles'],
             'parts.*.enabled' => ['required', 'boolean'],
             'parts.*.roles' => ['present', 'array', 'max:'.count(PwaSettings::ROLES)],
-            'parts.*.roles.*' => ['string', 'distinct', Rule::in(PwaSettings::ROLES)],
+            'parts.*.roles.*' => ['string', Rule::in(PwaSettings::ROLES)],
         ];
     }
 }

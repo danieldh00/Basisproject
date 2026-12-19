@@ -86,6 +86,12 @@ final class PushTest extends TestCase
         $this->assertSame(0, PushSubscription::query()->count());
     }
 
+    public function test_status_query_is_validated(): void
+    {
+        $this->actingAs($this->owner)->getJson('/api/pwa/push?endpoint='.str_repeat('a', 1001))->assertUnprocessable()->assertJsonValidationErrors(['endpoint']);
+        $this->actingAs($this->owner)->getJson('/api/pwa/push')->assertOk()->assertJsonPath('data.subscribed', false);
+    }
+
     public function test_unsubscribing_removes_only_own_row(): void
     {
         $this->actingAs($this->owner)->postJson('/api/pwa/push/subscriptions', $this->subscription())->assertCreated();

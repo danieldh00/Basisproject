@@ -23,10 +23,10 @@ final class PushController
     ) {}
 
     /** The public key to subscribe against, and whether this browser is already subscribed. */
-    public function show(Request $request): JsonResponse
+    public function show(ShowPushSubscriptionRequest $request): JsonResponse
     {
         $user = $this->user($request);
-        $endpoint = $request->query('endpoint');
+        $endpoint = $request->validated('endpoint');
 
         return new JsonResponse(['data' => [
             'public_key' => $this->vapid->publicKey(),
