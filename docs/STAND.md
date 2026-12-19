@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Kookmodus toont de ingrediënten van de stap (ADR 0059, migratie 0037, MCP-server 1.15.0): kaart "Nodig voor deze stap" met geschaalde hoeveelheden en "Nodig: …" bij Straks; MCP-veld `step` per ingrediëntregel, skill `recept-maken` bijgewerkt. Bestaande recepten hebben nog geen `step` tot ze via `update-recipe` worden bijgewerkt. Backendtests alleen in CI.
 - Push als een kooktimer afloopt (ADR 0058, geen migratie): de kookmodus meldt start, pauze en reset van een stap-timer aan de server (`/api/recipes/timers`); die plant een vertraagde job die via Web Push "Timer klaar" stuurt, ook met de app dicht. Annuleren gaat via een token in de cache. Niet gedaan: iOS Live Activity (kan niet in een PWA). Lokaal alleen de frontendtests gedraaid; backendtests via CI.
 - Projectstatus volgt activiteit (ADR 0056, migratie 0035, PR volgt): elk uur `projects:auto-status`; actief bij een wijziging in 14 dagen (project, taak, commit of PR), gepauzeerd bij stilte, klaar en gearchiveerd blijven; zelf gekozen status zet `status_auto` uit (formulier "Automatisch", MCP `status_auto`). Actieve projecten met taken tonen "N open" i.p.v. een percentage. Niet gedaan: de 14 dagen instelbaar maken. Let op: de eerste run zet handmatig actieve projecten zonder activiteit op Gepauzeerd.
 - MCP-server 1.14.1: `tools/list` pagineerde op 15 en clients die de cursor niet volgen misten tools (o.a. de recepttools); paginagrootte nu 50, test bewaakt dat alle tools op één pagina passen. Geen migratie.

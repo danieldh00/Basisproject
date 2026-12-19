@@ -24,7 +24,7 @@ const summary = {
 const detail = {
   ...summary,
   notes: null,
-  ingredients: [{ name: 'Varkensschouder', quantity: 1800, unit: 'g', scales: true, note: null }],
+  ingredients: [{ name: 'Varkensschouder', quantity: 1800, unit: 'g', scales: true, note: null, step: 1 }],
   steps: [{ position: 1, body: 'Kamado aansteken.', timer_seconds: null, timer_scales: false, heat_level: null, temperature_c: 110, done_when: null, illustration_svg: null }],
 }
 

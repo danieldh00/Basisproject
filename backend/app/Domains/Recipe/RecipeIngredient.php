@@ -16,24 +16,25 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $quantity decimal as string
  * @property string|null $unit
  * @property bool $scales
+ * @property int|null $step_position
  * @property string|null $note
  */
 final class RecipeIngredient extends Model
 {
     use HasUuids;
 
-    public const array COLUMNS = ['id', 'recipe_id', 'position', 'name', 'quantity', 'unit', 'scales', 'note'];
+    public const array COLUMNS = ['id', 'recipe_id', 'position', 'name', 'quantity', 'unit', 'scales', 'note', 'step_position'];
 
     public $timestamps = false;
 
     /** @var list<string> */
-    protected $fillable = ['position', 'name', 'quantity', 'unit', 'scales', 'note'];
+    protected $fillable = ['position', 'name', 'quantity', 'unit', 'scales', 'note', 'step_position'];
 
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
-        return ['position' => 'integer', 'scales' => 'boolean'];
+        return ['position' => 'integer', 'scales' => 'boolean', 'step_position' => 'integer'];
     }
 }

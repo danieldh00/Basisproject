@@ -6,7 +6,7 @@ import { fetchRecipe, heatSourceLabels, startCookTimer, stopCookTimer } from '@/
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
-import { factor, formatAmount, formatClock, scaledSeconds } from '../recipes/scale'
+import { factor, formatAmount, formatClock, ingredientAmount, scaledSeconds } from '../recipes/scale'
 
 /**
  * Cook view (ADR 0054): one step at a time, large, with the heat level and a timer, a "ready when" cue and the next
@@ -33,6 +33,14 @@ const scaleFactor = computed(() => {
 
 const step = computed(() => recipe.data.value?.steps[index.value] ?? null)
 const next = computed(() => recipe.data.value?.steps[index.value + 1] ?? null)
+/** Ingredient lines that belong to a step, with the amount for the chosen quantity. */
+function ingredientsOf(position: number | undefined): { name: string; amount: string }[] {
+  return (recipe.data.value?.ingredients ?? [])
+    .filter((line) => line.step === position)
+    .map((line) => ({ name: line.name, amount: line.quantity === null ? 'naar smaak' : ingredientAmount(line, scaleFactor.value) }))
+}
+const needed = computed(() => ingredientsOf(step.value?.position))
+const neededNext = computed(() => ingredientsOf(next.value?.position))
 const isLast = computed(() => stepCount.value > 0 && index.value >= stepCount.value - 1)
 
 /** Seconds of a step: scaled when the step says its time grows with the amount. */
@@ -180,6 +188,23 @@ onBeforeUnmount(() => {
         {{ step.body }}
       </p>
 
+      <section
+        v-if="needed.length > 0"
+        class="card needed"
+        aria-label="Nodig voor deze stap"
+      >
+        <span class="hint">Nodig voor deze stap</span>
+        <ul>
+          <li
+            v-for="line in needed"
+            :key="line.name"
+          >
+            <span>{{ line.name }}</span>
+            <strong>{{ line.amount }}</strong>
+          </li>
+        </ul>
+      </section>
+
       <div
         v-if="step.heat_level !== null || step.temperature_c !== null"
         class="card heat"
@@ -262,6 +287,12 @@ onBeforeUnmount(() => {
       >
         <span class="hint">Straks · stap {{ index + 2 }}</span>
         <p>{{ next.body }}</p>
+        <p
+          v-if="neededNext.length > 0"
+          class="hint"
+        >
+          Nodig: {{ neededNext.map((line) => `${line.name} ${line.amount}`).join(', ') }}
+        </p>
         <p
           v-if="next.heat_level !== null || next.temperature_c !== null || secondsOf(next) !== null"
           class="hint"
@@ -391,6 +422,27 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.needed ul {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.needed li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 36px;
+  align-items: center;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.needed li:last-child {
+  border-bottom: 0;
 }
 
 .cue {

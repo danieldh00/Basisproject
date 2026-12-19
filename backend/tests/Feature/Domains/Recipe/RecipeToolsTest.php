@@ -44,7 +44,7 @@ final class RecipeToolsTest extends TestCase
             'temperature_c' => 110,
             'ingredients' => [
                 ['name' => 'Pork shoulder', 'quantity' => 1800, 'unit' => 'g'],
-                ['name' => 'Charcoal', 'quantity' => 150, 'unit' => 'g', 'scales' => false],
+                ['name' => 'Charcoal', 'quantity' => 150, 'unit' => 'g', 'scales' => false, 'step' => 1],
                 ['name' => 'Salt'],
             ],
             'steps' => [
@@ -67,6 +67,8 @@ final class RecipeToolsTest extends TestCase
         $this->assertSame(1800, $recipe->scale_amount);
         $this->assertSame(['Pork shoulder', 'Charcoal', 'Salt'], RecipeIngredient::query()->where('recipe_id', $recipe->id)->orderBy('position')->pluck('name')->all());
         $this->assertFalse(RecipeIngredient::query()->where('name', 'Charcoal')->sole()->scales);
+        $this->assertSame(1, RecipeIngredient::query()->where('name', 'Charcoal')->sole()->step_position);
+        $this->assertNull(RecipeIngredient::query()->where('name', 'Salt')->sole()->step_position);
         $step = RecipeStep::query()->where('recipe_id', $recipe->id)->where('position', 2)->sole();
         $this->assertTrue($step->timer_scales);
         $this->assertNotNull($step->illustration_svg);
