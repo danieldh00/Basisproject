@@ -40,7 +40,7 @@ final class ProjectAutoStatusTest extends TestCase
         return (string) DB::table('projects')->where('id', $project->id)->value('status');
     }
 
-    private function run(): int
+    private function applyAuto(): int
     {
         return (new ProjectAutoStatus)->apply($this->now);
     }
@@ -53,7 +53,7 @@ final class ProjectAutoStatusTest extends TestCase
         $task->save();
         DB::table('project_tasks')->where('id', $task->id)->update(['updated_at' => $this->now->subDays(2)]);
 
-        $this->assertSame(1, $this->run());
+        $this->assertSame(1, $this->applyAuto());
         $this->assertSame('active', $this->statusOf($project));
     }
 
@@ -64,7 +64,7 @@ final class ProjectAutoStatusTest extends TestCase
         DB::table('project_github_activity')->where('project_id', $project->id)
             ->update(['commits' => json_encode([['sha' => 'abc', 'message' => 'x', 'at' => $this->now->subDays(3)->toIso8601ZuluString()]])]);
 
-        $this->run();
+        $this->applyAuto();
         $this->assertSame('active', $this->statusOf($project));
     }
 
@@ -72,7 +72,7 @@ final class ProjectAutoStatusTest extends TestCase
     {
         $project = $this->project('active');
 
-        $this->run();
+        $this->applyAuto();
         $this->assertSame('on_hold', $this->statusOf($project));
     }
 
@@ -81,7 +81,7 @@ final class ProjectAutoStatusTest extends TestCase
         $busy = $this->project('active', [], 3);
         $idle = $this->project('planned');
 
-        $this->assertSame(0, $this->run());
+        $this->assertSame(0, $this->applyAuto());
         $this->assertSame('active', $this->statusOf($busy));
         $this->assertSame('planned', $this->statusOf($idle));
     }
@@ -93,7 +93,7 @@ final class ProjectAutoStatusTest extends TestCase
         $archived = $this->project('active');
         DB::table('projects')->where('id', $archived->id)->update(['archived_at' => $this->now]);
 
-        $this->assertSame(0, $this->run());
+        $this->assertSame(0, $this->applyAuto());
         $this->assertSame('active', $this->statusOf($manual));
         $this->assertSame('done', $this->statusOf($done));
         $this->assertSame('active', $this->statusOf($archived));
