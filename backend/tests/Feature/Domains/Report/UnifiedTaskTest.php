@@ -127,7 +127,8 @@ final class UnifiedTaskTest extends TestCase
     {
         $shared = $this->ownTask('Zichtbaar');
         $private = Project::query()->create(['name' => 'Privé', 'status' => 'active']);
-        $hidden = (string) $this->postJson("/api/projects/{$private->id}/tasks", ['title' => 'Verborgen'])->assertCreated()->json('data.id');
+        $hidden = $this->postJson("/api/projects/{$private->id}/tasks", ['title' => 'Verborgen'])->assertCreated()->json('data.id');
+        $this->assertIsString($hidden);
 
         $this->actingAs($this->member)->getJson('/api/reports')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $shared);
         $this->getJson("/api/reports/{$hidden}")->assertNotFound();
