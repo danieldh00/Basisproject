@@ -7,7 +7,6 @@ use App\Domains\Pwa\PwaSettings;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
