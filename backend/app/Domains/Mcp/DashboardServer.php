@@ -50,7 +50,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.14.0')]
+#[Version('1.14.1')]
 #[Instructions(<<<'MD'
     Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven, and recept-maken for recipes). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
@@ -87,6 +87,12 @@ use Laravel\Mcp\Server\Attributes\Version;
     MD)]
 final class DashboardServer extends Server
 {
+    /**
+     * tools/list pages at 15 by default and clients that do not follow the cursor lose the tools past the first page
+     * (the recipe tools went missing that way). Every tool fits on one page; ToolListPageSizeTest keeps it that way.
+     */
+    public int $defaultPaginationLength = 50;
+
     /** @var array<int, class-string<Server\Tool>> */
     protected array $tools = [
         ListProjectsTool::class,
