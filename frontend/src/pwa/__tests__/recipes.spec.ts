@@ -3,8 +3,10 @@ import type { Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { startCookTimer, stopCookTimer, type Recipe, type RecipeSummary } from '@/api/recipes'
+import { fetchRecipe, startCookTimer, stopCookTimer, type Recipe, type RecipeSummary } from '@/api/recipes'
 
+import CookBanner from '../components/CookBanner.vue'
+import { activeCookSession, endCook } from '../recipes/cookSession'
 import CookView from '../views/CookView.vue'
 import RecipeListView from '../views/RecipeListView.vue'
 import RecipeView from '../views/RecipeView.vue'
@@ -75,6 +77,7 @@ async function mountAt(component: Component, path: string, props: Record<string,
 
 describe('recipe screens', () => {
   beforeEach(() => {
+    endCook()
     vi.clearAllMocks()
   })
 
@@ -174,5 +177,42 @@ describe('recipe screens', () => {
     await wrapper.findAll('button').find((candidate) => candidate.text() === 'Start')?.trigger('click')
     await flushPromises()
     expect(startCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2, seconds: 3600, amount: null }, expect.anything())
+  })
+
+  it('keeps the cooking session when you leave: step, amount and timers come back, and a banner leads back', async () => {
+    const first = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1&n=3600`, { id: recipe.id })
+    await first.wrapper.findAll('button').find((candidate) => candidate.text() === 'Start')?.trigger('click')
+    await first.wrapper.findAll('button').find((candidate) => candidate.text() === 'Volgende')?.trigger('click')
+    await flushPromises()
+    first.wrapper.unmount()
+    expect(activeCookSession()).toMatchObject({ recipeId: recipe.id, step: 2, amount: 3600, title: 'Pulled pork' })
+
+    // Back on the cook view without a step in the address: the saved step and amount return, the timer still runs.
+    const second = await mountAt(CookView, `/recepten/${recipe.id}/koken`, { id: recipe.id })
+    await flushPromises()
+    expect(second.router.currentRoute.value.query).toMatchObject({ s: '2', n: '3600' })
+    expect(second.wrapper.text()).toContain('Timer stap 2')
+    second.wrapper.unmount()
+
+    const banner = await mountAt(CookBanner, '/recepten', {})
+    expect(banner.wrapper.text()).toContain('Pulled pork · stap 3')
+    expect(banner.wrapper.get('a').attributes('href')).toContain('s=2')
+    await banner.wrapper.get('button.stop').trigger('click')
+    expect(activeCookSession()).toBeNull()
+    expect(stopCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2 }, expect.anything())
+  })
+
+  it('shows the ingredients that a step names when the recipe has no step links', async () => {
+    const plain: Recipe = {
+      ...recipe,
+      ingredients: recipe.ingredients.map((line) => ({ ...line, step: null })),
+      steps: recipe.steps.map((candidate) => (candidate.position === 2 ? { ...candidate, body: 'Roken en met zout bestrooien.' } : candidate)),
+    }
+    vi.mocked(fetchRecipe).mockResolvedValue(plain)
+    const { wrapper } = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1`, { id: recipe.id })
+    await flushPromises()
+    expect(wrapper.get('.needed').text()).toContain('Zout')
+    expect(wrapper.get('.needed').text()).not.toContain('Houtskool')
+    vi.mocked(fetchRecipe).mockResolvedValue(recipe)
   })
 })
