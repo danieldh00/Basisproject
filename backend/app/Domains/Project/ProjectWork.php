@@ -157,7 +157,7 @@ final class ProjectWork
 
     /**
      * Sets the board status of a task (todo, doing, waiting or done; ADR 0031). An open GitHub issue task may change
-     * between the open columns only; a report card never (its status follows the report, ADR 0033). Refusals are a
+     * between the open columns only; a task a reporter filed never (its status follows its conversation, ADR 0033). Refusals are a
      * ValidationException, an unknown task a ModelNotFoundException.
      *
      * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
@@ -165,32 +165,10 @@ final class ProjectWork
     public function setTaskStatus(string $projectId, string $taskId, TaskStatus $status): array
     {
         $task = Task::findForApi($projectId, $taskId);
-        if ($status === TaskStatus::Done || $task->done_at !== null || $task->report_id !== null) {
+        if ($status === TaskStatus::Done || $task->done_at !== null || $task->reporter_id !== null) {
             self::refuseGithubTask($task, 'status');
         }
         $status->applyTo($task);
-        $task->save();
-
-        return TaskResource::make($task);
-    }
-
-    /**
-     * Links the pull request that builds a task (ADR 0037) and moves an open task to "bezig". A report card is refused
-     * (link the PR to the report, ADR 0033); a GitHub issue task may get one, its open column is ours.
-     *
-     * @return array{id: string, section_id: string|null, title: string, description: string|null, status: string, done: bool, done_at: string|null, position: int, github_issue_number: int|null, report_id: string|null, pr_number: int|null, pr_url: string|null, comment_count: int, archived_at: string|null, created_at: string, updated_at: string}
-     */
-    public function linkTaskPr(string $projectId, string $taskId, int $number, ?string $url): array
-    {
-        $task = Task::findForApi($projectId, $taskId);
-        if ($task->report_id !== null) {
-            throw ValidationException::withMessages(['pr' => __('tasks.report_managed')]);
-        }
-        $task->pr_number = $number;
-        $task->pr_url = $url;
-        if ($task->done_at === null) {
-            TaskStatus::Doing->applyTo($task);
-        }
         $task->save();
 
         return TaskResource::make($task);
@@ -358,7 +336,7 @@ final class ProjectWork
     }
 
     /**
-     * GitHub is the source of an issue task's title and state (ADR 0017), the report of a report card's (ADR 0033);
+     * GitHub is the source of an issue task's title and state (ADR 0017), the conversation of a reporter's task (ADR 0033);
      * only its place on the board is ours.
      */
     public static function refuseGithubTask(Task $task, string $field): void
@@ -366,7 +344,7 @@ final class ProjectWork
         if ($task->github_issue_number !== null) {
             throw ValidationException::withMessages([$field => __('tasks.github_managed', ['number' => $task->github_issue_number])]);
         }
-        if ($task->report_id !== null) {
+        if ($task->reporter_id !== null) {
             throw ValidationException::withMessages([$field => __('tasks.report_managed')]);
         }
     }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Task, TaskSection } from '@/api/tasks'
 
-import { columnsOf, prefixOf, prefixedCount, statusColumnsOf } from '../task-board'
+import { columnsOf, fitsChip, prefixOf, prefixedCount, statusColumnsOf } from '../task-board'
 
 function task(n: number, overrides: Partial<Task> = {}): Task {
   return {
@@ -78,5 +78,26 @@ describe('prefixOf', () => {
       ['waiting', []],
       ['done', [4, 2]],
     ])
+  })
+})
+
+describe('fitsChip', () => {
+  const open = { done: false, waitingOnYou: false, reported: false }
+
+  it('shows everything under Alles', () => {
+    expect(fitsChip('all', open)).toBe(true)
+    expect(fitsChip('all', { ...open, done: true })).toBe(true)
+  })
+
+  it('keeps Wacht op jou and Van melders to open tasks', () => {
+    expect(fitsChip('waiting', { ...open, waitingOnYou: true })).toBe(true)
+    expect(fitsChip('waiting', open)).toBe(false)
+    expect(fitsChip('reported', { ...open, reported: true })).toBe(true)
+    expect(fitsChip('reported', { done: true, waitingOnYou: false, reported: true })).toBe(false)
+  })
+
+  it('shows only done tasks under Klaar', () => {
+    expect(fitsChip('done', { ...open, done: true })).toBe(true)
+    expect(fitsChip('done', open)).toBe(false)
   })
 })

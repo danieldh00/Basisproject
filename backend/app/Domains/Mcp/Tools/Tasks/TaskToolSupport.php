@@ -5,6 +5,8 @@ namespace App\Domains\Mcp\Tools\Tasks;
 use App\Domains\Mcp\McpInput;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\ProjectWork;
+use App\Domains\Report\Report;
+use App\Domains\Report\Reports;
 use App\Models\User;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -51,6 +53,17 @@ trait TaskToolSupport
         $choices = app(ProjectWork::class)->choices($within);
 
         return Response::error(__('mcp.project_not_found').($choices === [] ? '' : ' Choose from: '.implode(', ', $choices).'.'));
+    }
+
+    /**
+     * The task (a report row, ADR 0056) of this project the user may see, or null. The task tools are aliases of the
+     * request tools and work on the same conversation.
+     */
+    private function taskAsReport(Request $request, string $projectId, string $taskId): ?Report
+    {
+        $report = app(Reports::class)->find($this->actor($request), $taskId);
+
+        return $report !== null && $report->project_id === $projectId ? $report : null;
     }
 
     /**

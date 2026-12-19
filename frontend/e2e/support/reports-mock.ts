@@ -8,6 +8,7 @@ export const reportProjectId = '0193a1c2-7d4e-7f00-8b00-000000000003'
 
 const base = {
   project_id: reportProjectId,
+  reported: true,
   project: 'PRJ-0003 Zonnepanelen monitoren',
   page: 'Offertes',
   device: 'pc',
@@ -84,7 +85,7 @@ const other = {
 
 /** The list row of a report: everything but body, reporter and attachments, with the number of replies. */
 const summary = (report: typeof waiting | typeof other) => ({
-  id: report.id, project_id: report.project_id, reporter: report.reporter, waiting_on: report.waiting_on, code: report.code, project: report.project, type: report.type, priority: report.priority, status: report.status,
+  id: report.id, project_id: report.project_id, reporter: report.reporter, waiting_on: report.waiting_on, code: report.code, reported: true, project: report.project, type: report.type, priority: report.priority, status: report.status,
   title: report.title, page: report.page, device: report.device, pr: report.pr, version: report.version,
   rejection_reason: report.rejection_reason, created_at: report.created_at, updated_at: report.updated_at, mine: report.mine,
   comments: report.comments.filter((comment) => comment.kind === 'comment').length,
@@ -112,9 +113,9 @@ export async function mockReports(page: Page): Promise<void> {
 export const reportIds = { waiting: waiting.id, other: other.id }
 
 /** The board's card details per report id, as GET /api/projects/{id}/tasks sends them (ADR 0033). */
-export function reportCards(): Record<string, { id: string; code: string; status: string; waiting_on: string | null; reporter: string | null; mine: boolean }> {
+export function reportCards(): Record<string, { id: string; code: string; status: string; waiting_on: string | null; reporter: string | null; reported: boolean; mine: boolean }> {
   return Object.fromEntries(
-    [waiting, other].map((report) => [report.id, { id: report.id, code: report.code, status: report.status, waiting_on: report.waiting_on, reporter: report.reporter, mine: report.mine }]),
+    [waiting, other].map((report) => [report.id, { id: report.id, code: report.code, status: report.status, waiting_on: report.waiting_on, reporter: report.reporter, reported: true, mine: report.mine }]),
   )
 }
 

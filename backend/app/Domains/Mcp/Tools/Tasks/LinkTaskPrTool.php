@@ -6,9 +6,9 @@ use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpInput;
 use App\Domains\Mcp\McpRoles;
 use App\Domains\Mcp\Tools\Reports\LinkPrTool;
-use App\Domains\Project\ProjectWork;
+use App\Domains\Report\ReportException;
+use App\Domains\Report\Reports;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -18,11 +18,11 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 /**
- * Links the pull request that builds a task (ADR 0037); the card shows it and an open task moves to doing.
+ * Links the pull request that builds a task (ADR 0037). Alias of link-pr (ADR 0056): the task becomes "PR open".
  */
 #[IsIdempotent(true)]
 #[Name('link-task-pr')]
-#[Description('Links a pull request to a task (number or GitHub link). The PR then shows on the card and an open task moves to doing. Set the task to done with set-task-status once the PR is merged. For a request (TAK-…) use link-pr.')]
+#[Description('Links a pull request to a task (number or GitHub link). The PR then shows on the card and the task moves to "PR open". Same as link-pr. Set the task to done once the PR is merged.')]
 final class LinkTaskPrTool extends Tool
 {
     use TaskToolSupport;
@@ -33,7 +33,7 @@ final class LinkTaskPrTool extends Tool
         return McpRoles::builder();
     }
 
-    public function handle(Request $request, ProjectWork $work, McpAudit $audit): Response
+    public function handle(Request $request, Reports $reports, McpAudit $audit): Response
     {
         $input = $request->validate([
             'project' => ['required', 'string', 'max:64'],
@@ -49,14 +49,18 @@ final class LinkTaskPrTool extends Tool
             return Response::error((string) __('reports.pr_invalid'));
         }
 
-        try {
-            $task = $work->linkTaskPr($projectId, self::taskId($input), $pr['number'], $pr['url']);
-        } catch (ModelNotFoundException) {
+        $report = $this->taskAsReport($request, $projectId, self::taskId($input));
+        if ($report === null) {
             return Response::error(__('mcp.task_not_found'));
         }
-        $audit->record($request, 'task_pr_linked', ['project' => $projectId, 'task' => $task['id'], 'pr' => $pr['number']]);
+        try {
+            $report = $reports->linkPr($this->actor($request), $report, $pr['number'], $pr['url']);
+        } catch (ReportException $exception) {
+            return Response::error($exception->text());
+        }
+        $audit->record($request, 'task_pr_linked', ['project' => $projectId, 'task' => $report->id, 'pr' => $pr['number']]);
 
-        return Response::json(['task' => $task]);
+        return Response::json(['request' => $report->code, 'task' => $report->id, 'status' => $report->status->value, 'pr' => $pr['number']]);
     }
 
     /**

@@ -21,17 +21,19 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
   <div class="facts-block">
       <p class="meta">
         <ReportStatusPill :status="props.report.status" />
-        <span>{{ props.report.type }} · {{ props.report.priority }}</span>
+        <span v-if="props.report.type !== null">{{ props.report.type }}<template v-if="props.report.priority !== null"> · {{ props.report.priority }}</template></span>
         <span v-if="props.report.project">{{ props.report.project }}</span>
         <span v-if="props.report.page">pagina: {{ props.report.page }}</span>
         <span v-if="props.report.device">{{ props.report.device }}</span>
-        <span>door {{ props.report.reporter ?? 'onbekend' }}, {{ formatDateTime(props.report.created_at) }}</span>
+        <span v-if="props.report.reported">door {{ props.report.reporter ?? 'onbekend' }}, {{ formatDateTime(props.report.created_at) }}</span>
+        <span v-else>aangemaakt {{ formatDateTime(props.report.created_at) }}</span>
       </p>
       <details
+        v-if="props.report.body"
         class="description"
         :open="descriptionOpen"
       >
-        <summary>Beschrijving van de melding</summary>
+        <summary>Beschrijving</summary>
         <MarkdownText
           class="body"
           :text="props.report.body"

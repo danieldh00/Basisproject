@@ -17,7 +17,7 @@ test('shows the start screen with the tab bar and tiles in the lower half', asyn
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Goede(morgen|middag|navond), Eigenaar$/)
 
   const tabs = page.getByRole('navigation', { name: 'Hoofdmenu' })
-  await expect(tabs.getByRole('link')).toHaveText(['Start', 'Projecten', 'Meldingen', 'Vastleggen', 'Meer'])
+  await expect(tabs.getByRole('link')).toHaveText(['Start', 'Projecten', 'Taken', 'Vastleggen', 'Meer'])
 
   const viewport = page.viewportSize()
   const tile = await page.locator('.tile').first().boundingBox()

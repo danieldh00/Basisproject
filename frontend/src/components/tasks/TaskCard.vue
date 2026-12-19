@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { waitingLabel } from '@/api/reports'
 import { taskStatuses, taskStatusLabels, type ReportCard, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
 import ReportStatusPill from '@/components/reports/ReportStatusPill.vue'
-
-import TaskConversation from './TaskConversation.vue'
 
 import type { TaskChange } from './task-board'
 
@@ -17,11 +15,10 @@ import type { TaskChange } from './task-board'
  * place (title, description, status, section, delete); the selects are also the keyboard way to move a card.
  * GitHub issue tasks follow GitHub (ADR 0017): no title, description, done or delete here; their open column can
  * change. `readonly` (members, ADR 0026): no checkbox, no editing, no dragging.
- * A report card (ADR 0033) shows its code, the report status and for whom an open question waits; its title opens the
- * report with the conversation beside the board (also for members, who answer there). It follows its report: no
- * checkbox and no editing; dragging only moves it between sections.
- * A builder can work on an ordinary task too (ADR 0037): its linked PR shows next to the title row, the number of
- * replies as well, and the open card holds the conversation with a reply box.
+ * Every task is a report too (ADR 0056): the card shows its code and status, and "Gesprek" (or the number of replies)
+ * opens the conversation beside the board (also for members, who answer there). A task a reporter filed (ADR 0033) follows
+ * that conversation: its title opens it, no checkbox and no editing; dragging only moves it between sections.
+ * A builder can work on an ordinary task too (ADR 0037): its linked PR shows next to the title row.
  * A done card has "Archiveren" (ADR 0039): it leaves the board; the board's archive puts it back.
  */
 const props = defineProps<{
@@ -30,7 +27,7 @@ const props = defineProps<{
   /** The small heading above the title: a section name, a status label or nothing. */
   kicker: string | null
   repo: string | null
-  /** Card details when this task shows a report, else null. */
+  /** Code, status and who has to act (every task has them, ADR 0056). */
   report?: ReportCard | null
   projectId: string
   busy: boolean
@@ -46,7 +43,12 @@ const emit = defineEmits<{
 }>()
 
 const fromGithub = computed(() => props.task.github_issue_number !== null)
-const fromReport = computed(() => props.task.report_id !== null)
+/** A reporter filed it: the card opens the conversation and follows it. */
+const fromReport = computed(() => props.report?.reported === true)
+/** The conversation beside the board, for every task. */
+const conversation = computed(() =>
+  props.task.report_id === null ? null : { name: 'project-report' as const, params: { id: props.projectId, reportId: props.task.report_id } },
+)
 /** The title without the "TAK-0002 · " the code already shows above it. */
 const reportTitle = computed(() => {
   const code = props.report?.code
@@ -57,13 +59,7 @@ const waiting = computed(() => (props.report ? waitingLabel(props.report) : null
 const prUrl = computed(() =>
   props.task.pr_url ?? (props.repo === null || props.task.pr_number === null ? null : `https://github.com/${props.repo}/pull/${String(props.task.pr_number)}`),
 )
-/** Replies placed from this card since the board loaded; the count comes from the server on the next load. */
-const addedComments = ref(0)
-const commentCount = computed(() => props.task.comment_count + addedComments.value)
-// A fresh task from the server already counts the replies added here.
-watch(() => props.task.comment_count, () => {
-  addedComments.value = 0
-})
+const commentCount = computed(() => props.task.comment_count)
 const issueUrl = computed(() =>
   props.repo === null || props.task.github_issue_number === null
     ? null
@@ -149,7 +145,7 @@ async function onSave(): Promise<void> {
               v-model="draftDescription"
               class="input"
               rows="3"
-              maxlength="5000"
+              maxlength="10000"
             />
           </label>
         </template>
@@ -219,12 +215,6 @@ async function onSave(): Promise<void> {
           </button>
         </div>
       </form>
-      <TaskConversation
-        v-if="!fromReport"
-        :project-id="projectId"
-        :task-id="task.id"
-        @added="addedComments++"
-      />
     </template>
     <template v-else-if="fromReport">
       <div class="top">
@@ -237,8 +227,9 @@ async function onSave(): Promise<void> {
       </div>
       <h4 class="title">
         <RouterLink
-          :to="{ name: 'project-report', params: { id: projectId, reportId: task.report_id } }"
-          :aria-label="`Melding openen: ${task.title}`"
+          v-if="conversation"
+          :to="conversation"
+          :aria-label="`Gesprek openen: ${task.title}`"
         >
           {{ reportTitle }}
         </RouterLink>
@@ -260,6 +251,15 @@ async function onSave(): Promise<void> {
     <template v-else>
       <div class="top">
         <span
+          v-if="report"
+          class="code"
+        >{{ report.code }}</span>
+        <ReportStatusPill
+          v-if="report"
+          class="report-status"
+          :status="report.status"
+        />
+        <span
           v-if="kicker"
           class="kicker"
         >{{ kicker }}</span>
@@ -275,15 +275,17 @@ async function onSave(): Promise<void> {
           v-else-if="fromGithub"
           class="issue"
         >#{{ task.github_issue_number }}</span>
-        <span
-          v-if="!readonly && commentCount > 0"
-          class="meta"
+        <RouterLink
+          v-if="conversation"
+          class="meta conversation-link"
           :class="{ first: !fromGithub }"
-        >{{ commentCount }} {{ commentCount === 1 ? 'reactie' : 'reacties' }}</span>
+          :to="conversation"
+          :aria-label="`Gesprek openen: ${task.title}`"
+        >{{ commentCount > 0 ? `${String(commentCount)} ${commentCount === 1 ? 'reactie' : 'reacties'}` : 'Gesprek' }}</RouterLink>
         <a
           v-if="prUrl"
           class="meta"
-          :class="{ first: !fromGithub && (readonly || commentCount === 0) }"
+          :class="{ first: !fromGithub && conversation === null }"
           :href="prUrl"
           target="_blank"
           rel="noopener noreferrer"
@@ -292,7 +294,7 @@ async function onSave(): Promise<void> {
         <span
           v-else-if="task.pr_number !== null"
           class="meta"
-          :class="{ first: !fromGithub && (readonly || commentCount === 0) }"
+          :class="{ first: !fromGithub && conversation === null }"
         >PR #{{ task.pr_number }}</span>
       </div>
       <div class="main">
@@ -319,6 +321,13 @@ async function onSave(): Promise<void> {
           <span v-else>{{ task.title }}</span>
         </h4>
       </div>
+      <p
+        v-if="waiting"
+        class="waiting-on"
+        :class="{ you: report?.waiting_on === 'you' }"
+      >
+        {{ waiting }}
+      </p>
       <MarkdownText
         v-if="task.description"
         class="description"

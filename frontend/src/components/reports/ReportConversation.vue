@@ -17,9 +17,9 @@ import ReportTimeline from './ReportTimeline.vue'
 import { MAX_SCREENSHOTS } from './screenshots'
 
 /**
- * One report with its conversation (design "Meldingen C", right side): an open question on top (ADR 0033) with the options to
+ * One task with its conversation (design "Meldingen C", right side; every task is a report, ADR 0056): an open question on top (ADR 0033) with the options to
  * choose from right below it, the report, its screenshots, the conversation and a reply box. Routed, so it can be linked: as the
- * opened card on a project's board (`/projecten/:id/melding/:reportId`) or in the Meldingen screen.
+ * opened card on a project's board (`/projecten/:id/melding/:reportId`) or in the Taken screen.
  */
 const props = withDefaults(defineProps<{ id: string; closeTo?: RouteLocationRaw }>(), { closeTo: () => ({ name: 'reports' }) })
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
@@ -83,12 +83,12 @@ async function onChoose(option: ReportAttachment): Promise<void> {
         ref="heading"
         tabindex="-1"
       >
-        <span class="code">{{ report?.code ?? 'Melding' }}</span> {{ report?.title }}
+        <span class="code">{{ report?.code ?? 'Taak' }}</span> {{ report?.title }}
       </h2>
       <RouterLink
         :to="props.closeTo"
         class="close"
-        aria-label="Melding sluiten"
+        aria-label="Taak sluiten"
       >
         ✕
       </RouterLink>
@@ -98,13 +98,13 @@ async function onChoose(option: ReportAttachment): Promise<void> {
       class="form-error"
       role="alert"
     >
-      Melding laden mislukt: {{ loadError }}
+      Taak laden mislukt: {{ loadError }}
     </p>
     <p
       v-else-if="report === null"
       class="hint"
     >
-      Melding laden…
+      Taak laden…
     </p>
     <template v-else>
       <ReportOpenQuestion

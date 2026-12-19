@@ -4,22 +4,23 @@ namespace App\Domains\Report;
 
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
  * A report (melding, ADR 0028): a bug or wish for one project. Code TAK-0001 from `number`. Since ADR 0055 a report is a
- * row of `project_tasks` (the board card IS the report); this model sees only the rows that have a status, so an ordinary
- * task never shows up as a report.
+ * row of `project_tasks` (the board card IS the report) and since ADR 0056 every task is one: an ordinary task has no
+ * reporter, type or priority. The text of a report (`body`) is the task's `description`.
  *
  * @property string $id
  * @property int $number
  * @property string $project_id
- * @property string|null $reporter_id
- * @property string $type
- * @property string $priority
+ * @property string|null $reporter_id null for the owner's own and GitHub tasks
+ * @property string|null $type
+ * @property string|null $priority
  * @property string $title
- * @property string $body
+ * @property string|null $body the task's description
  * @property string|null $page
  * @property string|null $device
  * @property ReportStatus $status
@@ -42,7 +43,7 @@ final class Report extends Model
     protected $table = 'project_tasks';
 
     /** Every column the services return; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'number', 'project_id', 'reporter_id', 'type', 'priority', 'title', 'body', 'page', 'device', 'status', 'pr_number', 'pr_url', 'version', 'rejection_reason', 'stage', 'done_at', 'archived_at', 'position', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'number', 'project_id', 'reporter_id', 'type', 'priority', 'title', 'description', 'page', 'device', 'status', 'pr_number', 'pr_url', 'version', 'rejection_reason', 'stage', 'done_at', 'archived_at', 'position', 'created_at', 'updated_at'];
 
     public const array TYPES = ['bug', 'wish'];
 
@@ -71,7 +72,21 @@ final class Report extends Model
 
     protected static function booted(): void
     {
+        // Every row has a status since ADR 0056; the scope stays as a guard for rows written by older code.
         self::addGlobalScope('report', static fn (Builder $query) => $query->whereNotNull('project_tasks.status'));
+    }
+
+    /**
+     * The report text lives in the task's `description` column (ADR 0056).
+     *
+     * @return Attribute<string|null, string|null>
+     */
+    protected function body(): Attribute
+    {
+        return Attribute::make(
+            get: static fn (mixed $value, array $attributes): ?string => is_string($attributes['description'] ?? null) ? $attributes['description'] : null,
+            set: static fn (?string $value): array => ['description' => $value],
+        );
     }
 
     /**

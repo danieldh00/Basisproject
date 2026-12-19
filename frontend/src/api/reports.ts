@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { api, type ApiClient } from './http'
 
 /**
- * Client for the meldingen (ADR 0028, screen ADR 0029). The backend sends Dutch labels for status, type, priority and
+ * Client for the tasks, which are the meldingen too (ADR 0028, 0056; screen ADR 0029). The backend sends Dutch labels for status, type, priority and
  * device (the same words MCP uses); input goes back as the English keys. Times are ISO 8601 in UTC.
  */
 export const reportStatuses = ['akkoord', 'vraag open', 'in bouw', 'PR open', 'klaar', 'afgewezen'] as const
@@ -19,9 +19,12 @@ const summaryShape = {
   project_id: z.uuid(),
   code: z.string().regex(/^TAK-\d{4,}$/),
   project: z.string().nullable(),
-  type: z.enum(['bug', 'wens']),
-  priority: z.enum(['laag', 'normaal', 'hoog']),
+  /** Null for a task nobody filed (the owner's own, a GitHub issue; ADR 0056). */
+  type: z.enum(['bug', 'wens']).nullable(),
+  priority: z.enum(['laag', 'normaal', 'hoog']).nullable(),
   status: reportStatusSchema,
+  /** Whether a reporter filed it: the filter "Van melders". */
+  reported: z.boolean(),
   title: z.string(),
   page: z.string().nullable(),
   device: z.enum(['telefoon', 'pc']).nullable(),
@@ -78,7 +81,7 @@ export const openQuestionSchema = z.object({
 
 export const reportDetailSchema = z.object({
   ...summaryShape,
-  body: z.string(),
+  body: z.string().nullable(),
   task_id: z.uuid().nullable(),
   open_question: openQuestionSchema.nullable(),
   comments: z.array(reportCommentSchema),
@@ -115,7 +118,7 @@ export function listReports(filter: ReportFilter = 'open', client: ApiClient = a
 
 const waitingSchema = z.object({ data: z.object({ count: z.number().int().min(0) }) }).transform((answer) => answer.data.count)
 
-/** How many open questions wait for you as reporter: the counter next to Meldingen in the menu (ADR 0035). */
+/** How many open questions wait for you as reporter: the counter next to Taken in the menu (ADR 0035). */
 export function fetchWaitingCount(client: ApiClient = api): Promise<number> {
   return client.request('/api/reports/waiting', { schema: waitingSchema })
 }

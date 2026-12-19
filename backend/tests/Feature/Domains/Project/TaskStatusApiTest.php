@@ -98,7 +98,7 @@ final class TaskStatusApiTest extends TestCase
         $url = "/api/projects/{$project->id}/tasks/{$this->task($project)}";
 
         $this->patchJson($url, ['status' => 'active'])->assertUnprocessable()->assertJsonValidationErrors('status');
-        $this->patchJson($url, ['description' => str_repeat('a', 5001)])->assertUnprocessable()->assertJsonValidationErrors('description');
+        $this->patchJson($url, ['description' => str_repeat('a', 10001)])->assertUnprocessable()->assertJsonValidationErrors('description');
         $this->patchJson($url, ['status' => 'done', 'done' => true])->assertUnprocessable()->assertJsonValidationErrors('done');
         $this->postJson("/api/projects/{$project->id}/tasks", ['title' => 'x', 'status' => 'klaar'])->assertUnprocessable()->assertJsonValidationErrors('status');
     }

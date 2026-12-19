@@ -20,7 +20,10 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $archived_at off the board (ADR 0039); only set while done_at is set
  * @property int $position
  * @property int|null $github_issue_number
- * @property string|null $report_id the report this card shows (ADR 0033); its status follows the report
+ * @property string $report_id the id again, as a generated column: every task is a report (ADR 0055, 0056)
+ * @property int $number the TAK number of the task
+ * @property string|null $reporter_id who filed it; null for the owner's own and GitHub tasks
+ * @property string|null $status the report status (accepted, question, building, pr_open, done, rejected) that stage and done_at follow; null only on a model that is not saved yet
  * @property int|null $pr_number the pull request that builds this task (ADR 0037)
  * @property string|null $pr_url
  * @property int $comment_count kept with every new comment (TaskComments)
@@ -34,7 +37,7 @@ final class Task extends Model
     protected $table = 'project_tasks';
 
     /** Every column the API returns; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'pr_number', 'pr_url', 'comment_count', 'archived_at', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'project_id', 'section_id', 'title', 'description', 'stage', 'done_at', 'position', 'github_issue_number', 'report_id', 'number', 'reporter_id', 'status', 'pr_number', 'pr_url', 'comment_count', 'archived_at', 'created_at', 'updated_at'];
 
     /** One owner; a hard cap on the tasks on the board (archive not counted) keeps lists and the prompt bounded. */
     public const int MAX_PER_PROJECT = 500;
@@ -48,8 +51,8 @@ final class Task extends Model
     /** @var list<string> */
     protected $fillable = ['title', 'position'];
 
-    /** A new task has no comments yet; the database default is not read back after an insert. */
-    protected $attributes = ['comment_count' => 0];
+    /** A new task has no comments yet and is accepted; the database defaults are not read back after an insert. */
+    protected $attributes = ['comment_count' => 0, 'status' => 'accepted'];
 
     /**
      * @return array<string, string>

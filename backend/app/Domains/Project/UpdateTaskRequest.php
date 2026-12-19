@@ -18,7 +18,7 @@ final class UpdateTaskRequest extends FormRequest
     {
         return [
             'title' => ['sometimes', 'required', 'string', 'max:500'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:10000'],
             'done' => ['sometimes', 'boolean:strict', 'prohibits:status'],
             'status' => ['sometimes', Rule::enum(TaskStatus::class)],
             'position' => ['sometimes', 'integer', 'between:0,1000000'],

@@ -33,11 +33,12 @@ final class ReportTasks
     }
 
     /**
-     * What a board shows on the cards of reports: code, status, who has to act and the reporter, keyed by report id.
+     * What a board shows on the cards: code, status, who has to act and the reporter, keyed by task id (every task is a
+     * report, ADR 0056; `reported` tells whether a reporter filed it).
      * One query for the reports and one for the reporters' names, however many cards (ADR 0033).
      *
      * @param  list<string>  $reportIds  the report ids of the board's cards
-     * @return array<string, array{id: string, code: string, status: string, waiting_on: string|null, reporter: string|null, mine: bool}>
+     * @return array<string, array{id: string, code: string, status: string, waiting_on: string|null, reporter: string|null, reported: bool, mine: bool}>
      */
     public function cardsFor(User $viewer, array $reportIds): array
     {
@@ -55,6 +56,7 @@ final class ReportTasks
                 'status' => $report->status->label(),
                 'waiting_on' => Reports::waitingOn($report, $viewer),
                 'reporter' => is_string($name) ? $name : null,
+                'reported' => $report->reporter_id !== null,
                 'mine' => $report->reporter_id === $viewer->id,
             ];
         }
@@ -63,7 +65,7 @@ final class ReportTasks
     }
 
     /**
-     * Open reports per project and how many of them wait for the viewer (an open question on a report they filed), for
+     * Open reports (tasks a reporter filed, ADR 0056) per project and how many of them wait for the viewer (an open question on a report they filed), for
      * the projects overview (ADR 0036). One query, however many projects.
      *
      * @param  list<string>  $projectIds
@@ -77,6 +79,7 @@ final class ReportTasks
         }
         $reports = Report::query()->select(['id', 'project_id', 'reporter_id', 'status'])
             ->whereIn('project_id', $projectIds)
+            ->whereNotNull('reporter_id')
             ->whereIn('status', ReportStatus::OPEN)
             ->get();
         foreach ($reports as $report) {

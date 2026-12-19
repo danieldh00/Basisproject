@@ -131,7 +131,7 @@ final class TaskOrganizer
     public function sectionsFromPrefixes(string $projectId): array
     {
         return $this->locked($projectId, function () use ($projectId): array {
-            $tasks = Task::forProject($projectId, ['id', 'title'])->whereNull('section_id')->whereNull('github_issue_number')->whereNull('report_id')->get();
+            $tasks = Task::forProject($projectId, ['id', 'title'])->whereNull('section_id')->whereNull('github_issue_number')->whereNull('reporter_id')->get();
             $made = 0;
             $moved = 0;
             $known = [];

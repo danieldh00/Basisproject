@@ -14,6 +14,7 @@ export function makeReport(overrides: Partial<ReportDetail> = {}): ReportDetail 
     type: 'bug',
     priority: 'normaal',
     status: 'akkoord',
+    reported: true,
     title: 'Knop werkt niet',
     page: null,
     device: null,

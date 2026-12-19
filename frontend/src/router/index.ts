@@ -76,10 +76,11 @@ const router = createRouter({
       ],
     },
     {
-      // Meldingen (ADR 0029): inbox with the conversation beside it; owner and members.
-      path: '/meldingen',
+      // Taken (ADR 0029, 0056): every task of every project with filter chips and the conversation beside it; owner and
+      // members. Meldingen and tasks are one thing; the route names keep their old words.
+      path: '/taken',
       name: 'reports',
-      component: () => import('../views/ReportsView.vue'),
+      component: () => import('../views/TasksView.vue'),
       children: [
         {
           path: 'nieuw',
@@ -94,6 +95,10 @@ const router = createRouter({
         },
       ],
     },
+    // The screen used to be called Meldingen (links in mails, push messages and bookmarks keep working).
+    { path: '/meldingen', redirect: (to) => ({ name: 'reports', query: to.query, hash: to.hash }) },
+    { path: '/meldingen/nieuw', redirect: (to) => ({ name: 'report-new', query: to.query, hash: to.hash }) },
+    { path: '/meldingen/:id([0-9a-f-]{36})', redirect: (to) => ({ name: 'report', params: { id: to.params.id }, query: to.query, hash: to.hash }) },
     {
       // Full results of the header search (ADR 0024).
       path: '/zoeken',

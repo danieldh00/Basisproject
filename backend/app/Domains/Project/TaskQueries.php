@@ -3,11 +3,11 @@
 namespace App\Domains\Project;
 
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Reads tasks across the board for builders (ADR 0037): the open tasks of the projects someone may see, and one task
- * with its section and conversation. Report cards are left out: a builder picks those up as reports (ADR 0033).
+ * with its section and conversation. Since ADR 0056 a task and a request are the same thing: every task is listed,
+ * with its TAK code and request status.
  */
 final class TaskQueries
 {
@@ -29,7 +29,7 @@ final class TaskQueries
     public function list(?string $projectId, ?array $within, ?TaskStatus $status, int $limit = self::LIST_LIMIT): array
     {
         // Archived tasks (ADR 0039) are off the board, so off this list too.
-        $query = Task::query()->select(Task::COLUMNS)->whereNull('report_id')->whereNull('archived_at');
+        $query = Task::query()->select(Task::COLUMNS)->whereNull('archived_at');
         if ($projectId !== null) {
             // Defence in depth: the caller resolved the project within $within already.
             $query->where('project_id', $projectId)->when($within !== null, fn (Builder $tasks) => $tasks->whereIn('project_id', $within ?? []));
@@ -73,18 +73,13 @@ final class TaskQueries
     }
 
     /**
-     * One task with its project, section and conversation. Throws ModelNotFoundException for a task outside the project
-     * and ValidationException for a report card.
+     * One task with its project, section and conversation. Throws ModelNotFoundException for a task outside the project.
      *
      * @return array<string, mixed>
      */
     public function find(string $projectId, string $taskId): array
     {
         $task = Task::findForApi($projectId, $taskId);
-        if ($task->report_id !== null) {
-            // A report card's conversation and status live at the report (ADR 0033); an empty list here would mislead.
-            throw ValidationException::withMessages(['task' => __('tasks.report_task')]);
-        }
         $sections = $task->section_id === null ? [] : $this->sectionNames([$task->section_id]);
         $comments = $this->comments->listOf($task->id);
 
@@ -92,7 +87,7 @@ final class TaskQueries
             ...$this->row($task, [$projectId => $this->work->label($projectId)], $sections),
             'comments' => $comments,
             // Only the newest replies come back; say so when older ones are left out.
-            'comments_truncated' => $task->comment_count > count($comments),
+            'comments_truncated' => count($comments) >= TaskComments::LIST_LIMIT,
         ];
     }
 
@@ -107,6 +102,8 @@ final class TaskQueries
 
         return [
             'project' => $labels[$task->project_id] ?? null,
+            'code' => sprintf('TAK-%04d', $task->number),
+            'request_status' => $task->status,
             ...$resource,
             'section' => $task->section_id === null ? null : ($sections[$task->section_id] ?? null),
         ];

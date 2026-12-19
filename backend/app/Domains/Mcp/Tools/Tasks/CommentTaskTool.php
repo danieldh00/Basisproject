@@ -5,10 +5,10 @@ namespace App\Domains\Mcp\Tools\Tasks;
 use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpInput;
 use App\Domains\Mcp\McpRoles;
-use App\Domains\Project\TaskComment;
-use App\Domains\Project\TaskComments;
+use App\Domains\Report\ReportComment;
+use App\Domains\Report\ReportException;
+use App\Domains\Report\Reports;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -18,11 +18,12 @@ use Laravel\Mcp\Server\Tool;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 /**
- * Adds a line to a task's conversation (ADR 0037): a question for the owner, progress, or the answer to a question.
+ * Adds a line to a task's conversation (ADR 0037). Alias of comment-request: a task and a request are one thing and
+ * share the conversation (ADR 0056).
  */
 #[IsIdempotent(false)]
 #[Name('comment-task')]
-#[Description('Posts a comment on a task: a question for the owner, progress or an explanation. If you ask a question, then set the task to waiting with set-task-status. A task of a request (TAK-…) gets its comment on the request (comment-request).')]
+#[Description('Posts a comment on a task: a question for the owner, progress or an explanation. If you ask a question, then set the task to waiting with set-task-status. Same as comment-request (a task and a request are the same thing, code TAK-…).')]
 final class CommentTaskTool extends Tool
 {
     use TaskToolSupport;
@@ -33,12 +34,12 @@ final class CommentTaskTool extends Tool
         return McpRoles::builder();
     }
 
-    public function handle(Request $request, TaskComments $comments, McpAudit $audit): Response
+    public function handle(Request $request, Reports $reports, McpAudit $audit): Response
     {
         $input = $request->validate([
             'project' => ['required', 'string', 'max:64'],
             'task' => ['required', 'uuid'],
-            'text' => ['required', 'string', 'max:'.TaskComment::MAX_LENGTH],
+            'text' => ['required', 'string', 'max:'.ReportComment::MAX_LENGTH],
         ]);
         $projectId = $this->projectFrom($request, McpInput::string($input, 'project') ?? '');
         if ($projectId instanceof Response) {
@@ -46,14 +47,18 @@ final class CommentTaskTool extends Tool
         }
         $text = McpInput::string($input, 'text') ?? ''; // trimmed; `required` already refuses blank text
 
-        try {
-            $comment = $comments->add($projectId, self::taskId($input), $this->actor($request)->id, $text, 'mcp');
-        } catch (ModelNotFoundException) {
+        $report = $this->taskAsReport($request, $projectId, self::taskId($input));
+        if ($report === null) {
             return Response::error(__('mcp.task_not_found'));
         }
-        $audit->record($request, 'task_commented', ['project' => $projectId, 'task' => self::taskId($input)]);
+        try {
+            $report = $reports->comment($this->actor($request), $report, $text, 'mcp');
+        } catch (ReportException $exception) {
+            return Response::error($exception->text());
+        }
+        $audit->record($request, 'task_commented', ['project' => $projectId, 'task' => $report->id]);
 
-        return Response::json(['comment' => $comment]);
+        return Response::json(['request' => $report->code, 'task' => $report->id, 'status' => $report->status->value]);
     }
 
     /**
@@ -64,7 +69,7 @@ final class CommentTaskTool extends Tool
         return [
             'project' => $schema->string()->description('Project name ("AquaTech"), project code (PRJ-0003) or id')->required(),
             'task' => $schema->string()->format('uuid')->description('Task id (from list-tasks)')->required(),
-            'text' => $schema->string()->max(TaskComment::MAX_LENGTH)->description('The comment, in plain language')->required(),
+            'text' => $schema->string()->max(ReportComment::MAX_LENGTH)->description('The comment, in plain language')->required(),
         ];
     }
 }

@@ -165,7 +165,8 @@ final class TaskSectionApiTest extends TestCase
         $project = $this->project();
         $this->owner();
         $id = $this->task($project, 'Login: knop werkt niet');
-        DB::table('project_tasks')->where('id', $id)->update(['status' => 'accepted', 'type' => 'bug', 'priority' => 'normal', 'body' => 'b']);
+        $reporter = User::factory()->member()->create();
+        DB::table('project_tasks')->where('id', $id)->update(['reporter_id' => $reporter->id, 'type' => 'bug', 'priority' => 'normal', 'description' => 'b']);
 
         $this->postJson("/api/projects/{$project->id}/tasks/sections-from-prefixes")->assertOk()->assertJsonPath('data.tasks', 0);
 

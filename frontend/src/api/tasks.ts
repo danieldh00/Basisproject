@@ -23,13 +23,13 @@ export const taskSchema = z.object({
   id: z.uuid(),
   section_id: z.uuid().nullable(),
   title: z.string().min(1).max(500),
-  description: z.string().max(5000).nullable(),
+  description: z.string().max(10000).nullable(),
   status: z.enum(taskStatuses),
   done: z.boolean(),
   done_at: utcTimestamp.nullable(),
   position: z.number().int().min(0),
   github_issue_number: z.number().int().positive().nullable(),
-  /** The report this card shows (ADR 0033); its status follows the report. */
+  /** The id again: every task is a report with a status and a conversation (ADR 0056). */
   report_id: z.uuid().nullable(),
   /** The pull request that builds this task (ADR 0037). */
   pr_number: z.number().int().positive().nullable(),
@@ -43,17 +43,6 @@ export const taskSchema = z.object({
 
 export type Task = z.infer<typeof taskSchema>
 
-/** One line in the conversation of a task (ADR 0037): a builder's question or progress, the owner's answer. */
-export const taskCommentSchema = z.object({
-  id: z.uuid(),
-  author: z.string().nullable(),
-  via: z.enum(['mcp', 'dashboard']),
-  body: z.string().min(1).max(5000),
-  created_at: utcTimestamp,
-})
-
-export type TaskComment = z.infer<typeof taskCommentSchema>
-
 /** A named group in the task list (ADR 0031), such as "Woning". */
 export const taskSectionSchema = z.object({
   id: z.uuid(),
@@ -63,13 +52,15 @@ export const taskSectionSchema = z.object({
 
 export type TaskSection = z.infer<typeof taskSectionSchema>
 
-/** What the card of a report shows (ADR 0033): code, report status and who has to act on an open question. */
+/** What the card of a task shows (ADR 0033, 0056): code, status and who has to act on an open question. */
 export const reportCardSchema = z.object({
   id: z.uuid(),
   code: z.string().regex(/^TAK-\d{4,}$/),
   status: reportStatusSchema,
   waiting_on: waitingOnSchema,
   reporter: z.string().nullable(),
+  /** A reporter filed it: its status follows the conversation. */
+  reported: z.boolean(),
   mine: z.boolean(),
 })
 
@@ -103,8 +94,6 @@ const listSchema = z
   .transform((answer): TaskList => ({ tasks: answer.data, sections: answer.sections, reports: answer.reports }))
 const archiveListSchema = z.object({ data: z.array(taskSchema) }).transform((answer) => answer.data)
 const archivedCountSchema = z.object({ data: z.object({ archived: z.number().int().min(0) }) }).transform((answer) => answer.data.archived)
-const commentListSchema = z.object({ data: z.array(taskCommentSchema) }).transform((answer) => answer.data)
-const commentSchema = z.object({ data: taskCommentSchema }).transform((answer) => answer.data)
 const sectionSchema = z.object({ data: taskSectionSchema }).transform((answer) => answer.data)
 const conversionSchema = z
   .object({ data: z.object({ tasks: z.number().int().min(0), sections: z.number().int().min(0) }) })
@@ -122,21 +111,6 @@ export function listTasks(projectId: string, client: ApiClient = api): Promise<T
   return client.request(base(projectId), { schema: listSchema })
 }
 
-/** The conversation of a task, oldest first (the newest 100). */
-export function listTaskComments(projectId: string, taskId: string, client: ApiClient = api): Promise<TaskComment[]> {
-  return client.request(`${base(projectId)}/${encodeURIComponent(taskId)}/comments`, { schema: commentListSchema })
-}
-
-/** Adds the owner's reply to the conversation of a task. */
-export function addTaskComment(projectId: string, taskId: string, body: string, client: ApiClient = api): Promise<TaskComment> {
-  return client.request(`${base(projectId)}/${encodeURIComponent(taskId)}/comments`, {
-    method: 'POST',
-    body: { body },
-    schema: commentSchema,
-  })
-}
-
-/** Adds a task at the end of the list, or at the end of a section, optionally with a status and a body. */
 export function createTask(projectId: string, task: NewTask, client: ApiClient = api): Promise<Task> {
   const body: Record<string, unknown> = { title: task.title, section_id: task.sectionId ?? null }
   if (task.description) body.description = task.description
