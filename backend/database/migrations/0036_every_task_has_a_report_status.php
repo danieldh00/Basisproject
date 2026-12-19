@@ -34,9 +34,9 @@ return new class extends Migration
         DB::statement('ALTER TABLE project_tasks ALTER COLUMN status SET NOT NULL');
 
         // One text per task: the report body becomes the description.
-        DB::statement('UPDATE project_tasks SET description = body WHERE body IS NOT NULL');
         DB::statement('ALTER TABLE project_tasks DROP CONSTRAINT project_tasks_description_length_check');
         DB::statement('ALTER TABLE project_tasks ADD CONSTRAINT project_tasks_description_length_check CHECK (char_length(description) <= 10000)');
+        DB::statement('UPDATE project_tasks SET description = body WHERE body IS NOT NULL');
         DB::statement('ALTER TABLE project_tasks DROP COLUMN body');
 
         // One conversation per task.
