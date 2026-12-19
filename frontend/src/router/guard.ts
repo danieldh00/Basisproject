@@ -49,6 +49,10 @@ export async function authGuard(to: RouteLocationNormalized): Promise<true | Rou
   if (user.role === 'builder' && to.name !== 'security' && !CONNECT_ROUTES.has(String(to.name))) {
     return { name: 'security' }
   }
+  // A recipes account only reads recipes in the mobile app; on the desktop it just manages its own account (ADR 0061).
+  if (user.role === 'recipes' && to.name !== 'security') {
+    return { name: 'security' }
+  }
   return true
 }
 

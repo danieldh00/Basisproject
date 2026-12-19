@@ -59,6 +59,14 @@ describe('authGuard', () => {
     expect(await authGuard(route('connect-start', '/koppelen/start'))).toBe(true)
   })
 
+  it('keeps a recipes account on its own account only', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, role: 'recipes' }] }))
+    expect(await authGuard(route('home', '/'))).toEqual({ name: 'security' })
+    expect(await authGuard(route('projects', '/projecten'))).toEqual({ name: 'security' })
+    expect(await authGuard(route('connect', '/koppelen'))).toEqual({ name: 'security' })
+    expect(await authGuard(route('security', '/instellingen/beveiliging'))).toBe(true)
+  })
+
   it('sends a signed-in user away from the sign-in page', async () => {
     await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
     expect(await authGuard(route('login', '/inloggen', true))).toEqual({ name: 'home' })
