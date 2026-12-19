@@ -54,7 +54,18 @@ final class FetchRecipeImageJob implements ShouldBeUnique, ShouldQueue
 
             return;
         }
-        $result = $fetcher->fetch($this->url);
+        try {
+            $result = $fetcher->fetch($this->url);
+        } catch (ConnectionException $e) {
+            throw $e; // temporary: the queue tries again
+        } catch (Throwable $e) {
+            // A bug or a refusal that a second try will not change: say so right away, not after the retry.
+            $this->report($e);
+            $recipe->image_error = self::describe($e);
+            $recipe->save();
+
+            return;
+        }
         if (is_string($result)) {
             $recipe->image_error = $result;
             $recipe->save();
@@ -69,11 +80,24 @@ final class FetchRecipeImageJob implements ShouldBeUnique, ShouldQueue
     /** Called once the retries are used up, whatever the exception was: the recipe says so instead of staying "pending". */
     public function failed(Throwable $exception): void
     {
-        Log::warning('Recipe photo download failed', ['recipe' => $this->recipeId, 'exception' => $exception::class, 'message' => $exception->getMessage()]);
+        $this->report($exception);
         $recipe = Recipe::queryForApi()->find($this->recipeId);
         if ($recipe !== null && $recipe->image_url === $this->url) {
-            $recipe->image_error = $exception instanceof ConnectionException ? 'download' : 'job:'.substr(class_basename($exception), 0, 35);
+            $recipe->image_error = $exception instanceof ConnectionException ? 'download' : self::describe($exception);
             $recipe->save();
         }
+    }
+
+    private function report(Throwable $exception): void
+    {
+        Log::warning('Recipe photo download failed', ['recipe' => $this->recipeId, 'exception' => $exception::class, 'message' => $exception->getMessage()]);
+    }
+
+    /** "job:ClassName: message" for the owner and Claude (get-recipe), links and line breaks removed, at most 300 characters. */
+    private static function describe(Throwable $exception): string
+    {
+        $message = preg_replace(['#https?://\S+#i', '/\s+/'], ['<url>', ' '], $exception->getMessage()) ?? '';
+
+        return mb_substr('job:'.class_basename($exception).($message === '' ? '' : ': '.trim($message)), 0, 300);
     }
 }

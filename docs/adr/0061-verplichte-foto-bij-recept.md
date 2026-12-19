@@ -34,3 +34,19 @@ uitzondering liet het recept op `pending`. Besluit:
 - **Vangnet:** `recipes:fetch-images` draait elke 5 minuten (scheduler) en zet de download opnieuw klaar voor elk niet
   gearchiveerd recept met een link, zonder opgeslagen foto voor die link en zonder fout. De taak is uniek per recept en
   link (`ShouldBeUnique`, 15 minuten), dus dit stapelt niet op. Een deploy of herstart van de worker verliest zo geen foto's.
+
+## Aanvulling 2026-12-19 (2): oorzaak gevonden, foutmelding zichtbaar
+
+- **Oorzaak van `job:InvalidArgumentException`:** Guzzle 8 weigert `CURLOPT_NOPROGRESS` en `CURLOPT_PROGRESSFUNCTION` in de
+  `curl`-optie van een verzoek (die zijn gereserveerd voor Guzzle's eigen `progress`-optie). De fetcher gebruikte ze voor
+  de groottelimiet, dus elk verzoek stopte met een `InvalidArgumentException` voordat er iets gedownload werd. Niet
+  WebP/AVIF en niet het adres. Tests gebruikten `Http::fake` en raakten Guzzle niet. Nu: Guzzle's `progress`-optie
+  (geeft `true` terug boven 5 MB, resultaat `too_large`); `CURLOPT_RESOLVE` blijft (staat op Guzzle's lijst), IPv6 met
+  haakjes.
+- **"Pending" na een nieuwe link** was de wachttijd van de eerste herpoging (60 s), geen stilstaande worker: de
+  queue-container draait `queue:work` doorlopend (`restart: unless-stopped`, `--max-time=3600` laat hem elk uur
+  herstarten) en wordt bij elke deploy opnieuw gemaakt. Een onverwachte fout wordt nu direct vastgelegd, niet pas na de
+  herpoging; alleen een verbindingsfout wordt herhaald.
+- `image_error` is verbreed naar 300 tekens (migratie 0040) en bevat `job:<klasse>: <bericht>` met links vervangen door
+  `<url>` en regeleinden weg. Dezelfde migratie wist de `job:`-fouten van de bestaande recepten eenmalig, zodat de sweep
+  (`recipes:fetch-images`) ze opnieuw klaarzet.

@@ -9,6 +9,8 @@ use App\Domains\Mcp\Tools\Recipes\UpdateRecipeTool;
 use App\Domains\Recipe\FetchRecipeImageJob;
 use App\Domains\Recipe\Recipe;
 use App\Domains\Recipe\RecipeImage;
+use App\Domains\Recipe\RecipeImageFetcher;
+use App\Domains\Report\ReportImage;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -181,21 +183,41 @@ final class RecipeImageTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(GetRecipeTool::class, ['recipe_id' => $recipe->id])->assertOk()->assertSee('new.jpg');
     }
 
-    public function test_a_job_that_breaks_for_another_reason_ends_as_failed_and_not_as_pending(): void
+    public function test_a_job_that_breaks_for_another_reason_ends_as_failed_at_once_and_not_as_pending(): void
     {
         $recipe = $this->recipe();
-        Http::fake(static fn () => throw new RuntimeException('boom'));
+        Http::fake(static fn () => throw new RuntimeException('boom at https://example.org/x?y=1 here'));
 
-        try {
-            FetchRecipeImageJob::dispatchSync($recipe->id, self::URL);
-            $this->fail('The exception should reach the caller.');
-        } catch (RuntimeException) {
-            // The queue gives up after the last try and calls failed().
-        }
+        FetchRecipeImageJob::dispatchSync($recipe->id, self::URL);
 
-        $this->assertSame('job:RuntimeException', $recipe->refresh()->image_error);
+        $this->assertSame('job:RuntimeException: boom at <url> here', $recipe->refresh()->image_error);
         $this->actingAs($this->owner)->getJson('/api/recipes/'.$recipe->id)->assertOk()
-            ->assertJsonPath('data.image.status', 'failed')->assertJsonPath('data.image.error', 'job:RuntimeException');
+            ->assertJsonPath('data.image.status', 'failed')->assertJsonPath('data.image.error', 'job:RuntimeException: boom at <url> here');
+    }
+
+    public function test_the_failed_hook_also_leaves_an_error_for_a_job_the_queue_gives_up_on(): void
+    {
+        $recipe = $this->recipe();
+        (new FetchRecipeImageJob($recipe->id, self::URL))->failed(new RuntimeException(str_repeat('x', 500)));
+
+        $error = $recipe->refresh()->image_error;
+        $this->assertNotNull($error);
+        $this->assertSame(300, mb_strlen($error));
+        $this->assertStringStartsWith('job:RuntimeException: xxx', $error);
+    }
+
+    public function test_the_download_stops_at_the_size_limit_with_guzzles_progress_option(): void
+    {
+        $this->recipe();
+        Http::fake(function (Request $request, array $options): never {
+            $progress = $options['progress'] ?? null;
+            $this->assertIsCallable($progress);
+            $this->assertArrayNotHasKey(CURLOPT_PROGRESSFUNCTION, is_array($options['curl'] ?? null) ? $options['curl'] : []);
+            $this->assertTrue($progress(0, ReportImage::MAX_BYTES + 1, 0, 0));
+            throw new RuntimeException('aborted by the progress callback');
+        });
+
+        $this->assertSame('too_large', app(RecipeImageFetcher::class)->fetch(self::URL));
     }
 
     public function test_a_second_copy_of_the_job_does_nothing_when_the_photo_is_already_stored(): void

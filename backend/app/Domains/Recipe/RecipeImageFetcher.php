@@ -5,6 +5,7 @@ namespace App\Domains\Recipe;
 use App\Domains\Report\ReportImage;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 /**
  * Downloads the photo of a recipe from a link and returns a clean copy (ADR 0061). Runs in the queue worker only (the
@@ -34,16 +35,29 @@ final class RecipeImageFetcher
             if ($address === null) {
                 return 'blocked_host';
             }
-            $response = Http::withHeaders(['Accept' => 'image/jpeg,image/png,image/webp', 'User-Agent' => 'Mozilla/5.0 (compatible; RecipeImageFetcher)'])
-                ->withOptions([
-                    'allow_redirects' => false,
-                    'curl' => [
-                        CURLOPT_RESOLVE => [$parts['host'].':443:'.$address],
-                        CURLOPT_NOPROGRESS => false,
-                        CURLOPT_PROGRESSFUNCTION => static fn (mixed $handle, int|float $total, int|float $now): int => $now > ReportImage::MAX_BYTES ? 1 : 0,
-                    ],
-                ])
-                ->connectTimeout(5)->timeout(20)->get($url);
+            // Guzzle 8 manages the progress callback itself (CURLOPT_PROGRESSFUNCTION in the "curl" option is refused with an
+            // InvalidArgumentException): the "progress" request option aborts the download when it returns true.
+            $tooLarge = false;
+            try {
+                $response = Http::withHeaders(['Accept' => 'image/jpeg,image/png,image/webp', 'User-Agent' => 'Mozilla/5.0 (compatible; RecipeImageFetcher)'])
+                    ->withOptions([
+                        'allow_redirects' => false,
+                        'curl' => [CURLOPT_RESOLVE => [$parts['host'].':443:'.(str_contains($address, ':') ? '['.$address.']' : $address)]],
+                        'progress' => static function (int $downloadTotal, int $downloaded) use (&$tooLarge): bool {
+                            $tooLarge = $tooLarge || $downloadTotal > ReportImage::MAX_BYTES || $downloaded > ReportImage::MAX_BYTES;
+
+                            return $tooLarge;
+                        },
+                    ])
+                    ->connectTimeout(5)->timeout(20)->get($url);
+            } catch (Throwable $e) {
+                // Stopped by our own size cap: a permanent answer, not a failure to retry.
+                if ($tooLarge) {
+                    return 'too_large';
+                }
+
+                throw $e;
+            }
 
             if ($response->redirect()) {
                 $location = $response->header('Location');
