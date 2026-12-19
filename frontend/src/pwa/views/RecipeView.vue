@@ -9,6 +9,7 @@ import { clientFor } from '../client'
 import { useLive } from '../live'
 import { amountStep, factor, formatAmount, formatMinutes, ingredientAmount } from '../recipes/scale'
 import { offline } from '../state'
+import ShoppingSheet from '../components/ShoppingSheet.vue'
 
 /**
  * One recipe (ADR 0054): the amount stepper (kg of meat or servings) that scales every ingredient, the ingredients and
@@ -193,6 +194,10 @@ async function archive(): Promise<void> {
       >
         {{ error }}
       </p>
+      <ShoppingSheet
+        :recipe="recipe.data.value"
+        :scale-factor="scaleFactor"
+      />
       <button
         type="button"
         class="btn"
