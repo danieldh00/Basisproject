@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- App, takenbord per project (geen ADR, geen migratie): compacte lijst met samenvattingsregel en voortgangsbalk; tik opent een blad met de volledige tekst per sectie, status en "Melding bekijken"; statuskeuze per kaart vervangen door die in het blad. Lokaal alleen frontendtests, type-check en lint; niet op een echte telefoon bekeken.
 - Kooksessie blijft open (ADR 0060, geen migratie): stap, hoeveelheid en timers worden op het toestel bewaard; balk "Je kookt nog" bovenaan de app leidt terug naar de stap; kruisje of "Klaar" stopt de sessie en annuleert de pushes. Ingrediënten per stap vallen terug op naamsvermelding in de staptekst voor recepten zonder `step`. Alleen frontendtests lokaal.
 - Kookmodus toont de ingrediënten van de stap (ADR 0059, migratie 0037, MCP-server 1.15.0): kaart "Nodig voor deze stap" met geschaalde hoeveelheden en "Nodig: …" bij Straks; MCP-veld `step` per ingrediëntregel, skill `recept-maken` bijgewerkt. Bestaande recepten hebben nog geen `step` tot ze via `update-recipe` worden bijgewerkt. Backendtests alleen in CI.
 - Push als een kooktimer afloopt (ADR 0058, geen migratie): de kookmodus meldt start, pauze en reset van een stap-timer aan de server (`/api/recipes/timers`); die plant een vertraagde job die via Web Push "Timer klaar" stuurt, ook met de app dicht. Annuleren gaat via een token in de cache. Niet gedaan: iOS Live Activity (kan niet in een PWA). Lokaal alleen de frontendtests gedraaid; backendtests via CI.
