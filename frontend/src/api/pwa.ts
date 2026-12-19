@@ -51,3 +51,8 @@ export function fetchPwaSettings(client: ApiClient = api): Promise<PwaSettings> 
 export function savePwaSettings(settings: PwaSettings, client: ApiClient = api): Promise<PwaSettings> {
   return client.request('/api/pwa/settings', { method: 'PUT', body: settings, schema: oneSchema })
 }
+
+/** Mails one user the link to the app with the install steps (owner only). */
+export function sendPwaInvite(userId: string, client: ApiClient = api): Promise<void> {
+  return client.request(`/api/pwa/users/${encodeURIComponent(userId)}/invite`, { method: 'POST', schema: z.object({ data: z.object({ sent: z.literal(true) }) }) }).then(() => undefined)
+}

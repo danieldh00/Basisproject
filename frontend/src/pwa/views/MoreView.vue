@@ -1,7 +1,39 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
+
+import { useSubmit } from '@/composables/useSubmit'
 import { session } from '@/session'
 
-import { hasPart } from '../state'
+import { disablePush, enablePush, pushEnabled, pushSupport } from '../push'
+import { hasPart, offline } from '../state'
+
+const support = pushSupport()
+const enabled = ref(false)
+const denied = ref(false)
+const { busy, error, run } = useSubmit()
+
+onMounted(async () => {
+  if (support === 'ready' && hasPart('push')) {
+    try {
+      enabled.value = await pushEnabled()
+    } catch {
+      enabled.value = false // offline or server unreachable: shown as off until the next visit
+    }
+  }
+})
+
+async function toggle(): Promise<void> {
+  denied.value = false
+  await run(async () => {
+    if (enabled.value) {
+      await disablePush()
+      enabled.value = false
+    } else {
+      enabled.value = await enablePush()
+      denied.value = !enabled.value
+    }
+  })
+}
 
 /**
  * Meer (ADR 0053): account and the things that belong to the app itself. Sign-out is in the avatar menu. No version
@@ -20,12 +52,48 @@ import { hasPart } from '../state'
     <section
       v-if="hasPart('push')"
       id="push"
-      class="card"
+      class="card stack"
     >
       <h2>Pushmeldingen</h2>
-      <p class="hint">
-        Komt in de volgende stap.
+      <p
+        v-if="support === 'needs-home-screen'"
+        class="hint"
+      >
+        Op een iPhone werken pushmeldingen alleen als de app op je beginscherm staat. Tik op Delen en kies <strong>Zet op beginscherm</strong>, en open de app dan vanaf het icoon.
       </p>
+      <p
+        v-else-if="support === 'unsupported'"
+        class="hint"
+      >
+        Deze browser ondersteunt geen pushmeldingen.
+      </p>
+      <template v-else>
+        <p class="hint">
+          Een melding op je telefoon bij een open vraag of een nieuwe melding.
+        </p>
+        <button
+          type="button"
+          class="btn"
+          :class="{ primary: !enabled }"
+          :disabled="busy || offline"
+          @click="toggle"
+        >
+          {{ enabled ? 'Pushmeldingen uitzetten' : 'Pushmeldingen aanzetten' }}
+        </button>
+        <p
+          v-if="denied"
+          class="hint"
+        >
+          Je hebt meldingen geweigerd. Zet ze aan in de instellingen van je telefoon of browser en probeer opnieuw.
+        </p>
+        <p
+          v-if="error"
+          class="form-error"
+          role="alert"
+        >
+          {{ error }}
+        </p>
+      </template>
     </section>
     <section class="card">
       <h2>Offline</h2>

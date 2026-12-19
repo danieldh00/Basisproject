@@ -43,7 +43,7 @@ describe('SettingsView', () => {
   it('shows a labelled side menu with every part and the chosen part next to it', async () => {
     const wrapper = await mountAt('/instellingen/bronnen')
     expect(wrapper.get('nav').attributes('aria-label')).toBe('Instellingen')
-    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'Tags', 'AI-koppeling', 'Gebruikers', 'Maillog', 'Versie', 'Account en beveiliging'])
+    expect(wrapper.findAll('.part .label').map((label) => label.text())).toEqual(['Koppelingen', 'Bronnen', 'Tags', 'AI-koppeling', 'Gebruikers', 'App', 'Maillog', 'Versie', 'Account en beveiliging'])
     expect(wrapper.get('[aria-current="page"] .label').text()).toBe('Bronnen')
     expect(wrapper.get('.settings-content h1').text()).toBe('Bronnen')
   })

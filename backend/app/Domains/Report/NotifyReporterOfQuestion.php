@@ -9,10 +9,12 @@ use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
- * Mails the reporter, and the owner when that is someone else, when a report goes to "vraag open" (ADR 0035, 0044). Dispatched a minute late, so a builder who sets the
+ * Mails the reporter, and the owner when that is someone else, when a report goes to "vraag open" (ADR 0035, 0044), and pushes to the app (ADR 0053). Dispatched a minute late, so a builder who sets the
  * status first and writes the question right after still gets that question into the mail. Read at send time: when the
  * question was answered in the meantime, nothing is sent. Unique per report, so asking twice in a row mails once.
  */
@@ -37,14 +39,14 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
         return $this->reportId.':'.($this->recipientId ?? '');
     }
 
-    public function handle(Reports $reports): void
+    public function handle(Reports $reports, ReportPush $push): void
     {
         $report = Report::query()->select(Report::COLUMNS)->find($this->reportId);
         if ($report === null || $report->status !== ReportStatus::Question || ($report->reporter_id === null && $this->recipientId === null)) {
             return;
         }
         $reporter = User::query()->select(['id', 'name', 'email', 'role', 'blocked_at', 'deleted_at', 'notify_questions'])->find($this->recipientId ?? $report->reporter_id);
-        if ($reporter === null || $reporter->blocked_at !== null || $reporter->deleted_at !== null || $reporter->email === '' || ! $reporter->notify_questions) {
+        if ($reporter === null || $reporter->blocked_at !== null || $reporter->deleted_at !== null) {
             return;
         }
         if (! $reports->canSeeProject($reporter, $report->project_id)) {
@@ -54,6 +56,15 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
         $question = $reports->detail($report, $reporter)['open_question'] ?? null;
         $body = is_array($question) && is_string($question['body'] ?? null) ? $question['body'] : null;
         $askedBy = is_array($question) && is_string($question['asked_by'] ?? null) ? $question['asked_by'] : null;
+        // Push (ADR 0053) is opt-in by subscribing in the app, so it does not follow the mail switch.
+        try {
+            $push->question($report, $reporter, $body);
+        } catch (Throwable $error) {
+            Log::warning('Push voor open vraag mislukt', ['error' => $error::class]);
+        }
+        if ($reporter->email === '' || ! $reporter->notify_questions) {
+            return;
+        }
         $link = rtrim(config()->string('app.url'), '/').'/projecten/'.$report->project_id.'/melding/'.$report->id;
 
         Mail::to($reporter->email)->send(new OpenQuestionMail($report->code, $report->title, $body, $askedBy, $link, MicrosoftConnection::verifiedMailbox() !== null));

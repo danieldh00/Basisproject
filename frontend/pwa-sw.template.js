@@ -66,3 +66,42 @@ async function networkFirst(request) {
     throw error
   }
 }
+
+// Web Push (RFC 8291): the server sends { title, body, url, tag }. The same tag replaces an earlier notification.
+self.addEventListener('push', (event) => {
+  let message = { title: 'Dashboard', body: '', url: '/pwa/', tag: 'dashboard' }
+  try {
+    message = { ...message, ...event.data.json() }
+  } catch {
+    // Not JSON: show the defaults.
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title, {
+      body: message.body,
+      tag: message.tag,
+      icon: '/pwa/icons/icon-192.png',
+      badge: '/pwa/icons/icon-192.png',
+      data: { url: message.url },
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const target = new URL(event.notification.data && event.notification.data.url ? event.notification.data.url : '/pwa/', self.location.origin)
+  // Only our own app paths; anything else opens the start screen.
+  const path = target.origin === self.location.origin && target.pathname.startsWith('/pwa/') ? target.pathname : '/pwa/'
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      for (const client of windows) {
+        if (client.url.includes('/pwa/') && 'focus' in client) {
+          await client.focus()
+          if ('navigate' in client) await client.navigate(path)
+          return
+        }
+      }
+      await self.clients.openWindow(path)
+    })(),
+  )
+})

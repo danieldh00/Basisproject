@@ -3,10 +3,12 @@
 namespace Tests\Feature\Domains\Pwa;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Pwa\PwaInviteMail;
 use App\Domains\Pwa\PwaSettings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 /**
@@ -124,5 +126,36 @@ final class PwaAccessTest extends TestCase
     public function test_guest_gets_401(): void
     {
         $this->getJson('/api/pwa/config')->assertUnauthorized();
+    }
+
+    public function test_owner_mails_a_member_the_app_invitation(): void
+    {
+        Mail::fake();
+
+        $this->actingAs($this->owner)->postJson("/api/pwa/users/{$this->member->id}/invite")->assertOk()->assertJsonPath('data.sent', true);
+
+        Mail::assertQueued(PwaInviteMail::class, fn (PwaInviteMail $mail): bool => $mail->hasTo('lid@example.com') && str_ends_with($mail->url, '/pwa/'));
+        $this->assertTrue(AuditEntry::query()->where('event', 'pwa.invite_sent')->exists());
+    }
+
+    public function test_invitation_is_refused_for_a_builder_a_blocked_user_and_when_the_module_is_off(): void
+    {
+        Mail::fake();
+        $builder = User::factory()->builder()->withTwoFactor()->create();
+        $this->actingAs($this->owner)->postJson("/api/pwa/users/{$builder->id}/invite")->assertUnprocessable();
+
+        $this->save($this->payload(enabled: false));
+        $this->actingAs($this->owner)->postJson("/api/pwa/users/{$this->member->id}/invite")->assertUnprocessable();
+        Mail::assertNothingQueued();
+    }
+
+    public function test_a_member_cannot_send_invitations(): void
+    {
+        $this->actingAs($this->member)->postJson("/api/pwa/users/{$this->owner->id}/invite")->assertForbidden();
+    }
+
+    public function test_unknown_user_is_a_404(): void
+    {
+        $this->actingAs($this->owner)->postJson('/api/pwa/users/0193a1c2-7d4e-7f00-8a00-0000000000ff/invite')->assertNotFound();
     }
 }
