@@ -61,7 +61,7 @@ final class ShoppingListTest extends TestCase
     }
 
     /** The calls run on the queue worker (sync in tests): 202 with a token, then the result is polled. */
-    private function result(\Illuminate\Testing\TestResponse $queued): \Illuminate\Testing\TestResponse
+    private function polled(\Illuminate\Testing\TestResponse $queued): \Illuminate\Testing\TestResponse
     {
         $queued->assertStatus(202);
         $token = $queued->json('data.token');
@@ -78,9 +78,9 @@ final class ShoppingListTest extends TestCase
             'http://192.0.2.10:3100/api/integration/v1/items' => Http::response(['list' => 'todo.boodschappen', 'added' => ['Varkensschouder'], 'reopened' => [], 'skipped' => [['name' => 'Ui', 'existing' => 'Ui (2)']]]),
         ]);
 
-        $this->result($this->actingAs($this->owner)->postJson('/api/shopping-list/lists'))->assertOk()
+        $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/lists'))->assertOk()
             ->assertJsonPath('data.status', 'done')->assertJsonPath('data.data.0.entity_id', 'todo.boodschappen')->assertJsonPath('data.data.0.open_count', 3);
-        $this->result($this->actingAs($this->owner)->postJson('/api/shopping-list/items', [
+        $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/items', [
             'list' => 'todo.boodschappen',
             'source' => 'Pulled pork',
             'items' => [['name' => 'Varkensschouder', 'quantity' => 2.4, 'unit' => 'kg'], ['name' => ' Ui ', 'quantity' => null]],
@@ -114,9 +114,9 @@ final class ShoppingListTest extends TestCase
 
         $this->connect();
         Http::fake(['*' => Http::response(['error' => 'unauthorized'], 401)]);
-        $this->result($this->actingAs($this->owner)->postJson('/api/shopping-list/lists'))->assertStatus(502)->assertSee('token');
+        $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/lists'))->assertStatus(502)->assertSee('token');
         Http::fake(['*' => Http::response('', 500)]);
-        $this->result($this->actingAs($this->owner)->postJson('/api/shopping-list/items', ['list' => 'todo.x', 'items' => [['name' => 'Zout']]]))->assertStatus(502);
+        $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/items', ['list' => 'todo.x', 'items' => [['name' => 'Zout']]]))->assertStatus(502);
     }
 
     public function test_items_are_validated_and_members_are_refused(): void
