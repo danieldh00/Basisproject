@@ -46,6 +46,7 @@ final class RecipeResource
                 'unit' => $line->unit,
                 'scales' => $line->scales,
                 'note' => $line->note,
+                'step' => $line->step_position,
             ])->all(),
             'steps' => $recipe->steps->map(static fn (RecipeStep $step): array => [
                 'position' => $step->position,

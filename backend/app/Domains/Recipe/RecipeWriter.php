@@ -64,6 +64,7 @@ final class RecipeWriter
                     'unit' => $line['unit'] ?? null,
                     'scales' => $line['scales'] ?? true,
                     'note' => $line['note'] ?? null,
+                    'step_position' => $line['step'] ?? null,
                 ]);
             }
         }

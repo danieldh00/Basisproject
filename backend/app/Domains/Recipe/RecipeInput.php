@@ -35,6 +35,7 @@ final class RecipeInput
             'ingredients.*.unit' => ['sometimes', 'nullable', 'string', 'max:20'],
             'ingredients.*.scales' => ['sometimes', 'boolean'],
             'ingredients.*.note' => ['sometimes', 'nullable', 'string', 'max:200'],
+            'ingredients.*.step' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100'],
             'steps' => [$create ? 'required' : 'sometimes', 'array', 'min:1', 'max:100'],
             'steps.*.body' => ['required', 'string', 'max:3000'],
             'steps.*.timer_seconds' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:604800'],

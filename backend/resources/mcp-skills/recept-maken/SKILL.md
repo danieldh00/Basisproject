@@ -23,6 +23,9 @@ whatever pan it is made in. A pan recipe also gets `heat_source`: `ceramic` (the
 - Give `quantity` as a number and `unit` as `g`, `kg`, `ml`, `l`, `el`, `tl`, `stuks` and so on. Use grams and millilitres for
   weights and volumes (the app shows kg and l above 1000). No quantity means "to taste": leave `quantity` out.
 - Set `scales: false` on lines that do not grow with the amount: charcoal and wood chunks, a splash of vinegar, a bay leaf.
+- Set `step` on each ingredient line to the number of the step (1 is the first) where it is used. The cook view shows the
+  lines of the current step, with the scaled amount, above the step text. A line used in two steps: split it into two lines
+  with their own quantities. Leave `step` out only for a line that belongs to no step.
 - `timer_scales: true` only for a time that depends on the size of the piece (smoking, braising, roasting). Never for a
   fixed time (resting 10 minutes, toasting spices).
 

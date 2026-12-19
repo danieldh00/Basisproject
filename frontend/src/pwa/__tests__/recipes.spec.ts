@@ -30,9 +30,9 @@ const recipe: Recipe = {
   ...summary,
   notes: null,
   ingredients: [
-    { name: 'Varkensschouder', quantity: 1800, unit: 'g', scales: true, note: null },
-    { name: 'Houtskool', quantity: 150, unit: 'g', scales: false, note: null },
-    { name: 'Zout', quantity: null, unit: null, scales: true, note: null },
+    { name: 'Varkensschouder', quantity: 1800, unit: 'g', scales: true, note: null, step: 2 },
+    { name: 'Houtskool', quantity: 150, unit: 'g', scales: false, note: null, step: 1 },
+    { name: 'Zout', quantity: null, unit: null, scales: true, note: null, step: 3 },
   ],
   steps: [
     { position: 1, body: 'Kamado aansteken.', timer_seconds: null, timer_scales: false, heat_level: null, temperature_c: 110, done_when: null, illustration_svg: null },
@@ -133,6 +133,10 @@ describe('recipe screens', () => {
     expect(wrapper.text()).toContain('Laten rusten.')
     // 1 hour at twice the weight grows with the square root of 2: 85 minutes.
     expect(wrapper.get('output').text()).toBe('1:25:00')
+    // Ingredients of this step with the scaled amount (1800 g at twice the weight = 3,6 kg), and of the next step as a hint.
+    expect(wrapper.get('.needed').text()).toContain('Varkensschouder')
+    expect(wrapper.get('.needed').text()).toContain('3,6 kg')
+    expect(wrapper.get('.soon').text()).toContain('Nodig: Zout naar smaak')
     expect(wrapper.get('img.drawing').attributes('src')).toMatch(/^data:image\/svg\+xml/)
 
     await wrapper.findAll('button').find((candidate) => candidate.text() === 'Volgende')?.trigger('click')

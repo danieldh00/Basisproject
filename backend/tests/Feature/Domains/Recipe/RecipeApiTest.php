@@ -17,7 +17,7 @@ final class RecipeApiTest extends TestCase
     private function recipe(string $title, string $appliance = 'kamado'): Recipe
     {
         $recipe = Recipe::query()->create(['appliance' => $appliance, 'title' => $title, 'scale_by' => 'servings', 'scale_amount' => 4]);
-        $recipe->ingredients()->create(['position' => 1, 'name' => 'Water', 'quantity' => '500', 'unit' => 'ml']);
+        $recipe->ingredients()->create(['position' => 1, 'name' => 'Water', 'quantity' => '500', 'unit' => 'ml', 'step_position' => 1]);
         $recipe->steps()->create(['position' => 1, 'body' => 'Boil.', 'timer_seconds' => 60]);
 
         return $recipe;
@@ -46,6 +46,7 @@ final class RecipeApiTest extends TestCase
         $this->owner()->getJson('/api/recipes/'.$recipe->id)->assertOk()
             ->assertJsonPath('data.ingredients.0.name', 'Water')
             ->assertJsonPath('data.ingredients.0.quantity', 500)
+            ->assertJsonPath('data.ingredients.0.step', 1)
             ->assertJsonPath('data.steps.0.timer_seconds', 60)
             ->assertJsonPath('data.steps.0.illustration_svg', null);
         $this->getJson('/api/recipes/not-a-uuid')->assertNotFound();

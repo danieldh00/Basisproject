@@ -54,6 +54,7 @@ export const recipeSchema = recipeSummarySchema.extend({
       quantity: z.number().nullable(),
       unit: z.string().nullable(),
       scales: z.boolean(),
+      step: z.number().int().nullable(),
       note: z.string().nullable(),
     }),
   ),

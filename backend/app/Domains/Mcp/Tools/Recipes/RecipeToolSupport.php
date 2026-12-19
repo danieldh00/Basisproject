@@ -44,6 +44,7 @@ final class RecipeToolSupport
             'unit' => $schema->string()->max(20)->description('g, kg, ml, l, el, tl, stuks, ...'),
             'scales' => $schema->boolean()->description('false for lines that do not grow with the amount (charcoal, a splash of vinegar); default true'),
             'note' => $schema->string()->max(200),
+            'step' => $schema->integer()->min(1)->max(100)->description('Number of the step (1 = first) this line is used in; the cook view shows it with that step. Leave out for a line that belongs to no particular step.'),
         ]));
 
         return $create ? $list->required() : $list;
