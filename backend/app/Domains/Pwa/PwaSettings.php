@@ -12,7 +12,9 @@ use Throwable;
 /**
  * The owner's switches for the mobile app (ADR 0053), kept in app_settings under one key: the module as a whole
  * (default on) and per part on/off plus the roles that may use it. Defaults apply for everything not stored, so a
- * new part works without a migration. Read on every PWA request, so cached for 30 seconds; a change clears it.
+ * new part works without a migration. Per user the owner can override a part (`users`: user id => part => allow|deny, ADR 0065);
+ * the override wins over the roles, never over the module or part switch. Read on every PWA request, so cached for 30
+ * seconds; a change clears it.
  */
 final class PwaSettings
 {
@@ -23,17 +25,20 @@ final class PwaSettings
     /** Roles an owner can link to a part. Builders are left out on purpose. */
     public const array ROLES = ['owner', 'member'];
 
+    /** Per-user override values. A missing entry means: follow the role. */
+    public const array OVERRIDES = ['allow', 'deny'];
+
     /**
-     * @return array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>}
+     * @return array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>, users: array<string, array<string, string>>}
      */
     public function all(): array
     {
         try {
-            /** @var array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>} $settings */
+            /** @var array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>, users: array<string, array<string, string>>} $settings */
             $settings = Cache::remember(self::CACHE_KEY, 30, fn (): array => $this->read());
         } catch (Throwable) {
             // Fail closed: the module is off when the setting cannot be read.
-            return ['enabled' => false, 'parts' => $this->defaults()];
+            return ['enabled' => false, 'parts' => $this->defaults(), 'users' => []];
         }
 
         return $settings;
@@ -53,9 +58,72 @@ final class PwaSettings
                 && $settings['parts'][$part->value]['enabled'];
         }
 
-        return $settings['enabled']
-            && $settings['parts'][$part->value]['enabled']
-            && in_array($user->role->value, $settings['parts'][$part->value]['roles'], true);
+        if (! $settings['enabled'] || ! $settings['parts'][$part->value]['enabled']) {
+            return false;
+        }
+        $override = $settings['users'][$user->id][$part->value] ?? null;
+        if ($override !== null) {
+            return $override === 'allow';
+        }
+
+        return in_array($user->role->value, $settings['parts'][$part->value]['roles'], true);
+    }
+
+    /**
+     * What the role alone says per part (ignoring the user's overrides), for the hints in the user panel.
+     *
+     * @return array<string, bool>
+     */
+    public function roleAllows(User $user): array
+    {
+        $settings = $this->all();
+        $result = [];
+        foreach (PwaPart::values() as $name) {
+            $result[$name] = $settings['enabled'] && $settings['parts'][$name]['enabled']
+                && in_array($user->role->value, $settings['parts'][$name]['roles'], true);
+        }
+
+        return $result;
+    }
+
+    /**
+     * The user's overrides per part: 'follow' (no override), 'allow' or 'deny'.
+     *
+     * @return array<string, string>
+     */
+    public function overridesOf(User $user): array
+    {
+        $stored = $this->all()['users'][$user->id] ?? [];
+        $result = [];
+        foreach (PwaPart::values() as $name) {
+            $result[$name] = $stored[$name] ?? 'follow';
+        }
+
+        return $result;
+    }
+
+    /**
+     * Stores the overrides of one user; 'follow' removes the override. Call inside the transaction that also writes the audit line.
+     *
+     * @param  array<string, string>  $modes  part => follow|allow|deny
+     */
+    public function setUserOverrides(string $targetId, array $modes, string $actorId): void
+    {
+        $stored = $this->rawStored();
+        $users = is_array($stored['users'] ?? null) ? $stored['users'] : [];
+        $clean = [];
+        foreach (PwaPart::values() as $name) {
+            if (in_array($modes[$name] ?? 'follow', self::OVERRIDES, true)) {
+                $clean[$name] = $modes[$name];
+            }
+        }
+        if ($clean === []) {
+            unset($users[$targetId]);
+        } else {
+            $users[$targetId] = $clean;
+        }
+        $stored['users'] = $users;
+        $this->write($stored, $actorId);
     }
 
     /**
@@ -78,8 +146,24 @@ final class PwaSettings
      */
     public function set(bool $enabled, array $parts, string $userId): void
     {
+        $stored = $this->rawStored();
+        $this->write(['enabled' => $enabled, 'parts' => $parts, 'users' => $stored['users'] ?? []], $userId);
+    }
+
+    /** @return array<string, mixed> */
+    private function rawStored(): array
+    {
+        $raw = DB::table('app_settings')->where('key', self::KEY)->lockForUpdate()->value('value');
+        $stored = is_string($raw) ? json_decode($raw, true) : null;
+
+        return is_array($stored) ? $stored : [];
+    }
+
+    /** @param  array<string, mixed>  $value */
+    private function write(array $value, string $userId): void
+    {
         DB::table('app_settings')->upsert(
-            [['id' => (string) Str::uuid7(), 'key' => self::KEY, 'value' => json_encode(['enabled' => $enabled, 'parts' => $parts]), 'updated_by' => $userId, 'updated_at' => now()]],
+            [['id' => (string) Str::uuid7(), 'key' => self::KEY, 'value' => json_encode($value), 'updated_by' => $userId, 'updated_at' => now()]],
             ['key'],
             ['value', 'updated_by', 'updated_at'],
         );
@@ -95,7 +179,7 @@ final class PwaSettings
     }
 
     /**
-     * @return array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>}
+     * @return array{enabled: bool, parts: array<string, array{enabled: bool, roles: list<string>}>, users: array<string, array<string, string>>}
      */
     private function read(): array
     {
@@ -116,7 +200,19 @@ final class PwaSettings
             $parts[$name] = ['enabled' => ($row['enabled'] ?? true) !== false, 'roles' => $roles];
         }
 
-        return ['enabled' => ($stored['enabled'] ?? true) !== false, 'parts' => $parts];
+        $users = [];
+        foreach (is_array($stored['users'] ?? null) ? $stored['users'] : [] as $id => $modes) {
+            if (! is_string($id) || ! is_array($modes)) {
+                continue;
+            }
+            foreach (PwaPart::values() as $name) {
+                if (in_array($modes[$name] ?? null, self::OVERRIDES, true)) {
+                    $users[$id][$name] = $modes[$name];
+                }
+            }
+        }
+
+        return ['enabled' => ($stored['enabled'] ?? true) !== false, 'parts' => $parts, 'users' => $users];
     }
 
     /**

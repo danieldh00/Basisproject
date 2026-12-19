@@ -58,3 +58,26 @@ export function savePwaSettings(settings: PwaSettings, client: ApiClient = api):
 export function sendPwaInvite(userId: string, client: ApiClient = api): Promise<void> {
   return client.request(`/api/pwa/users/${encodeURIComponent(userId)}/invite`, { method: 'POST', schema: z.object({ data: z.object({ sent: z.literal(true) }) }) }).then(() => undefined)
 }
+
+/** Per-user rights for the app (ADR 0065): per part follow the role (default), always allow or never allow. */
+export type PwaRightMode = 'follow' | 'allow' | 'deny'
+export const pwaRightModes: readonly PwaRightMode[] = ['follow', 'allow', 'deny']
+
+const modeSchema = z.enum(pwaRightModes)
+const rightsSchema = z
+  .object({
+    data: z.object({
+      parts: z.object({ start: modeSchema, projects: modeSchema, reports: modeSchema, capture: modeSchema, recipes: modeSchema, push: modeSchema }),
+      role_allows: z.object({ start: z.boolean(), projects: z.boolean(), reports: z.boolean(), capture: z.boolean(), recipes: z.boolean(), push: z.boolean() }),
+    }),
+  })
+  .transform((answer) => answer.data)
+export type PwaUserRights = z.infer<typeof rightsSchema>
+
+export function fetchPwaUserRights(userId: string, client: ApiClient = api): Promise<PwaUserRights> {
+  return client.request(`/api/pwa/users/${encodeURIComponent(userId)}/rights`, { schema: rightsSchema })
+}
+
+export function savePwaUserRights(userId: string, parts: Record<PwaPartName, PwaRightMode>, client: ApiClient = api): Promise<PwaUserRights> {
+  return client.request(`/api/pwa/users/${encodeURIComponent(userId)}/rights`, { method: 'PUT', body: { parts }, schema: rightsSchema })
+}

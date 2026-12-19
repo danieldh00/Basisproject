@@ -29,7 +29,9 @@ final class PwaController
 
     public function show(): JsonResponse
     {
-        return new JsonResponse(['data' => $this->settings->all()]);
+        $all = $this->settings->all();
+
+        return new JsonResponse(['data' => ['enabled' => $all['enabled'], 'parts' => $all['parts']]]);
     }
 
     public function update(UpdatePwaSettingsRequest $request, AuditLog $audit): JsonResponse

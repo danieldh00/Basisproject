@@ -160,4 +160,81 @@ final class PwaAccessTest extends TestCase
     {
         $this->actingAs($this->owner)->postJson('/api/pwa/users/0193a1c2-7d4e-7f00-8a00-0000000000ff/invite')->assertNotFound();
     }
+
+    /** @param  array<string, string>  $parts */
+    private function saveRights(User $target, array $parts): void
+    {
+        $all = ['start' => 'follow', 'projects' => 'follow', 'reports' => 'follow', 'capture' => 'follow', 'recipes' => 'follow', 'push' => 'follow'];
+        $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])
+            ->putJson("/api/pwa/users/{$target->id}/rights", ['parts' => [...$all, ...$parts]])->assertOk();
+        Cache::flush();
+    }
+
+    public function test_user_override_wins_over_the_role_in_both_directions(): void
+    {
+        $this->saveRights($this->member, ['capture' => 'allow', 'reports' => 'deny']);
+
+        $this->actingAs($this->member)->getJson('/api/pwa/config')->assertJsonPath('data.parts', ['start', 'projects', 'capture', 'push']);
+        $this->actingAs($this->member)->getJson('/api/reports', ['X-Pwa-Part' => 'reports'])->assertForbidden()->assertJsonPath('code', 'pwa_part_off');
+        $this->actingAs($this->member)->getJson('/api/projects', ['X-Pwa-Part' => 'projects'])->assertOk();
+        // Another member keeps following the role.
+        $other = User::factory()->member()->withTwoFactor()->create();
+        $this->actingAs($other)->getJson('/api/pwa/config')->assertJsonPath('data.parts', ['start', 'projects', 'reports', 'push']);
+        $this->assertTrue(AuditEntry::query()->where('event', 'pwa.user_rights_changed')->exists());
+    }
+
+    public function test_override_never_beats_the_part_or_module_switch(): void
+    {
+        $this->saveRights($this->member, ['capture' => 'allow']);
+        $this->save($this->payload(part: 'capture', partOn: false));
+        $this->actingAs($this->member)->getJson('/api/pwa/config')->assertJsonPath('data.parts', ['start', 'projects', 'reports', 'push']);
+
+        $this->save($this->payload(enabled: false));
+        $this->actingAs($this->member)->getJson('/api/pwa/config')->assertJsonPath('data.enabled', false);
+    }
+
+    public function test_saving_the_settings_keeps_the_user_overrides(): void
+    {
+        $this->saveRights($this->member, ['capture' => 'allow']);
+        $this->save($this->payload());
+
+        $this->actingAs($this->owner)->getJson("/api/pwa/users/{$this->member->id}/rights")->assertOk()
+            ->assertJsonPath('data.parts.capture', 'allow')
+            ->assertJsonPath('data.parts.start', 'follow')
+            ->assertJsonPath('data.role_allows.capture', false)
+            ->assertJsonPath('data.role_allows.start', true);
+        $this->actingAs($this->owner)->getJson('/api/pwa/settings')->assertOk()->assertJsonMissingPath('data.users');
+    }
+
+    public function test_follow_removes_an_override(): void
+    {
+        $this->saveRights($this->member, ['capture' => 'allow']);
+        $this->saveRights($this->member, ['capture' => 'follow']);
+
+        $this->actingAs($this->member)->getJson('/api/pwa/config')->assertJsonPath('data.parts', ['start', 'projects', 'reports', 'push']);
+    }
+
+    public function test_rights_are_owner_only_confirmed_and_validated(): void
+    {
+        $this->actingAs($this->member)->getJson("/api/pwa/users/{$this->member->id}/rights")->assertForbidden();
+        $this->actingAs($this->member)->putJson("/api/pwa/users/{$this->member->id}/rights", ['parts' => []])->assertForbidden();
+
+        $body = ['parts' => ['start' => 'follow', 'projects' => 'follow', 'reports' => 'follow', 'capture' => 'follow', 'recipes' => 'follow', 'push' => 'follow']];
+        $this->actingAs($this->owner)->putJson("/api/pwa/users/{$this->member->id}/rights", $body)->assertStatus(423);
+
+        $body['parts']['push'] = 'maybe';
+        $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])
+            ->putJson("/api/pwa/users/{$this->member->id}/rights", $body)->assertUnprocessable()->assertJsonValidationErrors(['parts.push']);
+        unset($body['parts']['push']);
+        $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])
+            ->putJson("/api/pwa/users/{$this->member->id}/rights", $body)->assertUnprocessable();
+    }
+
+    public function test_rights_exist_only_for_members(): void
+    {
+        $builder = User::factory()->builder()->withTwoFactor()->create();
+        $this->actingAs($this->owner)->getJson("/api/pwa/users/{$builder->id}/rights")->assertNotFound();
+        $this->actingAs($this->owner)->getJson("/api/pwa/users/{$this->owner->id}/rights")->assertNotFound();
+        $this->actingAs($this->owner)->getJson('/api/pwa/users/0193a1c2-7d4e-7f00-8a00-0000000000ff/rights')->assertNotFound();
+    }
 }
