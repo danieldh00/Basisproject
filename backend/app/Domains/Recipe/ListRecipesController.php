@@ -3,19 +3,16 @@
 namespace App\Domains\Recipe;
 
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 
 /**
  * Recipes without their ingredients and steps, grouped by the client (ADR 0054). Optional filter: appliance.
  */
 final class ListRecipesController
 {
-    public function __invoke(Request $request, RecipeCatalog $catalog): JsonResponse
+    public function __invoke(ListRecipesRequest $request, RecipeCatalog $catalog): JsonResponse
     {
-        $input = $request->validate(['appliance' => ['sometimes', Rule::enum(Appliance::class)]]);
-        $appliance = Appliance::tryFrom(is_string($input['appliance'] ?? null) ? $input['appliance'] : '');
+        $appliance = $request->validated('appliance');
 
-        return new JsonResponse(['data' => RecipeResource::collection($catalog->list($appliance))]);
+        return new JsonResponse(['data' => RecipeResource::collection($catalog->list(is_string($appliance) ? Appliance::tryFrom($appliance) : null))]);
     }
 }
