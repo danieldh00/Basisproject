@@ -16,7 +16,8 @@ FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee
 ARG CADDY_VERSION=v2.11.9
 # XCADDY_SETCAP=0: the builder image would add cap_net_bind_service=+ep, which cannot exec under
 # cap_drop ALL + no-new-privileges (port 8080 needs no capability).
-RUN XCADDY_SETCAP=0 xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
+# GOTOOLCHAIN: the builder image's Go (1.27.4) has stdlib CVEs fixed in 1.27.5; drop it once the builder image ships 1.27.5.
+RUN GOTOOLCHAIN=go1.27.5 XCADDY_SETCAP=0 xcaddy build ${CADDY_VERSION} --output /usr/bin/caddy \
     --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
     --replace github.com/klauspost/compress=github.com/klauspost/compress@v1.20.2
 
