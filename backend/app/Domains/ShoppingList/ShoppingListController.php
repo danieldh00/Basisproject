@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /** Settings and use of the shopping list integration (ADR 0063). Owner only (RestrictMembers). */
 final class ShoppingListController
 {
-    public function __construct(private readonly ShoppingListConnection $connection, private readonly ShoppingListClient $client) {}
+    public function __construct(private readonly ShoppingListConnection $connection) {}
 
     public function show(): JsonResponse
     {

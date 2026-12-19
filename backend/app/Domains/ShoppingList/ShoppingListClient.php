@@ -4,6 +4,7 @@ namespace App\Domains\ShoppingList;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -50,7 +51,7 @@ final class ShoppingListClient
     }
 
     /**
-     * @param  callable(PendingRequest, string): \Illuminate\Http\Client\Response  $call
+     * @param  callable(PendingRequest, string): Response  $call
      * @return array<mixed>
      */
     private function send(callable $call): array

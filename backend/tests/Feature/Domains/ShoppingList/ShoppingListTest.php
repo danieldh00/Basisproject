@@ -2,11 +2,16 @@
 
 namespace Tests\Feature\Domains\ShoppingList;
 
+use App\Domains\ShoppingList\ShoppingListCallJob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 /**
@@ -45,7 +50,7 @@ final class ShoppingListTest extends TestCase
         $this->confirmed()->putJson('/api/shopping-list', ['url' => 'http://192.0.2.10:3100/', 'token' => self::TOKEN])->assertOk()
             ->assertJsonPath('data.configured', true)->assertJsonPath('data.url', 'http://192.0.2.10:3100')->assertJsonPath('data.token_hint', '6789')
             ->assertJsonMissingPath('data.token');
-        $this->assertStringNotContainsString(self::TOKEN, (string) DB::table('app_settings')->where('key', 'shopping_list')->value('value'));
+        $this->assertStringNotContainsString(self::TOKEN, (string) (is_string($stored = DB::table('app_settings')->where('key', 'shopping_list')->value('value')) ? $stored : ''));
 
         // A new address without a token keeps the stored token.
         $this->confirmed()->putJson('/api/shopping-list', ['url' => 'https://lijst.example.test'])->assertOk()->assertJsonPath('data.token_hint', '6789');
@@ -61,7 +66,11 @@ final class ShoppingListTest extends TestCase
     }
 
     /** The calls run on the queue worker (sync in tests): 202 with a token, then the result is polled. */
-    private function polled(\Illuminate\Testing\TestResponse $queued): \Illuminate\Testing\TestResponse
+    /**
+     * @param  TestResponse<Response>  $queued
+     * @return TestResponse<Response>
+     */
+    private function polled(TestResponse $queued): TestResponse
     {
         $queued->assertStatus(202);
         $token = $queued->json('data.token');
@@ -90,22 +99,22 @@ final class ShoppingListTest extends TestCase
             && $request->hasHeader('Authorization', 'Bearer '.self::TOKEN)
             && $request->hasHeader('Idempotency-Key')
             && $request['source'] === 'Pulled pork'
-            && $request['items'][1] === ['name' => 'Ui', 'quantity' => null, 'unit' => null]);
+            && is_array($request['items']) && ($request['items'][1] ?? null) === ['name' => 'Ui', 'quantity' => null, 'unit' => null]);
     }
 
     public function test_the_app_container_itself_never_calls_the_list_app(): void
     {
         $this->connect();
         Http::fake();
-        \Illuminate\Support\Facades\Queue::fake();
+        Queue::fake();
         $queued = $this->actingAs($this->owner)->postJson('/api/shopping-list/lists')->assertStatus(202);
         Http::assertNothingSent();
-        \Illuminate\Support\Facades\Queue::assertPushed(\App\Domains\ShoppingList\ShoppingListCallJob::class);
+        Queue::assertPushed(ShoppingListCallJob::class);
 
         $token = $queued->json('data.token');
         $this->assertIsString($token);
         $this->actingAs($this->owner)->getJson('/api/shopping-list/results/'.$token)->assertOk()->assertJsonPath('data.status', 'pending');
-        $this->actingAs($this->owner)->getJson('/api/shopping-list/results/'.\Illuminate\Support\Str::uuid())->assertNotFound();
+        $this->actingAs($this->owner)->getJson('/api/shopping-list/results/'.Str::uuid())->assertNotFound();
     }
 
     public function test_problems_with_the_list_app_become_a_clear_502(): void
