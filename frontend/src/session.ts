@@ -26,6 +26,9 @@ export const isMember = computed(() => user.value?.role === 'member')
 /** A builder (AI builder's account) only sees its own account; its work goes through MCP (ADR 0026). */
 export const isBuilder = computed(() => user.value?.role === 'builder')
 
+/** A recipes account only reads recipes in the mobile app (ADR 0061); on the desktop it only has its own account. */
+export const isRecipes = computed(() => user.value?.role === 'recipes')
+
 /** Reloads the user from the API. A 401 means "not signed in"; other errors propagate. */
 export async function refreshSession(client?: ApiClient): Promise<Me | null> {
   const endsAtStart = sessionEnds

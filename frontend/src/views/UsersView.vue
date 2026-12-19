@@ -32,6 +32,7 @@ onMounted(async () => {
 /** Short text under a member: which projects, or that they see nothing yet. */
 function projectSummary(user: User): string {
   if (user.role === 'owner') return 'Eigenaar: ziet en beheert alles.'
+  if (user.role === 'recipes') return 'Recepten: ziet alleen de recepten in de app.'
   const prefix = user.role === 'builder' ? 'Bouwer: ' : ''
   if (user.project_ids.length === 0) return `${prefix}nog geen projecten.`
   return prefix + user.project_ids.map((id) => projectNames.value.get(id) ?? 'onbekend project').join(', ')

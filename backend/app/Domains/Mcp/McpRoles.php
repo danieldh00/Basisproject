@@ -41,6 +41,7 @@ final class McpRoles
     {
         $user = Auth::user();
 
-        return $user instanceof User && $user->blocked_at === null ? $user->role : null;
+        // A recipes account (ADR 0061) has no MCP access at all.
+        return $user instanceof User && $user->blocked_at === null && $user->role !== UserRole::Recipes ? $user->role : null;
     }
 }

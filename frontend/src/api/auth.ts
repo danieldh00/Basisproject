@@ -12,7 +12,7 @@ export const meSchema = z.object({
   name: z.string(),
   email: z.email(),
   // owner | member | builder (ADR 0026): a member only sees the projects shared with them, a builder only its own account.
-  role: z.enum(['owner', 'member', 'builder']),
+  role: z.enum(['owner', 'member', 'builder', 'recipes']),
   two_factor_enabled: z.boolean(),
 })
 export type Me = z.infer<typeof meSchema>

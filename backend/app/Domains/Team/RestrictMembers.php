@@ -39,6 +39,25 @@ final class RestrictMembers
         ...self::CONNECTOR,
     ];
 
+    /**
+     * Route names a recipes account may call (ADR 0061): its own account, the app's push, and reading recipes with the
+     * cook timers. No archive, no projects, no reports.
+     */
+    public const array RECIPES_ALLOWED = [
+        'account.me',
+        'account.sessions.end-others',
+        'status',
+        'invitations.accept',
+        'pwa.config',
+        'pwa.push.show',
+        'pwa.push.store',
+        'pwa.push.destroy',
+        'recipes.index',
+        'recipes.show',
+        'recipes.timers.store',
+        'recipes.timers.destroy',
+    ];
+
     /** Route names a member may call. Keep this list short: everything else stays the owner's. */
     public const array ALLOWED = [
         'account.me',
@@ -91,7 +110,11 @@ final class RestrictMembers
             return $next($request);
         }
 
-        $allowed = $user->role === UserRole::Builder ? self::BUILDER_ALLOWED : self::ALLOWED;
+        $allowed = match ($user->role) {
+            UserRole::Builder => self::BUILDER_ALLOWED,
+            UserRole::Recipes => self::RECIPES_ALLOWED,
+            default => self::ALLOWED,
+        };
         if (! $request->routeIs(...$allowed)) {
             return new JsonResponse(['message' => __('team.owner_only'), 'code' => 'owner_only'], 403);
         }

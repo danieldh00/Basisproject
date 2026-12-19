@@ -18,10 +18,14 @@ const props = defineProps<{ user: User | null; projects: readonly Project[] }>()
 const emit = defineEmits<{ saved: [user: User]; deleted: [id: string] }>()
 const router = useRouter()
 
+function roleOf(user: User | null): InvitableRole {
+  return user?.role === 'builder' || user?.role === 'recipes' ? user.role : 'member'
+}
+
 const name = ref(props.user?.name ?? '')
 const email = ref(props.user?.email ?? '')
 const projectIds = ref<string[]>([...(props.user?.project_ids ?? [])])
-const role = ref<InvitableRole>(props.user?.role === 'builder' ? 'builder' : 'member')
+const role = ref<InvitableRole>(roleOf(props.user))
 const invitationUrl = ref<string | null>(null)
 /** "Really delete?" is open: deleting cannot be undone, so it asks first. */
 const confirmingDelete = ref(false)
@@ -41,7 +45,7 @@ watch(
     name.value = props.user?.name ?? ''
     email.value = props.user?.email ?? ''
     projectIds.value = [...(props.user?.project_ids ?? [])]
-    role.value = props.user?.role === 'builder' ? 'builder' : 'member'
+    role.value = roleOf(props.user)
     pending.value = null
     confirmingDelete.value = false
     saving.error.value = null
@@ -78,14 +82,14 @@ function showLink(url: string): void {
 async function save(): Promise<void> {
   await guarded(async () => {
     if (props.user === null) {
-      const created = await createUser({ name: name.value.trim(), email: email.value.trim(), role: role.value, project_ids: projectIds.value })
+      const created = await createUser({ name: name.value.trim(), email: email.value.trim(), role: role.value, project_ids: role.value === 'recipes' ? [] : projectIds.value })
       createdId = created.data.id
       emit('saved', created.data)
       showLink(created.invitation_url)
       await router.replace({ name: 'user', params: { userId: created.data.id } })
       return
     }
-    emit('saved', await updateUser(props.user.id, { name: name.value.trim(), role: role.value, project_ids: projectIds.value }))
+    emit('saved', await updateUser(props.user.id, { name: name.value.trim(), role: role.value, project_ids: role.value === 'recipes' ? [] : projectIds.value }))
   })
 }
 
@@ -271,9 +275,21 @@ async function copyLink(): Promise<void> {
             >
             Bouwer: alleen via de AI-koppeling, voor een eigen Claude die bouwt
           </label>
+          <label class="choice">
+            <input
+              v-model="role"
+              type="radio"
+              name="user-role"
+              value="recipes"
+            >
+            Recepten: ziet alleen de recepten in de telefoon-app
+          </label>
         </fieldset>
 
-        <fieldset class="projects">
+        <fieldset
+          v-if="role !== 'recipes'"
+          class="projects"
+        >
           <legend>Projecten die deze gebruiker ziet</legend>
           <p
             v-if="projects.length === 0"
