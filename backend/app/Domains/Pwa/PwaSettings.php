@@ -150,7 +150,7 @@ final class PwaSettings
         $this->write(['enabled' => $enabled, 'parts' => $parts, 'users' => $stored['users'] ?? []], $userId);
     }
 
-    /** @return array<string, mixed> */
+    /** @return array<mixed> */
     private function rawStored(): array
     {
         $raw = DB::table('app_settings')->where('key', self::KEY)->lockForUpdate()->value('value');
@@ -159,7 +159,7 @@ final class PwaSettings
         return is_array($stored) ? $stored : [];
     }
 
-    /** @param  array<string, mixed>  $value */
+    /** @param  array<mixed>  $value */
     private function write(array $value, string $userId): void
     {
         DB::table('app_settings')->upsert(
