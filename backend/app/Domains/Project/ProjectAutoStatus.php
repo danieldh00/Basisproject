@@ -3,6 +3,7 @@
 namespace App\Domains\Project;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,12 +26,12 @@ final class ProjectAutoStatus
     public function apply(CarbonImmutable $now): int
     {
         $since = $now->subDays(self::ACTIVE_DAYS);
-        $recent = fn () => DB::table('projects as p')->whereNull('p.archived_at')->where('p.status_auto', true)
-            ->where(fn ($q) => $q
+        $recent = fn (): Builder => DB::table('projects as p')->whereNull('p.archived_at')->where('p.status_auto', true)
+            ->where(fn (Builder $q) => $q
                 ->where('p.updated_at', '>=', $since)
-                ->orWhereExists(fn ($sub) => $sub->selectRaw('1')->from('project_tasks as t')
+                ->orWhereExists(fn (Builder $sub) => $sub->selectRaw('1')->from('project_tasks as t')
                     ->whereColumn('t.project_id', 'p.id')->where('t.updated_at', '>=', $since))
-                ->orWhereExists(fn ($sub) => $sub->selectRaw('1')->from('project_github_activity as g')
+                ->orWhereExists(fn (Builder $sub) => $sub->selectRaw('1')->from('project_github_activity as g')
                     ->whereColumn('g.project_id', 'p.id')
                     ->whereRaw("greatest((g.commits->0->>'at')::timestamptz, (g.pulls->0->>'at')::timestamptz) >= ?", [$since])));
 
