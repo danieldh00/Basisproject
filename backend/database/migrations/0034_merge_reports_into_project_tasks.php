@@ -98,6 +98,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        throw new RuntimeException('Migration 0033 merges reports into tasks and cannot be reversed.');
+        throw new RuntimeException('Migration 0034 merges reports into tasks and cannot be reversed.');
     }
 };
