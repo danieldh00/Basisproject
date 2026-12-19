@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { fetchRecipe, heatSourceLabels } from '@/api/recipes'
+import { fetchRecipe, heatSourceLabels, startCookTimer, stopCookTimer } from '@/api/recipes'
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
@@ -56,6 +56,7 @@ interface Timer {
   left: number | null
 }
 const timers = reactive<Record<number, Timer>>({})
+const alarmed = new Set<number>()
 const now = ref(Date.now())
 let ticker: ReturnType<typeof setInterval> | null = null
 
@@ -66,18 +67,33 @@ function remaining(position: number, total: number): number {
   return timer.left ?? total
 }
 
+/** The push when a timer ends is best effort: without it the timer in this view still works. */
+function planPush(position: number, seconds: number): void {
+  const amount = Number(route.query.n)
+  void startCookTimer({ recipeId: props.id, position, seconds, amount: Number.isFinite(amount) && amount > 0 ? amount : null }, client).catch(() => undefined)
+}
+function cancelPush(position: number): void {
+  void stopCookTimer({ recipeId: props.id, position }, client).catch(() => undefined)
+}
+
 function toggleTimer(position: number, total: number): void {
   const left = remaining(position, total)
   const timer = timers[position]
   if (timer?.endsAt != null) {
     timers[position] = { endsAt: null, left }
+    cancelPush(position)
   } else {
-    timers[position] = { endsAt: Date.now() + (left === 0 ? total : left) * 1000, left: null }
+    const seconds = left === 0 ? total : left
+    timers[position] = { endsAt: Date.now() + seconds * 1000, left: null }
+    alarmed.delete(position)
+    planPush(position, seconds)
   }
 }
 
 function resetTimer(position: number): void {
   Reflect.deleteProperty(timers, position)
+  alarmed.delete(position)
+  cancelPush(position)
 }
 
 const running = computed(() =>
@@ -86,7 +102,6 @@ const running = computed(() =>
     .map((candidate) => ({ position: candidate.position, left: remaining(candidate.position, secondsOf(candidate) ?? 0) })),
 )
 
-const alarmed = new Set<number>()
 watch(now, () => {
   for (const [position, timer] of Object.entries(timers)) {
     if (timer.endsAt !== null && timer.endsAt <= now.value && !alarmed.has(Number(position))) {
