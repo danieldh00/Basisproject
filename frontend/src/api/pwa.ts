@@ -7,7 +7,7 @@ import { api, type ApiClient } from './http'
  * switchboard: the module as a whole and, per part, on/off and the roles that may use it. A change needs a recent
  * password confirmation (HTTP 423 otherwise).
  */
-export const pwaPartNames = ['start', 'projects', 'reports', 'capture', 'push'] as const
+export const pwaPartNames = ['start', 'projects', 'reports', 'capture', 'recipes', 'push'] as const
 export type PwaPartName = (typeof pwaPartNames)[number]
 
 export const pwaPartLabels: Record<PwaPartName, { label: string; hint: string }> = {
@@ -15,6 +15,7 @@ export const pwaPartLabels: Record<PwaPartName, { label: string; hint: string }>
   projects: { label: 'Projecten', hint: 'Projecten en takenbord' },
   reports: { label: 'Meldingen', hint: 'Inbox en gesprek, antwoorden' },
   capture: { label: 'Vastleggen', hint: 'Snel een idee of taak toevoegen' },
+  recipes: { label: 'Recepten', hint: 'Recepten per kookapparaat en kookmodus' },
   push: { label: 'Pushmeldingen', hint: 'Melding op de telefoon bij open vraag of nieuwe melding' },
 }
 
@@ -33,6 +34,7 @@ const settingsSchema = z.object({
     projects: partSettingSchema,
     reports: partSettingSchema,
     capture: partSettingSchema,
+    recipes: partSettingSchema,
     push: partSettingSchema,
   }),
 })

@@ -1,0 +1,150 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import type { Component } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import type { Recipe, RecipeSummary } from '@/api/recipes'
+
+import CookView from '../views/CookView.vue'
+import RecipeListView from '../views/RecipeListView.vue'
+import RecipeView from '../views/RecipeView.vue'
+import RecipesView from '../views/RecipesView.vue'
+
+const summary: RecipeSummary = {
+  id: '0193a1c2-7d4e-7f00-8a00-000000000001',
+  appliance: 'kamado',
+  title: 'Pulled pork',
+  summary: null,
+  heat_source: 'ceramic',
+  scale_by: 'weight',
+  scale_amount: 1800,
+  scale_label: 'Varkensschouder',
+  total_minutes: 720,
+  temperature_c: 110,
+  archived_at: null,
+  created_at: '2026-12-19T08:00:00Z',
+  updated_at: '2026-12-19T08:00:00Z',
+}
+
+const recipe: Recipe = {
+  ...summary,
+  notes: null,
+  ingredients: [
+    { name: 'Varkensschouder', quantity: 1800, unit: 'g', scales: true, note: null },
+    { name: 'Houtskool', quantity: 150, unit: 'g', scales: false, note: null },
+    { name: 'Zout', quantity: null, unit: null, scales: true, note: null },
+  ],
+  steps: [
+    { position: 1, body: 'Kamado aansteken.', timer_seconds: null, timer_scales: false, heat_level: null, temperature_c: 110, done_when: null, illustration_svg: null },
+    { position: 2, body: 'Schouder roken.', timer_seconds: 3600, timer_scales: true, heat_level: 4, temperature_c: null, done_when: 'Korst is donker.', illustration_svg: '<svg viewBox="0 0 1 1"><circle r="1"/></svg>' },
+    { position: 3, body: 'Laten rusten.', timer_seconds: null, timer_scales: false, heat_level: null, temperature_c: null, done_when: null, illustration_svg: null },
+  ],
+}
+
+vi.mock('@/api/recipes', async (original) => ({
+  ...(await original<typeof import('@/api/recipes')>()),
+  listRecipes: vi.fn(() => Promise.resolve([summary])),
+  fetchRecipe: vi.fn(() => Promise.resolve(recipe)),
+  archiveRecipe: vi.fn(() => Promise.resolve()),
+}))
+
+function makeRouter() {
+  const page = { template: '<div />' }
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', name: 'start', component: page },
+      { path: '/recepten', name: 'recipes', component: page },
+      { path: '/recepten/:appliance', name: 'recipe-list', component: page },
+      { path: '/recepten/:id', name: 'recipe', component: page },
+      { path: '/recepten/:id/koken', name: 'cook', component: page },
+    ],
+  })
+}
+
+async function mountAt(component: Component, path: string, props: Record<string, unknown>) {
+  const router = makeRouter()
+  await router.push(path)
+  await router.isReady()
+  const wrapper = mount(component, { props, global: { plugins: [router] } })
+  await flushPromises()
+  return { wrapper, router }
+}
+
+describe('recipe screens', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('shows a tile per device with its number of recipes', async () => {
+    const { wrapper } = await mountAt(RecipesView, '/recepten', {})
+    expect(wrapper.findAll('li')).toHaveLength(5)
+    expect(wrapper.text()).toContain('Kamado')
+    expect(wrapper.text()).toContain('1 recepten')
+    expect(wrapper.text()).toContain('Sauzen')
+  })
+
+  it('lists the recipes of one device', async () => {
+    const { wrapper } = await mountAt(RecipeListView, '/recepten/kamado', { appliance: 'kamado' })
+    expect(wrapper.text()).toContain('Pulled pork')
+    expect(wrapper.text()).toContain('12 uur')
+  })
+
+  it('scales the ingredients with the amount stepper, and only the lines that scale', async () => {
+    const { wrapper, router } = await mountAt(RecipeView, `/recepten/${recipe.id}`, { id: recipe.id })
+    expect(wrapper.text()).toContain('1,8 kg')
+
+    await wrapper.get('[aria-label="Meer"]').trigger('click')
+    await wrapper.get('[aria-label="Meer"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.amount').text()).toBe('2 kg')
+    const lines = wrapper.findAll('.ingredients li').map((line) => line.text())
+    expect(lines[0]).toContain('2 kg')
+    expect(lines[1]).toContain('150 g')
+    expect(lines[2]).toContain('naar smaak')
+    expect(router.currentRoute.value.query.n).toBe('2000')
+
+    await wrapper.get('button.link').trigger('click')
+    expect(wrapper.get('.amount').text()).toBe('1,8 kg')
+  })
+
+  it('asks twice before archiving', async () => {
+    const { archiveRecipe } = await import('@/api/recipes')
+    const { wrapper } = await mountAt(RecipeView, `/recepten/${recipe.id}`, { id: recipe.id })
+    const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'Archiveren')
+    expect(button).toBeDefined()
+    await button?.trigger('click')
+    expect(archiveRecipe).not.toHaveBeenCalled()
+    await button?.trigger('click')
+    await flushPromises()
+    expect(archiveRecipe).toHaveBeenCalledTimes(1)
+  })
+
+  it('cooks one step at a time with the next step as a preview and a scaled timer', async () => {
+    const { wrapper, router } = await mountAt(CookView, `/recepten/${recipe.id}/koken?n=3600&s=1`, { id: recipe.id })
+
+    expect(wrapper.text()).toContain('Schouder roken.')
+    expect(wrapper.text()).toContain('Stand 4 van 9')
+    expect(wrapper.text()).toContain('Korst is donker.')
+    expect(wrapper.text()).toContain('Straks · stap 3')
+    expect(wrapper.text()).toContain('Laten rusten.')
+    // 1 hour at twice the weight grows with the square root of 2: 85 minutes.
+    expect(wrapper.get('output').text()).toBe('1:25:00')
+    expect(wrapper.get('img.drawing').attributes('src')).toMatch(/^data:image\/svg\+xml/)
+
+    await wrapper.findAll('button').find((candidate) => candidate.text() === 'Volgende')?.trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.s).toBe('2')
+  })
+
+  it('starts a timer and keeps it visible on the next step', async () => {
+    const { wrapper, router } = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1`, { id: recipe.id })
+    await wrapper.findAll('button').find((candidate) => candidate.text() === 'Start')?.trigger('click')
+    await router.replace({ query: { s: '0' } })
+    await router.replace({ query: { s: '2' } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('Timer stap 2')
+    expect(wrapper.text()).toContain('Klaar')
+  })
+})

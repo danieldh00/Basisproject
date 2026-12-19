@@ -8,7 +8,7 @@ import PwaSettingsForm from '../PwaSettingsForm.vue'
 const part = (roles: string[], enabled = true) => ({ enabled, roles })
 const settings = {
   enabled: true,
-  parts: { start: part(['owner', 'member']), projects: part(['owner', 'member']), reports: part(['owner', 'member']), capture: part(['owner']), push: part(['owner', 'member']) },
+  parts: { start: part(['owner', 'member']), projects: part(['owner', 'member']), reports: part(['owner', 'member']), capture: part(['owner']), recipes: part(['owner']), push: part(['owner', 'member']) },
 }
 
 describe('PwaSettingsForm', () => {
@@ -24,7 +24,7 @@ describe('PwaSettingsForm', () => {
     const wrapper = mount(PwaSettingsForm)
     await flushPromises()
 
-    expect(wrapper.findAll('section.card')).toHaveLength(6)
+    expect(wrapper.findAll('section.card')).toHaveLength(7)
     // Reports: take the member role away.
     const reports = wrapper.get('[aria-labelledby="pwa-reports"]')
     await reports.findAll('fieldset input')[1]?.setValue(false)

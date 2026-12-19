@@ -108,7 +108,7 @@ final class PushTest extends TestCase
     {
         $member = User::factory()->member()->withTwoFactor()->create(['email' => 'lid@example.com']);
         $parts = [];
-        foreach (['start', 'projects', 'reports', 'capture', 'push'] as $name) {
+        foreach (['start', 'projects', 'reports', 'capture', 'recipes', 'push'] as $name) {
             $parts[$name] = ['enabled' => true, 'roles' => ['owner']];
         }
         $this->actingAs($this->owner)->withSession(['auth.password_confirmed_at' => time()])

@@ -4,6 +4,7 @@ namespace App\Domains\Mcp;
 
 use App\Domains\Mcp\Skills\BuildReportSkill;
 use App\Domains\Mcp\Skills\MakeReportSkill;
+use App\Domains\Mcp\Skills\RecipeSkill;
 use App\Domains\Mcp\Skills\WriteReplySkill;
 use App\Domains\Mcp\Tools\ActivityOverviewTool;
 use App\Domains\Mcp\Tools\AddTaskTool;
@@ -14,6 +15,10 @@ use App\Domains\Mcp\Tools\GetRepoContextTool;
 use App\Domains\Mcp\Tools\GetSkillTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
+use App\Domains\Mcp\Tools\Recipes\CreateRecipeTool;
+use App\Domains\Mcp\Tools\Recipes\GetRecipeTool;
+use App\Domains\Mcp\Tools\Recipes\ListRecipesTool;
+use App\Domains\Mcp\Tools\Recipes\UpdateRecipeTool;
 use App\Domains\Mcp\Tools\Reports\AddAttachmentTool;
 use App\Domains\Mcp\Tools\Reports\AddRequestAttachmentTool;
 use App\Domains\Mcp\Tools\Reports\CommentRequestTool;
@@ -45,9 +50,9 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.13.0')]
+#[Version('1.14.0')]
 #[Instructions(<<<'MD'
-    Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
+    Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven, and recept-maken for recipes). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
     Personal dashboard of the owner: projects (code PRJ-0001), tasks per project and ideas (IDE-0001).
     Read the current state with list-projects or get-project before you change anything; find things with search (also by tag).
@@ -59,6 +64,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     and only the tools for your role. Statuses: accepted, question, building, pr_open, done, rejected. A new request starts as accepted; building is only possible from accepted (or question).
     Ordinary board tasks (not requests): list-tasks, get-task, set-task-status, comment-task and link-task-pr for builders.
     A task the owner puts on the board is approved work. If in doubt, ask via comment-task and set the task to waiting.
+    Recipes (owner only): list-recipes, get-recipe, create-recipe, update-recipe. One recipe belongs to one cooking device (kamado, instant_pot_pro, le_creuset, stainless_pan) or is a sauce. Quantities are written for scale_amount (servings, or grams of the main ingredient) and the app scales them; give steps timers, heat levels, a done_when cue and an illustration_svg. Read the skill recept-maken (get-skill if your client does not load skills) before create-recipe or update-recipe; it says how to deliver a recipe. Write recipe text in the language of the user.
     Before you plan, file or build a feature, check what already exists (owner and builders): get-repo-context for the index of features, then search-repo with the words of the idea and its synonyms, and again before you add a new class, component, table or helper. add-task and create-request also list possible_existing features that look like the title; if one fits, say so instead of building it twice.
 
     Filing a request (reporters): the builder must be able to build it in one go, without asking back. So ask everything
@@ -90,6 +96,10 @@ final class DashboardServer extends Server
         SearchTool::class,
         GetSkillTool::class,
         AddTaskTool::class,
+        ListRecipesTool::class,
+        GetRecipeTool::class,
+        CreateRecipeTool::class,
+        UpdateRecipeTool::class,
         SetTaskDoneTool::class,
         SetTaskStatusTool::class,
         ListTasksTool::class,
@@ -120,6 +130,7 @@ final class DashboardServer extends Server
         MakeReportSkill::class,
         BuildReportSkill::class,
         WriteReplySkill::class,
+        RecipeSkill::class,
     ];
 
     /** @var array<int, class-string<Server\Prompt>> */

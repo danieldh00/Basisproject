@@ -225,7 +225,7 @@ final class McpOAuthTest extends TestCase
 
     public function test_owner_gets_all_skills(): void
     {
-        $this->assertSame(['melding-bouwen', 'melding-maken', 'reactie-schrijven'], $this->skillNames(User::factory()->withTwoFactor()->create()));
+        $this->assertSame(['melding-bouwen', 'melding-maken', 'reactie-schrijven', 'recept-maken'], $this->skillNames(User::factory()->withTwoFactor()->create()));
     }
 
     public function test_member_only_gets_the_reporter_skills(): void
@@ -267,8 +267,17 @@ final class McpOAuthTest extends TestCase
         $all = $this->textOf($this->getSkill($token, []));
         $this->assertStringContainsString('# Writing a comment', $all);
         $this->assertStringNotContainsString('# Picking up requests and tasks', $all);
-        // A member has no builder skill: an error result, not the text.
+        // A member has no builder skill and no recipe skill: an error result, not the text.
         $this->getSkill($token, ['skill' => 'melding-bouwen'])->assertJsonPath('result.isError', true);
+        $this->getSkill($token, ['skill' => 'recept-maken'])->assertJsonPath('result.isError', true);
+        $this->assertStringNotContainsString('# Adding a recipe', $all);
+    }
+
+    public function test_get_skill_tool_serves_the_recipe_skill_to_the_owner(): void
+    {
+        $owner = $this->connect(User::factory()->withTwoFactor()->create());
+
+        $this->assertStringContainsString('# Adding a recipe', $this->textOf($this->getSkill($owner, ['skill' => 'recept-maken'])));
     }
 
     public function test_skill_file_is_readable_and_matches_its_name(): void
