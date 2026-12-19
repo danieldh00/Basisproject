@@ -45,6 +45,7 @@ final class RestrictMembers
         'account.sessions.end-others',
         'account.notifications.show',
         'account.notifications.update',
+        'pwa.config',
         'status',
         'projects.index',
         'projects.summaries',
