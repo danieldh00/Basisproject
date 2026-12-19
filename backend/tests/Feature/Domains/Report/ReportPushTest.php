@@ -16,6 +16,8 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Mockery;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -104,8 +106,8 @@ final class ReportPushTest extends TestCase
         Queue::fake();
         $report = $this->ask($this->file($this->member));
         Mail::fake();
-        $push = $this->mock(ReportPush::class);
-        $push->shouldReceive('question')->andThrow(new \RuntimeException('push down'));
+        $push = Mockery::mock(ReportPush::class);
+        $push->shouldReceive('question')->andThrow(new RuntimeException('push down'));
 
         (new NotifyReporterOfQuestion($report->id, $this->member->id))->handle(app(Reports::class), $push);
 

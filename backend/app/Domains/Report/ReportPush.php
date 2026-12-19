@@ -11,7 +11,7 @@ use App\Models\User;
  * whoever has to answer it. Who gets one is decided by the push part (Pwa) and by having a subscription; nobody else is
  * touched.
  */
-final class ReportPush
+class ReportPush
 {
     public function __construct(private readonly PushNotifier $push) {}
 
