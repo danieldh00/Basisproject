@@ -35,7 +35,7 @@ final class FetchRecipeImageJob implements ShouldBeUnique, ShouldQueue
 
     public function uniqueId(): string
     {
-        return $this->recipeId.'|'.sha1($this->url);
+        return $this->recipeId.'|'.hash('sha256', $this->url);
     }
 
     public function handle(RecipeImageFetcher $fetcher): void

@@ -15,6 +15,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\PendingCommand;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -221,7 +222,9 @@ final class RecipeImageTest extends TestCase
         $stale = $this->recipe('https://93.184.216.34/e.jpg');
         RecipeImage::query()->create(['recipe_id' => $stale->id, 'mime' => 'image/jpeg', 'width' => 1, 'height' => 1, 'size' => 1, 'content' => 'AA==', 'source_url' => 'https://93.184.216.34/old.jpg']);
 
-        $this->artisan('recipes:fetch-images')->expectsOutput('2 foto-downloads klaargezet.')->assertSuccessful();
+        $command = $this->artisan('recipes:fetch-images');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->expectsOutput('2 foto-downloads klaargezet.')->assertSuccessful()->run();
 
         Queue::assertPushed(FetchRecipeImageJob::class, 2);
         Queue::assertPushed(FetchRecipeImageJob::class, fn (FetchRecipeImageJob $job): bool => $job->recipeId === $waiting->id);
