@@ -160,6 +160,20 @@ final class TaskSectionApiTest extends TestCase
         $this->postJson("/api/projects/{$project->id}/tasks/sections-from-prefixes")->assertOk()->assertJsonPath('data.tasks', 0);
     }
 
+    public function test_a_report_keeps_its_title_when_prefixes_become_sections(): void
+    {
+        $project = $this->project();
+        $this->owner();
+        $id = $this->task($project, 'Login: knop werkt niet');
+        DB::table('project_tasks')->where('id', $id)->update(['status' => 'accepted', 'type' => 'bug', 'priority' => 'normal', 'body' => 'b']);
+
+        $this->postJson("/api/projects/{$project->id}/tasks/sections-from-prefixes")->assertOk()->assertJsonPath('data.tasks', 0);
+
+        $task = Task::query()->findOrFail($id);
+        $this->assertSame('Login: knop werkt niet', $task->title);
+        $this->assertNull($task->section_id);
+    }
+
     public function test_split_prefix(): void
     {
         $this->assertSame(['woning', 'vezel patchen'], TaskOrganizer::splitPrefix('woning: vezel patchen'));

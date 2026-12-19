@@ -2,35 +2,34 @@
 
 namespace App\Domains\Report;
 
-use App\Domains\Project\ProjectWork;
 use App\Domains\Project\TaskStatus;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 
 /**
- * Every report is a card on its project's task board (ADR 0033): one task with report_id, titled "TAK-0002 · titel".
- * The card's status follows the report: akkoord → te doen, vraag open → wacht, in bouw and PR open → bezig, klaar and
- * afgewezen → afgerond. The task side lives in ProjectWork (module boundary); this class maps statuses and builds card info.
+ * A report is a task on its project's board (ADR 0033, merged into one row by ADR 0055): the report row carries the
+ * board columns (stage, done_at, position) next to its own. The board status follows the report: akkoord → te doen,
+ * vraag open → wacht, in bouw and PR open → bezig, klaar and afgewezen → afgerond. This class maps statuses and builds
+ * the card info the board shows; the task side of creating one (position, board cap) lives in ProjectWork.
  */
 final class ReportTasks
 {
-    public function __construct(private readonly ProjectWork $work) {}
-
-    /** Creates the card of a new report at the end of the board; a full board gets no card (ADR 0033). */
-    public function createFor(Report $report): void
+    /**
+     * Puts the report on the board column of its current status. Done keeps an earlier done time and resets the stage; an
+     * open status clears done_at and the archive (a reopened report comes back from the archive, ADR 0039).
+     */
+    public function applyBoard(Report $report): void
     {
-        $this->work->addReportCard($report->project_id, $report->id, self::title($report), self::statusOf($report->status));
-    }
+        $status = self::statusOf($report->status);
+        if ($status === TaskStatus::Done) {
+            $report->done_at ??= CarbonImmutable::now();
+            $report->stage = TaskStatus::Todo->value;
 
-    /** Moves the card to the column of the report's current status (a report without card is left alone). */
-    public function follow(Report $report): void
-    {
-        $this->work->setReportCardStatus($report->id, self::statusOf($report->status));
-    }
-
-    /** Gives the card the report's current title ("TAK-0002 · titel"). */
-    public function retitle(Report $report): void
-    {
-        $this->work->setReportCardTitle($report->id, self::title($report));
+            return;
+        }
+        $report->done_at = null;
+        $report->archived_at = null;
+        $report->stage = $status->value;
     }
 
     /**
@@ -91,10 +90,10 @@ final class ReportTasks
         return $result;
     }
 
-    /** Id of the report's card, for a link to it on the board. */
-    public function taskIdOf(Report $report): ?string
+    /** Id of the report's card, for a link to it on the board: the report is its own card (ADR 0055). */
+    public function taskIdOf(Report $report): string
     {
-        return $this->work->reportCardId($report->id);
+        return $report->id;
     }
 
     /** The card's status for a report status. */
@@ -106,10 +105,5 @@ final class ReportTasks
             ReportStatus::Building, ReportStatus::PrOpen => TaskStatus::Doing,
             ReportStatus::Done, ReportStatus::Rejected => TaskStatus::Done,
         };
-    }
-
-    public static function title(Report $report): string
-    {
-        return $report->code.' · '.$report->title;
     }
 }

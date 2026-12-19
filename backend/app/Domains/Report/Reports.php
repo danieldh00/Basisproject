@@ -362,13 +362,18 @@ final class Reports
             $report->page = $data['page'];
             $report->device = $data['device'];
             $report->status = ReportStatus::Accepted;
+            $position = $this->projects->nextBoardPosition($projectId);
+            if ($position === null) {
+                throw new ReportException('too_many_open', ['max' => Report::MAX_OPEN_PER_PROJECT]);
+            }
+            $report->position = $position;
+            $this->tasks->applyBoard($report);
             $report->save();
             foreach ($screenshots as $image) {
                 $this->storeAttachment($report, $user, 'screenshot', null, self::description($image['description'] ?? null), null, $image);
             }
             // Read back: the code (TAK-0001) comes from the identity column the database filled in.
             $stored = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
-            $this->tasks->createFor($stored);
             // Push to the owner's phone (ADR 0053), after the commit and best effort: a push problem never fails a report.
             DB::afterCommit(static function () use ($stored, $user): void {
                 try {
@@ -601,9 +606,6 @@ final class Reports
             }
             $this->addComment($locked, $user, 'status', self::UPDATE_PREFIX.': '.implode(', ', $changed).'.');
             $locked->save();
-            if (in_array('titel', $changed, true)) {
-                $this->tasks->retitle($locked);
-            }
 
             return $locked;
         });
@@ -700,7 +702,7 @@ final class Reports
     {
         $text = self::statusLine($report->status, $to, $note);
         $report->status = $to;
-        $this->tasks->follow($report);
+        $this->tasks->applyBoard($report);
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
         if ($to === ReportStatus::Question) {
