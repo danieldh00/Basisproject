@@ -3,7 +3,7 @@ import type { Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import type { Recipe, RecipeSummary } from '@/api/recipes'
+import { startCookTimer, stopCookTimer, type Recipe, type RecipeSummary } from '@/api/recipes'
 
 import CookView from '../views/CookView.vue'
 import RecipeListView from '../views/RecipeListView.vue'
@@ -46,6 +46,8 @@ vi.mock('@/api/recipes', async (original) => ({
   listRecipes: vi.fn(() => Promise.resolve([summary])),
   fetchRecipe: vi.fn(() => Promise.resolve(recipe)),
   archiveRecipe: vi.fn(() => Promise.resolve()),
+  startCookTimer: vi.fn(() => Promise.resolve()),
+  stopCookTimer: vi.fn(() => Promise.resolve()),
 }))
 
 function makeRouter() {
@@ -146,5 +148,27 @@ describe('recipe screens', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Timer stap 2')
     expect(wrapper.text()).toContain('Klaar')
+  })
+
+  it('asks the server for a push when a timer starts and cancels it on pause and reset', async () => {
+    const { wrapper } = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1&n=3600`, { id: recipe.id })
+    const press = async (label: string): Promise<void> => {
+      await wrapper.findAll('button').find((candidate) => candidate.text() === label)?.trigger('click')
+      await flushPromises()
+    }
+
+    await press('Start')
+    expect(startCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2, seconds: 5100, amount: 3600 }, expect.anything())
+    await press('Pauze')
+    expect(stopCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2 }, expect.anything())
+    await press('Reset')
+    expect(stopCookTimer).toHaveBeenCalledTimes(2)
+  })
+
+  it('plans the push without an amount when the recipe is cooked as written', async () => {
+    const { wrapper } = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1`, { id: recipe.id })
+    await wrapper.findAll('button').find((candidate) => candidate.text() === 'Start')?.trigger('click')
+    await flushPromises()
+    expect(startCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2, seconds: 3600, amount: null }, expect.anything())
   })
 })

@@ -89,3 +89,15 @@ export function fetchRecipe(id: string, client: ApiClient = api): Promise<Recipe
 export function archiveRecipe(id: string, client: ApiClient = api): Promise<void> {
   return client.request(`/api/recipes/${encodeURIComponent(id)}/archive`, { method: 'POST', schema: z.object({ data: recipeSummarySchema }) }).then(() => undefined)
 }
+
+/** Asks the server to push when this step timer ends (ADR 0055). `seconds` is what is left, the server sets the end time. */
+export function startCookTimer(timer: { recipeId: string; position: number; seconds: number; amount: number | null }, client: ApiClient = api): Promise<void> {
+  const body: Record<string, unknown> = { recipe_id: timer.recipeId, position: timer.position, seconds: Math.max(1, Math.round(timer.seconds)) }
+  if (timer.amount !== null && Number.isFinite(timer.amount) && timer.amount > 0) body.amount = timer.amount
+  return client.request('/api/recipes/timers', { method: 'POST', body, schema: z.object({ data: z.object({ scheduled: z.literal(true) }) }) }).then(() => undefined)
+}
+
+/** Pause or reset: the push for this step timer is cancelled. */
+export function stopCookTimer(timer: { recipeId: string; position: number }, client: ApiClient = api): Promise<void> {
+  return client.request('/api/recipes/timers', { method: 'DELETE', body: { recipe_id: timer.recipeId, position: timer.position } })
+}
