@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Creates and replaces recipes (ADR 0054). Ingredients and steps are replaced as a whole when a list is sent: the
- * list order is the position, so Claude sends the full list and never has to address single lines.
+ * list order is the position, so Claude sends the full list and never has to address single lines. A step without
+ * `illustration_svg` keeps the drawing of the step at the same position.
  */
 final class RecipeWriter
 {
@@ -67,12 +68,17 @@ final class RecipeWriter
             }
         }
         if (isset($input['steps']) && is_array($input['steps'])) {
+            // A step sent without `illustration_svg` keeps the drawing it had at that position; only an empty string or null clears it.
+            /** @var array<int, string|null> $drawings */
+            $drawings = RecipeStep::query()->where('recipe_id', $recipe->id)->pluck('illustration_svg', 'position')->all();
             RecipeStep::query()->where('recipe_id', $recipe->id)->delete();
             foreach (array_values($input['steps']) as $position => $step) {
                 if (! is_array($step)) {
                     continue;
                 }
-                $svg = isset($step['illustration_svg']) && is_string($step['illustration_svg']) ? SvgSanitizer::clean($step['illustration_svg']) : null;
+                $svg = array_key_exists('illustration_svg', $step)
+                    ? (is_string($step['illustration_svg']) ? SvgSanitizer::clean($step['illustration_svg']) : null)
+                    : ($drawings[$position + 1] ?? null);
                 $recipe->steps()->create([
                     'position' => $position + 1,
                     'body' => $step['body'],

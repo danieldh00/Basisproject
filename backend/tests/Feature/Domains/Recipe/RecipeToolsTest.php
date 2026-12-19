@@ -108,6 +108,29 @@ final class RecipeToolsTest extends TestCase
         $this->assertSame(3, RecipeIngredient::query()->where('recipe_id', $recipe->id)->count());
     }
 
+    public function test_update_keeps_drawings_unless_sent_explicitly(): void
+    {
+        DashboardServer::actingAs($this->owner)->tool(CreateRecipeTool::class, $this->input())->assertOk();
+        $recipe = Recipe::query()->sole();
+
+        // A typo fix in step 2 without a drawing: the drawing of step 2 stays.
+        DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => $recipe->id, 'steps' => [
+            ['body' => 'Light the kamado.'],
+            ['body' => 'Smoke the pork shoulder.'],
+        ]])->assertOk();
+        $step = RecipeStep::query()->where('recipe_id', $recipe->id)->where('position', 2)->sole();
+        $this->assertSame('Smoke the pork shoulder.', $step->body);
+        $this->assertNotNull($step->illustration_svg);
+
+        // A new drawing replaces it, an empty string removes it.
+        DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => $recipe->id, 'steps' => [
+            ['body' => 'Light the kamado.', 'illustration_svg' => '<svg viewBox="0 0 300 150"><rect width="3" height="3"/></svg>'],
+            ['body' => 'Smoke the pork shoulder.', 'illustration_svg' => ''],
+        ]])->assertOk();
+        $this->assertStringContainsString('<rect', (string) RecipeStep::query()->where('recipe_id', $recipe->id)->where('position', 1)->sole()->illustration_svg);
+        $this->assertNull(RecipeStep::query()->where('recipe_id', $recipe->id)->where('position', 2)->sole()->illustration_svg);
+    }
+
     public function test_update_and_get_unknown_recipe_say_so(): void
     {
         DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => '00000000-0000-4000-8000-000000000000', 'title' => 'X'])

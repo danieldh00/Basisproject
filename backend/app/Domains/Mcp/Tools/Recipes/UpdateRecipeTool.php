@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(true)]
 #[Name('update-recipe')]
-#[Description('Changes a recipe. Send only the fields that change; when you send ingredients or steps, the whole list is replaced, so send the full list, illustration_svg of each step included (a step sent without one loses its drawing). Get the current recipe with get-recipe first.')]
+#[Description('Changes a recipe. Send only the fields that change; when you send ingredients or steps, the whole list is replaced, so send the full list, a step sent without illustration_svg keeps the drawing of the step at the same position (send an empty string to remove it; send a new SVG to replace it; if you insert or delete a step, resend the drawings so they stay with the right step). Get the current recipe with get-recipe first.')]
 final class UpdateRecipeTool extends Tool
 {
     public function shouldRegister(): bool

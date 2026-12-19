@@ -48,8 +48,7 @@ Draw one small picture per step when it helps, and always for the main steps. Ru
   pan for the hob, the steam valve for the Instant Pot. Palette: warm oranges and browns (#9a3412, #ea580c, #c2410c),
   greys for steel (#a8a29e, #d6d3d1), dark #292524 for handles and the hob.
 - Maximum 30,000 characters; keep it under 3,000.
-- With `update-recipe` send the full `steps` list including each `illustration_svg`: a step sent without a drawing loses it.
-  `get-recipe` leaves the drawings out (it only says `has_illustration`), so keep your own copy when you change steps.
+- With `update-recipe` you send the full `steps` list, but a step without `illustration_svg` keeps its current drawing (same position). Send an empty string to remove a drawing and a new SVG to replace it. If you insert or delete a step, positions shift: resend the drawings so they stay with the right step. `get-recipe` leaves the drawings out (it only says `has_illustration`).
 
 ## Check before sending
 
