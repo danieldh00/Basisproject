@@ -41,7 +41,6 @@ final class PwaAccessTest extends TestCase
     {
         $parts = [];
         foreach (['start', 'projects', 'reports', 'capture', 'push'] as $name) {
-            /** @var list<string> $roles */
             $roles = $name === 'capture' || $name === $ownerOnly ? ['owner'] : ['owner', 'member'];
             $parts[$name] = ['enabled' => $name !== $part || $partOn, 'roles' => $roles];
         }
