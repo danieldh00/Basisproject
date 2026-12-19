@@ -3,6 +3,7 @@
 Bijwerken na elke gemergde PR.
 
 - Projectstatus volgt activiteit (ADR 0056, migratie 0035, PR volgt): elk uur `projects:auto-status`; actief bij een wijziging in 14 dagen (project, taak, commit of PR), gepauzeerd bij stilte, klaar en gearchiveerd blijven; zelf gekozen status zet `status_auto` uit (formulier "Automatisch", MCP `status_auto`). Actieve projecten met taken tonen "N open" i.p.v. een percentage. Niet gedaan: de 14 dagen instelbaar maken. Let op: de eerste run zet handmatig actieve projecten zonder activiteit op Gepauzeerd.
+- MCP-server 1.14.1: `tools/list` pagineerde op 15 en clients die de cursor niet volgen misten tools (o.a. de recepttools); paginagrootte nu 50, test bewaakt dat alle tools op één pagina passen. Geen migratie.
 - Receptentracker (ADR 0054, migratie 0033, MCP-server 1.14.0): recepten per kookapparaat en sauzen in `recipes`, `recipe_ingredients` en `recipe_steps`; Claude schrijft via `create-recipe` en `update-recipe`, de PWA (onderdeel `recipes`, standaard alleen eigenaar) toont tegels per apparaat, een receptpagina met hoeveelheidsschuif (ingrediënten en tijden schalen mee) en een kookmodus met stand 1 tot 9, timers, "klaar als" en een kaart "Straks" met de volgende stap. Stap-illustraties zijn SVG's die Claude tekent en de server zuivert (`SvgSanitizer`). Niet gedaan: recepten bewerken of toevoegen vanuit de app (alleen via MCP), foto's (geen beeld-API), terugzetten uit het archief. Maxima van de standen voor inductie, gas en elektrisch zijn onbekend; alleen keramisch is "van 9". Lokaal niet visueel gecontroleerd op een echte telefoon.
 - Takenbord: kaartje toont de volledige taakomschrijving weer (CSS-afkapping op 3 regels weg); opslag via MCP `add-task` en UI was ongewijzigd. Geen migratie.
 ## Gedaan
@@ -236,6 +237,7 @@ Bijwerken na elke gemergde PR.
   privé in het dashboard.
 - Reactie van de eigenaar op een vraag van de bouwer telt als antwoord (geen migratie, ADR 0041): de melding gaat terug naar akkoord en de open vraag verdwijnt (`open_question.owner_answers`). Het meldingnummer en de sluitknop van een geopende melding zijn weer zichtbaar op de telefoon (`.panel-head` i.p.v. `.head`).
 - CI overslaan bij alleen documentwijzigingen (geen migratie, ADR 0044): PR's die alleen `*.md` in de root, `docs/**` en `changes/**` wijzigen slaan test, coverage, typecheck, lint, build, e2e, images, trivy, semgrep en codeql over (job `changes`); overgeslagen jobs tellen als geslaagd voor de ruleset.
+- Meldingen en taken in één tabel (ADR 0055, migratie 0034, stap 1): een melding is nu een rij in `project_tasks` met dezelfde id; `reports` is weg, elke taak heeft een TAK-nummer, `report_id` is een berekende kolom. Geen zichtbare wijziging. Stap 2 (gewone taken met status, gesprek en schermafbeeldingen, scherm Taken met filters, MCP-aliassen) volgt in dezelfde thread.
 
 ## Volgende
 

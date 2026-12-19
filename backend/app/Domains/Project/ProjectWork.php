@@ -202,52 +202,17 @@ final class ProjectWork
     }
 
     /**
-     * Adds the card of a report at the end of the board (ADR 0033). Returns false when the board is full: the report
-     * still exists, it only has no card (a reporter cannot clear the board). Call inside the report's transaction.
+     * The position for a new report at the end of the board (ADR 0055: a report is a task row), or null when the board is
+     * full (a reporter cannot clear the board). Call inside the report's transaction, after the project row is locked.
      */
-    public function addReportCard(string $projectId, string $reportId, string $title, TaskStatus $status): bool
+    public function nextBoardPosition(string $projectId): ?int
     {
         DB::table('projects')->where('id', $projectId)->lockForUpdate()->value('id');
         if (Task::countOnBoard($projectId) >= Task::MAX_PER_PROJECT) {
-            return false;
+            return null;
         }
-        $task = new Task(['title' => $title]);
-        $task->project_id = $projectId;
-        $task->report_id = $reportId;
-        $task->section_id = null;
-        $task->description = null;
-        $task->position = Task::nextPosition($projectId);
-        $status->applyTo($task);
-        $task->save();
 
-        return true;
-    }
-
-    /** Moves a report's card to the column of a status; a report without card is left alone (ADR 0033). */
-    public function setReportCardStatus(string $reportId, TaskStatus $status): void
-    {
-        $task = Task::query()->select(['id', 'stage', 'done_at', 'archived_at', 'updated_at'])->where('report_id', $reportId)->first();
-        if ($task === null) {
-            return;
-        }
-        $status->applyTo($task);
-        if ($task->isDirty()) {
-            $task->save();
-        }
-    }
-
-    /** Renames the card of a report after the reporter changed its title (ADR 0040); no card, nothing happens. */
-    public function setReportCardTitle(string $reportId, string $title): void
-    {
-        Task::query()->where('report_id', $reportId)->update(['title' => $title, 'updated_at' => now()]);
-    }
-
-    /** Id of a report's card, for a link to it on the board. */
-    public function reportCardId(string $reportId): ?string
-    {
-        $id = Task::query()->where('report_id', $reportId)->value('id');
-
-        return is_string($id) ? $id : null;
+        return Task::nextPosition($projectId);
     }
 
     /**
