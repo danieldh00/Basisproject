@@ -1,0 +1,95 @@
+import { createRouter, createWebHistory, type RouteLocationRaw } from 'vue-router'
+
+import type { PwaPartName } from '@/api/pwa'
+import { refreshSession, session } from '@/session'
+
+import { clientFor } from './client'
+import { firstPart, hasPart, loadConfig, pwaConfig } from './state'
+
+/** Where each part starts; the tab bar and the redirects use the same list. */
+export const partRoutes: Record<Exclude<PwaPartName, 'push'>, string> = {
+  start: 'start',
+  projects: 'projects',
+  reports: 'reports',
+  capture: 'capture',
+}
+
+declare module 'vue-router' {
+  interface RouteMeta {
+    public?: boolean
+    /** The part this screen belongs to; the server refuses the calls when it is off. */
+    part?: PwaPartName
+    /** Detail screen: shows the back arrow. */
+    detail?: boolean
+    title?: string
+  }
+}
+
+const router = createRouter({
+  history: createWebHistory('/pwa/'),
+  routes: [
+    { path: '/inloggen', name: 'login', component: () => import('./views/LoginView.vue'), meta: { public: true } },
+    { path: '/', name: 'start', component: () => import('./views/StartView.vue'), meta: { part: 'start', title: 'Start' } },
+    { path: '/projecten', name: 'projects', component: () => import('./views/ProjectsView.vue'), meta: { part: 'projects', title: 'Projecten' } },
+    {
+      path: '/projecten/:id([0-9a-f-]{36})',
+      name: 'project',
+      component: () => import('./views/ProjectView.vue'),
+      props: true,
+      meta: { part: 'projects', detail: true, title: 'Project' },
+    },
+    { path: '/meldingen', name: 'reports', component: () => import('./views/ReportsView.vue'), meta: { part: 'reports', title: 'Meldingen' } },
+    {
+      path: '/meldingen/:id([0-9a-f-]{36})',
+      name: 'report',
+      component: () => import('./views/ReportView.vue'),
+      props: true,
+      meta: { part: 'reports', detail: true, title: 'Melding' },
+    },
+    { path: '/vastleggen', name: 'capture', component: () => import('./views/CaptureView.vue'), meta: { part: 'capture', title: 'Vastleggen' } },
+    { path: '/meer', name: 'more', component: () => import('./views/MoreView.vue'), meta: { title: 'Meer' } },
+    { path: '/niet-beschikbaar', name: 'unavailable', component: () => import('./views/UnavailableView.vue'), meta: { title: 'Niet beschikbaar' } },
+    { path: '/:rest(.*)*', redirect: { name: 'start' } },
+  ],
+})
+
+/** Where a user goes whose part is off: the first part they have, else More. */
+function fallback(): RouteLocationRaw {
+  const part = firstPart.value
+  return part === null || part === 'push' ? { name: 'more' } : { name: partRoutes[part] }
+}
+
+router.beforeEach(async (to) => {
+  if (!session.loaded) {
+    try {
+      await refreshSession(clientFor(null))
+    } catch {
+      return true // unreachable: the screen reports its own error, and offline answers come from the cache
+    }
+  }
+  const user = session.user
+  if (user === null) return to.meta.public === true ? true : { name: 'login', query: { terug: to.fullPath } }
+  if (to.meta.public === true) return { name: 'start' }
+
+  // Builders work over MCP only; without 2FA the server refuses everything.
+  if (user.role === 'builder' || !user.two_factor_enabled) return to.name === 'unavailable' ? true : { name: 'unavailable' }
+
+  if (!pwaConfig.loaded) {
+    try {
+      await loadConfig()
+    } catch {
+      return true
+    }
+  }
+  if (!pwaConfig.enabled) return to.name === 'unavailable' ? true : { name: 'unavailable' }
+  if (to.name === 'unavailable') return fallback()
+  const part = to.meta.part
+  if (part !== undefined && !hasPart(part)) return to.name === 'more' ? true : fallback()
+  return true
+})
+
+router.afterEach(() => {
+  window.scrollTo(0, 0)
+})
+
+export default router

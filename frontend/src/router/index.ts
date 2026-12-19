@@ -221,6 +221,12 @@ const router = createRouter({
           component: () => import('../views/McpClientsView.vue'),
         },
         {
+          // The mobile app under /pwa: module switch, parts and roles (ADR 0053).
+          path: 'app',
+          name: 'pwa-settings',
+          component: () => import('../views/PwaSettingsView.vue'),
+        },
+        {
           // Installed and latest version of the app (ADR 0044).
           path: 'versie',
           name: 'app-version',

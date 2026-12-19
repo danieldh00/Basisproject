@@ -20,6 +20,7 @@ async function mountAt(path: string) {
           { path: 'bronnen', name: 'external-sources-manage', component: part('Bronnen') },
           { path: 'tags', name: 'tags', component: part('Tags') },
           { path: 'ai-koppeling', name: 'mcp-clients', component: part('AI-koppeling') },
+          { path: 'app', name: 'pwa-settings', component: part('App') },
           { path: 'maillog', name: 'mail-log', component: part('Maillog') },
           { path: 'versie', name: 'app-version', component: part('Versie') },
           { path: 'gebruikers', name: 'users', component: part('Gebruikers') },
