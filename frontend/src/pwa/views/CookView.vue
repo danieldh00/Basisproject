@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { fetchRecipe, heatSourceLabels, startCookTimer, stopCookTimer } from '@/api/recipes'
 
 import { clientFor } from '../client'
+import { beginCook, endCook } from '../recipes/cookSession'
 import { useLive } from '../live'
 import { factor, formatAmount, formatClock, ingredientAmount, scaledSeconds } from '../recipes/scale'
 
@@ -20,6 +21,10 @@ const router = useRouter()
 const client = clientFor('recipes')
 const recipe = useLive(() => fetchRecipe(props.id, client), 5 * 60_000)
 
+// The session (ADR 0060) keeps the step and the timers when you leave this view; leaving does not stop anything.
+const session = beginCook(props.id, Number.isFinite(Number(route.query.n)) && Number(route.query.n) > 0 ? Number(route.query.n) : null)
+const timers = session.timers
+
 const stepCount = computed(() => recipe.data.value?.steps.length ?? 0)
 const index = computed(() => {
   const value = Number(route.query.s)
@@ -34,9 +39,19 @@ const scaleFactor = computed(() => {
 const step = computed(() => recipe.data.value?.steps[index.value] ?? null)
 const next = computed(() => recipe.data.value?.steps[index.value + 1] ?? null)
 /** Ingredient lines that belong to a step, with the amount for the chosen quantity. */
+/** A recipe delivered before ingredients had a step: a line belongs to the steps that name it (the whole name or its first word). */
+function mentionedIn(name: string, body: string): boolean {
+  const lower = name.toLowerCase()
+  const first = lower.split(/\s+/)[0] ?? ''
+  return body.includes(lower) || (first.length >= 4 && body.includes(first.slice(0, Math.max(4, first.length - 1))))
+}
+
 function ingredientsOf(position: number | undefined): { name: string; amount: string }[] {
-  return (recipe.data.value?.ingredients ?? [])
-    .filter((line) => line.step === position)
+  const lines = recipe.data.value?.ingredients ?? []
+  const linked = lines.some((line) => line.step !== null)
+  const body = (recipe.data.value?.steps.find((candidate) => candidate.position === position)?.body ?? '').toLowerCase()
+  return lines
+    .filter((line) => (linked ? line.step === position : mentionedIn(line.name, body)))
     .map((line) => ({ name: line.name, amount: line.quantity === null ? 'naar smaak' : ingredientAmount(line, scaleFactor.value) }))
 }
 const needed = computed(() => ingredientsOf(step.value?.position))
@@ -49,6 +64,23 @@ function secondsOf(candidate: { timer_seconds: number | null; timer_scales: bool
   return candidate.timer_scales ? scaledSeconds(candidate.timer_seconds, scaleFactor.value) : candidate.timer_seconds
 }
 
+// Back from another screen without a step in the address: pick up where you were.
+if (route.query.s === undefined && session.step > 0) void router.replace({ query: { ...route.query, s: String(session.step), ...(route.query.n === undefined && session.amount !== null ? { n: String(session.amount) } : {}) } })
+watch(index, (value) => {
+  session.step = value
+})
+watch(
+  () => recipe.data.value?.title,
+  (title) => {
+    if (title !== undefined) session.title = title
+  },
+  { immediate: true },
+)
+
+function finish(): void {
+  endCook()
+}
+
 function go(target: number): void {
   void router.replace({ query: { ...route.query, s: String(target) } })
 }
@@ -58,12 +90,7 @@ function drawing(svg: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
 
-// Timers: one per step, an end time in the clock of the device, so they keep running while you move on.
-interface Timer {
-  endsAt: number | null
-  left: number | null
-}
-const timers = reactive<Record<number, Timer>>({})
+// Timers: one per step, an end time in the clock of the device, so they keep running while you move on (and in the session).
 const alarmed = new Set<number>()
 const now = ref(Date.now())
 let ticker: ReturnType<typeof setInterval> | null = null
@@ -330,6 +357,7 @@ onBeforeUnmount(() => {
           v-else
           :to="{ name: 'recipe', params: { id }, query: { n: route.query.n } }"
           class="btn primary grow"
+          @click="finish"
         >
           Klaar
         </RouterLink>

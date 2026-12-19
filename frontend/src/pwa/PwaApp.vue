@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { RouterView, useRoute } from 'vue-router'
 
+import CookBanner from './components/CookBanner.vue'
 import PwaHeader from './components/PwaHeader.vue'
 import StatusNotices from './components/StatusNotices.vue'
 import TabBar from './components/TabBar.vue'
@@ -16,6 +17,7 @@ const route = useRoute()
   <template v-if="route.meta.public !== true">
     <PwaHeader />
     <div class="header-space" />
+    <CookBanner />
   </template>
   <StatusNotices />
   <RouterView />
