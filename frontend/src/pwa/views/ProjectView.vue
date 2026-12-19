@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { fetchProject } from '@/api/projects'
@@ -11,6 +11,7 @@ import ClampText from '../components/ClampText.vue'
 import { clientFor } from '../client'
 import { useLive } from '../live'
 import { offline, useDirty } from '../state'
+import { taskSections, taskSummary } from '../taskText'
 
 /**
  * Project (ADR 0053): the task board one status at a time. The owner ticks tasks off and moves them; a member can read
@@ -50,10 +51,25 @@ async function change(task: Task, input: { done: boolean } | { status: TaskStatu
   if (ok) await Promise.all([board.reload(), project.reload()])
 }
 
-function onStatus(task: Task, event: Event): void {
-  const value = (event.target as HTMLSelectElement).value
-  const next = taskStatuses.find((candidate) => candidate === value)
-  if (next !== undefined) void change(task, { status: next })
+// The detail sheet: the full text, the status and "Melding bekijken" of one task. Found by id, so a live refresh updates it.
+const openId = ref<string | null>(null)
+const closeButton = ref<HTMLButtonElement | null>(null)
+const opened = computed(() => (board.data.value?.tasks ?? []).find((task) => task.id === openId.value) ?? null)
+const sections = computed(() => taskSections(opened.value?.description ?? null))
+const doneCount = computed(() => counts.value.done)
+const totalCount = computed(() => counts.value.todo + counts.value.doing + counts.value.waiting + counts.value.done)
+const percent = computed(() => (totalCount.value === 0 ? 0 : Math.round((doneCount.value / totalCount.value) * 100)))
+
+watch(opened, (task) => {
+  if (task !== null) void nextTick(() => closeButton.value?.focus())
+})
+
+function onKey(event: KeyboardEvent): void {
+  if (event.key === 'Escape') openId.value = null
+}
+
+function setStatus(task: Task, next: TaskStatus): void {
+  if (next !== task.status) void change(task, { status: next })
 }
 </script>
 
@@ -98,11 +114,36 @@ function onStatus(task: Task, event: Event): void {
     >
       {{ error }}
     </p>
-    <ul class="list">
+    <div
+      v-if="totalCount > 0"
+      class="progress"
+    >
+      <div class="progress-meta">
+        <span>{{ doneCount }} van {{ totalCount }} klaar</span>
+        <span>{{ percent }}%</span>
+      </div>
+      <div
+        class="progress-track"
+        role="progressbar"
+        aria-label="Voortgang"
+        :aria-valuenow="percent"
+        aria-valuemin="0"
+        aria-valuemax="100"
+      >
+        <div
+          class="progress-fill"
+          :style="{ width: `${percent}%` }"
+        />
+      </div>
+    </div>
+    <ul
+      v-if="tasks.length > 0"
+      class="tasklist"
+    >
       <li
         v-for="task in tasks"
         :key="task.id"
-        class="row"
+        class="taskrow"
       >
         <button
           v-if="canEdit"
@@ -113,39 +154,30 @@ function onStatus(task: Task, event: Event): void {
           @click="change(task, { done: !task.done })"
         >
           <span
-            class="box"
+            class="circle"
             :class="{ on: task.done }"
           />
         </button>
-        <span class="grow">
+        <button
+          type="button"
+          class="open"
+          :aria-label="`Open ${task.title}`"
+          @click="openId = task.id"
+        >
           <span class="title">{{ task.title }}</span>
           <span
             v-if="task.description"
-            class="meta clamp-2"
-          >{{ task.description }}</span>
-          <span
-            v-if="task.report_id"
-            class="meta"
-          >
-            <RouterLink :to="{ name: 'report', params: { id: task.report_id } }">Melding bekijken</RouterLink>
-          </span>
-        </span>
-        <select
-          v-if="canEdit && task.github_issue_number === null"
-          class="status-select"
-          :value="task.status"
-          :aria-label="`Status van ${task.title}`"
-          :disabled="busy || offline"
-          @change="onStatus(task, $event)"
-        >
-          <option
-            v-for="option in taskStatuses"
-            :key="option"
-            :value="option"
-          >
-            {{ taskStatusLabels[option] }}
-          </option>
-        </select>
+            class="summary"
+          >{{ taskSummary(task.description) }}</span>
+        </button>
+        <span
+          v-if="task.report_id && task.status === 'waiting'"
+          class="pill hot"
+        >Vraag</span>
+        <span
+          class="chev"
+          aria-hidden="true"
+        >›</span>
       </li>
     </ul>
     <p
@@ -174,42 +206,246 @@ function onStatus(task: Task, event: Event): void {
         Toevoegen
       </button>
     </form>
+    <Teleport to="body">
+      <div
+        v-if="opened"
+        class="sheet-backdrop"
+        @click.self="openId = null"
+        @keydown="onKey"
+      >
+        <div
+          class="sheet"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="opened.title"
+        >
+          <div class="sheet-head">
+            <span class="pill">{{ taskStatusLabels[opened.status] }}</span>
+            <button
+              ref="closeButton"
+              type="button"
+              class="btn sheet-close"
+              @click="openId = null"
+            >
+              Sluiten
+            </button>
+          </div>
+          <h2 class="sheet-title">
+            {{ opened.title }}
+          </h2>
+          <section
+            v-for="(section, index) in sections"
+            :key="index"
+            class="sheet-section"
+          >
+            <h3 v-if="section.heading">
+              {{ section.heading }}
+            </h3>
+            <p>{{ section.body }}</p>
+          </section>
+          <template v-if="canEdit && opened.github_issue_number === null">
+            <h3>Status</h3>
+            <div
+              class="segmented"
+              role="group"
+              aria-label="Status van deze taak"
+            >
+              <button
+                v-for="option in taskStatuses"
+                :key="option"
+                type="button"
+                :aria-pressed="opened.status === option"
+                :disabled="busy || offline"
+                @click="setStatus(opened, option)"
+              >
+                {{ taskStatusLabels[option] }}
+              </button>
+            </div>
+          </template>
+          <RouterLink
+            v-if="opened.report_id"
+            class="btn"
+            :to="{ name: 'report', params: { id: opened.report_id } }"
+          >
+            Melding bekijken
+          </RouterLink>
+        </div>
+      </div>
+    </Teleport>
   </main>
 </template>
 
 <style scoped>
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.progress-meta {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.progress-track {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-column);
+}
+
+.progress-fill {
+  height: 100%;
+  background: #15803d;
+}
+
+.tasklist {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.taskrow {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 60px;
+  padding: 4px 12px 4px 4px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.taskrow:last-child {
+  border-bottom: 0;
+}
+
 .check {
   display: grid;
   flex: none;
   place-items: center;
   width: var(--target-min);
   height: var(--target-min);
-  margin: -8px 0 -8px -10px;
   border: 0;
   background: transparent;
 }
 
-.box {
+.circle {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   border: 2px solid var(--color-border-strong);
-  border-radius: 7px;
+  border-radius: 50%;
 }
 
-.box.on {
-  border-color: var(--color-accent);
-  background: var(--color-accent);
+.circle.on {
+  border-color: #15803d;
+  background: #15803d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E") center / 16px no-repeat;
 }
 
-.status-select {
-  flex: none;
-  max-width: 96px;
-  min-height: 40px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 8px;
-  background: var(--color-surface);
+.open {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: var(--target-min);
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
   font: inherit;
-  font-size: 16px;
+  text-align: left;
+}
+
+.open .title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.open .summary {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chev {
+  flex: none;
+  color: var(--color-border-strong);
+  font-size: 1.4rem;
+}
+
+.sheet-backdrop {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgb(0 0 0 / 35%);
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 16px 18px calc(var(--safe-bottom, 0px) + 24px);
+  border-radius: 22px 22px 0 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheet-close {
+  min-height: 40px;
+  padding: 0 14px;
+}
+
+.sheet-title {
+  font-size: 1.1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sheet h3 {
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sheet-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sheet-section p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 </style>
