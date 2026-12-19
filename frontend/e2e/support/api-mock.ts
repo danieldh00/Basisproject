@@ -552,6 +552,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         name: idea.title,
         description: idea.description,
         status: 'planned',
+        status_auto: true,
         priority: 'normal',
         progress: 0,
         manual_progress: 0,
