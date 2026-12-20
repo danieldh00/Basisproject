@@ -116,7 +116,11 @@ async function open(): Promise<void> {
             <span
               v-if="shown.price_cents !== null"
               class="pill"
-            >{{ euros(shown.price_cents) }}</span>
+            >{{ euros(shown.price_cents) }} per fles{{ shown.estimated.includes('price_cents') ? ' (geschat)' : '' }}</span>
+            <span
+              v-if="shown.price_cents !== null && shown.bottles > 1"
+              class="pill"
+            >{{ euros(shown.price_cents * shown.bottles) }} samen</span>
             <span
               v-if="shown.serving_temp_c !== null"
               class="pill"

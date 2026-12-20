@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Wijnkelder toont de geschatte waarde (prijs per fles maal flessen, zonder wijnen zonder prijs; "geschat" als Claude de prijs schatte) bovenaan en per wijn. Alleen frontend, geen migratie.
 - Wijnfoto's en zoeken (ADR 0067, migratie 0042): `image_url` op `create-wine`/`update-wine`, de queue-worker bewaart een schone kopie in `wine_images` (zelfde fetcher als receptfoto's), `GET /api/wines/{wine}/image`; miniatuur in de lijst en foto op de wijn. Knop "Zoek online" op wijn en recept, koppen selecteerbaar. Claude moet de foto's voor de 68 geïmporteerde wijnen nog zoeken. Backendtests alleen in CI.
 - Wijnkelder-scherm gesplitst (ADR 0066, geen migratie): tabbladen "In de kelder" (flessen over, standaard) en "Gedronken en gescande wijnen" (0 flessen), met de soortfilter per tabblad. Alleen frontend.
 - Wijnkelder (ADR 0066, migratie 0041, MCP-server 1.17.0): wijnen met smaakprofiel door Claude (zes kenmerken 1 tot 5, bronnen, "geschat"), flessen aftellen, oordeel lekker/gaat wel/niet lekker en "Mijn smaak" in gewone woorden (voorlopig onder 8 wijnen, niets onder 3). Matching met `WineMatcher` (vaste regels, geen model) op een `pairing` per recept: "Wijn erbij" op een recept en "Past bij" op een wijn. Schermen onder Recepten in /pwa, alleen eigenaar. MCP: 8 nieuwe tools en skill `wijn-toevoegen`. Niet gedaan: etiket herkennen in de app, wijn toevoegen in de app, Vandaag-kaart, uploadknop Vivino. Backendtests alleen in CI.
