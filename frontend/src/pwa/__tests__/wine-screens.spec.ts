@@ -102,6 +102,7 @@ describe('wine screens', () => {
   it('lists the cellar with bottle counts and filters by kind', async () => {
     const wrapper = await mountAt(WinesView, '/wijn')
     expect(wrapper.text()).toContain('1 wijnen in de kelder, 2 flessen')
+    expect(wrapper.text()).toContain('geschatte waarde € 70')
     expect(wrapper.text()).toContain('Cannubi 2018')
     expect(wrapper.text()).not.toContain('Chablis')
 

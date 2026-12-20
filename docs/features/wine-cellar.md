@@ -8,3 +8,5 @@ ADR: 0066
 Wines are written over MCP only (`create-wine`, `update-wine`, `set-wine-verdict`); the phone app reads them, opens a bottle (`POST /api/wines/{wine}/open`) and saves the verdict (`POST /api/wines/{wine}/verdict`). Recipes get a `pairing` (richness, acidity, spice, sweetness, main kind of food) through `update-recipe`; `WineMatcher` scores a wine against it with plain rules, no model call. The screens live under the recipes part of the app (owner only).
 
 Bottle photo (ADR 0067): `create-wine`/`update-wine` take `image_url` (https, plain bottle photo from an ordinary web search, not Vivino). The queue worker downloads it with `RecipeImageFetcher` into `wine_images`; `get-wine` shows `image.status`. Served at `GET /api/wines/{wine}/image`. Wine and recipe screens have a "Zoek online" button (web search) and selectable titles.
+
+Estimated value: the cellar screen shows price per bottle (`price_cents`, typical shop price filled by Claude, marked "geschat" when estimated) times bottles; wines without a price are counted apart. Frontend only (`cellarValue`).

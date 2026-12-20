@@ -107,3 +107,15 @@ export function searchUrl(parts: ReadonlyArray<string | number | null>): string 
 
   return `https://www.google.com/search?q=${encodeURIComponent(query)}`
 }
+
+/** The estimated value of the wines in the cellar: price per bottle times bottles; wines without a price are counted apart. */
+export function cellarValue(wines: ReadonlyArray<{ price_cents: number | null; bottles: number }>): { cents: number; unpriced: number } {
+  let cents = 0
+  let unpriced = 0
+  for (const wine of wines) {
+    if (wine.price_cents === null) unpriced += 1
+    else cents += wine.price_cents * wine.bottles
+  }
+
+  return { cents, unpriced }
+}

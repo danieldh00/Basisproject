@@ -6,7 +6,7 @@ import { listWines, verdictLabels, wineKindLabels, wineKinds, type WineKind } fr
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
-import { drinkText } from '../wine/text'
+import { cellarValue, drinkText, euros } from '../wine/text'
 
 /** Wijnkelder (ADR 0066): the wines in the cellar, filtered by kind, with the owner's verdict. */
 const client = clientFor('recipes')
@@ -21,6 +21,9 @@ const history = computed(() => (wines.data.value ?? []).filter((wine) => wine.bo
 const inScope = computed(() => (scope.value === 'cellar' ? inCellar.value : history.value))
 const shown = computed(() => inScope.value.filter((wine) => kind.value === null || wine.kind === kind.value))
 const bottles = computed(() => inCellar.value.reduce((total, wine) => total + wine.bottles, 0))
+
+/** Estimated value of the bottles in the cellar: price per bottle times bottles, for the wines that have a price. */
+const value = computed(() => cellarValue(inCellar.value))
 </script>
 
 <template>
@@ -43,7 +46,9 @@ const bottles = computed(() => inCellar.value.reduce((total, wine) => total + wi
       v-else
       class="hint"
     >
-      {{ inCellar.length }} wijnen in de kelder, {{ bottles }} flessen
+      {{ inCellar.length }} wijnen in de kelder, {{ bottles }} flessen<template v-if="value.cents > 0">
+        · geschatte waarde {{ euros(value.cents) }}<template v-if="value.unpriced > 0"> (zonder {{ value.unpriced }} {{ value.unpriced === 1 ? 'wijn' : 'wijnen' }} zonder prijs)</template>
+      </template>
     </p>
     <RouterLink
       :to="{ name: 'taste' }"
