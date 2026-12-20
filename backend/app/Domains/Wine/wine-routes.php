@@ -6,6 +6,7 @@ use App\Domains\Wine\QuizController;
 use App\Domains\Wine\RateWineController;
 use App\Domains\Wine\RecipesForWineController;
 use App\Domains\Wine\ShowWineController;
+use App\Domains\Wine\StoreWineController;
 use App\Domains\Wine\TasteProfileController;
 use App\Domains\Wine\WineImageController;
 use App\Domains\Wine\WinesForRecipeController;
