@@ -1,0 +1,8 @@
+# Wine cellar
+
+Wines in a cellar with a taste profile that Claude fills in from the internet, bottles that count down when opened, the owner's own verdict per wine (liked, ok, disliked), a "Mijn smaak" screen that builds his taste in plain words from those verdicts, and wine-with-meal matching in both directions (a wine for a recipe, recipes for a wine).
+
+Where: `backend/app/Domains/Wine`, `backend/app/Domains/Mcp/Tools/Wines`, `backend/resources/mcp-skills/wijn-toevoegen`, `frontend/src/pwa/views/Wine*.vue`, `frontend/src/pwa/wine`
+ADR: 0066
+
+Wines are written over MCP only (`create-wine`, `update-wine`, `set-wine-verdict`); the phone app reads them, opens a bottle (`POST /api/wines/{wine}/open`) and saves the verdict (`POST /api/wines/{wine}/verdict`). Recipes get a `pairing` (richness, acidity, spice, sweetness, main kind of food) through `update-recipe`; `WineMatcher` scores a wine against it with plain rules, no model call. The screens live under the recipes part of the app (owner only).

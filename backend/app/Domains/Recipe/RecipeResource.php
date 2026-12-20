@@ -27,6 +27,7 @@ final class RecipeResource
             'scale_label' => $recipe->scale_label,
             'total_minutes' => $recipe->total_minutes,
             'temperature_c' => $recipe->temperature_c,
+            'pairing' => $recipe->pairingProfile()?->toArray(),
             'archived_at' => $recipe->archived_at?->toIso8601ZuluString(),
             'has_image' => (bool) $recipe->getAttribute('has_image'),
             'created_at' => $recipe->created_at->toIso8601ZuluString(),

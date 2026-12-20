@@ -10,6 +10,8 @@ import { useLive } from '../live'
 import { amountStep, factor, formatAmount, formatMinutes, ingredientAmount } from '../recipes/scale'
 import { offline } from '../state'
 import ShoppingSheet from '../components/ShoppingSheet.vue'
+import WinePicks from '../wine/WinePicks.vue'
+import { isRecipes } from '@/session'
 
 /**
  * One recipe (ADR 0054): the amount stepper (kg of meat or servings) that scales every ingredient, the ingredients and
@@ -168,6 +170,11 @@ async function archive(): Promise<void> {
           </li>
         </ul>
       </section>
+
+      <WinePicks
+        v-if="!isRecipes"
+        :recipe-id="recipe.data.value.id"
+      />
 
       <section class="card">
         <h2>Stappen</h2>

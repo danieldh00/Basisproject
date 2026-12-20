@@ -24,6 +24,7 @@ const summary: RecipeSummary = {
   total_minutes: 720,
   temperature_c: 110,
   has_image: true,
+  pairing: null,
   archived_at: null,
   created_at: '2026-12-19T08:00:00Z',
   updated_at: '2026-12-19T08:00:00Z',
@@ -53,6 +54,11 @@ vi.mock('@/api/recipes', async (original) => ({
   stopCookTimer: vi.fn(() => Promise.resolve()),
 }))
 
+vi.mock('@/api/wines', async (original) => ({
+  ...(await original<typeof import('@/api/wines')>()),
+  fetchWinesForRecipe: vi.fn(() => Promise.resolve({ recipe: summary, matches: [], skipped: 0 })),
+}))
+
 function makeRouter() {
   const page = { template: '<div />' }
   return createRouter({
@@ -61,6 +67,7 @@ function makeRouter() {
       { path: '/', name: 'start', component: page },
       { path: '/recepten', name: 'recipes', component: page },
       { path: '/recepten/nieuw', name: 'recipe-new', component: page },
+      { path: '/wijn', name: 'wines', component: page },
       { path: '/recepten/:appliance', name: 'recipe-list', component: page },
       { path: '/recepten/:id', name: 'recipe', component: page },
       { path: '/recepten/:id/koken', name: 'cook', component: page },

@@ -1,0 +1,145 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import type { Component } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+
+import { openBottle, rateWine, type Taste, type Wine } from '@/api/wines'
+
+import TasteView from '../views/TasteView.vue'
+import WineView from '../views/WineView.vue'
+import WinesView from '../views/WinesView.vue'
+
+const wine: Wine = {
+  id: '3f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f',
+  name: 'Cannubi',
+  producer: 'Marchesi di Barolo',
+  vintage: 2018,
+  kind: 'red',
+  grapes: ['Nebbiolo'],
+  region: 'Piemonte',
+  country: 'Italië',
+  alcohol_pct: 14.5,
+  bottles: 2,
+  location: null,
+  drink_from: 2020,
+  drink_until: 2040,
+  drink_status: 'now',
+  serving_temp_c: 17,
+  price_cents: 3500,
+  body: 5,
+  acidity: 4,
+  tannin: 5,
+  sweetness: 1,
+  oak: 3,
+  fruit: null,
+  aromas: ['kers'],
+  pairs_with: 'Gebraden vlees',
+  tasting_notes: null,
+  notes: null,
+  sources: ['https://example.org/barolo'],
+  estimated: ['drink_until'],
+  verdict: null,
+  would_rebuy: null,
+  impressions: [],
+  rated_at: null,
+  archived_at: null,
+  created_at: '2026-12-19T10:00:00Z',
+  updated_at: '2026-12-19T10:00:00Z',
+}
+
+const empty = { like: [], avoid: [] }
+const taste: Taste = {
+  based_on: 4,
+  liked: 3,
+  ok: 0,
+  disliked: 1,
+  confidence: 'preliminary',
+  traits: [{ trait: 'body', liked: 2, disliked: 4.5, consistent: true }],
+  kinds: { like: ['red'], avoid: [] },
+  grapes: empty,
+  regions: empty,
+  aromas: empty,
+  impressions: empty,
+  price: { typical_cents: 1200, max_cents: 1800 },
+  buy: [{ id: wine.id, name: 'Cannubi', producer: null, vintage: 2018 }],
+  skip: [],
+}
+
+vi.mock('@/api/wines', async (original) => ({
+  ...(await original<typeof import('@/api/wines')>()),
+  listWines: vi.fn(() => Promise.resolve([wine, { ...wine, id: '4f1c2d4e-5a6b-4c7d-8e9f-0a1b2c3d4e5f', name: 'Chablis', kind: 'white', bottles: 0 }])),
+  fetchWine: vi.fn(() => Promise.resolve(wine)),
+  fetchTaste: vi.fn(() => Promise.resolve(taste)),
+  fetchRecipesForWine: vi.fn(() => Promise.resolve({ wine, matches: [], skipped: 0 })),
+  rateWine: vi.fn(() => Promise.resolve({ ...wine, verdict: 'liked', updated_at: '2026-12-20T10:00:00Z' })),
+  openBottle: vi.fn(() => Promise.resolve({ ...wine, bottles: 1, updated_at: '2026-12-20T10:00:00Z' })),
+}))
+
+async function mountAt(component: Component, path: string, props: Record<string, unknown> = {}) {
+  const page = { template: '<div />' }
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/wijn', name: 'wines', component: page },
+      { path: '/wijn/smaak', name: 'taste', component: page },
+      { path: '/wijn/:id', name: 'wine', component: page },
+      { path: '/recepten/:id', name: 'recipe', component: page },
+    ],
+  })
+  await router.push(path)
+  await router.isReady()
+  const wrapper = mount(component, { props, global: { plugins: [router] } })
+  await flushPromises()
+  return wrapper
+}
+
+describe('wine screens', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('lists the cellar with bottle counts and filters by kind', async () => {
+    const wrapper = await mountAt(WinesView, '/wijn')
+    expect(wrapper.text()).toContain('2 wijnen, 2 flessen')
+    expect(wrapper.text()).toContain('Cannubi 2018')
+    expect(wrapper.text()).toContain('Chablis')
+
+    const white = wrapper.findAll('button').find((button) => button.text() === 'Wit')
+    await white?.trigger('click')
+    expect(wrapper.text()).not.toContain('Cannubi')
+    expect(wrapper.text()).toContain('Chablis')
+  })
+
+  it('shows the profile in plain words and saves a verdict with one tap', async () => {
+    const wrapper = await mountAt(WineView, `/wijn/${wine.id}`, { id: wine.id })
+    expect(wrapper.text()).toContain('Volheid')
+    expect(wrapper.text()).toContain('geschat')
+    expect(wrapper.text()).toContain('Nu te drinken, tot 2040')
+    expect(wrapper.text()).not.toContain('Fruit')
+
+    await wrapper.findAll('button').find((button) => button.text() === 'Lekker')?.trigger('click')
+    await flushPromises()
+    expect(rateWine).toHaveBeenCalledWith(wine.id, { verdict: 'liked', would_rebuy: null, impressions: [] }, expect.anything())
+    expect(wrapper.text()).toContain('Zou ik weer kopen')
+  })
+
+  it('asks twice before opening a bottle', async () => {
+    const wrapper = await mountAt(WineView, `/wijn/${wine.id}`, { id: wine.id })
+    const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'Fles openen')
+    await button?.trigger('click')
+    expect(openBottle).not.toHaveBeenCalled()
+    await button?.trigger('click')
+    await flushPromises()
+    expect(openBottle).toHaveBeenCalledTimes(1)
+    expect(wrapper.text()).toContain('1 fles')
+  })
+
+  it('writes the taste profile as sentences, marked preliminary', async () => {
+    const wrapper = await mountAt(TasteView, '/wijn/smaak')
+    expect(wrapper.text()).toContain('Je houdt van lichte wijnen.')
+    expect(wrapper.text()).toContain('Minder voor jou: volle wijnen.')
+    expect(wrapper.text()).toContain('Voorlopig')
+    expect(wrapper.text()).toContain('Rood')
+    expect(wrapper.text()).toContain('€ 12')
+  })
+})

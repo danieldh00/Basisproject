@@ -76,6 +76,16 @@ const router = createRouter({
       props: true,
       meta: { part: 'recipes', detail: true, title: 'Koken' },
     },
+    // Wijnkelder (ADR 0066) lives under the recipes part: same rights, owner only.
+    { path: '/wijn', name: 'wines', component: () => import('./views/WinesView.vue'), meta: { part: 'recipes', detail: true, title: 'Wijnkelder' } },
+    { path: '/wijn/smaak', name: 'taste', component: () => import('./views/TasteView.vue'), meta: { part: 'recipes', detail: true, title: 'Mijn smaak' } },
+    {
+      path: '/wijn/:id([0-9a-f-]{36})',
+      name: 'wine',
+      component: () => import('./views/WineView.vue'),
+      props: true,
+      meta: { part: 'recipes', detail: true, title: 'Wijn' },
+    },
     { path: '/meer', name: 'more', component: () => import('./views/MoreView.vue'), meta: { title: 'Meer' } },
     { path: '/niet-beschikbaar', name: 'unavailable', component: () => import('./views/UnavailableView.vue'), meta: { title: 'Niet beschikbaar' } },
     { path: '/:rest(.*)*', redirect: { name: 'start' } },
@@ -114,7 +124,7 @@ router.beforeEach(async (to) => {
   if (to.name === 'unavailable') return fallback()
   const part = to.meta.part
   // Writing recipes is the owner's; the recipes account has no link to the wizard and the server refuses it too.
-  if (to.name === 'recipe-new' && user.role !== 'owner') return { name: 'recipes' }
+  if ((to.name === 'recipe-new' || to.name === 'wines' || to.name === 'taste' || to.name === 'wine') && user.role !== 'owner') return { name: 'recipes' }
   if (part !== undefined && !hasPart(part)) return to.name === 'more' ? true : fallback()
   return true
 })

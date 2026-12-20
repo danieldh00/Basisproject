@@ -31,6 +31,18 @@ export const heatSourceLabels: Record<HeatSource, string> = {
 
 const utcTimestamp = z.iso.datetime()
 
+/** What a dish asks of a wine (ADR 0066); null until Claude has described it. */
+export const proteins = ['red_meat', 'white_meat', 'fish', 'shellfish', 'vegetarian', 'cheese', 'dessert', 'other'] as const
+export const pairingSchema = z.object({
+  richness: z.number().int(),
+  acidity: z.number().int(),
+  spice: z.number().int(),
+  sweetness: z.number().int(),
+  protein: z.enum(proteins),
+  hint: z.string().nullable(),
+})
+export type Pairing = z.infer<typeof pairingSchema>
+
 export const recipeSummarySchema = z.object({
   id: z.uuid(),
   appliance: z.enum(appliances),
@@ -43,6 +55,7 @@ export const recipeSummarySchema = z.object({
   total_minutes: z.number().int().nullable(),
   temperature_c: z.number().int().nullable(),
   has_image: z.boolean(),
+  pairing: pairingSchema.nullable().default(null),
   archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,
   updated_at: utcTimestamp,

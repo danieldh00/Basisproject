@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+
+import { listWines, verdictLabels, wineKindLabels, wineKinds, type WineKind } from '@/api/wines'
+
+import { clientFor } from '../client'
+import { useLive } from '../live'
+import { drinkText } from '../wine/text'
+
+/** Wijnkelder (ADR 0066): the wines in the cellar, filtered by kind, with the owner's verdict. */
+const client = clientFor('recipes')
+const wines = useLive(() => listWines(client))
+const kind = ref<WineKind | null>(null)
+
+const kinds = computed(() => wineKinds.filter((candidate) => (wines.data.value ?? []).some((wine) => wine.kind === candidate)))
+const shown = computed(() => (wines.data.value ?? []).filter((wine) => kind.value === null || wine.kind === kind.value))
+const bottles = computed(() => (wines.data.value ?? []).reduce((total, wine) => total + wine.bottles, 0))
+</script>
+
+<template>
+  <main class="page">
+    <h1>Wijnkelder</h1>
+    <p
+      v-if="wines.error.value && wines.data.value === null"
+      class="form-error"
+      role="alert"
+    >
+      {{ wines.error.value }}
+    </p>
+    <p
+      v-else-if="wines.loading.value"
+      class="hint"
+    >
+      Laden…
+    </p>
+    <p
+      v-else
+      class="hint"
+    >
+      {{ wines.data.value?.length ?? 0 }} wijnen, {{ bottles }} flessen
+    </p>
+    <RouterLink
+      :to="{ name: 'taste' }"
+      class="btn primary"
+    >
+      Mijn smaak
+    </RouterLink>
+    <div
+      v-if="kinds.length > 1"
+      class="segmented"
+      role="group"
+      aria-label="Soort wijn"
+    >
+      <button
+        type="button"
+        :aria-pressed="kind === null"
+        @click="kind = null"
+      >
+        Alle
+      </button>
+      <button
+        v-for="candidate in kinds"
+        :key="candidate"
+        type="button"
+        :aria-pressed="kind === candidate"
+        @click="kind = candidate"
+      >
+        {{ wineKindLabels[candidate] }}
+      </button>
+    </div>
+    <ul class="list">
+      <li
+        v-for="wine in shown"
+        :key="wine.id"
+      >
+        <RouterLink
+          :to="{ name: 'wine', params: { id: wine.id } }"
+          class="row"
+        >
+          <span class="grow">
+            <span class="title">{{ wine.name }}{{ wine.vintage === null ? '' : ` ${wine.vintage}` }}</span>
+            <span class="meta">{{ [wine.producer, wineKindLabels[wine.kind], drinkText(wine.drink_status, wine.drink_from, wine.drink_until)].filter((part) => part).join(' · ') }}</span>
+          </span>
+          <span
+            v-if="wine.verdict !== null"
+            class="pill"
+          >{{ verdictLabels[wine.verdict] }}</span>
+          <span
+            class="pill"
+            :class="{ hot: wine.bottles > 0 }"
+          >{{ wine.bottles }} fl</span>
+        </RouterLink>
+      </li>
+    </ul>
+    <p
+      v-if="wines.data.value?.length === 0"
+      class="hint"
+    >
+      Nog geen wijnen. Stuur Claude een foto van een etiket of je Vivino-export (cellar.csv), dan zoekt Claude alles op en zet de wijn hier.
+    </p>
+  </main>
+</template>

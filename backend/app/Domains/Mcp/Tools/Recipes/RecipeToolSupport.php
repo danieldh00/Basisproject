@@ -4,6 +4,7 @@ namespace App\Domains\Mcp\Tools\Recipes;
 
 use App\Domains\Recipe\Appliance;
 use App\Domains\Recipe\HeatSource;
+use App\Domains\Recipe\RecipePairing;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 
@@ -32,6 +33,14 @@ final class RecipeToolSupport
             'total_minutes' => $schema->integer()->min(1)->description('Total time in minutes'),
             'temperature_c' => $schema->integer()->min(0)->description('Main temperature in °C (kamado, oven)'),
             'notes' => $schema->string()->max(5000)->description('Tips and notes'),
+            'pairing' => $schema->object([
+                'richness' => $schema->integer()->min(1)->max(5)->description('How rich or heavy the dish is: 1 light (salad, steamed fish) to 5 heavy (braised meat, cream sauce)')->required(),
+                'acidity' => $schema->integer()->min(1)->max(5)->description('How acidic the dish is (tomato, lemon, vinegar): 1 none to 5 very')->required(),
+                'spice' => $schema->integer()->min(0)->max(5)->description('How spicy hot: 0 none to 5 very'),
+                'sweetness' => $schema->integer()->min(0)->max(5)->description('How sweet the dish is: 0 none to 5 dessert'),
+                'protein' => $schema->string()->enum(RecipePairing::PROTEINS)->description('The main kind of food')->required(),
+                'hint' => $schema->string()->max(300)->description('One sentence in the language of the user on which wine fits, for example "Fris en droog, geen hout"'),
+            ])->description('What this dish asks of a wine (ADR 0066), for the wine-with-meal match. Set it on every recipe; update-recipe can add it later. Send null to remove it.'),
             'image_url' => $create ? $image->required() : $image,
             'ingredients' => self::ingredients($schema, $create),
             'steps' => self::steps($schema, $create),
