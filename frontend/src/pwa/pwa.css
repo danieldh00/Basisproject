@@ -61,6 +61,13 @@ body {
   user-select: none;
 }
 
+/* Titles and text marked .copyable can be selected and copied (to paste into a search or a message). */
+h1,
+.copyable {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 input,
 textarea,
 select {

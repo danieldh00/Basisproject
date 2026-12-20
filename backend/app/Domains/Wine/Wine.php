@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * A wine in the cellar (ADR 0066). The taste profile (body, acidity, tannin, sweetness, oak, fruit on a scale of 1 to 5)
@@ -42,6 +43,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool|null $would_rebuy
  * @property list<string> $impressions
  * @property CarbonImmutable|null $rated_at
+ * @property string|null $image_url
+ * @property string|null $image_error
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -54,7 +57,7 @@ final class Wine extends Model
     public const array FILLABLE = [
         'name', 'producer', 'vintage', 'kind', 'grapes', 'region', 'country', 'alcohol_tenths', 'bottles', 'location',
         'drink_from', 'drink_until', 'serving_temp_c', 'price_cents', 'body', 'acidity', 'tannin', 'sweetness', 'oak', 'fruit',
-        'aromas', 'pairs_with', 'tasting_notes', 'notes', 'sources', 'estimated', 'verdict', 'would_rebuy', 'impressions', 'rated_at',
+        'aromas', 'pairs_with', 'tasting_notes', 'notes', 'sources', 'estimated', 'verdict', 'would_rebuy', 'impressions', 'rated_at', 'image_url', 'image_error',
     ];
 
     public const array COLUMNS = ['id', ...self::FILLABLE, 'archived_at', 'created_at', 'updated_at'];
@@ -89,7 +92,13 @@ final class Wine extends Model
     /** @return Builder<self> */
     public static function queryForApi(): Builder
     {
-        return self::query()->select(self::COLUMNS);
+        return self::query()->select(self::COLUMNS)->withExists(['image as has_image' => static fn (Builder $query) => $query->whereColumn('wine_images.source_url', 'wines.image_url')]);
+    }
+
+    /** @return HasOne<WineImage, $this> */
+    public function image(): HasOne
+    {
+        return $this->hasOne(WineImage::class, 'wine_id');
     }
 
     /** The taste profile as numbers, or null when Claude has not filled in anything yet. */

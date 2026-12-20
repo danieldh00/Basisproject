@@ -100,3 +100,10 @@ export function drinkText(status: 'wait' | 'now' | 'past' | null, from: number |
   if (status === 'past') return until === null ? 'Liefst snel drinken' : `Liefst snel drinken, tot ${String(until)} was beter`
   return until === null ? 'Nu te drinken' : `Nu te drinken, tot ${String(until)}`
 }
+
+/** A web search for what the owner looks at, so he can find the wine or the recipe online with one tap. */
+export function searchUrl(parts: ReadonlyArray<string | number | null>): string {
+  const query = parts.filter((part) => part !== null && String(part).trim() !== '').map(String).join(' ')
+
+  return `https://www.google.com/search?q=${encodeURIComponent(query)}`
+}

@@ -40,5 +40,8 @@ Schedule::command('mail:poll')->everyMinute()->withoutOverlapping(5);
 // A recipe photo that is still waiting gets its download queued again (ADR 0061).
 Schedule::command('recipes:fetch-images')->everyFiveMinutes()->withoutOverlapping(10);
 
+// A wine photo that is still waiting gets its download queued again (ADR 0067).
+Schedule::command('wines:fetch-images')->everyFiveMinutes()->withoutOverlapping(10);
+
 // Maillog older than 90 days goes (ADR 0049).
 Schedule::command('mail:prune-log')->dailyAt('03:50')->withoutOverlapping(30);

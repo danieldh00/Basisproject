@@ -28,6 +28,13 @@ grippy, vanilla" is body 5, tannin 4, oak 3. Rules that keep the match honest:
   The app shows "geschat" next to it. Without a vintage on the label you cannot give a drink window: estimate and list it.
 - Never invent a source. No source found: give no `sources` and say so to the owner.
 
+## Bottle photo
+
+Give every wine an `image_url`: a direct https link to a plain photo of the bottle. The owner often does not know a wine by
+name but does recognise the bottle. Use an ordinary web or image search (Google-style) and take a mainstream wine shop,
+a producer site or Wikimedia Commons; never Vivino or an obscure site. Pick a jpg, png or webp at least 400 px high. Check
+`get-wine` later: `image.status` `failed` has an `error`; send another link then.
+
 ## From a Vivino export
 
 The export is a `cellar.csv` (wine, producer, vintage, region, country, type, bottles). Do the rows one by one: `list-wines`

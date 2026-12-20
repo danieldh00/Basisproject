@@ -9,7 +9,7 @@ import { clientFor } from '../client'
 import { useLive } from '../live'
 import { offline } from '../state'
 import TraitBars from '../wine/TraitBars.vue'
-import { drinkText, euros, matchReason } from '../wine/text'
+import { drinkText, euros, matchReason, searchUrl } from '../wine/text'
 
 /**
  * One wine (ADR 0066): the taste profile in plain words, the owner's verdict with one tap, "Fles openen" and the recipes
@@ -93,6 +93,12 @@ async function open(): Promise<void> {
       Laden…
     </p>
     <template v-else>
+          <img
+            v-if="shown.image.status === 'ready'"
+            class="bottle"
+            :src="`/api/wines/${shown.id}/image?v=${encodeURIComponent(shown.updated_at)}`"
+            :alt="`Fles ${shown.name}`"
+          >
           <h1>{{ shown.name }}{{ shown.vintage === null ? '' : ` ${shown.vintage}` }}</h1>
           <p class="hint">
             {{ [shown.producer, [shown.region, shown.country].filter((part) => part).join(', '), shown.grapes.join(', ')].filter((part) => part).join(' · ') }}
@@ -251,6 +257,12 @@ async function open(): Promise<void> {
           </p>
 
           <div class="actionbar">
+            <a
+              class="btn"
+              :href="searchUrl([shown.name, shown.vintage, shown.producer, 'wijn'])"
+              target="_blank"
+              rel="noopener noreferrer"
+            >Zoek online</a>
             <button
               type="button"
               class="btn primary grow"
@@ -265,6 +277,15 @@ async function open(): Promise<void> {
 </template>
 
 <style scoped>
+.bottle {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  margin: 0 auto 12px;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
