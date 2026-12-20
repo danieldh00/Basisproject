@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { partRoutes } from '../router'
+import { session } from '@/session'
+
 import { hasPart } from '../state'
 
 /**
@@ -24,8 +26,24 @@ const tabs = computed(() => {
     { part: 'recipes', name: partRoutes.recipes, label: 'Recepten', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4' },
     { part: 'capture', name: partRoutes.capture, label: 'Vastleggen', icon: 'M12 5v14M5 12h14' },
   ] as const
-  const visible = all.filter((tab) => hasPart(tab.part))
-  return [...visible, { part: null, name: 'more', label: 'Meer', icon: 'M5 12h.01M12 12h.01M19 12h.01' }]
+  return all.filter((tab) => hasPart(tab.part))
+})
+
+const moreIcon = 'M5 12h.01M12 12h.01M19 12h.01'
+const menuOpen = ref(false)
+
+/** Quick menu behind "Meer": shortcuts to screens that have no tab. The wine cellar is the owner's (ADR 0066). */
+const menuItems = computed(() => {
+  const items: { name: string; label: string }[] = []
+  if (session.user?.role === 'owner' && hasPart('recipes')) items.push({ name: 'wines', label: 'Wijnkelder' })
+  items.push({ name: 'more', label: 'Account en meldingen' })
+  return items
+})
+
+const moreActive = computed(() => route.name === 'more' || route.name === 'wines' || route.name === 'wine' || route.name === 'taste')
+
+watch(() => route.fullPath, () => {
+  menuOpen.value = false
 })
 </script>
 
@@ -57,6 +75,51 @@ const tabs = computed(() => {
       /></svg>
       <span>{{ tab.label }}</span>
     </RouterLink>
+    <button
+      type="button"
+      class="tab"
+      :class="{ active: moreActive || menuOpen }"
+      aria-haspopup="menu"
+      :aria-expanded="menuOpen"
+      @click="menuOpen = !menuOpen"
+      @keydown.esc="menuOpen = false"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="24"
+        height="24"
+        aria-hidden="true"
+      ><path
+        :d="moreIcon"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      /></svg>
+      <span>Meer</span>
+    </button>
+    <template v-if="menuOpen">
+      <div
+        class="menu-backdrop"
+        @click="menuOpen = false"
+      />
+      <div
+        class="menu"
+        role="menu"
+        @keydown.esc="menuOpen = false"
+      >
+        <RouterLink
+          v-for="item in menuItems"
+          :key="item.name"
+          :to="{ name: item.name }"
+          class="menu-item"
+          role="menuitem"
+        >
+          {{ item.label }}
+        </RouterLink>
+      </div>
+    </template>
   </nav>
 </template>
 
@@ -94,6 +157,44 @@ const tabs = computed(() => {
   font-size: 0.64rem;
   font-weight: 600;
   text-decoration: none;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.menu-backdrop {
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+}
+
+.menu {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% + 8px);
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid rgb(255 255 255 / 55%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 88%);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.menu-item {
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.menu-item:active {
+  background: var(--color-highlight);
 }
 
 .tab.active {
