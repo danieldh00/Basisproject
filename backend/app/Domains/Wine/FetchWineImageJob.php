@@ -2,6 +2,7 @@
 
 namespace App\Domains\Wine;
 
+use App\Domains\Recipe\RecipeImageFetcher;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -38,7 +39,7 @@ final class FetchWineImageJob implements ShouldBeUnique, ShouldQueue
         return $this->wineId.'|'.hash('sha256', $this->url);
     }
 
-    public function handle(WineImageFetcher $fetcher): void
+    public function handle(RecipeImageFetcher $fetcher): void
     {
         $wine = Wine::queryForApi()->find($this->wineId);
         // Replaced by a newer link or removed meanwhile: this download is out of date.
