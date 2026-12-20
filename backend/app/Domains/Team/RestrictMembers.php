@@ -69,6 +69,7 @@ final class RestrictMembers
         'wines.verdict',
         'wines.open',
         'wines.store',
+        'wines.photo',
         'wines.quiz',
         'wines.quiz.save',
         ...self::CONNECTOR,

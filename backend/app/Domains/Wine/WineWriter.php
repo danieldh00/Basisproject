@@ -51,6 +51,22 @@ final class WineWriter
     }
 
     /**
+     * Puts an uploaded photo on an existing wine, replacing the old one.
+     *
+     * @param  array{mime: string, width: int, height: int, size: int, content: string}  $upload  a clean photo from ReportImage
+     */
+    public function replacePhoto(Wine $wine, array $upload): Wine
+    {
+        return DB::transaction(function () use ($wine, $upload): Wine {
+            $marker = 'upload:'.Str::uuid()->toString();
+            $wine->forceFill(['image_url' => $marker, 'image_error' => null])->save();
+            WineImage::query()->updateOrCreate(['wine_id' => $wine->id], ['source_url' => $marker] + $upload);
+
+            return Wine::queryForApi()->findOrFail($wine->id);
+        });
+    }
+
+    /**
      * A new link starts the download in the queue worker, the only part with outgoing network (ADR 0067).
      *
      * @param  array<string, mixed>  $input

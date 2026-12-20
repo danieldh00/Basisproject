@@ -3,10 +3,11 @@ import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
-import { fetchRecipesForWine, fetchWine, impressionLabels, impressions, openBottle, rateWine, verdictLabels, verdicts, wineKindLabels, type Impression, type Verdict, type Wine } from '@/api/wines'
+import { fetchRecipesForWine, fetchWine, impressionLabels, impressions, openBottle, rateWine, uploadWinePhoto, verdictLabels, verdicts, wineKindLabels, type Impression, type Verdict, type Wine } from '@/api/wines'
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
+import { shrinkPhoto } from '../recipes/photo'
 import { offline } from '../state'
 import TraitBars from '../wine/TraitBars.vue'
 import { drinkText, euros, matchReason, searchUrl } from '../wine/text'
@@ -37,6 +38,25 @@ async function run(action: () => Promise<Wine>, failure: string): Promise<void> 
     saved.value = await action()
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.userMessage : failure
+  }
+}
+
+const photoBusy = ref(false)
+
+/** A photo from the camera or library, shrunk on the phone; it replaces the old photo of this wine. */
+async function choosePhoto(event: Event): Promise<void> {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (file === undefined) return
+  photoBusy.value = true
+  try {
+    const image = await shrinkPhoto(file)
+    await run(() => uploadWinePhoto(props.id, image, client), 'Foto opslaan mislukt.')
+  } catch {
+    error.value = 'Deze foto kon niet worden gelezen. Kies een jpg, png of webp.'
+  } finally {
+    photoBusy.value = false
+    input.value = ''
   }
 }
 
@@ -261,6 +281,19 @@ async function open(): Promise<void> {
           </p>
 
           <div class="actionbar">
+            <label
+              class="btn"
+              :class="{ disabled: offline || photoBusy }"
+              for="wine-photo"
+            >{{ photoBusy ? 'Foto opslaan…' : shown.image.status === 'ready' ? 'Andere foto' : 'Foto toevoegen' }}</label>
+            <input
+              id="wine-photo"
+              class="sr"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/heic"
+              :disabled="offline || photoBusy"
+              @change="choosePhoto"
+            >
             <a
               class="btn"
               :href="searchUrl([shown.name, shown.vintage, shown.producer, 'wijn'])"
@@ -281,6 +314,19 @@ async function open(): Promise<void> {
 </template>
 
 <style scoped>
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.btn.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
 .bottle {
   display: block;
   max-width: 100%;

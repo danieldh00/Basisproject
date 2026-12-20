@@ -13,5 +13,6 @@
   (base64; de telefoon verkleint naar 1600 px, de server decodeert en codeert opnieuw met `ReportImage`) en wordt direct bewaard in
   `wine_images` onder een `upload:<uuid>`-bron, of als `image_url` (https-link, dan downloadt de queue-worker). Allebei samen mag niet. Geen
   migratie.
+- **Foto bij een bestaande wijn.** `POST /api/wines/{wine}/photo` (`image`) voegt een foto toe of vervangt hem; knop "Foto toevoegen" of "Andere foto" op het wijnscherm.
 - **Rechten.** Zoals de andere wijnroutes: eigenaar en receptenaccount (`wines.store` in de lijst van het receptenaccount), nooit
   leden. De wijn hoort bij het account dat hem toevoegt (ADR 0069).

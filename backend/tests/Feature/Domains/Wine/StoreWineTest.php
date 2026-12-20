@@ -75,4 +75,31 @@ final class StoreWineTest extends TestCase
         $this->actingAs(User::factory()->member()->withTwoFactor()->create())->postJson('/api/wines', $payload)->assertForbidden();
         $this->actingAs(User::factory()->recipes()->withTwoFactor()->create())->postJson('/api/wines', $payload)->assertCreated();
     }
+
+    public function test_a_photo_is_added_to_an_existing_wine_and_replaced_later(): void
+    {
+        $owner = User::factory()->withTwoFactor()->create();
+        $id = $this->actingAs($owner)->postJson('/api/wines', ['name' => 'Chablis', 'kind' => 'white'])->assertCreated()->json('data.id');
+        $this->assertIsString($id);
+
+        $this->postJson('/api/wines/'.$id.'/photo', ['image' => $this->png()])->assertOk()->assertJsonPath('data.image.status', 'ready');
+        $first = WineImage::query()->whereKey($id)->sole()->source_url;
+        $this->postJson('/api/wines/'.$id.'/photo', ['image' => 'data:image/png;base64,'.$this->png()])->assertOk();
+        $this->assertSame(1, WineImage::query()->count());
+        $this->assertNotSame($first, WineImage::query()->whereKey($id)->sole()->source_url);
+        $this->get('/api/wines/'.$id.'/image')->assertOk();
+
+        $this->postJson('/api/wines/'.$id.'/photo', ['image' => base64_encode('geen plaatje')])->assertUnprocessable()->assertJsonValidationErrors(['image']);
+        $this->postJson('/api/wines/'.$id.'/photo', [])->assertUnprocessable();
+        $this->postJson('/api/wines/00000000-0000-4000-8000-000000000000/photo', ['image' => $this->png()])->assertNotFound();
+    }
+
+    public function test_another_account_cannot_put_a_photo_on_my_wine(): void
+    {
+        $id = $this->actingAs(User::factory()->withTwoFactor()->create())->postJson('/api/wines', ['name' => 'Chablis', 'kind' => 'white'])->json('data.id');
+        $this->assertIsString($id);
+
+        $this->actingAs(User::factory()->recipes()->withTwoFactor()->create())->postJson('/api/wines/'.$id.'/photo', ['image' => $this->png()])->assertNotFound();
+        $this->actingAs(User::factory()->member()->withTwoFactor()->create())->postJson('/api/wines/'.$id.'/photo', ['image' => $this->png()])->assertForbidden();
+    }
 }

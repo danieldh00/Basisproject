@@ -14,3 +14,5 @@ Estimated value: the cellar screen shows price per bottle (`price_cents`, typica
 Taste quiz (ADR 0068): eight everyday food and drink questions (`TasteQuiz`, fixed rules, no model) give a starting profile (`quiz` in `GET /api/wines/taste` and `get-taste-profile`). Answers are saved per user (`wine_quiz`, `GET`/`PUT /api/wines/quiz`, owner only); screen `/wijn/quiz`. The bottom-bar part "Recepten" is now labelled "Keuken".
 
 Add by hand (ADR 0070): `POST /api/wines` (same rules and writer as `create-wine`) with an optional uploaded photo (`image`, base64, re-encoded by `ReportImage`, stored in `wine_images`) or `image_url`; screen `/wijn/nieuw` ("+ Wijn toevoegen") in the app. Claude fills in the taste profile later.
+
+Photo on an existing wine (ADR 0070): `POST /api/wines/{wine}/photo` (`image`, base64, re-encoded by `ReportImage`) adds or replaces the photo; button "Foto toevoegen" / "Andere foto" on the wine screen.

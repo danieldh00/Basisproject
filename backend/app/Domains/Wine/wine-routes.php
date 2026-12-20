@@ -8,6 +8,7 @@ use App\Domains\Wine\RecipesForWineController;
 use App\Domains\Wine\ShowWineController;
 use App\Domains\Wine\StoreWineController;
 use App\Domains\Wine\TasteProfileController;
+use App\Domains\Wine\UploadWinePhotoController;
 use App\Domains\Wine\WineImageController;
 use App\Domains\Wine\WinesForRecipeController;
 use Illuminate\Support\Facades\Route;
@@ -26,6 +27,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
     });
     Route::middleware('throttle:60,1,wines-write')->group(function (): void {
         Route::post('/wines', StoreWineController::class)->middleware('throttle:30,1,wines-add')->name('wines.store');
+        Route::post('/wines/{wine}/photo', UploadWinePhotoController::class)->whereUuid('wine')->middleware('throttle:30,1,wines-add')->name('wines.photo');
         Route::put('/wines/quiz', [QuizController::class, 'save'])->name('wines.quiz.save');
         Route::post('/wines/{wine}/verdict', RateWineController::class)->whereUuid('wine')->name('wines.verdict');
         Route::post('/wines/{wine}/open', OpenBottleController::class)->whereUuid('wine')->name('wines.open');
