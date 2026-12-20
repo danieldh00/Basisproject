@@ -6,7 +6,7 @@ import { fetchTaste, wineKindLabels, wineKinds, type WineKind } from '@/api/wine
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
-import { euros, tasteSentences } from '../wine/text'
+import { euros, quizSentences, tasteSentences } from '../wine/text'
 
 /**
  * "Mijn smaak" (ADR 0066): what the liked and disliked wines say about the owner's taste, in plain words, with short lists
@@ -14,6 +14,7 @@ import { euros, tasteSentences } from '../wine/text'
  */
 const client = clientFor('recipes')
 const taste = useLive(() => fetchTaste(client))
+const quizText = computed(() => (taste.data.value?.quiz ? quizSentences(taste.data.value.quiz) : null))
 const sentences = computed(() => (taste.data.value === null ? null : tasteSentences(taste.data.value)))
 
 function kindName(value: string): string {
@@ -74,6 +75,36 @@ function kindName(value: string): string {
             Gebaseerd op {{ taste.data.value.based_on }} wijnen: {{ taste.data.value.liked }} lekker, {{ taste.data.value.ok }} gaat wel, {{ taste.data.value.disliked }} niet lekker.
           </p>
         </template>
+      </section>
+
+      <section class="card">
+        <h2>Smaakquiz</h2>
+        <template v-if="taste.data.value.quiz">
+          <p v-if="quizText">
+            Uit je quiz: {{ quizText }}
+          </p>
+          <p v-if="taste.data.value.quiz.kinds.length > 0">
+            Soorten die je lekker vond: {{ taste.data.value.quiz.kinds.map(kindName).join(', ') }}.
+          </p>
+          <p
+            v-if="taste.data.value.confidence !== 'reliable'"
+            class="hint"
+          >
+            Dit is je startprofiel. Zodra je meer wijnen een oordeel geeft, wegen die zwaarder.
+          </p>
+        </template>
+        <p
+          v-else
+          class="hint"
+        >
+          Nog geen wijnen beoordeeld? Beantwoord acht korte vragen over eten en drinken, dan heb je meteen een startprofiel.
+        </p>
+        <RouterLink
+          :to="{ name: 'quiz' }"
+          class="btn"
+        >
+          {{ taste.data.value.quiz ? 'Quiz opnieuw doen' : 'Doe de quiz' }}
+        </RouterLink>
       </section>
 
       <section

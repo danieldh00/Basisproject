@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeApi } from '@/__tests__/fake-api'
 
 import { ApiContractError } from '../errors'
-import { fetchRecipesForWine, fetchTaste, fetchWine, fetchWinesForRecipe, listWines, openBottle, rateWine } from '../wines'
+import { fetchQuiz, fetchRecipesForWine, fetchTaste, fetchWine, fetchWinesForRecipe, listWines, openBottle, rateWine, saveQuiz } from '../wines'
 
 const wine = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000010',
@@ -94,6 +94,7 @@ describe('wines api', () => {
       price: { typical_cents: null, max_cents: null },
       buy: [],
       skip: [],
+      quiz: null,
     }
     const client = fakeApi({
       [`GET /api/recipes/${recipe.id}/wines`]: [200, { data: { recipe, matches: [{ wine, match }], skipped: 1 } }],
@@ -103,6 +104,14 @@ describe('wines api', () => {
     await expect(fetchWinesForRecipe(recipe.id, client)).resolves.toMatchObject({ skipped: 1 })
     await expect(fetchRecipesForWine(wine.id, client)).resolves.toMatchObject({ matches: [{ match }] })
     await expect(fetchTaste(client)).resolves.toMatchObject({ confidence: 'none' })
+  })
+
+  it('reads and saves the taste quiz', async () => {
+    const quiz = { questions: [{ id: 'coffee', text: 'Koffie?', multiple: false, options: [{ id: 'black', label: 'Zwart' }] }], answers: null, result: null, taken_at: null }
+    const saved = { ...quiz, answers: { coffee: 'black' }, result: { traits: [{ trait: 'tannin', value: 4 }], kinds: [] }, taken_at: '2026-12-20T09:00:00Z' }
+    const client = fakeApi({ 'GET /api/wines/quiz': [200, { data: quiz }], 'PUT /api/wines/quiz': [200, { data: saved }] })
+    await expect(fetchQuiz(client)).resolves.toMatchObject({ answers: null })
+    await expect(saveQuiz({ coffee: 'black' }, client)).resolves.toMatchObject({ result: { traits: [{ trait: 'tannin', value: 4 }] } })
   })
 
   it('rejects an answer that breaks the contract', async () => {

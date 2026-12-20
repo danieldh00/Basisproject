@@ -3,8 +3,9 @@ import type { Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { openBottle, rateWine, type Taste, type Wine } from '@/api/wines'
+import { openBottle, rateWine, saveQuiz, type Taste, type Wine } from '@/api/wines'
 
+import QuizView from '../views/QuizView.vue'
 import TasteView from '../views/TasteView.vue'
 import WineView from '../views/WineView.vue'
 import WinesView from '../views/WinesView.vue'
@@ -64,6 +65,7 @@ const taste: Taste = {
   price: { typical_cents: 1200, max_cents: 1800 },
   buy: [{ id: wine.id, name: 'Cannubi', producer: null, vintage: 2018 }],
   skip: [],
+  quiz: null,
 }
 
 vi.mock('@/api/wines', async (original) => ({
@@ -73,6 +75,16 @@ vi.mock('@/api/wines', async (original) => ({
   fetchTaste: vi.fn(() => Promise.resolve(taste)),
   fetchRecipesForWine: vi.fn(() => Promise.resolve({ wine, matches: [], skipped: 0 })),
   rateWine: vi.fn(() => Promise.resolve({ ...wine, verdict: 'liked', updated_at: '2026-12-20T10:00:00Z' })),
+  fetchQuiz: vi.fn(() => Promise.resolve({
+    questions: [
+      { id: 'coffee', text: 'Hoe drink je je koffie?', multiple: false, options: [{ id: 'black', label: 'Zwart' }, { id: 'milk', label: 'Met melk' }] },
+      { id: 'kinds', text: 'Welke soorten?', multiple: true, options: [{ id: 'red', label: 'Rood' }, { id: 'white', label: 'Wit' }] },
+    ],
+    answers: null,
+    result: null,
+    taken_at: null,
+  })),
+  saveQuiz: vi.fn(() => Promise.resolve({ questions: [], answers: {}, result: null, taken_at: null })),
   openBottle: vi.fn(() => Promise.resolve({ ...wine, bottles: 1, updated_at: '2026-12-20T10:00:00Z' })),
 }))
 
@@ -83,6 +95,7 @@ async function mountAt(component: Component, path: string, props: Record<string,
     routes: [
       { path: '/wijn', name: 'wines', component: page },
       { path: '/wijn/smaak', name: 'taste', component: page },
+      { path: '/wijn/quiz', name: 'quiz', component: page },
       { path: '/wijn/:id', name: 'wine', component: page },
       { path: '/recepten/:id', name: 'recipe', component: page },
     ],
@@ -130,6 +143,23 @@ describe('wine screens', () => {
     const link = wrapper.findAll('a').find((candidate) => candidate.text() === 'Zoek online')
     expect(link?.attributes('href')).toBe('https://www.google.com/search?q=Cannubi%202018%20Marchesi%20di%20Barolo%20wijn')
     expect(link?.attributes('target')).toBe('_blank')
+  })
+
+  it('saves the quiz answers, single and multiple', async () => {
+    const wrapper = await mountAt(QuizView, '/wijn/quiz')
+    const save = wrapper.findAll('button').find((button) => button.text().startsWith('Opslaan'))
+    expect(save?.attributes('disabled')).toBeDefined()
+
+    await wrapper.findAll('button').find((button) => button.text() === 'Zwart')?.trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Met melk')?.trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Rood')?.trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Wit')?.trigger('click')
+    await wrapper.findAll('button').find((button) => button.text() === 'Rood')?.trigger('click')
+    expect(save?.text()).toContain('2 van 2 beantwoord')
+
+    await save?.trigger('click')
+    await flushPromises()
+    expect(saveQuiz).toHaveBeenCalledWith({ coffee: 'milk', kinds: ['white'] }, expect.anything())
   })
 
   it('asks twice before opening a bottle', async () => {

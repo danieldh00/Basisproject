@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Smaakquiz (ADR 0068, migratie 0043): acht vragen over eten en drinken, vaste regels, antwoorden in `wine_quiz`, `GET`/`PUT /api/wines/quiz`, startprofiel `quiz` in het smaakprofiel en `get-taste-profile`. Onderdeel "Recepten" heet "Keuken" in de onderbalk. Backendtests alleen in CI.
 - Wijnkelder toont de geschatte waarde (prijs per fles maal flessen, zonder wijnen zonder prijs; "geschat" als Claude de prijs schatte) bovenaan en per wijn. Alleen frontend, geen migratie.
 - Wijnfoto's en zoeken (ADR 0067, migratie 0042): `image_url` op `create-wine`/`update-wine`, de queue-worker bewaart een schone kopie in `wine_images` (zelfde fetcher als receptfoto's), `GET /api/wines/{wine}/image`; miniatuur in de lijst en foto op de wijn. Knop "Zoek online" op wijn en recept, koppen selecteerbaar. Claude moet de foto's voor de 68 geïmporteerde wijnen nog zoeken. Backendtests alleen in CI.
 - Wijnkelder-scherm gesplitst (ADR 0066, geen migratie): tabbladen "In de kelder" (flessen over, standaard) en "Gedronken en gescande wijnen" (0 flessen), met de soortfilter per tabblad. Alleen frontend.
