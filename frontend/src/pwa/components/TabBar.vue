@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import { partRoutes } from '../router'
@@ -42,6 +42,16 @@ const menuItems = computed(() => {
 
 const moreActive = computed(() => route.name === 'more' || route.name === 'wines' || route.name === 'wine' || route.name === 'taste')
 
+const bar = ref<HTMLElement | null>(null)
+
+/** A tap outside the bar and the menu closes it. (A fixed backdrop inside the bar cannot cover the screen: backdrop-filter.) */
+function closeOutside(event: PointerEvent): void {
+  if (menuOpen.value && !(event.target instanceof Node && bar.value?.contains(event.target))) menuOpen.value = false
+}
+
+onMounted(() => { document.addEventListener('pointerdown', closeOutside); })
+onBeforeUnmount(() => { document.removeEventListener('pointerdown', closeOutside); })
+
 watch(() => route.fullPath, () => {
   menuOpen.value = false
 })
@@ -49,6 +59,7 @@ watch(() => route.fullPath, () => {
 
 <template>
   <nav
+    ref="bar"
     class="tabbar"
     aria-label="Hoofdmenu"
   >
@@ -100,10 +111,6 @@ watch(() => route.fullPath, () => {
       <span>Meer</span>
     </button>
     <template v-if="menuOpen">
-      <div
-        class="menu-backdrop"
-        @click="menuOpen = false"
-      />
       <div
         class="menu"
         role="menu"
@@ -161,12 +168,6 @@ watch(() => route.fullPath, () => {
   background: none;
   font-family: inherit;
   cursor: pointer;
-}
-
-.menu-backdrop {
-  position: fixed;
-  z-index: -1;
-  inset: 0;
 }
 
 .menu {

@@ -39,6 +39,15 @@ describe('TabBar quick menu', () => {
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
   })
 
+  it('closes the menu on a tap outside the bar', async () => {
+    const { wrapper } = await mountBar('owner')
+    await wrapper.get('button.tab').trigger('click')
+    expect(wrapper.find('[role="menu"]').exists()).toBe(true)
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+  })
+
   it('does not offer the wine cellar to a member', async () => {
     const { wrapper } = await mountBar('member')
     await wrapper.get('button.tab').trigger('click')
