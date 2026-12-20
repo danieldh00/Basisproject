@@ -68,6 +68,8 @@ final class RestrictMembers
         'wines.for-recipe',
         'wines.verdict',
         'wines.open',
+        'wines.store',
+        'wines.photo',
         'wines.quiz',
         'wines.quiz.save',
         ...self::CONNECTOR,

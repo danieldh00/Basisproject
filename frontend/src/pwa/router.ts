@@ -78,6 +78,7 @@ const router = createRouter({
     },
     // Wijnkelder (ADR 0066) lives under the recipes part: same rights, owner only.
     { path: '/wijn', name: 'wines', component: () => import('./views/WinesView.vue'), meta: { part: 'recipes', detail: true, title: 'Wijnkelder' } },
+    { path: '/wijn/nieuw', name: 'wine-new', component: () => import('./views/NewWineView.vue'), meta: { part: 'recipes', detail: true, title: 'Wijn toevoegen' } },
     { path: '/wijn/quiz', name: 'quiz', component: () => import('./views/QuizView.vue'), meta: { part: 'recipes', detail: true, title: 'Smaakquiz' } },
     { path: '/wijn/smaak', name: 'taste', component: () => import('./views/TasteView.vue'), meta: { part: 'recipes', detail: true, title: 'Mijn smaak' } },
     {
@@ -125,7 +126,7 @@ router.beforeEach(async (to) => {
   if (to.name === 'unavailable') return fallback()
   const part = to.meta.part
   // Recipes and the wine cellar are private per account (ADR 0069): the owner and a recipes account have them, nobody else.
-  if ((to.name === 'recipe-new' || to.name === 'wines' || to.name === 'taste' || to.name === 'quiz' || to.name === 'wine') && user.role !== 'owner' && user.role !== 'recipes') return { name: 'recipes' }
+  if ((to.name === 'recipe-new' || to.name === 'wines' || to.name === 'taste' || to.name === 'quiz' || to.name === 'wine-new' || to.name === 'wine') && user.role !== 'owner' && user.role !== 'recipes') return { name: 'recipes' }
   if (part !== undefined && !hasPart(part)) return to.name === 'more' ? true : fallback()
   return true
 })

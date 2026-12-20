@@ -50,12 +50,20 @@ const value = computed(() => cellarValue(inCellar.value))
         · geschatte waarde {{ euros(value.cents) }}<template v-if="value.unpriced > 0"> (zonder {{ value.unpriced }} {{ value.unpriced === 1 ? 'wijn' : 'wijnen' }} zonder prijs)</template>
       </template>
     </p>
-    <RouterLink
-      :to="{ name: 'taste' }"
-      class="btn primary"
-    >
-      Mijn smaak
-    </RouterLink>
+    <div class="actions">
+      <RouterLink
+        :to="{ name: 'wine-new' }"
+        class="btn primary"
+      >
+        + Wijn toevoegen
+      </RouterLink>
+      <RouterLink
+        :to="{ name: 'taste' }"
+        class="btn"
+      >
+        Mijn smaak
+      </RouterLink>
+    </div>
     <div
       class="segmented"
       role="group"
@@ -146,6 +154,12 @@ const value = computed(() => cellarValue(inCellar.value))
 </template>
 
 <style scoped>
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .thumb {
   flex: none;
   width: 36px;

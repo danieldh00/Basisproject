@@ -166,6 +166,14 @@ export function rateWine(id: string, body: { verdict: Verdict; would_rebuy?: boo
   return client.request(`/api/wines/${encodeURIComponent(id)}/verdict`, { method: 'POST', body, schema: oneSchema })
 }
 
+export function createWine(body: Record<string, unknown>, client: ApiClient = api): Promise<Wine> {
+  return client.request('/api/wines', { method: 'POST', body, schema: oneSchema })
+}
+
+export function uploadWinePhoto(id: string, image: string, client: ApiClient = api): Promise<Wine> {
+  return client.request(`/api/wines/${encodeURIComponent(id)}/photo`, { method: 'POST', body: { image }, schema: oneSchema })
+}
+
 export function openBottle(id: string, client: ApiClient = api): Promise<Wine> {
   return client.request(`/api/wines/${encodeURIComponent(id)}/open`, { method: 'POST', schema: oneSchema })
 }

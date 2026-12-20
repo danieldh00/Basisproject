@@ -3,8 +3,9 @@ import type { Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { openBottle, rateWine, saveQuiz, type Taste, type Wine } from '@/api/wines'
+import { createWine, openBottle, rateWine, saveQuiz, uploadWinePhoto, type Taste, type Wine } from '@/api/wines'
 
+import NewWineView from '../views/NewWineView.vue'
 import QuizView from '../views/QuizView.vue'
 import TasteView from '../views/TasteView.vue'
 import WineView from '../views/WineView.vue'
@@ -85,8 +86,12 @@ vi.mock('@/api/wines', async (original) => ({
     taken_at: null,
   })),
   saveQuiz: vi.fn(() => Promise.resolve({ questions: [], answers: {}, result: null, taken_at: null })),
+  createWine: vi.fn(() => Promise.resolve(wine)),
+  uploadWinePhoto: vi.fn(() => Promise.resolve({ ...wine, image: { status: 'ready', source_url: 'upload:1', error: null }, updated_at: '2026-12-20T12:00:00Z' })),
   openBottle: vi.fn(() => Promise.resolve({ ...wine, bottles: 1, updated_at: '2026-12-20T10:00:00Z' })),
 }))
+
+vi.mock('../recipes/photo', () => ({ shrinkPhoto: vi.fn(() => Promise.resolve('QUJD')) }))
 
 async function mountAt(component: Component, path: string, props: Record<string, unknown> = {}) {
   const page = { template: '<div />' }
@@ -96,6 +101,7 @@ async function mountAt(component: Component, path: string, props: Record<string,
       { path: '/wijn', name: 'wines', component: page },
       { path: '/wijn/smaak', name: 'taste', component: page },
       { path: '/wijn/quiz', name: 'quiz', component: page },
+      { path: '/wijn/nieuw', name: 'wine-new', component: page },
       { path: '/wijn/:id', name: 'wine', component: page },
       { path: '/recepten/:id', name: 'recipe', component: page },
     ],
@@ -160,6 +166,46 @@ describe('wine screens', () => {
     await save?.trigger('click')
     await flushPromises()
     expect(saveQuiz).toHaveBeenCalledWith({ coffee: 'milk', kinds: ['white'] }, expect.anything())
+  })
+
+  it('adds a wine by hand with a photo and only the filled fields', async () => {
+    const wrapper = await mountAt(NewWineView, '/wijn/nieuw')
+    const save = wrapper.findAll('button').find((button) => button.text() === 'Wijn opslaan')
+    await save?.trigger('click')
+    expect(wrapper.text()).toContain('Geef de wijn een naam.')
+    expect(createWine).not.toHaveBeenCalled()
+
+    await wrapper.find('#w-name').setValue('  Rioja Reserva ')
+    await save?.trigger('click')
+    expect(wrapper.text()).toContain('Kies wat voor wijn het is.')
+
+    await wrapper.findAll('button').find((button) => button.text() === 'Rood')?.trigger('click')
+    await wrapper.find('#w-price').setValue('12,50')
+    await wrapper.find('#w-bottles').setValue('3')
+    const file = new File(['x'], 'fles.jpg', { type: 'image/jpeg' })
+    const input = wrapper.find('#w-photo')
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    expect(wrapper.find('img.hero').exists()).toBe(true)
+
+    await save?.trigger('click')
+    await flushPromises()
+    expect(createWine).toHaveBeenCalledWith({ name: 'Rioja Reserva', kind: 'red', bottles: 3, price_cents: 1250, image: 'QUJD' }, expect.anything())
+  })
+
+  it('adds a photo to an existing wine and shows it', async () => {
+    const wrapper = await mountAt(WineView, `/wijn/${wine.id}`, { id: wine.id })
+    expect(wrapper.find('img.bottle').exists()).toBe(false)
+    expect(wrapper.text()).toContain('Foto toevoegen')
+
+    const input = wrapper.find('#wine-photo')
+    Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'fles.jpg', { type: 'image/jpeg' })], configurable: true })
+    await input.trigger('change')
+    await flushPromises()
+    expect(uploadWinePhoto).toHaveBeenCalledWith(wine.id, 'QUJD', expect.anything())
+    expect(wrapper.find('img.bottle').exists()).toBe(true)
+    expect(wrapper.text()).toContain('Andere foto')
   })
 
   it('asks twice before opening a bottle', async () => {

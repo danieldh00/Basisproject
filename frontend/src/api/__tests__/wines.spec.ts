@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { fakeApi } from '@/__tests__/fake-api'
 
 import { ApiContractError } from '../errors'
-import { fetchQuiz, fetchRecipesForWine, fetchTaste, fetchWine, fetchWinesForRecipe, listWines, openBottle, rateWine, saveQuiz } from '../wines'
+import { uploadWinePhoto, createWine, fetchQuiz, fetchRecipesForWine, fetchTaste, fetchWine, fetchWinesForRecipe, listWines, openBottle, rateWine, saveQuiz } from '../wines'
 
 const wine = {
   id: '0193a1c2-7d4e-7f00-8a00-000000000010',
@@ -104,6 +104,16 @@ describe('wines api', () => {
     await expect(fetchWinesForRecipe(recipe.id, client)).resolves.toMatchObject({ skipped: 1 })
     await expect(fetchRecipesForWine(wine.id, client)).resolves.toMatchObject({ matches: [{ match }] })
     await expect(fetchTaste(client)).resolves.toMatchObject({ confidence: 'none' })
+  })
+
+  it('uploads a photo for a wine', async () => {
+    const client = fakeApi({ [`POST /api/wines/${wine.id}/photo`]: [200, { data: wine }] })
+    await expect(uploadWinePhoto(wine.id, 'QUJD', client)).resolves.toMatchObject({ id: wine.id })
+  })
+
+  it('adds a wine by hand', async () => {
+    const client = fakeApi({ 'POST /api/wines': [201, { data: wine }] })
+    await expect(createWine({ name: 'Cannubi', kind: 'red' }, client)).resolves.toMatchObject({ id: wine.id })
   })
 
   it('reads and saves the taste quiz', async () => {

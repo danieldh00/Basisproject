@@ -3,6 +3,7 @@
 namespace App\Domains\Wine;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Creates and changes wines (ADR 0066). Lists (grapes, aromas, sources) are replaced as a whole; `alcohol_pct` is stored
@@ -12,13 +13,25 @@ final class WineWriter
 {
     /**
      * @param  array<string, mixed>  $input  validated with WineInput::rules(true)
+     * @param  array{mime: string, width: int, height: int, size: int, content: string}|null  $upload  a clean photo from ReportImage, instead of `image_url`
      */
-    public function create(array $input): Wine
+    public function create(array $input, ?array $upload = null): Wine
     {
-        $wine = Wine::query()->create($this->attributes($input));
-        $this->queuePhoto($wine->id, $input);
+        return DB::transaction(function () use ($input, $upload): Wine {
+            // An uploaded photo is stored right away under a marker as link; a link is downloaded by the queue worker.
+            $marker = 'upload:'.Str::uuid()->toString();
+            if ($upload !== null) {
+                $input['image_url'] = $marker;
+            }
+            $wine = Wine::query()->create($this->attributes($input));
+            if ($upload !== null) {
+                WineImage::query()->create(['wine_id' => $wine->id, 'source_url' => $marker] + $upload);
+            } else {
+                $this->queuePhoto($wine->id, $input);
+            }
 
-        return Wine::queryForApi()->findOrFail($wine->id);
+            return Wine::queryForApi()->findOrFail($wine->id);
+        });
     }
 
     /**
@@ -35,6 +48,22 @@ final class WineWriter
         $this->queuePhoto($wine->id, $input);
 
         return Wine::queryForApi()->findOrFail($wine->id);
+    }
+
+    /**
+     * Puts an uploaded photo on an existing wine, replacing the old one.
+     *
+     * @param  array{mime: string, width: int, height: int, size: int, content: string}  $upload  a clean photo from ReportImage
+     */
+    public function replacePhoto(Wine $wine, array $upload): Wine
+    {
+        return DB::transaction(function () use ($wine, $upload): Wine {
+            $marker = 'upload:'.Str::uuid()->toString();
+            $wine->forceFill(['image_url' => $marker, 'image_error' => null])->save();
+            WineImage::query()->updateOrCreate(['wine_id' => $wine->id], ['source_url' => $marker] + $upload);
+
+            return Wine::queryForApi()->findOrFail($wine->id);
+        });
     }
 
     /**
