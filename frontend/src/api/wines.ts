@@ -118,6 +118,7 @@ export const tasteSchema = z.object({
   price: z.object({ typical_cents: z.number().int().nullable(), max_cents: z.number().int().nullable() }),
   buy: z.array(namedWine),
   skip: z.array(namedWine),
+  quiz: z.object({ traits: z.array(z.object({ trait: z.enum(wineTraits), value: z.number() })), kinds: z.array(z.string()) }).nullable().default(null),
 })
 export type Taste = z.infer<typeof tasteSchema>
 
@@ -134,6 +135,23 @@ export function fetchWine(id: string, client: ApiClient = api): Promise<Wine> {
 
 export function fetchTaste(client: ApiClient = api): Promise<Taste> {
   return client.request('/api/wines/taste', { schema: z.object({ data: tasteSchema }).transform((answer) => answer.data) })
+}
+
+const quizSchema = z.object({
+  questions: z.array(z.object({ id: z.string(), text: z.string(), multiple: z.boolean(), options: z.array(z.object({ id: z.string(), label: z.string() })) })),
+  answers: z.record(z.string(), z.union([z.string(), z.array(z.string())])).nullable(),
+  result: tasteSchema.shape.quiz,
+  taken_at: z.string().nullable(),
+})
+export type Quiz = z.infer<typeof quizSchema>
+export type QuizAnswers = Record<string, string | string[]>
+
+export function fetchQuiz(client: ApiClient = api): Promise<Quiz> {
+  return client.request('/api/wines/quiz', { schema: z.object({ data: quizSchema }).transform((answer) => answer.data) })
+}
+
+export function saveQuiz(answers: QuizAnswers, client: ApiClient = api): Promise<Quiz> {
+  return client.request('/api/wines/quiz', { method: 'PUT', body: { answers }, schema: z.object({ data: quizSchema }).transform((answer) => answer.data) })
 }
 
 export function fetchWinesForRecipe(recipeId: string, client: ApiClient = api): Promise<WinesForRecipe> {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Taste } from '@/api/wines'
 
-import { cellarValue, drinkText, euros, matchReason, tasteSentences } from '../wine/text'
+import { cellarValue, quizSentences, drinkText, euros, matchReason, tasteSentences } from '../wine/text'
 
 const empty = { like: [], avoid: [] }
 function taste(overrides: Partial<Taste>): Taste {
@@ -21,6 +21,7 @@ function taste(overrides: Partial<Taste>): Taste {
     price: { typical_cents: null, max_cents: null },
     buy: [],
     skip: [],
+    quiz: null,
     ...overrides,
   }
 }
@@ -72,5 +73,12 @@ describe('cellarValue', () => {
   it('multiplies price by bottles and counts wines without a price apart', () => {
     expect(cellarValue([{ price_cents: 1250, bottles: 2 }, { price_cents: null, bottles: 3 }, { price_cents: 800, bottles: 1 }])).toEqual({ cents: 3300, unpriced: 1 })
     expect(cellarValue([])).toEqual({ cents: 0, unpriced: 0 })
+  })
+})
+
+describe('quizSentences', () => {
+  it('turns the quiz traits into the same plain sentences', () => {
+    expect(quizSentences({ traits: [{ trait: 'body', value: 2 }], kinds: [] })).toMatch(/^Je houdt van /)
+    expect(quizSentences({ traits: [{ trait: 'body', value: 3 }], kinds: ['red'] })).toBeNull()
   })
 })

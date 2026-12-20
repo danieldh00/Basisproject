@@ -119,3 +119,12 @@ export function cellarValue(wines: ReadonlyArray<{ price_cents: number | null; b
 
   return { cents, unpriced }
 }
+
+/** The starting profile of the quiz in the same plain sentences as the profile of the wines, or null without a result. */
+export function quizSentences(quiz: NonNullable<Taste['quiz']>): string | null {
+  const rows = quiz.traits.map((row) => ({ trait: row.trait, liked: row.value, disliked: null, consistent: true }))
+  const none = { like: [], avoid: [] }
+  const sentences = tasteSentences({ based_on: 0, liked: 0, ok: 0, disliked: 0, confidence: 'reliable', traits: rows, kinds: none, grapes: none, regions: none, aromas: none, impressions: none, price: { typical_cents: null, max_cents: null }, buy: [], skip: [], quiz: null })
+
+  return sentences.likes
+}

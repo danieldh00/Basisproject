@@ -10,3 +10,5 @@ Wines are written over MCP only (`create-wine`, `update-wine`, `set-wine-verdict
 Bottle photo (ADR 0067): `create-wine`/`update-wine` take `image_url` (https, plain bottle photo from an ordinary web search, not Vivino). The queue worker downloads it with `RecipeImageFetcher` into `wine_images`; `get-wine` shows `image.status`. Served at `GET /api/wines/{wine}/image`. Wine and recipe screens have a "Zoek online" button (web search) and selectable titles.
 
 Estimated value: the cellar screen shows price per bottle (`price_cents`, typical shop price filled by Claude, marked "geschat" when estimated) times bottles; wines without a price are counted apart. Frontend only (`cellarValue`).
+
+Taste quiz (ADR 0068): eight everyday food and drink questions (`TasteQuiz`, fixed rules, no model) give a starting profile (`quiz` in `GET /api/wines/taste` and `get-taste-profile`). Answers are saved per user (`wine_quiz`, `GET`/`PUT /api/wines/quiz`, owner only); screen `/wijn/quiz`. The bottom-bar part "Recepten" is now labelled "Keuken".

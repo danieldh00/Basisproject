@@ -3,12 +3,15 @@
 namespace App\Domains\Wine;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /** "Mijn smaak" (ADR 0066): what the liked and disliked wines say about the owner's taste. */
 final class TasteProfileController
 {
-    public function __invoke(WineCatalog $catalog, TasteProfile $profile): JsonResponse
+    public function __invoke(Request $request, WineCatalog $catalog, TasteProfile $profile): JsonResponse
     {
-        return new JsonResponse(['data' => $profile->build($catalog->rated())]);
+        $quiz = WineQuiz::forUser($request->user()?->id);
+
+        return new JsonResponse(['data' => $profile->build($catalog->rated()) + ['quiz' => $quiz === null ? null : TasteQuiz::result($quiz->answers)]]);
     }
 }
