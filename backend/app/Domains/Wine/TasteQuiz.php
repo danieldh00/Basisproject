@@ -69,12 +69,13 @@ final class TasteQuiz
      */
     public static function rules(): array
     {
-        $rules = ['answers' => ['required', 'array', 'min:1', 'max:'.count(self::questions())]];
+        // Only known question ids as keys (a stray key would be dropped by the validator and leave nothing to save).
+        $rules = ['answers' => ['required', 'array:'.implode(',', array_column(self::questions(), 'id')), 'min:1']];
         foreach (self::questions() as $question) {
             $ids = array_column($question['options'], 'id');
             $key = 'answers.'.$question['id'];
             if ($question['multiple']) {
-                $rules[$key] = ['sometimes', 'array', 'max:'.count($ids)];
+                $rules[$key] = ['sometimes', 'array', 'min:1', 'max:'.count($ids)];
                 $rules[$key.'.*'] = ['string', 'distinct', 'in:'.implode(',', $ids)];
             } else {
                 $rules[$key] = ['sometimes', 'string', 'in:'.implode(',', $ids)];

@@ -44,6 +44,8 @@ final class WineQuizTest extends TestCase
         $this->putJson('/api/wines/quiz', ['answers' => ['coffee' => 'tea']])->assertUnprocessable();
         $this->putJson('/api/wines/quiz', ['answers' => ['kinds' => ['red', 'red']]])->assertUnprocessable();
         $this->putJson('/api/wines/quiz', ['answers' => ['kinds' => ['purple']]])->assertUnprocessable();
+        $this->putJson('/api/wines/quiz', ['answers' => ['foo' => 'x']])->assertUnprocessable();
+        $this->putJson('/api/wines/quiz', ['answers' => ['kinds' => []]])->assertUnprocessable();
     }
 
     public function test_members_cannot_use_it(): void
