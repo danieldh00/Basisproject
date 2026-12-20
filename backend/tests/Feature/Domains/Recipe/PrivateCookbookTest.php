@@ -17,6 +17,7 @@ use App\Domains\Wine\Wine;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 /**
@@ -48,8 +49,9 @@ final class PrivateCookbookTest extends TestCase
 
     public function test_a_new_recipe_and_wine_belong_to_the_signed_in_account(): void
     {
+        Queue::fake();
         $this->actingAs($this->brother);
-        $this->postJson('/api/recipes', ['appliance' => 'sauce', 'title' => 'Chimichurri', 'scale_by' => 'servings', 'scale_amount' => 4, 'ingredients' => [['name' => 'Peterselie']], 'steps' => [['body' => 'Hakken.']]])->assertCreated();
+        $this->postJson('/api/recipes', ['image_url' => 'https://93.184.216.34/dish.jpg', 'appliance' => 'sauce', 'title' => 'Chimichurri', 'scale_by' => 'servings', 'scale_amount' => 4, 'ingredients' => [['name' => 'Peterselie']], 'steps' => [['body' => 'Hakken.']]])->assertCreated();
 
         $this->assertSame($this->brother->id, Recipe::query()->withoutGlobalScopes()->where('title', 'Chimichurri')->sole()->user_id);
         $this->assertSame($this->owner->id, Recipe::query()->withoutGlobalScopes()->where('title', 'Pulled pork')->sole()->user_id);
