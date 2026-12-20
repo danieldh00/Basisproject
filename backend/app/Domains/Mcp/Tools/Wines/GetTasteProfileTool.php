@@ -21,7 +21,7 @@ final class GetTasteProfileTool extends Tool
 {
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request, WineCatalog $catalog, TasteProfile $profile): Response

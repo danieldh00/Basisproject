@@ -9,7 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The taste quiz (ADR 0068): the questions, saving answers and the starting profile on "Mijn smaak" and over MCP.
+ * The taste quiz (ADR 0069): the questions, saving answers and the starting profile on "Mijn smaak" and over MCP.
  */
 final class WineQuizTest extends TestCase
 {

@@ -27,7 +27,7 @@ final class RecipesAccountTest extends TestCase
 
     private function recipe(): Recipe
     {
-        $recipe = Recipe::query()->create(['appliance' => 'kamado', 'title' => 'Pulled pork', 'scale_by' => 'servings', 'scale_amount' => 4]);
+        $recipe = Recipe::query()->create(['user_id' => $this->viewer->id, 'appliance' => 'kamado', 'title' => 'Pulled pork', 'scale_by' => 'servings', 'scale_amount' => 4]);
         $recipe->steps()->create(['position' => 1, 'body' => 'Boil.', 'timer_seconds' => 60]);
 
         return $recipe;
@@ -48,7 +48,6 @@ final class RecipesAccountTest extends TestCase
         $recipe = $this->recipe();
 
         $this->actingAs($this->viewer);
-        $this->postJson("/api/recipes/{$recipe->id}/archive")->assertForbidden();
         $this->getJson('/api/projects')->assertForbidden();
         $this->getJson('/api/reports')->assertForbidden();
         $this->getJson('/api/users')->assertForbidden();

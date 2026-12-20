@@ -42,7 +42,7 @@ final class RecipeImageTest extends TestCase
 
     private function recipe(string $url = self::URL): Recipe
     {
-        $recipe = Recipe::query()->create(['appliance' => 'kamado', 'title' => 'Pulled pork', 'scale_by' => 'servings', 'scale_amount' => 4, 'image_url' => $url]);
+        $recipe = Recipe::query()->create(['user_id' => $this->owner->id, 'appliance' => 'kamado', 'title' => 'Pulled pork', 'scale_by' => 'servings', 'scale_amount' => 4, 'image_url' => $url]);
         $recipe->ingredients()->create(['position' => 1, 'name' => 'Water', 'quantity' => '500', 'unit' => 'ml']);
         $recipe->steps()->create(['position' => 1, 'body' => 'Boil.']);
 

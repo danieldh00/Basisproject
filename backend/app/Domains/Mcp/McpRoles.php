@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Auth;
 /**
  * Which tools a user sees on /mcp (ADR 0026, ADR 0028). Tools call these from shouldRegister(); laravel/mcp then leaves
  * an unregistered tool out of tools/list and refuses tools/call for it. The owner has every tool, a member only the
- * report tools of a reporter, a builder only the report tools of a builder. The data itself is filtered per project
+ * report tools of a reporter, a builder only the report tools of a builder, a recipes account only the recipe and wine
+ * tools (ADR 0069). The data itself is filtered per project
  * again in the services.
  */
 final class McpRoles
@@ -31,17 +32,24 @@ final class McpRoles
         return in_array(self::role(), [UserRole::Owner, UserRole::Builder], true);
     }
 
-    /** Reads reports and comments on them: every role. */
+    /** Reads reports and comments on them: every role except a recipes account. */
     public static function anyone(): bool
     {
-        return self::role() !== null;
+        $role = self::role();
+
+        return $role !== null && $role !== UserRole::Recipes;
+    }
+
+    /** Recipes and the wine cellar (ADR 0069): the owner and recipes accounts, each on their own data. */
+    public static function cook(): bool
+    {
+        return in_array(self::role(), [UserRole::Owner, UserRole::Recipes], true);
     }
 
     private static function role(): ?UserRole
     {
         $user = Auth::user();
 
-        // A recipes account (ADR 0062) has no MCP access at all.
-        return $user instanceof User && $user->blocked_at === null && $user->role !== UserRole::Recipes ? $user->role : null;
+        return $user instanceof User && $user->blocked_at === null ? $user->role : null;
     }
 }

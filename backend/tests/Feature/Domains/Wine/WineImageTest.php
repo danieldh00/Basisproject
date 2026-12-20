@@ -36,7 +36,7 @@ final class WineImageTest extends TestCase
 
     private function wine(?string $url = self::URL): Wine
     {
-        return Wine::query()->create(['name' => 'Barolo', 'kind' => 'red', 'bottles' => 1, 'image_url' => $url]);
+        return Wine::query()->create(['user_id' => $this->owner->id, 'name' => 'Barolo', 'kind' => 'red', 'bottles' => 1, 'image_url' => $url]);
     }
 
     private function jpeg(): string

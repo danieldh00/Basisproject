@@ -14,9 +14,16 @@ final class RecipeApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private ?User $user = null;
+
+    private function user(): User
+    {
+        return $this->user ??= User::factory()->withTwoFactor()->create();
+    }
+
     private function recipe(string $title, string $appliance = 'kamado'): Recipe
     {
-        $recipe = Recipe::query()->create(['appliance' => $appliance, 'title' => $title, 'scale_by' => 'servings', 'scale_amount' => 4]);
+        $recipe = Recipe::query()->create(['user_id' => $this->user()->id, 'appliance' => $appliance, 'title' => $title, 'scale_by' => 'servings', 'scale_amount' => 4]);
         $recipe->ingredients()->create(['position' => 1, 'name' => 'Water', 'quantity' => '500', 'unit' => 'ml', 'step_position' => 1]);
         $recipe->steps()->create(['position' => 1, 'body' => 'Boil.', 'timer_seconds' => 60]);
 
@@ -25,7 +32,7 @@ final class RecipeApiTest extends TestCase
 
     private function owner(): self
     {
-        return $this->actingAs(User::factory()->withTwoFactor()->create());
+        return $this->actingAs($this->user());
     }
 
     public function test_list_is_grouped_by_the_client_and_filtered_by_appliance(): void

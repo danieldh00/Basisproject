@@ -22,7 +22,7 @@ final class SuggestWinesTool extends Tool
 {
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request, PairingFinder $finder): Response

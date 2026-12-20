@@ -24,7 +24,7 @@ final class CreateRecipeTool extends Tool
     /** Owner only: recipes are personal. */
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request, RecipeWriter $writer, McpAudit $audit): Response

@@ -12,7 +12,6 @@ import { offline } from '../state'
 import ShoppingSheet from '../components/ShoppingSheet.vue'
 import WinePicks from '../wine/WinePicks.vue'
 import { searchUrl } from '../wine/text'
-import { isRecipes } from '@/session'
 
 /**
  * One recipe (ADR 0054): the amount stepper (kg of meat or servings) that scales every ingredient, the ingredients and
@@ -181,7 +180,6 @@ async function archive(): Promise<void> {
       </section>
 
       <WinePicks
-        v-if="!isRecipes"
         :recipe-id="recipe.data.value.id"
       />
 

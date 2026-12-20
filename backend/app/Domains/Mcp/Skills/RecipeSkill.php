@@ -15,6 +15,6 @@ final class RecipeSkill extends McpSkill
 
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 }

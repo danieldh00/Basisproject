@@ -32,10 +32,10 @@ const tabs = computed(() => {
 const moreIcon = 'M5 12h.01M12 12h.01M19 12h.01'
 const menuOpen = ref(false)
 
-/** Quick menu behind "Meer": shortcuts to screens that have no tab. The wine cellar is the owner's (ADR 0066). */
+/** Quick menu behind "Meer": shortcuts to screens that have no tab. The wine cellar is private per account (ADR 0066, ADR 0068). */
 const menuItems = computed(() => {
   const items: { name: string; label: string }[] = []
-  if (session.user?.role === 'owner' && hasPart('recipes')) items.push({ name: 'wines', label: 'Wijnkelder' })
+  if ((session.user?.role === 'owner' || session.user?.role === 'recipes') && hasPart('recipes')) items.push({ name: 'wines', label: 'Wijnkelder' })
   items.push({ name: 'more', label: 'Account en meldingen' })
   return items
 })

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Wine;
 
+use App\Support\OwnedByUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * is filled by Claude from sources on the internet; the verdict is the owner's own.
  *
  * @property string $id
+ * @property string $user_id the account this wine belongs to (ADR 0069)
  * @property string $name
  * @property string|null $producer
  * @property int|null $vintage
@@ -52,6 +54,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 final class Wine extends Model
 {
     use HasUuids;
+    use OwnedByUser;
 
     /** The fields that Claude and the app may write. */
     public const array FILLABLE = [
@@ -66,7 +69,7 @@ final class Wine extends Model
     public const int LIMIT = 500;
 
     /** @var list<string> */
-    protected $fillable = self::FILLABLE;
+    protected $fillable = ['user_id', ...self::FILLABLE];
 
     /**
      * @return array<string, string>

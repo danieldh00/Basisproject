@@ -23,7 +23,7 @@ final class GetWineTool extends Tool
 {
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request, WineCatalog $catalog): Response

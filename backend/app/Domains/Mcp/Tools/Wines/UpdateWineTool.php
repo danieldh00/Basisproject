@@ -26,7 +26,7 @@ final class UpdateWineTool extends Tool
 {
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request, WineWriter $writer, WineCatalog $catalog, McpAudit $audit): Response

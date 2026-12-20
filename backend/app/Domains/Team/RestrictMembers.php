@@ -40,8 +40,9 @@ final class RestrictMembers
     ];
 
     /**
-     * Route names a recipes account may call (ADR 0062): its own account, the app's push, and reading recipes with the
-     * cook timers. No archive, no projects, no reports.
+     * Route names a recipes account may call (ADR 0062, ADR 0069): its own account, the app's push, and its own recipes
+     * and wine cellar (the data is private per account, see OwnedByUser) plus its own MCP connection. No archive of
+     * projects, no reports.
      */
     public const array RECIPES_ALLOWED = [
         'account.me',
@@ -55,8 +56,21 @@ final class RestrictMembers
         'recipes.index',
         'recipes.show',
         'recipes.image',
+        'recipes.store',
+        'recipes.archive',
         'recipes.timers.store',
         'recipes.timers.destroy',
+        'wines.index',
+        'wines.taste',
+        'wines.show',
+        'wines.image',
+        'wines.recipes',
+        'wines.for-recipe',
+        'wines.verdict',
+        'wines.open',
+        'wines.quiz',
+        'wines.quiz.save',
+        ...self::CONNECTOR,
     ];
 
     /** Route names a member may call. Keep this list short: everything else stays the owner's. */

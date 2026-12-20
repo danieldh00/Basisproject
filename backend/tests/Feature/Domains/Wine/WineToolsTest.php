@@ -103,7 +103,7 @@ final class WineToolsTest extends TestCase
     public function test_recipe_pairing_is_set_with_update_recipe_and_wines_are_suggested(): void
     {
         DashboardServer::actingAs($this->owner)->tool(CreateWineTool::class, $this->input())->assertOk();
-        $recipe = Recipe::query()->create(['appliance' => 'le_creuset', 'title' => 'Ossobuco', 'scale_by' => 'servings', 'scale_amount' => 4]);
+        $recipe = Recipe::query()->create(['user_id' => $this->owner->id, 'appliance' => 'le_creuset', 'title' => 'Ossobuco', 'scale_by' => 'servings', 'scale_amount' => 4]);
 
         DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => $recipe->id, 'pairing' => ['richness' => 5, 'acidity' => 3, 'protein' => 'red_meat', 'hint' => 'Vol en rood']])->assertOk();
         $this->assertSame('red_meat', $recipe->refresh()->pairingProfile()?->protein);
