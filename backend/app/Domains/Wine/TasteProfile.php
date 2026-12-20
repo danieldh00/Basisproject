@@ -20,7 +20,22 @@ final class TasteProfile
 
     /**
      * @param  Collection<int, Wine>  $wines  wines with a verdict
-     * @return array<string, mixed>
+     * @return array{
+     *     based_on: int,
+     *     liked: int,
+     *     ok: int,
+     *     disliked: int,
+     *     confidence: string,
+     *     traits: list<array{trait: string, liked: float|null, disliked: float|null, consistent: bool}>,
+     *     kinds: array{like: list<string>, avoid: list<string>},
+     *     grapes: array{like: list<string>, avoid: list<string>},
+     *     regions: array{like: list<string>, avoid: list<string>},
+     *     aromas: array{like: list<string>, avoid: list<string>},
+     *     impressions: array{like: list<string>, avoid: list<string>},
+     *     price: array{typical_cents: int|null, max_cents: int|null},
+     *     buy: list<array{id: string, name: string, producer: string|null, vintage: int|null}>,
+     *     skip: list<array{id: string, name: string, producer: string|null, vintage: int|null}>,
+     * }
      */
     public function build(Collection $wines): array
     {

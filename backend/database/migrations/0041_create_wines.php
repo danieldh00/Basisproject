@@ -57,7 +57,7 @@ return new class extends Migration
         foreach (['body', 'acidity', 'tannin', 'sweetness', 'oak', 'fruit'] as $column) {
             DB::statement("alter table wines add constraint wines_{$column}_range check ({$column} is null or {$column} between 1 and 5)");
         }
-        DB::statement("alter table wines add constraint wines_bottles_range check (bottles >= 0)");
+        DB::statement('alter table wines add constraint wines_bottles_range check (bottles >= 0)');
 
         Schema::table('recipes', function (Blueprint $table) {
             $table->jsonb('pairing')->nullable();
