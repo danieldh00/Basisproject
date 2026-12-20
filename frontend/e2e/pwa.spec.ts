@@ -17,7 +17,11 @@ test('shows the start screen with the tab bar and tiles in the lower half', asyn
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Goede(morgen|middag|navond), Eigenaar$/)
 
   const tabs = page.getByRole('navigation', { name: 'Hoofdmenu' })
-  await expect(tabs.getByRole('link')).toHaveText(['Start', 'Projecten', 'Taken', 'Vastleggen', 'Meer'])
+  await expect(tabs.getByRole('link')).toHaveText(['Start', 'Projecten', 'Taken', 'Vastleggen'])
+  await expect(tabs.getByRole('button', { name: 'Meer' })).toBeVisible()
+  await tabs.getByRole('button', { name: 'Meer' }).click()
+  await expect(page.getByRole('menuitem')).toHaveText(['Account en meldingen'])
+  await page.keyboard.press('Escape')
 
   const viewport = page.viewportSize()
   const tile = await page.locator('.tile').first().boundingBox()
@@ -119,7 +123,7 @@ test('a part that is off has no tab and its address goes to another part', async
   state.pwaParts = ['start', 'projects']
   await page.goto('/pwa/meldingen')
   await expect(page).toHaveURL(/\/pwa\/$/)
-  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link')).toHaveText(['Start', 'Projecten', 'Meer'])
+  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' }).getByRole('link')).toHaveText(['Start', 'Projecten'])
 })
 
 test('layout and accessibility of the app screens', async ({ page }) => {
