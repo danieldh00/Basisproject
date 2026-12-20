@@ -62,8 +62,8 @@ final class WineImageTest extends TestCase
         Queue::assertPushed(FetchWineImageJob::class, fn (FetchWineImageJob $job): bool => $job->wineId === $wine->id && $job->url === self::URL);
         $this->assertSame('pending', $this->actingAs($this->owner)->getJson('/api/wines/'.$wine->id)->json('data.image.status'));
 
-        DashboardServer::actingAs($this->owner)->tool(UpdateWineTool::class, ['id' => $wine->id, 'image_url' => 'http://example.org/a.jpg'])->assertHasErrors();
-        DashboardServer::actingAs($this->owner)->tool(UpdateWineTool::class, ['id' => $wine->id, 'image_url' => 'https://93.184.216.34/other.jpg'])->assertOk();
+        DashboardServer::actingAs($this->owner)->tool(UpdateWineTool::class, ['wine_id' => $wine->id, 'image_url' => 'http://example.org/a.jpg'])->assertHasErrors();
+        DashboardServer::actingAs($this->owner)->tool(UpdateWineTool::class, ['wine_id' => $wine->id, 'image_url' => 'https://93.184.216.34/other.jpg'])->assertOk();
         Queue::assertPushed(FetchWineImageJob::class, 2);
         $this->assertSame('https://93.184.216.34/other.jpg', $wine->refresh()->image_url);
     }
@@ -115,7 +115,7 @@ final class WineImageTest extends TestCase
 
         $wine->forceFill(['image_error' => 'download'])->save();
         Queue::fake();
-        DashboardServer::actingAs($this->owner)->tool(UpdateWineTool::class, ['id' => $wine->id, 'image_url' => 'https://93.184.216.34/new.jpg'])->assertOk();
+        DashboardServer::actingAs($this->owner)->tool(UpdateWineTool::class, ['wine_id' => $wine->id, 'image_url' => 'https://93.184.216.34/new.jpg'])->assertOk();
         $this->assertNull($wine->refresh()->image_error);
     }
 
