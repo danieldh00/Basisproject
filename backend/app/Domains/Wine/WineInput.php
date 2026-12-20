@@ -51,6 +51,7 @@ final class WineInput
             'sources.*' => ['string', 'max:1000', 'url:https'],
             'estimated' => ['sometimes', 'array', 'max:20'],
             'estimated.*' => [Rule::in(self::ESTIMATABLE)],
+            'image_url' => ['sometimes', 'string', 'max:1000', 'url:https', 'regex:#^https://[^\s/@]+(:443)?(/\S*)?$#i'],
         ];
     }
 

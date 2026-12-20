@@ -47,6 +47,7 @@ final class WineResource
             'would_rebuy' => $wine->would_rebuy,
             'impressions' => $wine->impressions,
             'rated_at' => $wine->rated_at?->toIso8601ZuluString(),
+            'image' => ['status' => self::imageStatus($wine), 'source_url' => $wine->image_url, 'error' => $wine->image_error],
             'archived_at' => $wine->archived_at?->toIso8601ZuluString(),
             'created_at' => $wine->created_at->toIso8601ZuluString(),
             'updated_at' => $wine->updated_at->toIso8601ZuluString(),
@@ -60,6 +61,16 @@ final class WineResource
     public static function collection(Collection $wines): array
     {
         return array_values($wines->map(static fn (Wine $wine): array => self::one($wine))->all());
+    }
+
+    /** ready: stored copy; pending: waiting for the worker; failed: see error; none: no link. */
+    private static function imageStatus(Wine $wine): string
+    {
+        if ((bool) $wine->getAttribute('has_image') && $wine->image_error === null) {
+            return 'ready';
+        }
+
+        return $wine->image_error !== null ? 'failed' : ($wine->image_url !== null ? 'pending' : 'none');
     }
 
     /** wait: not yet; now: in its window; past: over the hill; null: no window known. */

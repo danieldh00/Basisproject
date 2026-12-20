@@ -77,6 +77,7 @@ export const wineSchema = z.object({
   would_rebuy: z.boolean().nullable(),
   impressions: z.array(z.enum(impressions)),
   rated_at: utcTimestamp.nullable(),
+  image: z.object({ status: z.enum(['none', 'pending', 'ready', 'failed']), source_url: z.string().nullable(), error: z.string().nullable() }),
   archived_at: utcTimestamp.nullable(),
   created_at: utcTimestamp,
   updated_at: utcTimestamp,

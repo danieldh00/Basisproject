@@ -42,6 +42,7 @@ const wine: Wine = {
   would_rebuy: null,
   impressions: [],
   rated_at: null,
+  image: { status: 'none', source_url: null, error: null },
   archived_at: null,
   created_at: '2026-12-19T10:00:00Z',
   updated_at: '2026-12-19T10:00:00Z',
@@ -121,6 +122,13 @@ describe('wine screens', () => {
     await flushPromises()
     expect(rateWine).toHaveBeenCalledWith(wine.id, { verdict: 'liked', would_rebuy: null, impressions: [] }, expect.anything())
     expect(wrapper.text()).toContain('Zou ik weer kopen')
+  })
+
+  it('offers a web search for the wine', async () => {
+    const wrapper = await mountAt(WineView, `/wijn/${wine.id}`, { id: wine.id })
+    const link = wrapper.findAll('a').find((candidate) => candidate.text() === 'Zoek online')
+    expect(link?.attributes('href')).toBe('https://www.google.com/search?q=Cannubi%202018%20Marchesi%20di%20Barolo%20wijn')
+    expect(link?.attributes('target')).toBe('_blank')
   })
 
   it('asks twice before opening a bottle', async () => {

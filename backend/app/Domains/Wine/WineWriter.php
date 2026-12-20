@@ -16,6 +16,7 @@ final class WineWriter
     public function create(array $input): Wine
     {
         $wine = Wine::query()->create($this->attributes($input));
+        $this->queuePhoto($wine->id, $input);
 
         return Wine::queryForApi()->findOrFail($wine->id);
     }
@@ -31,8 +32,21 @@ final class WineWriter
             $attributes['rated_at'] = $attributes['verdict'] === null ? null : now();
         }
         $wine->fill($attributes)->save();
+        $this->queuePhoto($wine->id, $input);
 
         return Wine::queryForApi()->findOrFail($wine->id);
+    }
+
+    /**
+     * A new link starts the download in the queue worker, the only part with outgoing network (ADR 0067).
+     *
+     * @param  array<string, mixed>  $input
+     */
+    private function queuePhoto(string $id, array $input): void
+    {
+        if (isset($input['image_url']) && is_string($input['image_url'])) {
+            FetchWineImageJob::dispatch($id, $input['image_url'])->afterCommit();
+        }
     }
 
     /** Takes one bottle out of the cellar; false when there was none left. Atomic, so two taps never go below zero. */
@@ -48,6 +62,10 @@ final class WineWriter
     private function attributes(array $input): array
     {
         $attributes = array_intersect_key($input, array_flip(Wine::FILLABLE));
+        // A new link clears the error of the last try.
+        if (isset($attributes['image_url'])) {
+            $attributes['image_error'] = null;
+        }
         if (array_key_exists('alcohol_pct', $input)) {
             $attributes['alcohol_tenths'] = is_numeric($input['alcohol_pct']) ? (int) round((float) $input['alcohol_pct'] * 10) : null;
         }

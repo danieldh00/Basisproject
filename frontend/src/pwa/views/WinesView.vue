@@ -103,6 +103,13 @@ const bottles = computed(() => inCellar.value.reduce((total, wine) => total + wi
           :to="{ name: 'wine', params: { id: wine.id } }"
           class="row"
         >
+          <img
+            v-if="wine.image.status === 'ready'"
+            class="thumb"
+            :src="`/api/wines/${wine.id}/image?v=${encodeURIComponent(wine.updated_at)}`"
+            alt=""
+            loading="lazy"
+          >
           <span class="grow">
             <span class="title">{{ wine.name }}{{ wine.vintage === null ? '' : ` ${wine.vintage}` }}</span>
             <span class="meta">{{ [wine.producer, wineKindLabels[wine.kind], drinkText(wine.drink_status, wine.drink_from, wine.drink_until)].filter((part) => part).join(' · ') }}</span>
@@ -132,3 +139,13 @@ const bottles = computed(() => inCellar.value.reduce((total, wine) => total + wi
     </p>
   </main>
 </template>
+
+<style scoped>
+.thumb {
+  flex: none;
+  width: 36px;
+  height: 52px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+</style>

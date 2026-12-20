@@ -11,6 +11,7 @@ import { amountStep, factor, formatAmount, formatMinutes, ingredientAmount } fro
 import { offline } from '../state'
 import ShoppingSheet from '../components/ShoppingSheet.vue'
 import WinePicks from '../wine/WinePicks.vue'
+import { searchUrl } from '../wine/text'
 import { isRecipes } from '@/session'
 
 /**
@@ -93,6 +94,14 @@ async function archive(): Promise<void> {
         :alt="`Foto van ${recipe.data.value.title}`"
       >
       <h1>{{ recipe.data.value.title }}</h1>
+      <p>
+        <a
+          class="btn"
+          :href="searchUrl([recipe.data.value.title, 'recept'])"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Zoek online</a>
+      </p>
       <p
         v-if="recipe.data.value.summary"
         class="hint"
