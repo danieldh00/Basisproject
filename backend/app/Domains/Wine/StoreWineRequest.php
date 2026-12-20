@@ -16,7 +16,7 @@ final class StoreWineRequest extends FormRequest
     public function rules(): array
     {
         $rules = WineInput::rules(true);
-        $rules['image_url'][] = 'prohibits:image';
+        $rules['image_url'] = ['sometimes', 'string', 'max:1000', 'url:https', 'regex:#^https://[^\s/@]+(:443)?(/\S*)?$#i', 'prohibits:image'];
         // 8 MB of base64 is the PHP post limit; ReportImage cuts the decoded bytes at 5 MB.
         $rules['image'] = ['sometimes', 'string', 'max:7000000'];
 
