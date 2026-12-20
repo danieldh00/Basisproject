@@ -225,7 +225,7 @@ final class McpOAuthTest extends TestCase
 
     public function test_owner_gets_all_skills(): void
     {
-        $this->assertSame(['melding-bouwen', 'melding-maken', 'reactie-schrijven', 'recept-maken'], $this->skillNames(User::factory()->withTwoFactor()->create()));
+        $this->assertSame(['melding-bouwen', 'melding-maken', 'reactie-schrijven', 'recept-maken', 'wijn-toevoegen'], $this->skillNames(User::factory()->withTwoFactor()->create()));
     }
 
     public function test_member_only_gets_the_reporter_skills(): void

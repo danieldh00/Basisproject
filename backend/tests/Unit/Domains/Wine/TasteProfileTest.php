@@ -14,7 +14,7 @@ final class TasteProfileTest extends TestCase
      */
     private function wine(string $verdict, array $attributes = []): Wine
     {
-        return new Wine($attributes + ['name' => 'W', 'kind' => 'red', 'verdict' => $verdict]);
+        return new Wine($attributes + ['name' => 'W', 'kind' => 'red', 'verdict' => $verdict, 'grapes' => [], 'aromas' => [], 'impressions' => []]);
     }
 
     public function test_no_profile_under_three_rated_wines_and_preliminary_under_eight(): void

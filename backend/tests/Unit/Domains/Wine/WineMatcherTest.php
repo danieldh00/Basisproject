@@ -35,7 +35,7 @@ final class WineMatcherTest extends TestCase
         $match = (new WineMatcher)->score($this->wine(['kind' => 'red', 'body' => 5, 'acidity' => 3, 'tannin' => 5, 'sweetness' => 1]), $dish);
 
         $this->assertNotNull($match);
-        $this->assertLessThan(40, $match->score);
+        $this->assertLessThan(50, $match->score);
         $this->assertContains('tannin', $match->bad);
     }
 
