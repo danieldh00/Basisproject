@@ -66,3 +66,10 @@ Draw one small picture per step when it helps, and always for the main steps. Ru
 
 Read the recipe back: can it be cooked from the phone without knowing the dish? Is every wait a timer, every hob step a
 level? Then call `create-recipe`.
+
+## Pairing profile (for the wine match)
+
+Give every recipe a `pairing` (ADR 0066) so the app can suggest a wine from the cellar: `richness` and `acidity` from 1 to
+5, `spice` and `sweetness` from 0 to 5, `protein` (red_meat, white_meat, fish, shellfish, vegetarian, cheese, dessert or
+other) and optionally a one-sentence `hint` on which wine fits, in the language of the user. Add it to older recipes with
+`update-recipe` when you touch them. The skill `wijn-toevoegen` explains the rest.

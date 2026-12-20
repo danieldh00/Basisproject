@@ -31,6 +31,14 @@ final class RecipeInput
             'notes' => ['sometimes', 'nullable', 'string', 'max:5000'],
             // A photo of the dish is mandatory for a new recipe (Daniël 2026-12-19); the queue worker downloads it (ADR 0061).
             'image_url' => [$required, 'string', 'max:1000', 'url:https', 'regex:#^https://[^\s/@]+(:443)?(/\S*)?$#i'],
+            // What the dish asks of a wine, for the wine-with-meal match (ADR 0066). Send null to remove it.
+            'pairing' => ['sometimes', 'nullable', 'array'],
+            'pairing.richness' => ['required_with:pairing', 'integer', 'min:1', 'max:5'],
+            'pairing.acidity' => ['required_with:pairing', 'integer', 'min:1', 'max:5'],
+            'pairing.spice' => ['sometimes', 'integer', 'min:0', 'max:5'],
+            'pairing.sweetness' => ['sometimes', 'integer', 'min:0', 'max:5'],
+            'pairing.protein' => ['required_with:pairing', Rule::in(RecipePairing::PROTEINS)],
+            'pairing.hint' => ['sometimes', 'nullable', 'string', 'max:300'],
             'ingredients' => [$create ? 'required' : 'sometimes', 'array', 'min:1', 'max:100'],
             'ingredients.*.name' => ['required', 'string', 'max:200'],
             'ingredients.*.quantity' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:9999999'],

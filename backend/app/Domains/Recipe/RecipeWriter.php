@@ -56,7 +56,7 @@ final class RecipeWriter
      */
     private function attributes(array $input): array
     {
-        return array_intersect_key($input, array_flip(['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url']))
+        return array_intersect_key($input, array_flip(['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'pairing']))
             + (isset($input['image_url']) ? ['image_error' => null] : []);
     }
 

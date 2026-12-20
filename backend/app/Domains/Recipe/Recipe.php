@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property string|null $notes
  * @property string|null $image_url the link Claude sent for the photo (ADR 0061)
  * @property string|null $image_error why the last download failed
+ * @property array<mixed>|null $pairing what the dish asks of a wine (ADR 0066)
  * @property CarbonImmutable|null $archived_at
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -34,10 +35,10 @@ final class Recipe extends Model
 {
     use HasUuids;
 
-    public const array COLUMNS = ['id', 'appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'archived_at', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'pairing', 'archived_at', 'created_at', 'updated_at'];
 
     /** @var list<string> */
-    protected $fillable = ['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error'];
+    protected $fillable = ['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'pairing'];
 
     /**
      * @return array<string, string>
@@ -50,10 +51,17 @@ final class Recipe extends Model
             'scale_amount' => 'integer',
             'total_minutes' => 'integer',
             'temperature_c' => 'integer',
+            'pairing' => 'array',
             'archived_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /** What the dish asks of a wine, or null while Claude has not described it. */
+    public function pairingProfile(): ?RecipePairing
+    {
+        return RecipePairing::fromArray($this->pairing);
     }
 
     /** @return HasMany<RecipeIngredient, $this> */

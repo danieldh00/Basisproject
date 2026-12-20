@@ -8,6 +8,7 @@ use App\Domains\Mcp\McpSkill;
 use App\Domains\Mcp\Skills\BuildReportSkill;
 use App\Domains\Mcp\Skills\MakeReportSkill;
 use App\Domains\Mcp\Skills\RecipeSkill;
+use App\Domains\Mcp\Skills\WineSkill;
 use App\Domains\Mcp\Skills\WriteReplySkill;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -24,11 +25,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('get-skill')]
-#[Description('Returns the text of a skill with working rules: melding-maken (file a request), melding-bouwen (pick up requests and tasks) reactie-schrijven (how to write a comment) or recept-maken (how to deliver a recipe, owner only). Read the skill before doing the work if your client does not load skills itself. Without a name you get all skills for your role at once.')]
+#[Description('Returns the text of a skill with working rules: melding-maken (file a request), melding-bouwen (pick up requests and tasks) reactie-schrijven (how to write a comment) recept-maken (how to deliver a recipe, owner only) or wijn-toevoegen (how to add and judge a wine, owner only). Read the skill before doing the work if your client does not load skills itself. Without a name you get all skills for your role at once.')]
 final class GetSkillTool extends Tool
 {
     /** @var list<class-string<McpSkill>> */
-    private const array SKILLS = [MakeReportSkill::class, BuildReportSkill::class, WriteReplySkill::class, RecipeSkill::class];
+    private const array SKILLS = [MakeReportSkill::class, BuildReportSkill::class, WriteReplySkill::class, RecipeSkill::class, WineSkill::class];
 
     public function shouldRegister(): bool
     {
@@ -68,7 +69,7 @@ final class GetSkillTool extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
-            'skill' => $schema->string()->description('Skill name: melding-maken, melding-bouwen, reactie-schrijven or recept-maken'),
+            'skill' => $schema->string()->description('Skill name: melding-maken, melding-bouwen, reactie-schrijven, recept-maken or wijn-toevoegen'),
         ];
     }
 }

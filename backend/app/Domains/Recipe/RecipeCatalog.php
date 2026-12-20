@@ -25,4 +25,10 @@ final class RecipeCatalog
             ->limit(self::LIMIT)
             ->get();
     }
+
+    /** One active recipe, or ModelNotFoundException (404). */
+    public function find(string $id): Recipe
+    {
+        return Recipe::queryForApi()->whereNull('archived_at')->findOrFail($id);
+    }
 }

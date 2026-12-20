@@ -25,6 +25,7 @@ const recipe: Recipe = {
   total_minutes: null,
   temperature_c: null,
   has_image: false,
+  pairing: null,
   archived_at: null,
   created_at: '2026-12-19T08:00:00Z',
   updated_at: '2026-12-19T08:00:00Z',

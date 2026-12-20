@@ -48,6 +48,13 @@ const counts = computed(() => {
     >
       + Nieuw recept
     </RouterLink>
+    <RouterLink
+      v-if="!isRecipes"
+      :to="{ name: 'wines' }"
+      class="btn"
+    >
+      Wijnkelder
+    </RouterLink>
     <ul class="list">
       <li
         v-for="appliance in appliances"
