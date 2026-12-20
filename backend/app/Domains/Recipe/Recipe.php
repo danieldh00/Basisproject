@@ -2,6 +2,7 @@
 
 namespace App\Domains\Recipe;
 
+use App\Support\OwnedByUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * the main ingredient (`scale_by`), so the PWA can recompute every ingredient and timer from it.
  *
  * @property string $id
+ * @property string $user_id the account this recipe belongs to (ADR 0069)
  * @property Appliance $appliance
  * @property string $title
  * @property string|null $summary
@@ -34,11 +36,12 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 final class Recipe extends Model
 {
     use HasUuids;
+    use OwnedByUser;
 
     public const array COLUMNS = ['id', 'appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'pairing', 'archived_at', 'created_at', 'updated_at'];
 
     /** @var list<string> */
-    protected $fillable = ['appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'pairing'];
+    protected $fillable = ['user_id', 'appliance', 'title', 'summary', 'heat_source', 'scale_by', 'scale_amount', 'scale_label', 'total_minutes', 'temperature_c', 'notes', 'image_url', 'image_error', 'pairing'];
 
     /**
      * @return array<string, string>

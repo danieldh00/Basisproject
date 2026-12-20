@@ -29,7 +29,7 @@ final class CookTimerPushTest extends TestCase
         parent::setUp();
         Cache::flush();
         $this->owner = User::factory()->withTwoFactor()->create();
-        $this->recipe = Recipe::query()->create(['appliance' => 'kamado', 'title' => 'Pulled pork', 'scale_by' => 'weight', 'scale_amount' => 1000]);
+        $this->recipe = Recipe::query()->create(['user_id' => $this->owner->id, 'appliance' => 'kamado', 'title' => 'Pulled pork', 'scale_by' => 'weight', 'scale_amount' => 1000]);
         $this->recipe->steps()->create(['position' => 1, 'body' => 'Rest the meat.', 'timer_seconds' => 600]);
         $this->withHeaders(['Referer' => 'http://localhost/', 'Origin' => 'http://localhost']);
         $this->actingAs($this->owner)->postJson('/api/pwa/push/subscriptions', [

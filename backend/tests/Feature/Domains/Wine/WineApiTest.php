@@ -15,17 +15,24 @@ final class WineApiTest extends TestCase
 {
     use RefreshDatabase;
 
+    private ?User $user = null;
+
+    private function user(): User
+    {
+        return $this->user ??= User::factory()->withTwoFactor()->create();
+    }
+
     /**
      * @param  array<string, mixed>  $attributes
      */
     private function wine(string $name, array $attributes = []): Wine
     {
-        return Wine::query()->create($attributes + ['name' => $name, 'kind' => 'red', 'bottles' => 2]);
+        return Wine::query()->create($attributes + ['user_id' => $this->user()->id, 'name' => $name, 'kind' => 'red', 'bottles' => 2]);
     }
 
     private function owner(): self
     {
-        return $this->actingAs(User::factory()->withTwoFactor()->create());
+        return $this->actingAs($this->user());
     }
 
     public function test_list_and_show_with_filters(): void
@@ -69,7 +76,7 @@ final class WineApiTest extends TestCase
         $this->wine('Pinot Grigio', ['kind' => 'white', 'body' => 2, 'acidity' => 4, 'tannin' => 1, 'sweetness' => 1]);
         $this->wine('No profile');
         $this->wine('Empty bottle', ['bottles' => 0, 'body' => 5]);
-        $recipe = Recipe::query()->create(['appliance' => 'le_creuset', 'title' => 'Ossobuco', 'scale_by' => 'servings', 'scale_amount' => 4, 'pairing' => ['richness' => 5, 'acidity' => 3, 'spice' => 0, 'sweetness' => 1, 'protein' => 'red_meat']]);
+        $recipe = Recipe::query()->create(['user_id' => $this->user()->id, 'appliance' => 'le_creuset', 'title' => 'Ossobuco', 'scale_by' => 'servings', 'scale_amount' => 4, 'pairing' => ['richness' => 5, 'acidity' => 3, 'spice' => 0, 'sweetness' => 1, 'protein' => 'red_meat']]);
 
         $this->owner()->getJson('/api/recipes/'.$recipe->id.'/wines')->assertOk()
             ->assertJsonPath('data.matches.0.wine.name', 'Barolo')
@@ -81,8 +88,8 @@ final class WineApiTest extends TestCase
     public function test_recipes_for_a_wine_skip_recipes_without_a_pairing(): void
     {
         $wine = $this->wine('Barolo', ['body' => 5, 'acidity' => 3, 'tannin' => 4, 'sweetness' => 1]);
-        Recipe::query()->create(['appliance' => 'le_creuset', 'title' => 'Ossobuco', 'scale_by' => 'servings', 'scale_amount' => 4, 'pairing' => ['richness' => 5, 'acidity' => 3, 'spice' => 0, 'sweetness' => 1, 'protein' => 'red_meat']]);
-        Recipe::query()->create(['appliance' => 'sauce', 'title' => 'Chimichurri', 'scale_by' => 'servings', 'scale_amount' => 4]);
+        Recipe::query()->create(['user_id' => $this->user()->id, 'appliance' => 'le_creuset', 'title' => 'Ossobuco', 'scale_by' => 'servings', 'scale_amount' => 4, 'pairing' => ['richness' => 5, 'acidity' => 3, 'spice' => 0, 'sweetness' => 1, 'protein' => 'red_meat']]);
+        Recipe::query()->create(['user_id' => $this->user()->id, 'appliance' => 'sauce', 'title' => 'Chimichurri', 'scale_by' => 'servings', 'scale_amount' => 4]);
 
         $this->owner()->getJson('/api/wines/'.$wine->id.'/recipes')->assertOk()
             ->assertJsonCount(1, 'data.matches')->assertJsonPath('data.matches.0.recipe.title', 'Ossobuco')->assertJsonPath('data.skipped', 1);

@@ -26,7 +26,7 @@ final class UpdateRecipeTool extends Tool
 {
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request, RecipeWriter $writer, McpAudit $audit): Response

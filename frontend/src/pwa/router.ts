@@ -124,8 +124,8 @@ router.beforeEach(async (to) => {
   if (!pwaConfig.enabled) return to.name === 'unavailable' ? true : { name: 'unavailable' }
   if (to.name === 'unavailable') return fallback()
   const part = to.meta.part
-  // Writing recipes is the owner's; the recipes account has no link to the wizard and the server refuses it too.
-  if ((to.name === 'recipe-new' || to.name === 'wines' || to.name === 'taste' || to.name === 'quiz' || to.name === 'wine') && user.role !== 'owner') return { name: 'recipes' }
+  // Recipes and the wine cellar are private per account (ADR 0069): the owner and a recipes account have them, nobody else.
+  if ((to.name === 'recipe-new' || to.name === 'wines' || to.name === 'taste' || to.name === 'quiz' || to.name === 'wine') && user.role !== 'owner' && user.role !== 'recipes') return { name: 'recipes' }
   if (part !== undefined && !hasPart(part)) return to.name === 'more' ? true : fallback()
   return true
 })

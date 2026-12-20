@@ -23,7 +23,7 @@ final class GetRecipeTool extends Tool
 {
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request): Response

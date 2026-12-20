@@ -24,7 +24,7 @@ final class CreateWineTool extends Tool
     /** Owner only: the cellar and the taste profile are personal. */
     public function shouldRegister(): bool
     {
-        return McpRoles::owner();
+        return McpRoles::cook();
     }
 
     public function handle(Request $request, WineWriter $writer, McpAudit $audit): Response

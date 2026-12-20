@@ -106,13 +106,12 @@ final class StoreRecipeTest extends TestCase
         $this->postJson('/api/recipes', $payload)->assertUnprocessable()->assertJsonValidationErrors(['appliance', 'steps.1.heat_level']);
     }
 
-    public function test_guests_members_and_the_recipes_account_cannot_create(): void
+    public function test_guests_and_members_cannot_create(): void
     {
         $payload = $this->payload() + ['image' => $this->png()];
 
         $this->postJson('/api/recipes', $payload)->assertUnauthorized();
         $this->actingAs(User::factory()->member()->withTwoFactor()->create())->postJson('/api/recipes', $payload)->assertForbidden();
-        $this->actingAs(User::factory()->recipes()->withTwoFactor()->create())->postJson('/api/recipes', $payload)->assertForbidden();
         $this->assertSame(0, Recipe::query()->count());
     }
 }

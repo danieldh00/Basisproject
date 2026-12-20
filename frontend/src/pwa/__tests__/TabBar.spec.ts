@@ -48,6 +48,12 @@ describe('TabBar quick menu', () => {
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
   })
 
+  it('offers the own wine cellar to a recipes account', async () => {
+    const { wrapper } = await mountBar('recipes')
+    await wrapper.get('button.tab').trigger('click')
+    expect(wrapper.text()).toContain('Wijnkelder')
+  })
+
   it('does not offer the wine cellar to a member', async () => {
     const { wrapper } = await mountBar('member')
     await wrapper.get('button.tab').trigger('click')

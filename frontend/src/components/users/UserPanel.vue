@@ -283,7 +283,7 @@ async function copyLink(): Promise<void> {
               name="user-role"
               value="recipes"
             >
-            Recepten: ziet alleen de recepten in de telefoon-app
+            Recepten: eigen recepten en wijnkelder in de telefoon-app, los van die van jou
           </label>
         </fieldset>
 
