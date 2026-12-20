@@ -10,16 +10,16 @@ final class QuizController
 {
     public function show(Request $request): JsonResponse
     {
-        return new JsonResponse(['data' => self::payload(WineQuiz::forUser($request->user()?->id))]);
+        return new JsonResponse(['data' => self::payload(WineQuiz::forUser($request->user()?->getAuthIdentifier()))]);
     }
 
     public function save(SaveQuizRequest $request): JsonResponse
     {
         /** @var array<string, string|list<string>> $answers */
         $answers = $request->validated('answers');
-        $user = $request->user();
-        abort_if($user === null, 401);
-        $quiz = WineQuiz::query()->updateOrCreate(['user_id' => $user->id], ['answers' => $answers]);
+        $userId = $request->user()?->getAuthIdentifier();
+        abort_unless(is_string($userId), 401);
+        $quiz = WineQuiz::query()->updateOrCreate(['user_id' => $userId], ['answers' => $answers]);
 
         return new JsonResponse(['data' => self::payload($quiz)]);
     }

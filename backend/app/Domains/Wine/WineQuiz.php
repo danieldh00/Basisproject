@@ -26,9 +26,9 @@ final class WineQuiz extends Model
     protected $fillable = ['user_id', 'answers'];
 
     /** The saved quiz of a user, or null. */
-    public static function forUser(?string $userId): ?self
+    public static function forUser(mixed $userId): ?self
     {
-        return $userId === null ? null : self::query()->select(['user_id', 'answers', 'created_at', 'updated_at'])->whereKey($userId)->first();
+        return ! is_string($userId) ? null : self::query()->select(['user_id', 'answers', 'created_at', 'updated_at'])->whereKey($userId)->first();
     }
 
     /**

@@ -26,7 +26,7 @@ final class GetTasteProfileTool extends Tool
 
     public function handle(Request $request, WineCatalog $catalog, TasteProfile $profile): Response
     {
-        $quiz = WineQuiz::forUser($request->user()?->id);
+        $quiz = WineQuiz::forUser($request->user()?->getAuthIdentifier());
 
         return Response::json(['taste' => $profile->build($catalog->rated()) + ['quiz' => $quiz === null ? null : TasteQuiz::result($quiz->answers)]]);
     }

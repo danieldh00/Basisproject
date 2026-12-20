@@ -10,7 +10,7 @@ final class TasteProfileController
 {
     public function __invoke(Request $request, WineCatalog $catalog, TasteProfile $profile): JsonResponse
     {
-        $quiz = WineQuiz::forUser($request->user()?->id);
+        $quiz = WineQuiz::forUser($request->user()?->getAuthIdentifier());
 
         return new JsonResponse(['data' => $profile->build($catalog->rated()) + ['quiz' => $quiz === null ? null : TasteQuiz::result($quiz->answers)]]);
     }
