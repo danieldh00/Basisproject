@@ -24,6 +24,7 @@ Route::middleware(['auth:sanctum'])->group(function (): void {
         Route::get('/recipes/{recipe}/wines', WinesForRecipeController::class)->whereUuid('recipe')->name('wines.for-recipe');
     });
     Route::middleware('throttle:60,1,wines-write')->group(function (): void {
+        Route::post('/wines', StoreWineController::class)->middleware('throttle:30,1,wines-add')->name('wines.store');
         Route::put('/wines/quiz', [QuizController::class, 'save'])->name('wines.quiz.save');
         Route::post('/wines/{wine}/verdict', RateWineController::class)->whereUuid('wine')->name('wines.verdict');
         Route::post('/wines/{wine}/open', OpenBottleController::class)->whereUuid('wine')->name('wines.open');
