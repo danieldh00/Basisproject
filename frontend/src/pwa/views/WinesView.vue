@@ -12,10 +12,15 @@ import { drinkText } from '../wine/text'
 const client = clientFor('recipes')
 const wines = useLive(() => listWines(client))
 const kind = ref<WineKind | null>(null)
+/** What is in the cellar now, or the wines he drank or scanned (no bottle left). */
+const scope = ref<'cellar' | 'history'>('cellar')
 
-const kinds = computed(() => wineKinds.filter((candidate) => (wines.data.value ?? []).some((wine) => wine.kind === candidate)))
-const shown = computed(() => (wines.data.value ?? []).filter((wine) => kind.value === null || wine.kind === kind.value))
-const bottles = computed(() => (wines.data.value ?? []).reduce((total, wine) => total + wine.bottles, 0))
+const kinds = computed(() => wineKinds.filter((candidate) => inScope.value.some((wine) => wine.kind === candidate)))
+const inCellar = computed(() => (wines.data.value ?? []).filter((wine) => wine.bottles > 0))
+const history = computed(() => (wines.data.value ?? []).filter((wine) => wine.bottles === 0))
+const inScope = computed(() => (scope.value === 'cellar' ? inCellar.value : history.value))
+const shown = computed(() => inScope.value.filter((wine) => kind.value === null || wine.kind === kind.value))
+const bottles = computed(() => inCellar.value.reduce((total, wine) => total + wine.bottles, 0))
 </script>
 
 <template>
@@ -38,7 +43,7 @@ const bottles = computed(() => (wines.data.value ?? []).reduce((total, wine) => 
       v-else
       class="hint"
     >
-      {{ wines.data.value?.length ?? 0 }} wijnen, {{ bottles }} flessen
+      {{ inCellar.length }} wijnen in de kelder, {{ bottles }} flessen
     </p>
     <RouterLink
       :to="{ name: 'taste' }"
@@ -46,6 +51,26 @@ const bottles = computed(() => (wines.data.value ?? []).reduce((total, wine) => 
     >
       Mijn smaak
     </RouterLink>
+    <div
+      class="segmented"
+      role="group"
+      aria-label="Kelder of geschiedenis"
+    >
+      <button
+        type="button"
+        :aria-pressed="scope === 'cellar'"
+        @click="scope = 'cellar'; kind = null"
+      >
+        In de kelder ({{ inCellar.length }})
+      </button>
+      <button
+        type="button"
+        :aria-pressed="scope === 'history'"
+        @click="scope = 'history'; kind = null"
+      >
+        Gedronken en gescand ({{ history.length }})
+      </button>
+    </div>
     <div
       v-if="kinds.length > 1"
       class="segmented"
@@ -94,10 +119,16 @@ const bottles = computed(() => (wines.data.value ?? []).reduce((total, wine) => 
       </li>
     </ul>
     <p
-      v-if="wines.data.value?.length === 0"
+      v-if="wines.data.value !== null && shown.length === 0 && scope === 'history' && history.length === 0"
       class="hint"
     >
-      Nog geen wijnen. Stuur Claude een foto van een etiket of je Vivino-export (cellar.csv), dan zoekt Claude alles op en zet de wijn hier.
+      Nog geen gedronken of gescande wijnen.
+    </p>
+    <p
+      v-if="wines.data.value !== null && inCellar.length === 0 && scope === 'cellar'"
+      class="hint"
+    >
+      Geen wijnen met een fles in de kelder. Gedronken en gescande wijnen staan onder het andere tabblad. Stuur Claude een foto van een etiket of je Vivino-export (cellar.csv), dan zoekt Claude alles op en zet de wijn hier.
     </p>
   </main>
 </template>

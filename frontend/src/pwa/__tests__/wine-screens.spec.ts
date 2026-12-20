@@ -100,14 +100,14 @@ describe('wine screens', () => {
 
   it('lists the cellar with bottle counts and filters by kind', async () => {
     const wrapper = await mountAt(WinesView, '/wijn')
-    expect(wrapper.text()).toContain('2 wijnen, 2 flessen')
+    expect(wrapper.text()).toContain('1 wijnen in de kelder, 2 flessen')
     expect(wrapper.text()).toContain('Cannubi 2018')
-    expect(wrapper.text()).toContain('Chablis')
+    expect(wrapper.text()).not.toContain('Chablis')
 
-    const white = wrapper.findAll('button').find((button) => button.text() === 'Wit')
-    await white?.trigger('click')
-    expect(wrapper.text()).not.toContain('Cannubi')
+    const history = wrapper.findAll('button').find((button) => button.text().startsWith('Gedronken en gescand'))
+    await history?.trigger('click')
     expect(wrapper.text()).toContain('Chablis')
+    expect(wrapper.text()).not.toContain('Cannubi')
   })
 
   it('shows the profile in plain words and saves a verdict with one tap', async () => {
