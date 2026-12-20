@@ -32,7 +32,12 @@ grippy, vanilla" is body 5, tannin 4, oak 3. Rules that keep the match honest:
 
 The export is a `cellar.csv` (wine, producer, vintage, region, country, type, bottles). Do the rows one by one: `list-wines`
 first, `create-wine` per row, the profile from the same web research as above. It can be long: do 10 to 15 rows at a time
-and tell the owner where you are. His own Vivino ratings are probably not in the file. Never turn a Vivino rating into a verdict.
+and tell the owner where you are.
+
+Wines he drank earlier (a history or ratings file, if he has one) go in with `bottles: 0`. His own Vivino rating of a wine
+is his own judgement, so you may turn it into a verdict with the mapping he chose on 2026-12-19: rating 4.0 and up is
+`liked`, 3.0 to 3.9 is `ok`, below 3.0 is `disliked`. Put the Vivino rating in `notes` ("Vivino 4,2"). Never guess a
+verdict for a wine without his own rating, and never use the average rating of other Vivino users.
 
 ## The owner's verdict
 
