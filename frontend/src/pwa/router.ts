@@ -39,6 +39,7 @@ const router = createRouter({
       props: true,
       meta: { part: 'projects', detail: true, title: 'Project' },
     },
+    { path: '/status', name: 'status', component: () => import('./views/StatusView.vue'), meta: { part: 'projects', detail: true, title: 'Status' } },
     { path: '/meldingen', name: 'reports', component: () => import('./views/ReportsView.vue'), meta: { part: 'reports', title: 'Taken' } },
     {
       path: '/meldingen/:id([0-9a-f-]{36})',

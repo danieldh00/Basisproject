@@ -25,6 +25,19 @@ final class ProjectMembers
     }
 
     /**
+     * Ids of the users the project is shared with (not the owner), for notifications about that project.
+     *
+     * @return list<string>
+     */
+    public function userIdsOf(string $projectId): array
+    {
+        /** @var list<string> $ids */
+        $ids = ProjectMember::query()->where('project_id', $projectId)->orderBy('user_id')->pluck('user_id')->all();
+
+        return $ids;
+    }
+
+    /**
      * Project ids per user for a list of users, in one query.
      *
      * @param  list<string>  $userIds

@@ -229,6 +229,39 @@ final class ProjectWork
         return Project::query()->whereKey($projectId)->whereNull('archived_at')->lockForUpdate()->value('id') !== null;
     }
 
+    /** Whether the project exists and is not archived: a ticket made by the status monitor needs a live board (ADR 0071). */
+    public function acceptsTickets(string $projectId): bool
+    {
+        return Project::query()->whereKey($projectId)->whereNull('archived_at')->exists();
+    }
+
+    /**
+     * Which of these tasks still exist and are open (not done, not archived), in one query; for the status monitor, which
+     * decides whether a repeated problem needs a new ticket (ADR 0071).
+     *
+     * @param  list<string>  $taskIds
+     * @return list<string>
+     */
+    public function openTaskIds(array $taskIds): array
+    {
+        if ($taskIds === []) {
+            return [];
+        }
+        /** @var list<string> $ids */
+        $ids = Task::query()->whereIn('id', $taskIds)->whereNull('done_at')->whereNull('archived_at')->pluck('id')->all();
+
+        return $ids;
+    }
+
+    /** Adds a line to the end of a task's description (cut at the limit of 10000 characters); a missing task is skipped. */
+    public function appendToTask(string $taskId, string $note): void
+    {
+        DB::update(
+            "UPDATE project_tasks SET description = left(coalesce(description || E'\\n\\n', '') || ?, 10000), updated_at = ? WHERE id = ?",
+            [$note, now(), $taskId],
+        );
+    }
+
     /**
      * "PRJ-0003 Naam" per project id, in one query; for other domains that show which project something belongs to.
      *
