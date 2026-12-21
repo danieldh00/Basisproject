@@ -86,6 +86,9 @@ final class FortifyServiceProvider extends ServiceProvider
                 ->response(self::lockout('fortify'));
         });
 
+        // Fortify 1.45 throttles confirm-password itself; the 'fortify' limiter above is the one we want, so no second counter.
+        RateLimiter::for('confirm-password', fn (): Limit => Limit::none());
+
         RateLimiter::for('two-factor', function (Request $request): Limit {
             $loginId = $request->session()->get('login.id');
 
