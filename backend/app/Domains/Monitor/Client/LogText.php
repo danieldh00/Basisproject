@@ -24,13 +24,13 @@ final class LogText
     public static function fingerprint(string $message, ?string $given): string
     {
         if ($given !== null && $given !== '') {
-            return sha1(mb_substr($given, 0, 200));
+            return substr(hash('sha256', mb_substr($given, 0, 200)), 0, 40);
         }
         $normal = mb_strtolower($message);
         $normal = preg_replace('/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/', '#', $normal) ?? $normal;
         $normal = preg_replace('/\d+/', '#', $normal) ?? $normal;
         $normal = preg_replace('/\s+/', ' ', $normal) ?? $normal;
 
-        return sha1(mb_substr(trim($normal), 0, 300));
+        return substr(hash('sha256', mb_substr(trim($normal), 0, 300)), 0, 40);
     }
 }

@@ -255,7 +255,7 @@ final class MonitorRunTest extends TestCase
         $monitor = $this->monitor('health', ['project_id' => $project->id]);
         $this->fakeHttp([
             'app.example/health/logs*' => Http::response(['contract' => 1, 'next_cursor' => null, 'entries' => [
-                ['id' => '1', 'level' => 'emergency', 'time' => '2026-12-21T05:00:00Z', 'message' => "Auth failed with Bearer abcdef0123456789abcdef0123456789 and password=hunter2\nsecond line", 'context' => ['api_key' => 'zz-0123456789abcdef0123456789abcdef']],
+                ['id' => '1', 'level' => 'emergency', 'time' => '2026-12-21T05:00:00Z', 'message' => "Auth failed with Bearer abcdef0123456789abcdef0123456789 and password=hunter2\nsecond line", 'context' => ['api_key' => 'not-a-real-key-value']],
             ]]),
             'app.example/health' => Http::response(['contract' => 1, 'status' => 'ok']),
         ]);
@@ -264,7 +264,7 @@ final class MonitorRunTest extends TestCase
         $description = $this->tickets($project->id)[0]['description'];
         $this->assertStringNotContainsString('abcdef0123456789', $description);
         $this->assertStringNotContainsString('hunter2', $description);
-        $this->assertStringNotContainsString('zz-0123', $description);
+        $this->assertStringNotContainsString('not-a-real-key', $description);
         $this->assertStringContainsString('[redacted]', $description);
 
         $this->fakeHttp([

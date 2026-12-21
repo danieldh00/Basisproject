@@ -65,7 +65,7 @@ final class HealthContractTest extends TestCase
         $this->assertSame('2026-12-21 05:00', $page->entries[0]->time->format('Y-m-d H:i'));
         $this->assertLessThanOrEqual(500, mb_strlen($page->entries[0]->message));
         $this->assertSame($page->entries[0]->fingerprint, $page->entries[1]->fingerprint);
-        $this->assertSame(sha1('same'), $page->entries[2]->fingerprint);
+        $this->assertSame(substr(hash('sha256', 'same'), 0, 40), $page->entries[2]->fingerprint);
     }
 
     public function test_the_cursor_stays_when_the_answer_has_none(): void
