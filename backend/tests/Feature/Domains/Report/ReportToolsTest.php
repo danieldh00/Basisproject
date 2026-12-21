@@ -59,7 +59,7 @@ final class ReportToolsTest extends TestCase
     /** A small PNG, as base64; with $secret appended after the image data (as a hidden payload would be). */
     private function png(string $secret = ''): string
     {
-        $image = imagecreatetruecolor(20, 10);
+        $image = imagecreatetruecolor(800, 400);
         imagefill($image, 0, 0, (int) imagecolorallocate($image, 20, 140, 200));
         ob_start();
         imagepng($image);
@@ -301,6 +301,25 @@ final class ReportToolsTest extends TestCase
         $this->assertSame('image_dimensions', ReportImage::fromBase64(base64_encode($this->pngHeader(9000, 10))));
         $this->assertSame('image_invalid', ReportImage::fromBase64('geen base64!'));
         $this->assertIsArray(ReportImage::fromBase64($this->png()));
+    }
+
+    public function test_cropped_or_non_colour_screenshots_are_refused(): void
+    {
+        $small = imagecreatetruecolor(265, 85);
+        ob_start();
+        imagepng($small);
+        $this->assertSame('image_too_small', ReportImage::fromBase64(base64_encode((string) ob_get_clean())));
+
+        $palette = imagecreate(800, 400);
+        imagecolorallocate($palette, 255, 255, 255);
+        ob_start();
+        imagepng($palette);
+        $this->assertSame('image_colour', ReportImage::fromBase64(base64_encode((string) ob_get_clean())));
+
+        $grey = imagecreatetruecolor(800, 400);
+        ob_start();
+        imagejpeg($grey);
+        $this->assertIsArray(ReportImage::fromBase64(base64_encode((string) ob_get_clean())));
     }
 
     /** A PNG signature plus an IHDR chunk for the given size, without pixel data. */

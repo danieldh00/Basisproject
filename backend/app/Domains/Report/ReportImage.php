@@ -21,6 +21,11 @@ final class ReportImage
 
     public const int MAX_PIXELS = 16_000_000;
 
+    /** Smaller means a crop of a few lines: no URL bar, menu or context for the builder. */
+    public const int MIN_WIDTH = 600;
+
+    public const int MIN_HEIGHT = 300;
+
     private const array TYPES = [
         IMAGETYPE_PNG => 'image/png',
         IMAGETYPE_JPEG => 'image/jpeg',
@@ -53,6 +58,15 @@ final class ReportImage
         [$width, $height] = $info;
         if ($width < 1 || $height < 1 || $width > self::MAX_SIDE || $height > self::MAX_SIDE || $width * $height > self::MAX_PIXELS) {
             return 'image_dimensions';
+        }
+
+        if ($width < self::MIN_WIDTH || $height < self::MIN_HEIGHT) {
+            return 'image_too_small';
+        }
+        // Greyscale or palette (dithered, grainy) files are not a full colour screenshot. PNG colour type is byte 25.
+        $pngColour = $info[2] === IMAGETYPE_PNG ? ord($bytes[25] ?? "\x02") : null;
+        if (in_array($pngColour, [0, 3, 4], true) || ($info[2] === IMAGETYPE_JPEG && ($info['channels'] ?? 3) === 1)) {
+            return 'image_colour';
         }
 
         // Re-encoding drops EXIF, including Orientation: a phone photo rotated only via EXIF arrives sideways.
