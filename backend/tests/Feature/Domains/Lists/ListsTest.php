@@ -290,6 +290,20 @@ final class ListsTest extends TestCase
         $this->assertSame(3, ListItem::query()->count());
     }
 
+    public function test_the_owner_imports_an_export_from_the_app_and_a_member_cannot(): void
+    {
+        $export = ['meta' => ['soort' => 'lijstjes-export'], 'ha' => ['lists' => [['entity_id' => 'todo.boodschappen', 'name' => 'Boodschappen']], 'items' => ['todo.boodschappen' => [['uid' => 'u1', 'summary' => 'Melk', 'status' => 'needs_action']]]], 'data' => []];
+
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $this->actingAs($member)->postJson('/api/lists/import', ['export' => $export])->assertForbidden();
+        $this->actingAs($this->owner)->postJson('/api/lists/import', ['export' => ['meta' => ['soort' => 'iets-anders'], 'ha' => ['lists' => []]]])->assertUnprocessable();
+
+        $this->actingAs($this->owner)->postJson('/api/lists/import', ['export' => $export])->assertOk()->assertJsonCount(1, 'data.report');
+        $this->assertSame(1, ListItem::query()->count());
+        $this->actingAs($this->owner)->postJson('/api/lists/import', ['export' => $export])->assertOk();
+        $this->assertSame(1, ListItem::query()->count(), 'a second run does not double anything');
+    }
+
     public function test_the_module_follows_the_pwa_part_switch(): void
     {
         $member = User::factory()->member()->withTwoFactor()->create();

@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import { fetchShoppingListStatus, fetchShoppingLists, removeShoppingList, saveShoppingList, type ShoppingListStatus } from '@/api/shoppingList'
+import ListsImport from '@/components/koppelingen/ListsImport.vue'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
@@ -256,6 +257,7 @@ async function test(): Promise<void> {
       @confirmed="onConfirmed"
       @cancel="pending = null"
     />
+    <ListsImport />
   </aside>
 </template>
 
