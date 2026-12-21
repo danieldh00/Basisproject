@@ -188,7 +188,7 @@ describe('MonitorPanel', () => {
 
   it('reports a load error', async () => {
     const { wrapper } = await mountPanel({ [`GET /api/monitors/${id}`]: [404, { message: 'Not found' }] })
-    expect(wrapper.get('[role="alert"]').exists()).toBe(true)
+    expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 
   it('still works when the project list cannot be loaded', async () => {
