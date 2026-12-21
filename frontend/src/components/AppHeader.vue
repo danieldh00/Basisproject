@@ -21,6 +21,7 @@ const items: readonly NavItem[] = [
   { label: 'Projecten', to: { name: 'projects' } },
   { label: 'Ideeën', to: { name: 'ideas' } },
   { label: 'Taken', to: { name: 'reports' } },
+  { label: 'Status', to: { name: 'monitors' } },
   // The collection screens are no child route of the overview, so this item is also active on its sub-paths.
   { label: 'Bronnen', to: { name: 'external-sources' }, prefix: '/bronnen/' },
   // Koppelingen, bron-instellingen and account security live under Instellingen (ADR 0025), with its own side menu.
@@ -35,6 +36,7 @@ const visibleItems = computed(() =>
     ? [
         { label: 'Projecten', to: { name: 'projects' } },
         { label: 'Taken', to: { name: 'reports' } },
+        { label: 'Status', to: { name: 'monitors' } },
         { label: 'Account', to: { name: 'security' }, prefix: '/instellingen/' },
       ]
     : items,

@@ -2,7 +2,9 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
+import { listMonitors, worstState } from '@/api/monitors'
 import { listProjects, showsProgress } from '@/api/projects'
+import MonitorState from '@/components/monitors/MonitorState.vue'
 import { listReports } from '@/api/reports'
 import { greeting } from '@/format'
 import { session } from '@/session'
@@ -19,6 +21,9 @@ const client = clientFor('start')
 const projects = useLive(() => listProjects({ status: 'active' }, client))
 const reports = useLive(() => (hasPart('reports') ? listReports('open', client) : Promise.resolve([])))
 
+const monitors = useLive(() => (hasPart('projects') ? listMonitors(client) : Promise.resolve([])))
+const monitorsDown = computed(() => (monitors.data.value ?? []).filter((monitor) => monitor.state === 'down').length)
+
 const questions = computed(() => (reports.data.value ?? []).filter((report) => report.status === 'vraag open'))
 const firstName = computed(() => session.user?.name.split(/\s+/)[0] ?? '')
 const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
@@ -34,6 +39,18 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
     >
       {{ projects.error.value }}
     </p>
+    <section v-if="(monitors.data.value ?? []).length > 0">
+      <RouterLink
+        :to="{ name: 'status' }"
+        class="row"
+      >
+        <span class="grow">
+          <span class="title">Status</span>
+          <span class="meta">{{ monitorsDown > 0 ? `${monitorsDown} van ${(monitors.data.value ?? []).length} niet bereikbaar` : `${(monitors.data.value ?? []).length} applicaties` }}</span>
+        </span>
+        <MonitorState :state="worstState(monitors.data.value ?? []) ?? 'unknown'" />
+      </RouterLink>
+    </section>
     <section v-if="shown.length > 0">
       <h2>Actieve projecten</h2>
       <ul class="list">

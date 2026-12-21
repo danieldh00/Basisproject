@@ -15,6 +15,7 @@ use App\Domains\Mcp\Tools\GetProjectTool;
 use App\Domains\Mcp\Tools\GetRepoContextTool;
 use App\Domains\Mcp\Tools\GetSkillTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
+use App\Domains\Mcp\Tools\ListMonitorsTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
 use App\Domains\Mcp\Tools\Recipes\CreateRecipeTool;
 use App\Domains\Mcp\Tools\Recipes\GetRecipeTool;
@@ -59,13 +60,14 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.19.0')]
+#[Version('1.20.0')]
 #[Instructions(<<<'MD'
     Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven, recept-maken for recipes and wijn-toevoegen for wines). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
     Personal dashboard of the owner: projects (code PRJ-0001), tasks per project and ideas (IDE-0001).
     Read the current state with list-projects or get-project before you change anything; find things with search (also by tag).
     Week or period overview (also for a live artifact): activity-overview, one call with everything.
+    Is an application up? list-monitors (status monitor: state, last error, uptime, certificate expiry). Read only.
     Writing is only possible with create-project, add-task, set-task-done, set-task-status, update-project and create-idea; deleting and archiving happen in the dashboard itself.
     Tasks with a GitHub issue number follow GitHub and are read-only here. Every request is a task (TAK-0001 · title) on its project's board; that task follows the request.
     Requests (bugs and wishes, code TAK-0001): list-open-requests, get-request and comment-request for everyone;
@@ -110,6 +112,7 @@ final class DashboardServer extends Server
         GetProjectTool::class,
         ListIdeasTool::class,
         ActivityOverviewTool::class,
+        ListMonitorsTool::class,
         SearchTool::class,
         GetSkillTool::class,
         AddTaskTool::class,

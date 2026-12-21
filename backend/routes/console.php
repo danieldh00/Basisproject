@@ -45,3 +45,7 @@ Schedule::command('wines:fetch-images')->everyFiveMinutes()->withoutOverlapping(
 
 // Maillog older than 90 days goes (ADR 0049).
 Schedule::command('mail:prune-log')->dailyAt('03:50')->withoutOverlapping(30);
+
+// Status monitor (ADR 0071): every 15 minutes each enabled monitor is checked in the queue; history is pruned daily.
+Schedule::command('monitors:check')->everyFifteenMinutes()->withoutOverlapping(10);
+Schedule::command('monitors:prune')->dailyAt('03:55')->withoutOverlapping(30);

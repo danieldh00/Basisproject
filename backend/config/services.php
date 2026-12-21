@@ -35,6 +35,13 @@ return [
         'allow_http' => (bool) env('EXTERNAL_SOURCES_ALLOW_HTTP', false),
     ],
 
+    // Status monitor (ADR 0071): a failed call is repeated once after this pause, and a monitor only goes down after
+    // this many failed runs in a row, so one hiccup never opens a ticket.
+    'monitors' => [
+        'retry_delay_ms' => (int) env('MONITORS_RETRY_DELAY_MS', 2000),
+        'failures_before_down' => (int) env('MONITORS_FAILURES_BEFORE_DOWN', 2),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

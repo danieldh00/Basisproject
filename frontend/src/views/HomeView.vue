@@ -6,8 +6,10 @@ import { fetchDashboard, type Dashboard } from '@/api/dashboard'
 import { ApiError } from '@/api/errors'
 import type { Idea } from '@/api/ideas'
 import { projectStatuses, projectStatusLabels } from '@/api/projects'
+import { listMonitors, sslDaysLeft, SSL_WARN_DAYS, worstState, type Monitor } from '@/api/monitors'
 import IdeaStatusPill from '@/components/ideas/IdeaStatusPill.vue'
 import QuickCapture from '@/components/ideas/QuickCapture.vue'
+import MonitorState from '@/components/monitors/MonitorState.vue'
 import ProjectCard from '@/components/projects/ProjectCard.vue'
 import { formatDateTime, formatLongDate, greeting } from '@/format'
 import { session } from '@/session'
@@ -20,6 +22,8 @@ const IDEAS_SHOWN = 5
 
 const dashboard = ref<Dashboard | null>(null)
 const loadError = ref<string | null>(null)
+/** The status monitor (ADR 0071); stays empty without monitors or when loading fails, the tile then does not show. */
+const monitors = ref<Monitor[]>([])
 /** Refreshed when the tab becomes visible again, so a start screen left open shows today's greeting and date. */
 const now = ref(new Date())
 
@@ -50,8 +54,24 @@ const moreActive = computed(() => {
   return dashboard.value.project_counts.active - dashboard.value.active_projects.length
 })
 
+/** Monitors that are down or limited, or whose certificate expires soon, with the reason in words. */
+const attention = computed(() =>
+  monitors.value.flatMap((monitor) => {
+    if (monitor.state === 'down' || monitor.state === 'degraded') return [{ id: monitor.id, name: monitor.name, note: monitor.state === 'down' ? 'niet bereikbaar' : 'beperkt' }]
+    const days = sslDaysLeft(monitor)
+    if (days !== null && days <= SSL_WARN_DAYS) return [{ id: monitor.id, name: monitor.name, note: days < 0 ? 'certificaat verlopen' : `certificaat verloopt over ${String(days)} dagen` }]
+    return []
+  }),
+)
+
 onMounted(async () => {
   document.addEventListener('visibilitychange', onVisibilityChange)
+  void listMonitors().then(
+    (list) => {
+      monitors.value = list
+    },
+    () => undefined,
+  )
   try {
     dashboard.value = await fetchDashboard()
   } catch (e) {
@@ -99,6 +119,42 @@ onBeforeUnmount(() => {
         <dd>{{ dashboard.project_counts[status] }}</dd>
       </div>
     </dl>
+
+    <section
+      v-if="monitors.length > 0"
+      class="status-tile card"
+      aria-labelledby="home-status"
+    >
+      <div class="section-head">
+        <h2 id="home-status">
+          Status
+        </h2>
+        <RouterLink
+          :to="{ name: 'monitors' }"
+          class="section-link"
+        >
+          Alle applicaties
+        </RouterLink>
+      </div>
+      <MonitorState :state="worstState(monitors) ?? 'unknown'" />
+      <p
+        v-if="attention.length === 0"
+        class="hint"
+      >
+        {{ monitors.length }} {{ monitors.length === 1 ? 'applicatie' : 'applicaties' }} onder controle, geen aandachtspunten.
+      </p>
+      <ul
+        v-else
+        class="attention"
+      >
+        <li
+          v-for="item in attention"
+          :key="item.id"
+        >
+          <strong>{{ item.name }}</strong>: {{ item.note }}
+        </li>
+      </ul>
+    </section>
 
     <div class="columns">
       <section
@@ -195,6 +251,23 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.status-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+}
+
+.status-tile .section-head {
+  align-self: stretch;
+}
+
+.attention {
+  margin: 0;
+  padding-left: 20px;
+}
+
 .intro {
   display: flex;
   flex-direction: column;

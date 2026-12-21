@@ -8,5 +8,5 @@ ea3346a3753424ad6812aba801f70218b327b6c4:backend/tests/Feature/Domains/Auth/Crea
 16c003de6783d05044455c7a198eb8b96c6da15e:backend/tests/Unit/Domains/Push/WebPushEncryptionTest.php:private-key:31
 d07dfa99edec61b03b67ea99b485c0904786bf7e:backend/tests/Unit/Domains/Push/WebPushEncryptionTest.php:generic-api-key:18
 d07dfa99edec61b03b67ea99b485c0904786bf7e:backend/tests/Unit/Domains/Push/WebPushEncryptionTest.php:private-key:31
-# Test value of the statusmonitor (ADR 0071), not a real secret; later commits replaced it by a non-secret-shaped value.
+# Test value in MonitorRunTest (PR 152, statusmonitor): fake log secret to test redaction, replaced in the next commit; the old commit stays in history. Never a real secret.
 6721fb2f6887c0c793c45e825a982c8bf25b960d:backend/tests/Feature/Domains/Monitor/MonitorRunTest.php:generic-api-key:258

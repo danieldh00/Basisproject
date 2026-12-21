@@ -36,11 +36,12 @@ const menuOpen = ref(false)
 const menuItems = computed(() => {
   const items: { name: string; label: string }[] = []
   if ((session.user?.role === 'owner' || session.user?.role === 'recipes') && hasPart('recipes')) items.push({ name: 'wines', label: 'Wijnkelder' })
+  if (hasPart('projects')) items.push({ name: 'status', label: 'Status' })
   items.push({ name: 'more', label: 'Account en meldingen' })
   return items
 })
 
-const moreActive = computed(() => route.name === 'more' || route.name === 'wines' || route.name === 'wine' || route.name === 'taste')
+const moreActive = computed(() => route.name === 'more' || route.name === 'status' || route.name === 'wines' || route.name === 'wine' || route.name === 'taste')
 
 const bar = ref<HTMLElement | null>(null)
 
