@@ -56,7 +56,7 @@ describe('shoppingList api', () => {
       [`GET /api/shopping-list/results/${token}`]: [200, { data: { status: 'done', data: { added: 1, reopened: 0, skipped: ['Ui'] } } }],
     })
     const result = await sendToShoppingList({ list: 'todo.boodschappen', source: 'Pulled pork', items: [{ name: 'Ui', quantity: 2, unit: null }] }, api)
-    expect(result).toEqual({ added: 1, reopened: 0, skipped: ['Ui'] })
+    expect(result).toEqual({ added: 1, reopened: 0, skipped: ['Ui'], stores: {} })
   })
 
   it('passes on the 502 message of the server and refuses an answer in the wrong shape', async () => {

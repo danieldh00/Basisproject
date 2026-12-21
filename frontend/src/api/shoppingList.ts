@@ -56,7 +56,10 @@ async function queued<T extends z.ZodType>(start: Promise<string>, done: T, clie
 }
 
 const listRowsSchema = z.array(z.object({ entity_id: z.string().max(200), name: z.string().max(200), open_count: z.number().int() })).max(100)
-const sendDataSchema = z.object({ added: z.number().int(), reopened: z.number().int(), skipped: z.array(z.string().max(200)).max(100) })
+const sendDataSchema = z.object({ added: z.number().int(), reopened: z.number().int(), skipped: z.array(z.string().max(200)).max(100),
+  /** Shop per count of added items; empty when the list app does not know shops yet. */
+  stores: z.record(z.string().max(100), z.number().int()).default({}),
+})
 
 export type ShoppingListChoice = z.infer<typeof listRowsSchema>[number]
 export type SendResult = z.infer<typeof sendDataSchema>
