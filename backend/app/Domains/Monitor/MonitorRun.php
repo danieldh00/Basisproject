@@ -33,7 +33,7 @@ final class MonitorRun
 
     public function run(Monitor $monitor): void
     {
-        $credential = $monitor->kind === 'health' ? MonitorCredential::query()->where('monitor_id', $monitor->id)->first() : null;
+        $credential = $monitor->kind === 'health' ? MonitorCredential::query()->select(['id', 'monitor_id', 'token', 'access_client_id', 'access_client_secret'])->where('monitor_id', $monitor->id)->first() : null;
         $result = $this->client->check($monitor, $credential);
         if ($result->failed() && ! in_array($result->error, self::NO_RETRY, true)) {
             usleep(max(0, config()->integer('services.monitors.retry_delay_ms')) * 1000);
