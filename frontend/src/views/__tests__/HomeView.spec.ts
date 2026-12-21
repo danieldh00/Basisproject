@@ -92,7 +92,7 @@ describe('HomeView', () => {
       muted_until: null,
       ssl_expires_at: null,
     }
-    const dashboard = { 'GET /api/dashboard': [200, { data: { project_counts: counts, active_projects: [], recent_ideas: [] } }] } as const
+    const dashboard: Routes = { 'GET /api/dashboard': [200, { data: { project_counts: counts, active_projects: [], recent_ideas: [] } }] }
 
     it('says all is well when nothing needs attention', async () => {
       const wrapper = await mountHome({
