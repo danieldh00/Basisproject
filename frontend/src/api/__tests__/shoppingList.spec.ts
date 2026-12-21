@@ -59,6 +59,17 @@ describe('shoppingList api', () => {
     expect(result).toEqual({ added: 1, reopened: 0, skipped: ['Ui'], stores: {} })
   })
 
+  it('reads a PHP empty map (`[]`) and a filled map of shops', async () => {
+    for (const [stores, expected] of [[[], {}], [{ Slager: 2 }, { Slager: 2 }]] as const) {
+      const api = fakeApi({
+        'POST /api/shopping-list/items': [202, { data: { token } }],
+        [`GET /api/shopping-list/results/${token}`]: [200, { data: { status: 'done', data: { added: 1, reopened: 0, skipped: [], stores } } }],
+      })
+      const result = await sendToShoppingList({ list: 'todo.boodschappen', source: 'x', items: [{ name: 'Ui', quantity: 2, unit: null }] }, api)
+      expect(result.stores).toEqual(expected)
+    }
+  })
+
   it('passes on the 502 message of the server and refuses an answer in the wrong shape', async () => {
     const refused = fakeApi({
       'POST /api/shopping-list/lists': [202, { data: { token } }],
