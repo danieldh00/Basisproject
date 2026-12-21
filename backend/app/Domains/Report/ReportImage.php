@@ -33,10 +33,10 @@ final class ReportImage
     ];
 
     /**
+     * @param  bool  $screenshot  also demand a full-size, full colour screenshot (reports only; wine and recipe photos can be small)
      * @return array{mime: string, width: int, height: int, size: int, content: string}|string the clean image (content is
      *                                                                                         base64), or an error key
      */
-    /** $screenshot: also demand a full-size, full colour screenshot (reports only; wine and recipe photos can be small). */
     public static function fromBase64(string $base64, bool $screenshot = false): array|string
     {
         // Allow a data: prefix, which some clients add.
