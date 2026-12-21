@@ -6,3 +6,5 @@ Where: `backend/app/Domains/ShoppingList`, `frontend/src/api/shoppingList.ts`, `
 ADR: 0063
 
 The app container has no egress: `POST /api/shopping-list/lists|items` queue a `ShoppingListCallJob` (202 + token), `GET /api/shopping-list/results/{token}` returns the outcome from the cache. Token encrypted in `app_settings`. Owner only (not in `RestrictMembers::ALLOWED`).
+
+Small amounts are sent as something you buy (`frontend/src/pwa/recipes/purchase.ts`): spoon units become 1 bottle (liquids) or 1 jar, fractions of whole pieces round up. Shop per product is chosen by the list app, not the dashboard.
