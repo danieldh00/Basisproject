@@ -2,7 +2,7 @@
 # Web image: Caddy serves the built Vue SPA and forwards /api, /sanctum and /up to PHP-FPM (`app`).
 # Build from the repo root: docker build -f ops/docker/web/Dockerfile .
 
-FROM node:24-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS build
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS build
 WORKDIR /build
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -12,7 +12,7 @@ RUN npm run build-only
 # Caddy is rebuilt from source so Go dependencies can be bumped ahead of the official image
 # (Trivy gate). Keep CADDY_VERSION equal to the runtime image's version; drop the --replace
 # lines once the official image ships the fixed module versions.
-FROM caddy:2-builder-alpine@sha256:86e132d1d6db8850352b2dbc15f82a4cb25363ac305ee41e11405873e5931f37 AS caddy
+FROM caddy:2-builder-alpine@sha256:9b3b78b3c3217d80a9c3b1ed0bef225f88a08b13b6ab49d2acb9c25236ce2d8b AS caddy
 ARG CADDY_VERSION=v2.11.9
 # XCADDY_SETCAP=0: the builder image would add cap_net_bind_service=+ep, which cannot exec under
 # cap_drop ALL + no-new-privileges (port 8080 needs no capability).
