@@ -250,6 +250,8 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   await mockIdeas(page, state)
   await mockTasks(page, state)
   await mockDashboard(page, state)
+  // Status monitor (ADR 0071): no monitors, so the screens show their empty state.
+  await page.route('**/api/monitors', (route) => route.fulfill({ json: { data: [] } }))
   await mockExternalSources(page)
   await mockReports(page)
   await page.route('**/sanctum/csrf-cookie', (route) =>

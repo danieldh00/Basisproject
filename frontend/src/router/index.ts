@@ -106,6 +106,26 @@ const router = createRouter({
       component: () => import('../views/SearchView.vue'),
     },
     {
+      // Status monitor (ADR 0071): applications checked every 15 minutes. The owner edits in the side panel; a member
+      // only sees the list of their own projects.
+      path: '/status',
+      name: 'monitors',
+      component: () => import('../views/MonitorsView.vue'),
+      children: [
+        {
+          path: 'nieuw',
+          name: 'monitor-new',
+          component: () => import('../components/monitors/MonitorPanel.vue'),
+        },
+        {
+          path: ':monitorId([0-9a-f-]{36})',
+          name: 'monitor',
+          component: () => import('../components/monitors/MonitorPanel.vue'),
+          props: true,
+        },
+      ],
+    },
+    {
       // External sources (ADR 0018), daily use: the data per source; setting them up lives under Instellingen.
       path: '/bronnen',
       name: 'external-sources',

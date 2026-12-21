@@ -89,6 +89,8 @@ final class RestrictMembers
         'projects.index',
         'projects.summaries',
         'projects.show',
+        // Status monitor (ADR 0071): the monitors of the member's own projects, without address and mail addresses.
+        'monitors.index',
         'tasks.index',
         'tasks.store',
         // Meldingen (ADR 0029): reading, filing, replying and choosing an option. Not reports.status (owner only).

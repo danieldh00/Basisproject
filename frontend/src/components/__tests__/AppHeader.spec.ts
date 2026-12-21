@@ -16,6 +16,7 @@ function makeRouter() {
       { path: '/projecten', name: 'projects', component: { template: '<div />' } },
       { path: '/ideeen', name: 'ideas', component: { template: '<div />' } },
       { path: '/meldingen', name: 'reports', component: { template: '<div />' } },
+      { path: '/status', name: 'monitors', component: { template: '<div />' } },
       { path: '/bronnen', name: 'external-sources', component: { template: '<div />' } },
       { path: '/bronnen/:sourceId/:collection', name: 'external-collection', component: { template: '<div />' } },
       {
@@ -76,7 +77,7 @@ describe('AppHeader', () => {
     await router.push('/instellingen/beveiliging')
     const wrapper = mount(AppHeader, { global: { plugins: [router] } })
     const labels = wrapper.findAll('.nav-link').map((link) => link.text())
-    expect(labels).toEqual(['Overzicht', 'Projecten', 'Ideeën', 'Taken', 'Bronnen', 'Instellingen', 'Uitloggen'])
+    expect(labels).toEqual(['Overzicht', 'Projecten', 'Ideeën', 'Taken', 'Status', 'Bronnen', 'Instellingen', 'Uitloggen'])
     const active = wrapper.findAll('.nav-link.router-link-active').map((link) => link.text())
     expect(active).toEqual(['Instellingen'])
   })

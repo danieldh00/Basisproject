@@ -15,7 +15,7 @@ async function mountBar(role: string) {
   current.role = role
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['start', 'projects', 'reports', 'recipes', 'capture', 'more', 'wines'].map((name) => ({ path: `/${name}`, name, component: Stub })),
+    routes: ['start', 'projects', 'reports', 'recipes', 'capture', 'more', 'wines', 'status'].map((name) => ({ path: `/${name}`, name, component: Stub })),
   })
   await router.push('/start')
   await router.isReady()
@@ -33,7 +33,7 @@ describe('TabBar quick menu', () => {
     const more = wrapper.get('button.tab')
     await more.trigger('click')
     expect(more.attributes('aria-expanded')).toBe('true')
-    expect(wrapper.findAll('[role="menuitem"]').map((i) => i.text())).toEqual(['Wijnkelder', 'Account en meldingen'])
+    expect(wrapper.findAll('[role="menuitem"]').map((i) => i.text())).toEqual(['Wijnkelder', 'Status', 'Account en meldingen'])
     await router.push('/more')
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[role="menu"]').exists()).toBe(false)
