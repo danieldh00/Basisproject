@@ -44,16 +44,16 @@ final class ListCatalog
         $products = ListProduct::query()->select(ListProduct::COLUMNS)->where('list_id', $listId)->orderBy('name')->get();
         $aliases = [];
         foreach (DB::table('list_product_aliases')->whereIn('product_id', $products->pluck('id'))->orderBy('alias')->get(['product_id', 'alias']) as $row) {
-            $aliases[(string) $row->product_id][] = (string) $row->alias;
+            $aliases[Cast::string($row->product_id)][] = Cast::string($row->alias);
         }
 
-        return $products->map(static fn (ListProduct $p): array => [
+        return array_values($products->map(static fn (ListProduct $p): array => [
             'id' => $p->id,
             'name' => $p->name,
             'aliases' => $aliases[$p->id] ?? [],
             'store' => $p->store_name,
             'pack' => $p->pack,
-        ])->all();
+        ])->all());
     }
 
     /** The shop for a typed name: the product that knows it, or null. Remembered shop wins over nothing, never over a typed one. */

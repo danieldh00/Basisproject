@@ -78,7 +78,7 @@ final class ListWriter
         if (TodoList::query()->whereKey($id)->exists()) {
             return ['status' => 'ok'];
         }
-        $position = (int) TodoList::query()->where('owner_id', $user->id)->max('position') + 1;
+        $position = Cast::int(TodoList::query()->where('owner_id', $user->id)->max('position')) + 1;
         TodoList::query()->create(['id' => $id, 'owner_id' => $user->id, 'name' => trim($this->str($data, 'name')), 'position' => $position]);
 
         return ['status' => 'ok'];
@@ -117,7 +117,7 @@ final class ListWriter
 
     private function clearCompleted(TodoList $list): void
     {
-        $count = ListItem::query()->where('list_id', $list->id)->where('status', 'done')->delete();
+        $count = Cast::int(ListItem::query()->where('list_id', $list->id)->where('status', 'done')->delete());
         $this->count($list->id, 'removed', $count);
     }
 
@@ -143,7 +143,7 @@ final class ListWriter
             'note' => trim($this->str($data, 'note')),
             'store_name' => $store,
             'status' => 'open',
-            'position' => (float) ListItem::query()->where('list_id', $list->id)->max('position') + 1000,
+            'position' => Cast::float(ListItem::query()->where('list_id', $list->id)->max('position')) + 1000,
             'due_date' => $data['due_date'] ?? null,
             'source' => $data['source'] ?? null,
         ]);
@@ -231,10 +231,10 @@ final class ListWriter
         $after = $afterId !== null ? (clone $others)->whereKey($afterId)->first() : null;
         if ($after !== null) {
             $next = (clone $others)->where('position', '>', $after->position)->min('position');
-            $position = $next === null ? $after->position + 1000 : ($after->position + (float) $next) / 2;
+            $position = $next === null ? $after->position + 1000 : ($after->position + Cast::float($next)) / 2;
         } else {
             $first = (clone $others)->min('position');
-            $position = $first === null ? 1000.0 : (float) $first - 1000;
+            $position = $first === null ? 1000.0 : Cast::float($first) - 1000;
         }
         $item->update(['position' => $position, 'version' => $item->version + 1]);
 
@@ -264,6 +264,7 @@ final class ListWriter
         return ProductMatcher::resolveStore($name, $known) ?? $name;
     }
 
+    /** @param 'added'|'completed'|'reopened'|'removed'|'edited' $kind */
     private function count(string $listId, string $kind, int $by = 1): void
     {
         $this->changes[$listId] ??= ['added' => 0, 'completed' => 0, 'reopened' => 0, 'removed' => 0, 'edited' => 0];

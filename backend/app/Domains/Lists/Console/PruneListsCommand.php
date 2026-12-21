@@ -2,6 +2,7 @@
 
 namespace App\Domains\Lists\Console;
 
+use App\Domains\Lists\Cast;
 use App\Domains\Lists\ListItem;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ final class PruneListsCommand extends Command
 
     public function handle(): int
     {
-        $items = ListItem::query()->where('status', 'done')->where('completed_at', '<', now()->subDay())->delete();
+        $items = Cast::int(ListItem::query()->where('status', 'done')->where('completed_at', '<', now()->subDay())->delete());
         $mutations = DB::table('list_mutations')->where('created_at', '<', now()->subDays(30))->delete();
         $this->info("{$items} afgevinkte items en {$mutations} wachtrij-antwoorden opgeruimd.");
 

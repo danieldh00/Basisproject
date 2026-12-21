@@ -24,6 +24,7 @@ const tabs = computed(() => {
     { part: 'projects', name: partRoutes.projects, label: 'Projecten', icon: 'M5 4h14v4H5zM5 10h14v4H5zM5 16h14v4H5z' },
     { part: 'reports', name: partRoutes.reports, label: 'Taken', icon: 'M4 5h16v11H9l-5 4z' },
     { part: 'recipes', name: partRoutes.recipes, label: 'Keuken', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4' },
+    { part: 'lists', name: partRoutes.lists, label: 'Lijstjes', icon: 'M5 6h2M5 12h2M5 18h2M10 6h9M10 12h9M10 18h9' },
     { part: 'capture', name: partRoutes.capture, label: 'Vastleggen', icon: 'M12 5v14M5 12h14' },
   ] as const
   return all.filter((tab) => hasPart(tab.part))

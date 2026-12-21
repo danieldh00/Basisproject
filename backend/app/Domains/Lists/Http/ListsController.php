@@ -2,6 +2,7 @@
 
 namespace App\Domains\Lists\Http;
 
+use App\Domains\Lists\Cast;
 use App\Domains\Lists\ListAccess;
 use App\Domains\Lists\ListSnapshot;
 use App\Domains\Lists\TodoList;
@@ -60,7 +61,11 @@ final class ListsController
         $allowed = User::query()->whereIn('id', $ids)->whereNull('blocked_at')->where('role', '!=', UserRole::Builder->value)->where('id', '!=', $found->owner_id)->pluck('id')->all();
         DB::transaction(function () use ($found, $allowed): void {
             DB::table('list_members')->where('list_id', $found->id)->delete();
-            DB::table('list_members')->insert(array_map(static fn (string $id): array => ['list_id' => $found->id, 'user_id' => $id, 'created_at' => now()], $allowed));
+            $rows = [];
+            foreach ($allowed as $id) {
+                $rows[] = ['list_id' => $found->id, 'user_id' => Cast::string($id), 'created_at' => now()];
+            }
+            DB::table('list_members')->insert($rows);
         });
 
         return new JsonResponse(['data' => $this->snapshot->build($user)]);

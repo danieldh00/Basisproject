@@ -40,7 +40,7 @@ final class RecipesAccountTest extends TestCase
         $this->actingAs($this->viewer)->getJson('/api/recipes')->assertOk()->assertJsonCount(1, 'data');
         $this->getJson('/api/recipes/'.$recipe->id)->assertOk();
         $this->assertNotSame(403, $this->get('/api/recipes/'.$recipe->id.'/image')->getStatusCode());
-        $this->getJson('/api/pwa/config')->assertOk()->assertJsonPath('data.parts', ['recipes', 'push']);
+        $this->getJson('/api/pwa/config')->assertOk()->assertJsonPath('data.parts', ['recipes', 'lists', 'push']);
     }
 
     public function test_cannot_reach_anything_else(): void

@@ -2,14 +2,17 @@
 
 namespace Tests\Feature\Domains\Lists;
 
+use App\Domains\Lists\Cast;
 use App\Domains\Lists\ListImporter;
 use App\Domains\Lists\ListItem;
 use App\Domains\Lists\TodoList;
 use App\Domains\Pwa\PwaSettings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\PendingCommand;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -30,13 +33,29 @@ final class ListsTest extends TestCase
     }
 
     /**
+     * @param  TestResponse<JsonResponse>  $response
+     * @return list<array<mixed>>
+     */
+    private function rows(TestResponse $response, string $path): array
+    {
+        $value = $response->json($path);
+        $this->assertIsArray($value);
+
+        return array_values(array_filter($value, 'is_array'));
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $mutations
+     * @return TestResponse<JsonResponse>
      */
     private function sync(User $user, array $mutations): TestResponse
     {
-        $mutations = array_map(static fn (array $m): array => ['id' => (string) Str::uuid()] + $m, $mutations);
+        $withIds = [];
+        foreach ($mutations as $m) {
+            $withIds[] = ['id' => (string) Str::uuid()] + $m;
+        }
 
-        return $this->actingAs($user)->postJson('/api/lists/sync', ['mutations' => $mutations]);
+        return $this->actingAs($user)->postJson('/api/lists/sync', ['mutations' => $withIds]);
     }
 
     private function createList(User $user, string $name = 'Boodschappen'): string
@@ -58,7 +77,7 @@ final class ListsTest extends TestCase
             ['type' => 'update_item', 'item_id' => $melk, 'status' => 'done'],
         ]);
         $response->assertOk()->assertJsonPath('results.0.status', 'ok')->assertJsonPath('data.lists.0.open_count', 1)->assertJsonPath('data.lists.0.done_count', 1);
-        $items = $response->json("data.items.{$list}");
+        $items = $this->rows($response, "data.items.{$list}");
         $this->assertSame(['Melk', 'Brood'], array_column($items, 'name'));
         $this->assertSame('done', $items[0]['status']);
         $this->assertNotNull($items[0]['completed_at']);
@@ -154,14 +173,14 @@ final class ListsTest extends TestCase
     {
         $list = $this->createList($this->owner);
         $this->actingAs($this->owner)->postJson("/api/lists/{$list}/stores", ['name' => 'Slager'])->assertCreated();
-        $shops = $this->actingAs($this->owner)->postJson("/api/lists/{$list}/stores", ['name' => 'slager'])->assertCreated()->json("data.stores.{$list}");
+        $shops = $this->rows($this->actingAs($this->owner)->postJson("/api/lists/{$list}/stores", ['name' => 'slager'])->assertCreated(), "data.stores.{$list}");
         $this->assertCount(1, $shops);
 
         $item = (string) Str::uuid();
         $this->sync($this->owner, [['type' => 'add_item', 'item_id' => $item, 'list_id' => $list, 'name' => 'Gehakt', 'store' => 'slager']])->assertOk();
         $this->assertSame('Slager', ListItem::query()->findOrFail($item)->store_name, 'the spelling of the list shop wins');
 
-        $this->actingAs($this->owner)->deleteJson("/api/lists/{$list}/stores/{$shops[0]['id']}")->assertOk()->assertJsonCount(0, 'data.stores');
+        $this->actingAs($this->owner)->deleteJson("/api/lists/{$list}/stores/".Cast::string($shops[0]['id']))->assertOk()->assertJsonCount(0, 'data.stores');
         $this->assertSame('Slager', ListItem::query()->findOrFail($item)->store_name);
         // The shop is remembered for the next time the name is typed.
         $this->assertSame('Slager', DB::table('list_products')->where('list_id', $list)->value('store_name'));
@@ -174,7 +193,7 @@ final class ListsTest extends TestCase
         $this->actingAs($this->owner)->putJson('/api/lists/order', ['ids' => [$b, $a]])->assertOk()->assertJsonPath('data.lists.0.name', 'B');
         $made = $this->actingAs($this->owner)->postJson("/api/lists/{$a}/templates", ['name' => 'Pasta-avond', 'items' => ['Spaghetti', 'Gehakt']])->assertCreated();
         $this->assertSame(['Spaghetti', 'Gehakt'], $made->json("data.templates.{$a}.0.items"));
-        $this->actingAs($this->owner)->deleteJson("/api/lists/{$a}/templates/".$made->json("data.templates.{$a}.0.id"))->assertOk();
+        $this->actingAs($this->owner)->deleteJson("/api/lists/{$a}/templates/".Cast::string($made->json("data.templates.{$a}.0.id")))->assertOk();
         $this->assertSame(0, DB::table('list_template_items')->count());
     }
 
@@ -210,14 +229,14 @@ final class ListsTest extends TestCase
         $list = $this->createList($this->owner);
         $this->actingAs($this->owner)->postJson("/api/lists/{$list}/stores", ['name' => 'Albert Heijn'])->assertCreated();
         $this->sync($this->owner, [['type' => 'add_item', 'item_id' => (string) Str::uuid(), 'list_id' => $list, 'name' => 'Champignons', 'store' => 'Albert Heijn']])->assertOk();
-        $productId = (string) DB::table('list_products')->where('list_id', $list)->value('id');
+        $productId = Cast::string(DB::table('list_products')->where('list_id', $list)->value('id'));
 
         // The matcher knows "Kastanjechampignons" is a kind of champignons; the shop follows.
         $this->actingAs($this->owner)->postJson("/api/lists/{$list}/ingredients", ['items' => [['name' => 'Kastanjechampignons', 'quantity' => 150, 'unit' => 'g']]])->assertOk()
             ->assertJsonPath('data.stores', ['Kastanjechampignons (150 g)' => 'Albert Heijn'])->assertJsonPath('data.matches.Kastanjechampignons (150 g).product_id', $productId);
 
         // An explicit product id takes the fixed name, puts the ticked line back and remembers the recipe name as an alias; an unknown id changes nothing.
-        $this->sync($this->owner, [['type' => 'update_item', 'item_id' => (string) ListItem::query()->where('list_id', $list)->where('name', 'Champignons')->value('id'), 'status' => 'done']])->assertOk();
+        $this->sync($this->owner, [['type' => 'update_item', 'item_id' => Cast::string(ListItem::query()->where('list_id', $list)->where('name', 'Champignons')->value('id')), 'status' => 'done']])->assertOk();
         $this->actingAs($this->owner)->postJson("/api/lists/{$list}/ingredients", ['items' => [['name' => 'Bruine champignon', 'quantity' => 1, 'unit' => 'doos', 'product_id' => $productId]]])->assertOk()
             ->assertJsonPath('data.reopened', ['Champignons (1 doos)']);
         $this->assertTrue(DB::table('list_product_aliases')->where('product_id', $productId)->where('alias_key', 'bruine champignon')->exists());
@@ -261,7 +280,7 @@ final class ListsTest extends TestCase
         $this->assertSame(['Slager', 'done'], [$items[1]->store_name, $items[1]->status]);
         $this->assertSame('2026-12-24', $items[2]->due_date?->format('Y-m-d'), 'only the date is kept');
         $this->assertSame('Slager', DB::table('list_products')->where('list_id', $list->id)->value('store_name'));
-        $this->assertSame(12, (int) DB::table('list_item_history')->where('list_id', $list->id)->value('use_count'));
+        $this->assertSame(12, Cast::int(DB::table('list_item_history')->where('list_id', $list->id)->value('use_count')));
         $this->assertFalse(TodoList::query()->where('ha_entity_id', 'todo.klussen')->firstOrFail()->stores_enabled);
 
         // Again: nothing replaced without the flag; with it the list is rebuilt, not doubled.
@@ -289,7 +308,9 @@ final class ListsTest extends TestCase
         ListItem::query()->whereKey($old)->update(['completed_at' => now()->subHours(25)]);
         DB::table('list_mutations')->update(['created_at' => now()->subDays(31)]);
 
-        $this->artisan('lists:prune')->assertSuccessful();
+        $command = $this->artisan('lists:prune');
+        $this->assertInstanceOf(PendingCommand::class, $command);
+        $command->assertSuccessful()->run();
         $this->assertEqualsCanonicalizing([$fresh, $open], ListItem::query()->where('list_id', $list)->pluck('id')->all());
         $this->assertSame(0, DB::table('list_mutations')->count());
     }

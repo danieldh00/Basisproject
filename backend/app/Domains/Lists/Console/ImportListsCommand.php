@@ -2,6 +2,7 @@
 
 namespace App\Domains\Lists\Console;
 
+use App\Domains\Lists\Cast;
 use App\Domains\Lists\ListImporter;
 use App\Domains\Team\UserRole;
 use App\Models\User;
@@ -22,7 +23,8 @@ final class ImportListsCommand extends Command
         $file = (string) $this->argument('file');
         $json = is_file($file) ? file_get_contents($file) : false;
         $export = is_string($json) ? json_decode($json, true) : null;
-        if (! is_array($export) || ($export['meta']['soort'] ?? null) !== 'lijstjes-export') {
+        $meta = is_array($export) ? ($export['meta'] ?? null) : null;
+        if (! is_array($export) || ! is_array($meta) || ($meta['soort'] ?? null) !== 'lijstjes-export') {
             $this->error('Geen geldige export van export-lijstjes.js.');
 
             return self::FAILURE;
@@ -33,7 +35,7 @@ final class ImportListsCommand extends Command
 
             return self::FAILURE;
         }
-        foreach ($importer->import($export, $owner, (bool) $this->option('replace')) as $line) {
+        foreach ($importer->import(Cast::map($export), $owner, (bool) $this->option('replace')) as $line) {
             $this->line($line);
         }
 

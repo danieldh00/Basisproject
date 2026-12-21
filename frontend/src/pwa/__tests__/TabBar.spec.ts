@@ -15,7 +15,7 @@ async function mountBar(role: string) {
   current.role = role
   const router = createRouter({
     history: createMemoryHistory(),
-    routes: ['start', 'projects', 'reports', 'recipes', 'capture', 'more', 'wines', 'status'].map((name) => ({ path: `/${name}`, name, component: Stub })),
+    routes: ['start', 'projects', 'reports', 'recipes', 'lists', 'capture', 'more', 'wines', 'status'].map((name) => ({ path: `/${name}`, name, component: Stub })),
   })
   await router.push('/start')
   await router.isReady()

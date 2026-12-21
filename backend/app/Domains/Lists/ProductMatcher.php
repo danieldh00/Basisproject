@@ -54,21 +54,27 @@ final class ProductMatcher
         if ($tokens === []) {
             return ['product' => null, 'how' => 'none'];
         }
-        $prepared = array_map(static fn (array $p): array => [
-            'product' => $p,
-            'name' => self::tokens($p['name']),
-            'aliases' => array_values(array_filter(array_map(self::tokens(...), $p['aliases']), static fn (array $t): bool => $t !== [])),
-        ], $products);
+        $prepared = [];
+        foreach ($products as $p) {
+            $aliases = [];
+            foreach ($p['aliases'] as $alias) {
+                $aliasTokens = self::tokens($alias);
+                if ($aliasTokens !== []) {
+                    $aliases[] = $aliasTokens;
+                }
+            }
+            $prepared[] = ['product' => $p, 'name' => self::tokens($p['name']), 'aliases' => $aliases];
+        }
 
-        $steps = [
-            'name' => static fn (array $p): bool => self::sameTokens($tokens, $p['name']),
-            'alias' => static fn (array $p): bool => array_any($p['aliases'], static fn (array $a): bool => self::sameTokens($tokens, $a)),
-            'core' => static fn (array $p): bool => self::headMatch($tokens, $p['name']) || array_any($p['aliases'], static fn (array $a): bool => self::headMatch($tokens, $a)),
-        ];
-        foreach ($steps as $how => $test) {
-            $hits = array_values(array_filter($prepared, $test));
+        foreach (['name', 'alias', 'core'] as $how) {
+            $hits = [];
+            foreach ($prepared as $entry) {
+                if (self::stepMatches($how, $tokens, $entry['name'], $entry['aliases'])) {
+                    $hits[] = $entry['product'];
+                }
+            }
             if (count($hits) === 1) {
-                return ['product' => $hits[0]['product'], 'how' => $how];
+                return ['product' => $hits[0], 'how' => $how];
             }
             if (count($hits) > 1) {
                 return ['product' => null, 'how' => 'ambiguous'];
@@ -76,6 +82,20 @@ final class ProductMatcher
         }
 
         return ['product' => null, 'how' => 'none'];
+    }
+
+    /**
+     * @param  list<string>  $tokens
+     * @param  list<string>  $name
+     * @param  list<list<string>>  $aliases
+     */
+    private static function stepMatches(string $how, array $tokens, array $name, array $aliases): bool
+    {
+        return match ($how) {
+            'name' => self::sameTokens($tokens, $name),
+            'alias' => array_any($aliases, static fn (array $a): bool => self::sameTokens($tokens, $a)),
+            default => self::headMatch($tokens, $name) || array_any($aliases, static fn (array $a): bool => self::headMatch($tokens, $a)),
+        };
     }
 
     /** The same product under a different spelling ("kwark?" and "Kwark")? */
@@ -137,9 +157,11 @@ final class ProductMatcher
     public static function tokens(string $name): array
     {
         $text = mb_strtolower($name);
-        $text = (string) preg_replace('/\p{Mn}/u', '', (string) \Normalizer::normalize($text, \Normalizer::FORM_D));
+        $normalized = \Normalizer::normalize($text, \Normalizer::FORM_D);
+        $text = (string) preg_replace('/\p{Mn}/u', '', is_string($normalized) ? $normalized : $text);
         $text = (string) preg_replace('/\([^()]*\)/u', ' ', $text);
-        $text = (string) (preg_split('/\s+of\s+/u', $text)[0] ?? '');
+        $parts = preg_split('/\s+of\s+/u', $text);
+        $text = is_array($parts) ? ($parts[0] ?? '') : $text;
         $text = (string) preg_replace("/[^\p{L}\p{N}'\s]/u", ' ', $text);
         $tokens = [];
         foreach (preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $raw) {

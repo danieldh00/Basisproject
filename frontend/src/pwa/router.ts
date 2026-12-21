@@ -7,12 +7,13 @@ import { clientFor } from './client'
 import { firstPart, hasPart, loadConfig, pwaConfig } from './state'
 
 /** Where each part starts; the tab bar and the redirects use the same list. */
-export const partRoutes: Record<Exclude<PwaPartName, 'push' | 'lists'>, string> = {
+export const partRoutes: Record<Exclude<PwaPartName, 'push'>, string> = {
   start: 'start',
   projects: 'projects',
   reports: 'reports',
   capture: 'capture',
   recipes: 'recipes',
+  lists: 'lists',
 }
 
 declare module 'vue-router' {
@@ -88,6 +89,29 @@ const router = createRouter({
       component: () => import('./views/WineView.vue'),
       props: true,
       meta: { part: 'recipes', detail: true, title: 'Wijn' },
+    },
+    { path: '/lijstjes', name: 'lists', component: () => import('./views/ListsView.vue'), meta: { part: 'lists', title: 'Lijstjes' } },
+    { path: '/lijstjes/:id([0-9a-f-]{36})', name: 'list', component: () => import('./views/ListView.vue'), props: true, meta: { part: 'lists', detail: true, title: 'Lijstje' } },
+    {
+      path: '/lijstjes/:id([0-9a-f-]{36})/item/:item([0-9a-f-]{36})',
+      name: 'list-item',
+      component: () => import('./views/ListItemView.vue'),
+      props: true,
+      meta: { part: 'lists', detail: true, title: 'Item' },
+    },
+    {
+      path: '/lijstjes/:id([0-9a-f-]{36})/instellingen',
+      name: 'list-settings',
+      component: () => import('./views/ListSettingsView.vue'),
+      props: true,
+      meta: { part: 'lists', detail: true, title: 'Instellingen' },
+    },
+    {
+      path: '/lijstjes/:id([0-9a-f-]{36})/sjabloon',
+      name: 'list-template-new',
+      component: () => import('./views/ListTemplateNewView.vue'),
+      props: true,
+      meta: { part: 'lists', detail: true, title: 'Nieuw sjabloon' },
     },
     { path: '/meer', name: 'more', component: () => import('./views/MoreView.vue'), meta: { title: 'Meer' } },
     { path: '/niet-beschikbaar', name: 'unavailable', component: () => import('./views/UnavailableView.vue'), meta: { title: 'Niet beschikbaar' } },

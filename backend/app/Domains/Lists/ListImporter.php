@@ -25,13 +25,13 @@ final class ListImporter
      */
     public function import(array $export, User $owner, bool $replace = false): array
     {
-        $ha = is_array($export['ha'] ?? null) ? $export['ha'] : [];
-        $data = is_array($export['data'] ?? null) ? $export['data'] : [];
+        $ha = Cast::map(is_array($export['ha'] ?? null) ? $export['ha'] : []);
+        $data = Cast::map(is_array($export['data'] ?? null) ? $export['data'] : []);
         /** @var list<array<string, mixed>> $haLists */
         $haLists = array_values(array_filter(is_array($ha['lists'] ?? null) ? $ha['lists'] : [], 'is_array'));
-        $items = is_array($ha['items'] ?? null) ? $ha['items'] : [];
+        $items = Cast::map(is_array($ha['items'] ?? null) ? $ha['items'] : []);
         $order = array_values(array_filter(is_array($data['listOrder'] ?? null) ? $data['listOrder'] : [], 'is_string'));
-        $settings = is_array($data['listSettings'] ?? null) ? $data['listSettings'] : [];
+        $settings = Cast::map(is_array($data['listSettings'] ?? null) ? $data['listSettings'] : []);
 
         // Saved order first, the others behind it in the order Home Assistant gave them.
         usort($haLists, static function (array $a, array $b) use ($order): int {
@@ -53,7 +53,7 @@ final class ListImporter
 
                 continue;
             }
-            $report[] = DB::transaction(fn (): string => $this->importList($owner, $entity, is_string($row['name'] ?? null) ? $row['name'] : $entity, $position, $existing, $items[$entity] ?? [], $data, $settings));
+            $report[] = DB::transaction(fn (): string => $this->importList($owner, $entity, is_string($row['name'] ?? null) ? $row['name'] : $entity, $position, $existing, (is_array($items[$entity] ?? null) ? $items[$entity] : []), $data, $settings));
         }
 
         return $report;
@@ -158,7 +158,7 @@ final class ListImporter
         foreach ($this->forEntity($data['itemHistory'] ?? null, $entity) as $entry) {
             if (is_string($entry['summary'] ?? null) && trim($entry['summary']) !== '') {
                 DB::table('list_item_history')->upsert(
-                    [['list_id' => $list->id, 'item_key' => mb_substr(mb_strtolower(trim($entry['summary'])), 0, 200), 'summary' => mb_substr(trim($entry['summary']), 0, 200), 'use_count' => max(1, (int) ($entry['count'] ?? 1)), 'last_used_at' => $this->time($entry['lastUsed'] ?? null)]],
+                    [['list_id' => $list->id, 'item_key' => mb_substr(mb_strtolower(trim($entry['summary'])), 0, 200), 'summary' => mb_substr(trim($entry['summary']), 0, 200), 'use_count' => max(1, Cast::int($entry['count'] ?? 1)), 'last_used_at' => $this->time($entry['lastUsed'] ?? null)]],
                     ['list_id', 'item_key'],
                     ['use_count', 'last_used_at'],
                 );

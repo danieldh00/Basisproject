@@ -3,6 +3,7 @@
 namespace App\Domains\Lists\Http;
 
 use App\Domains\Lists\AddIngredients;
+use App\Domains\Lists\Cast;
 use App\Domains\Lists\ListAccess;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -15,14 +16,20 @@ final class AddIngredientsController
         $user = $request->user();
         assert($user instanceof User);
         $found = $access->find($user, $list) ?? abort(404);
-        /** @var list<array{name: string, quantity?: mixed, unit?: mixed, product_id?: mixed}> $raw */
-        $raw = array_values($request->validated('items'));
-        $items = array_map(static fn (array $i): array => [
-            'name' => trim($i['name']),
-            'quantity' => isset($i['quantity']) && is_numeric($i['quantity']) ? (float) $i['quantity'] : null,
-            'unit' => isset($i['unit']) && is_string($i['unit']) && trim($i['unit']) !== '' ? trim($i['unit']) : null,
-            'product_id' => isset($i['product_id']) && is_string($i['product_id']) ? $i['product_id'] : null,
-        ], $raw);
+        $validated = $request->validated('items');
+        $items = [];
+        foreach (is_array($validated) ? $validated : [] as $i) {
+            if (! is_array($i)) {
+                continue;
+            }
+            $unit = is_string($i['unit'] ?? null) ? trim($i['unit']) : '';
+            $items[] = [
+                'name' => trim(Cast::string($i['name'] ?? '')),
+                'quantity' => is_numeric($i['quantity'] ?? null) ? (float) $i['quantity'] : null,
+                'unit' => $unit !== '' ? $unit : null,
+                'product_id' => is_string($i['product_id'] ?? null) ? $i['product_id'] : null,
+            ];
+        }
         $source = $request->validated('source');
 
         return new JsonResponse(['data' => $add->run($user, $found, $items, is_string($source) ? mb_substr($source, 0, 100) : null)]);

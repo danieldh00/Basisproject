@@ -58,10 +58,11 @@ return new class extends Migration
         });
 
         Schema::create('list_product_aliases', function (Blueprint $table) {
+            $table->uuid('id')->primary()->default(DB::raw('gen_random_uuid()'));
             $table->foreignUuid('product_id')->constrained('list_products')->cascadeOnDelete();
             $table->string('alias', 100);
             $table->string('alias_key', 120);
-            $table->primary(['product_id', 'alias_key']);
+            $table->unique(['product_id', 'alias_key']);
         });
 
         Schema::create('list_items', function (Blueprint $table) {
@@ -90,20 +91,22 @@ return new class extends Migration
         });
 
         Schema::create('list_template_items', function (Blueprint $table) {
+            $table->uuid('id')->primary()->default(DB::raw('gen_random_uuid()'));
             $table->foreignUuid('template_id')->constrained('list_templates')->cascadeOnDelete();
             $table->integer('position');
             $table->string('name', 200);
-            $table->primary(['template_id', 'position']);
+            $table->unique(['template_id', 'position']);
         });
 
         // Suggestions while typing: what was added before on this list, and how often.
         Schema::create('list_item_history', function (Blueprint $table) {
+            $table->uuid('id')->primary()->default(DB::raw('gen_random_uuid()'));
             $table->foreignUuid('list_id')->constrained('lists')->cascadeOnDelete();
             $table->string('item_key', 200);
             $table->string('summary', 200);
             $table->integer('use_count')->default(1);
             $table->timestampTz('last_used_at');
-            $table->primary(['list_id', 'item_key']);
+            $table->unique(['list_id', 'item_key']);
         });
 
         // Idempotency of the offline write queue: a mutation id that was seen returns its stored result.

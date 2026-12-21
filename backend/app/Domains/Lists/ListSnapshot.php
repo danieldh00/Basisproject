@@ -20,11 +20,12 @@ final class ListSnapshot
     public function build(User $user): array
     {
         $lists = $this->access->lists($user)->orderBy('position')->orderBy('created_at')->get();
-        $ids = $lists->pluck('id')->all();
+        /** @var list<string> $ids */
+        $ids = array_values($lists->map(static fn (TodoList $l): string => $l->id)->all());
 
         $members = [];
         foreach (DB::table('list_members')->whereIn('list_id', $ids)->get(['list_id', 'user_id']) as $row) {
-            $members[(string) $row->list_id][] = (string) $row->user_id;
+            $members[Cast::string($row->list_id)][] = Cast::string($row->user_id);
         }
         $items = [];
         foreach (ListItem::query()->select(ListItem::COLUMNS)->whereIn('list_id', $ids)->orderBy('position')->get() as $item) {
@@ -42,22 +43,27 @@ final class ListSnapshot
         }
         $stores = [];
         foreach (DB::table('list_stores')->whereIn('list_id', $ids)->orderBy('position')->orderBy('created_at')->get(['id', 'list_id', 'name']) as $row) {
-            $stores[(string) $row->list_id][] = ['id' => (string) $row->id, 'name' => (string) $row->name];
+            $stores[Cast::string($row->list_id)][] = ['id' => Cast::string($row->id), 'name' => Cast::string($row->name)];
         }
         $templateItems = [];
         foreach (DB::table('list_template_items')->orderBy('position')->get(['template_id', 'name']) as $row) {
-            $templateItems[(string) $row->template_id][] = (string) $row->name;
+            $templateItems[Cast::string($row->template_id)][] = Cast::string($row->name);
         }
         $templates = [];
         foreach (DB::table('list_templates')->whereIn('list_id', $ids)->orderBy('created_at')->get(['id', 'list_id', 'name']) as $row) {
-            $templates[(string) $row->list_id][] = ['id' => (string) $row->id, 'name' => (string) $row->name, 'items' => $templateItems[(string) $row->id] ?? []];
+            $templates[Cast::string($row->list_id)][] = ['id' => Cast::string($row->id), 'name' => Cast::string($row->name), 'items' => $templateItems[Cast::string($row->id)] ?? []];
         }
         $history = [];
         foreach (DB::table('list_item_history')->whereIn('list_id', $ids)->orderByDesc('use_count')->orderByDesc('last_used_at')->get(['list_id', 'summary', 'use_count', 'last_used_at']) as $row) {
-            $key = (string) $row->list_id;
+            $key = Cast::string($row->list_id);
             if (count($history[$key] ?? []) < self::HISTORY_PER_LIST) {
-                $history[$key][] = ['name' => (string) $row->summary, 'count' => (int) $row->use_count, 'last_used' => (string) $row->last_used_at];
+                $history[$key][] = ['name' => Cast::string($row->summary), 'count' => Cast::int($row->use_count), 'last_used' => Cast::string($row->last_used_at)];
             }
+        }
+
+        $products = [];
+        foreach ($ids as $id) {
+            $products[$id] = $this->catalog->products($id);
         }
 
         $out = [];
@@ -84,7 +90,7 @@ final class ListSnapshot
             'stores' => (object) $stores,
             'templates' => (object) $templates,
             'history' => (object) $history,
-            'products' => (object) array_combine($ids, array_map(fn (string $id): array => $this->catalog->products($id), $ids)),
+            'products' => (object) $products,
             'synced_at' => now()->toIso8601String(),
         ];
     }

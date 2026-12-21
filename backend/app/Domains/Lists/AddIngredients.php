@@ -56,11 +56,11 @@ final class AddIngredients
                     $open[$key] ??= $existing;
                 }
             }
-            $position = (float) ListItem::query()->where('list_id', $list->id)->max('position');
+            $position = Cast::float(ListItem::query()->where('list_id', $list->id)->max('position'));
             $result = ['list' => $list->id, 'added' => [], 'reopened' => [], 'skipped' => [], 'stores' => [], 'matches' => []];
 
             foreach ($items as $item) {
-                $product = $item['product_id'] !== null ? $byId[$item['product_id']] : $this->matcher->match($item['name'], $products)['product'];
+                $product = $item['product_id'] !== null ? ($byId[$item['product_id']] ?? null) : $this->matcher->match($item['name'], $products)['product'];
                 $name = $item['product_id'] !== null && $product !== null ? $product['name'] : $item['name'];
                 $text = ItemText::item($name, $item['quantity'], $item['unit']);
                 if ($text === null) {

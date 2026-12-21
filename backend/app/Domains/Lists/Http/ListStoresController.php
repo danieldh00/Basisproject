@@ -2,6 +2,7 @@
 
 namespace App\Domains\Lists\Http;
 
+use App\Domains\Lists\Cast;
 use App\Domains\Lists\ListAccess;
 use App\Domains\Lists\ListSnapshot;
 use App\Models\User;
@@ -22,10 +23,10 @@ final class ListStoresController
     {
         $user = $this->user($request);
         $found = $this->access->find($user, $list) ?? abort(404);
-        $name = trim((string) $request->validated('name'));
+        $name = trim(Cast::string($request->validated('name')));
         // Case-insensitive unique: "slager" and "Slager" are one shop.
         if (! DB::table('list_stores')->where('list_id', $found->id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])->exists()) {
-            DB::table('list_stores')->insert(['id' => (string) Str::uuid7(), 'list_id' => $found->id, 'name' => $name, 'position' => (int) DB::table('list_stores')->where('list_id', $found->id)->max('position') + 1, 'created_at' => now()]);
+            DB::table('list_stores')->insert(['id' => (string) Str::uuid7(), 'list_id' => $found->id, 'name' => $name, 'position' => Cast::int(DB::table('list_stores')->where('list_id', $found->id)->max('position')) + 1, 'created_at' => now()]);
         }
 
         return new JsonResponse(['data' => $this->snapshot->build($user)], 201);
@@ -48,8 +49,12 @@ final class ListStoresController
         $items = $request->validated('items');
         DB::transaction(function () use ($found, $request, $items): void {
             $id = (string) Str::uuid7();
-            DB::table('list_templates')->insert(['id' => $id, 'list_id' => $found->id, 'name' => trim((string) $request->validated('name')), 'created_at' => now()]);
-            DB::table('list_template_items')->insert(array_map(static fn (string $name, int $position): array => ['template_id' => $id, 'position' => $position, 'name' => trim($name)], $items, array_keys($items)));
+            DB::table('list_templates')->insert(['id' => $id, 'list_id' => $found->id, 'name' => trim(Cast::string($request->validated('name'))), 'created_at' => now()]);
+            $rows = [];
+            foreach ($items as $position => $name) {
+                $rows[] = ['template_id' => $id, 'position' => $position, 'name' => trim($name)];
+            }
+            DB::table('list_template_items')->insert($rows);
         });
 
         return new JsonResponse(['data' => $this->snapshot->build($user)], 201);
