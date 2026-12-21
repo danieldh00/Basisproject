@@ -4,7 +4,8 @@
 // - Shell and all app files are cached on install, so the app opens offline. A new version waits until the page
 //   asks for it (SKIP_WAITING), so a form with unsent input is never reloaded under the user.
 // - API answers asked for by the app (header X-Pwa-Part) are fetched network-first; offline the last answer is shown.
-//   They are removed on sign-out (CLEAR_DATA). Writes are never cached or queued.
+//   They are removed on sign-out (CLEAR_DATA). Writes are never cached or queued here; the lists keep their own write
+//   queue in the page (ADR 0073).
 const VERSION = '__VERSION__'
 const SHELL = `pwa-shell-${VERSION}`
 const DATA = 'pwa-data'
@@ -74,16 +75,27 @@ self.addEventListener('push', (event) => {
   } catch {
     // Not JSON: show the defaults.
   }
-  event.waitUntil(
-    self.registration.showNotification(message.title, {
-      body: message.body,
-      tag: message.tag,
-      icon: '/pwa/icons/icon-192.png',
-      badge: '/pwa/icons/icon-192.png',
-      data: { url: message.url },
-    }),
-  )
+  const show = self.registration.showNotification(message.title, {
+    body: message.body,
+    tag: message.tag,
+    icon: '/pwa/icons/icon-192.png',
+    badge: '/pwa/icons/icon-192.png',
+    data: { url: message.url },
+  })
+  // A push about a list also refreshes the offline copy of the lists (ADR 0073), so the phone is up to date in the shop.
+  const refresh = String(message.tag).startsWith('list-') ? refreshLists() : Promise.resolve()
+  event.waitUntil(Promise.all([show, refresh]))
 })
+
+async function refreshLists() {
+  try {
+    const request = new Request('/api/lists/content', { headers: { 'X-Pwa-Part': 'lists', Accept: 'application/json' }, credentials: 'same-origin' })
+    const response = await fetch(request)
+    if (response.ok) await (await caches.open(DATA)).put(request.url, response)
+  } catch {
+    // Offline or signed out: the copy that is there stays.
+  }
+}
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()

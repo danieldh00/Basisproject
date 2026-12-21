@@ -1,18 +1,25 @@
 import { ref } from 'vue'
 
+import { clearLists } from './lists/store'
 import { formOpen } from './state'
 
 /**
  * Silent updates (ADR 0053). The new service worker waits; on launch and when the app comes back to the front it takes
  * over and the page reloads, unless a form has unsent input: then the banner "Update beschikbaar" shows and the reload
- * waits for a tap. Nothing shows when there is no form.
+ * waits for a tap. Nothing shows when there is no form. On the lists screens the update only takes over when the app
+ * is out of view (ADR 0073): the screen never reloads in sight.
  */
 export const updateWaiting = ref(false)
 
 let waiting: ServiceWorker | null = null
 
+/** The lists must never reload in sight (ADR 0073): a new version waits there until the app is out of view. */
+function inView(): boolean {
+  return document.visibilityState === 'visible' && window.location.pathname.startsWith('/pwa/lijstjes')
+}
+
 function applyIfPossible(): void {
-  if (waiting === null) return
+  if (waiting === null || inView()) return
   if (formOpen.value) {
     updateWaiting.value = true
     return
@@ -59,6 +66,7 @@ export async function registerServiceWorker(): Promise<void> {
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') check()
+    else applyIfPossible()
   })
   window.addEventListener('online', check)
   check()
@@ -66,6 +74,7 @@ export async function registerServiceWorker(): Promise<void> {
 
 /** Wipes the cached API answers (sign-out, or another user signing in on this device). */
 export async function clearCachedData(): Promise<void> {
+  clearLists()
   if (!('serviceWorker' in navigator)) return
   const controller = navigator.serviceWorker.controller
   controller?.postMessage({ type: 'CLEAR_DATA' })

@@ -13,6 +13,7 @@ export const partRoutes: Record<Exclude<PwaPartName, 'push'>, string> = {
   reports: 'reports',
   capture: 'capture',
   recipes: 'recipes',
+  lists: 'lists',
 }
 
 declare module 'vue-router' {
@@ -89,6 +90,29 @@ const router = createRouter({
       props: true,
       meta: { part: 'recipes', detail: true, title: 'Wijn' },
     },
+    { path: '/lijstjes', name: 'lists', component: () => import('./views/ListsView.vue'), meta: { part: 'lists', title: 'Lijstjes' } },
+    { path: '/lijstjes/:id([0-9a-f-]{36})', name: 'list', component: () => import('./views/ListView.vue'), props: true, meta: { part: 'lists', detail: true, title: 'Lijstje' } },
+    {
+      path: '/lijstjes/:id([0-9a-f-]{36})/item/:item([0-9a-f-]{36})',
+      name: 'list-item',
+      component: () => import('./views/ListItemView.vue'),
+      props: true,
+      meta: { part: 'lists', detail: true, title: 'Item' },
+    },
+    {
+      path: '/lijstjes/:id([0-9a-f-]{36})/instellingen',
+      name: 'list-settings',
+      component: () => import('./views/ListSettingsView.vue'),
+      props: true,
+      meta: { part: 'lists', detail: true, title: 'Instellingen' },
+    },
+    {
+      path: '/lijstjes/:id([0-9a-f-]{36})/sjabloon',
+      name: 'list-template-new',
+      component: () => import('./views/ListTemplateNewView.vue'),
+      props: true,
+      meta: { part: 'lists', detail: true, title: 'Nieuw sjabloon' },
+    },
     { path: '/meer', name: 'more', component: () => import('./views/MoreView.vue'), meta: { title: 'Meer' } },
     { path: '/niet-beschikbaar', name: 'unavailable', component: () => import('./views/UnavailableView.vue'), meta: { title: 'Niet beschikbaar' } },
     { path: '/:rest(.*)*', redirect: { name: 'start' } },
@@ -98,7 +122,7 @@ const router = createRouter({
 /** Where a user goes whose part is off: the first part they have, else More. */
 function fallback(): RouteLocationRaw {
   const part = firstPart.value
-  return part === null || part === 'push' ? { name: 'more' } : { name: partRoutes[part] }
+  return part === null ? { name: 'more' } : { name: partRoutes[part] }
 }
 
 router.beforeEach(async (to) => {

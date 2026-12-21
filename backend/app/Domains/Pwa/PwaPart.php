@@ -15,6 +15,7 @@ enum PwaPart: string
     case Reports = 'reports';
     case Capture = 'capture';
     case Recipes = 'recipes';
+    case Lists = 'lists';
     case Push = 'push';
 
     /**
