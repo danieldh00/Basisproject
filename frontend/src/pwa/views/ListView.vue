@@ -314,15 +314,15 @@ function clear(): void {
 .add { display: flex; gap: 8px; }
 .add .input { flex: 1; min-width: 0; }
 .add .shop { flex: 0 0 38%; }
-.suggest { margin: 0; padding: 4px; list-style: none; border: 1px solid var(--color-border, #ddd); border-radius: 12px; background: #fff; }
-.suggest button { width: 100%; padding: 10px; border: 0; background: none; text-align: left; font: inherit; border-radius: 8px; }
+.suggest { margin: 0; padding: 4px; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
+.suggest button { width: 100%; padding: 10px; border: 0; background: none; text-align: left; font: inherit; border-radius: var(--radius-sm); }
 .suggest button.on { background: var(--color-highlight); }
 h2 { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 6px; font-size: 0.95rem; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { padding: 8px 14px; border: 1px solid var(--color-border, #ddd); border-radius: 999px; background: #fff; font: inherit; }
-.tick { width: 28px; height: 28px; flex: 0 0 28px; border: 2px solid var(--color-text-muted); border-radius: 50%; background: none; }
+.chip { padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); font: inherit; }
+.tick { width: 30px; height: 30px; flex: 0 0 30px; margin: 7px; border: 2px solid var(--color-text-muted); border-radius: 50%; background: none; }
 .tick.on { background: var(--color-text-muted); }
 .item-link { display: flex; flex-direction: column; color: inherit; text-decoration: none; min-width: 0; }
 .row.done .title { text-decoration: line-through; color: var(--color-text-muted); }
-.small { min-width: 40px; }
+.small { min-width: var(--target-min); }
 </style>
