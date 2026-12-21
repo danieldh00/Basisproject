@@ -26,7 +26,7 @@ export function hasPart(part: PwaPartName): boolean {
 }
 
 /** Tabs and the start route follow the server's answer. */
-export const firstPart = computed<PwaPartName | null>(() => config.parts.find((part) => part !== 'push') ?? null)
+export const firstPart = computed<Exclude<PwaPartName, 'push' | 'lists'> | null>(() => config.parts.find((part): part is Exclude<PwaPartName, 'push' | 'lists'> => part !== 'push' && part !== 'lists') ?? null)
 
 /** The browser is offline: writes are switched off, never queued (a queued write could run twice). */
 export const offline = ref(typeof navigator !== 'undefined' && !navigator.onLine)

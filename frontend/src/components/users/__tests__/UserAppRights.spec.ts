@@ -7,8 +7,8 @@ import UserAppRights from '../UserAppRights.vue'
 
 const id = '0193a1c2-7d4e-7f00-8a00-0000000000b1'
 const rights = {
-  parts: { start: 'follow', projects: 'follow', reports: 'deny', capture: 'allow', recipes: 'follow', push: 'follow' },
-  role_allows: { start: true, projects: true, reports: true, capture: false, recipes: false, push: true },
+  parts: { start: 'follow', projects: 'follow', reports: 'deny', capture: 'allow', recipes: 'follow', lists: 'follow', push: 'follow' },
+  role_allows: { start: true, projects: true, reports: true, capture: false, recipes: false, lists: true, push: true },
 }
 
 describe('UserAppRights', () => {

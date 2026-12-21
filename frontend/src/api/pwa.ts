@@ -7,7 +7,7 @@ import { api, type ApiClient } from './http'
  * switchboard: the module as a whole and, per part, on/off and the roles that may use it. A change needs a recent
  * password confirmation (HTTP 423 otherwise).
  */
-export const pwaPartNames = ['start', 'projects', 'reports', 'capture', 'recipes', 'push'] as const
+export const pwaPartNames = ['start', 'projects', 'reports', 'capture', 'recipes', 'lists', 'push'] as const
 export type PwaPartName = (typeof pwaPartNames)[number]
 
 export const pwaPartLabels: Record<PwaPartName, { label: string; hint: string }> = {
@@ -16,6 +16,7 @@ export const pwaPartLabels: Record<PwaPartName, { label: string; hint: string }>
   reports: { label: 'Meldingen', hint: 'Inbox en gesprek, antwoorden' },
   capture: { label: 'Vastleggen', hint: 'Snel een idee of taak toevoegen' },
   recipes: { label: 'Recepten', hint: 'Recepten per kookapparaat en kookmodus' },
+  lists: { label: 'Lijstjes', hint: 'Boodschappenlijst en andere lijstjes, ook zonder bereik' },
   push: { label: 'Pushmeldingen', hint: 'Melding op de telefoon bij open vraag of nieuwe melding' },
 }
 
@@ -35,6 +36,7 @@ const settingsSchema = z.object({
     reports: partSettingSchema,
     capture: partSettingSchema,
     recipes: partSettingSchema,
+    lists: partSettingSchema,
     push: partSettingSchema,
   }),
 })
@@ -67,8 +69,8 @@ const modeSchema = z.enum(pwaRightModes)
 const rightsSchema = z
   .object({
     data: z.object({
-      parts: z.object({ start: modeSchema, projects: modeSchema, reports: modeSchema, capture: modeSchema, recipes: modeSchema, push: modeSchema }),
-      role_allows: z.object({ start: z.boolean(), projects: z.boolean(), reports: z.boolean(), capture: z.boolean(), recipes: z.boolean(), push: z.boolean() }),
+      parts: z.object({ start: modeSchema, projects: modeSchema, reports: modeSchema, capture: modeSchema, recipes: modeSchema, lists: modeSchema, push: modeSchema }),
+      role_allows: z.object({ start: z.boolean(), projects: z.boolean(), reports: z.boolean(), capture: z.boolean(), recipes: z.boolean(), lists: z.boolean(), push: z.boolean() }),
     }),
   })
   .transform((answer) => answer.data)

@@ -30,6 +30,22 @@ final class RestrictMembers
         'passport.authorizations.deny',
     ];
 
+    /**
+     * The lists module (Lijstjes, ADR 0073) for members and recipes accounts. What a person sees is decided per list in
+     * ListAccess. Sharing a list (`lists.members`, `lists.people`) stays the owner's.
+     */
+    public const array LISTS = [
+        'lists.content',
+        'lists.sync',
+        'lists.order',
+        'lists.settings',
+        'lists.stores.store',
+        'lists.stores.destroy',
+        'lists.templates.store',
+        'lists.templates.destroy',
+        'lists.ingredients',
+    ];
+
     /** Route names a builder may call in the SPA: only its own account. Its work goes through MCP. */
     public const array BUILDER_ALLOWED = [
         'account.me',
@@ -72,6 +88,7 @@ final class RestrictMembers
         'wines.photo',
         'wines.quiz',
         'wines.quiz.save',
+        ...self::LISTS,
         ...self::CONNECTOR,
     ];
 
@@ -103,6 +120,7 @@ final class RestrictMembers
         'reports.attach',
         'reports.choose',
         'invitations.accept',
+        ...self::LISTS,
         ...self::CONNECTOR,
     ];
 

@@ -7,7 +7,7 @@ import { clientFor } from './client'
 import { firstPart, hasPart, loadConfig, pwaConfig } from './state'
 
 /** Where each part starts; the tab bar and the redirects use the same list. */
-export const partRoutes: Record<Exclude<PwaPartName, 'push'>, string> = {
+export const partRoutes: Record<Exclude<PwaPartName, 'push' | 'lists'>, string> = {
   start: 'start',
   projects: 'projects',
   reports: 'reports',
@@ -98,7 +98,7 @@ const router = createRouter({
 /** Where a user goes whose part is off: the first part they have, else More. */
 function fallback(): RouteLocationRaw {
   const part = firstPart.value
-  return part === null || part === 'push' ? { name: 'more' } : { name: partRoutes[part] }
+  return part === null ? { name: 'more' } : { name: partRoutes[part] }
 }
 
 router.beforeEach(async (to) => {
