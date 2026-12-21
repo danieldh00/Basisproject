@@ -143,5 +143,5 @@ function remove(id: string, title: string): void {
 <style scoped>
 .list-link { display: flex; align-items: center; gap: 12px; color: inherit; text-decoration: none; min-width: 0; }
 .icon { font-size: 1.5rem; }
-.small { min-width: 40px; }
+.small { min-width: var(--target-min); }
 </style>
