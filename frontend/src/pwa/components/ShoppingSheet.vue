@@ -212,7 +212,7 @@ function skipped(done: SendResult): number {
 .backdrop {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 70;
   display: flex;
   align-items: flex-end;
   background: rgb(0 0 0 / 40%);
