@@ -63,6 +63,10 @@ function percent(value: number | null): string {
             v-if="monitor.last_error && monitor.state !== 'up'"
             class="meta bad"
           >{{ errorLabel(monitor.last_error) }}</span>
+          <span
+            v-if="monitor.muted_until"
+            class="meta"
+          >Gedempt tot {{ formatDateTime(monitor.muted_until) }}</span>
           <span class="meta">24 uur {{ percent(monitor.uptime_24h) }} · 7 dagen {{ percent(monitor.uptime_7d) }}<template v-if="monitor.app_version"> · versie {{ monitor.app_version }}</template></span>
         </span>
         <MonitorState :state="monitor.state" />

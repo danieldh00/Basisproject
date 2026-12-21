@@ -22,6 +22,10 @@ final class UpdateMonitorController
             $model->log_cursor = null;
             $model->logs_error = null;
         }
+        if ($model->isDirty('url')) {
+            $model->ssl_expires_at = null;
+            $model->ssl_checked_at = null;
+        }
         $addressChanged = $model->isDirty('url');
         $model->save();
         if ($addressChanged) {

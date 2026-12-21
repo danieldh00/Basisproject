@@ -42,6 +42,8 @@ final class MonitorResource
                 'app_version' => $monitor->app_version,
                 'uptime_24h' => $uptime[$monitor->id]['day'] ?? null,
                 'uptime_7d' => $uptime[$monitor->id]['week'] ?? null,
+                'muted_until' => $monitor->muted() ? $monitor->muted_until?->utc()->toIso8601ZuluString() : null,
+                'ssl_expires_at' => $monitor->ssl_expires_at?->utc()->toIso8601ZuluString(),
             ];
             if (! $owner) {
                 return $data;

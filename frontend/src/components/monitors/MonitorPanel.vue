@@ -10,6 +10,8 @@ import {
   errorLabel,
   fetchMonitor,
   monitorLevels,
+  SSL_WARN_DAYS,
+  sslDaysLeft,
   updateMonitor,
   type MonitorLevel,
   type Monitor,
@@ -40,6 +42,7 @@ const heading = useTemplateRef<HTMLElement>('heading')
 const saving = useSubmit()
 const removing = useSubmit()
 const checking = useSubmit()
+const muting = useSubmit()
 
 const levelLabels = { error: 'Error en hoger', critical: 'Critical en hoger', alert: 'Alert en hoger', emergency: 'Alleen emergency' } as const
 
@@ -149,6 +152,19 @@ async function onCheckNow(): Promise<void> {
     notice.value = 'Controle staat klaar. Ververs het paneel over een halve minuut.'
   }
 }
+
+/** Maintenance: keep checking, but make no tickets and send no alerts for a while. `hours` null lifts the mute. */
+async function onMute(hours: number | null): Promise<void> {
+  const id = props.monitorId
+  if (id === undefined) return
+  const until = hours === null ? null : new Date(Date.now() + hours * 3_600_000).toISOString()
+  if (await muting.run(() => updateMonitor(id, { muted_until: until }))) {
+    notice.value = hours === null ? 'Dempen opgeheven.' : `Gedempt voor ${String(hours)} uur: geen tickets en geen meldingen.`
+    await reloadDetail()
+  }
+}
+
+const sslDays = computed(() => (detail.value === null ? null : sslDaysLeft(detail.value)))
 
 async function onDelete(): Promise<void> {
   const id = props.monitorId
@@ -269,6 +285,51 @@ const recentChecks = computed(() => (detail.value?.checks ?? []).slice(0, 12))
           role="alert"
         >
           {{ checking.error.value }}
+        </p>
+        <p
+          v-if="detail.ssl_expires_at && sslDays !== null"
+          :class="sslDays <= SSL_WARN_DAYS ? 'form-error' : 'hint'"
+        >
+          Certificaat verloopt op {{ formatDateTime(detail.ssl_expires_at) }}<template v-if="sslDays >= 0"> (nog {{ sslDays }} {{ sslDays === 1 ? 'dag' : 'dagen' }})</template><template v-else> (verlopen)</template>.
+        </p>
+        <div
+          class="mute"
+          role="group"
+          aria-label="Onderhoud"
+        >
+          <template v-if="detail.muted_until">
+            <p class="hint">
+              Gedempt tot {{ formatDateTime(detail.muted_until) }}: wel controleren, geen tickets en geen meldingen.
+            </p>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              :disabled="muting.busy.value"
+              @click="onMute(null)"
+            >
+              Dempen opheffen
+            </button>
+          </template>
+          <template v-else>
+            <span class="hint">Onderhoud, dempen voor:</span>
+            <button
+              v-for="hours in [1, 4, 24]"
+              :key="hours"
+              type="button"
+              class="btn btn-secondary"
+              :disabled="muting.busy.value"
+              @click="onMute(hours)"
+            >
+              {{ hours }} uur
+            </button>
+          </template>
+        </div>
+        <p
+          v-if="muting.error.value"
+          class="form-error"
+          role="alert"
+        >
+          {{ muting.error.value }}
         </p>
       </section>
 
@@ -481,7 +542,7 @@ const recentChecks = computed(() => (detail.value?.checks ?? []).slice(0, 12))
             v-for="incident in detail.incidents"
             :key="incident.id"
           >
-            <span class="incident-title">{{ incident.kind === 'down' ? 'Storing' : 'Log' }}: {{ incident.title }}</span>
+            <span class="incident-title">{{ incident.kind === 'down' ? 'Storing' : incident.kind === 'ssl' ? 'Certificaat' : 'Log' }}: {{ incident.title }}</span>
             <span class="hint">
               {{ formatDateTime(incident.first_seen_at) }}<template v-if="incident.occurrences > 1">, {{ incident.occurrences }}×</template><template v-if="incident.resolved_at">, afgehandeld {{ formatDateTime(incident.resolved_at) }}</template>
               <template v-if="incident.task_id && detail.project">
@@ -605,6 +666,13 @@ h3 {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 8px;
+}
+
+.mute {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 

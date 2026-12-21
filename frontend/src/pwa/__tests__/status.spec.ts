@@ -21,6 +21,8 @@ const monitor = (over: Record<string, unknown>) => ({
   app_version: '2.0.1',
   uptime_24h: 100,
   uptime_7d: 99.9,
+  muted_until: null,
+  ssl_expires_at: null,
   ...over,
 })
 

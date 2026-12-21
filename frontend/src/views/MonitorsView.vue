@@ -134,6 +134,12 @@ function percent(value: number | null): string {
             </div>
             <MonitorState :state="monitor.state" />
             <p
+              v-if="monitor.muted_until"
+              class="hint"
+            >
+              Gedempt tot {{ formatDateTime(monitor.muted_until) }}
+            </p>
+            <p
               v-if="monitor.last_error && monitor.state !== 'up'"
               class="form-error"
             >
