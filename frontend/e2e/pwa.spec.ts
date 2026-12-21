@@ -20,7 +20,7 @@ test('shows the start screen with the tab bar and tiles in the lower half', asyn
   await expect(tabs.getByRole('link')).toHaveText(['Start', 'Projecten', 'Taken', 'Vastleggen'])
   await expect(tabs.getByRole('button', { name: 'Meer' })).toBeVisible()
   await tabs.getByRole('button', { name: 'Meer' }).click()
-  await expect(page.getByRole('menuitem')).toHaveText(['Account en meldingen'])
+  await expect(page.getByRole('menuitem')).toHaveText(['Status', 'Account en meldingen'])
   await page.keyboard.press('Escape')
 
   const viewport = page.viewportSize()
