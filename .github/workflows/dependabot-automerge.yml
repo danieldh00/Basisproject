@@ -1,0 +1,38 @@
+# Turns on auto-merge for Dependabot PRs: always for security updates (label `security`, Daniël 2026-12-21),
+# otherwise only minor/patch. The ruleset still decides: the PR merges only when every required check is
+# green (and review threads are resolved). Version-update majors (groups `*-major`) and the actions group
+# (touches workflows, so the Claude review checks cannot pass) are left for a human.
+# No checkout and no PR code is run here, so pull_request_target is safe.
+name: Dependabot auto-merge
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+    branches: [master]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Enable auto-merge for minor/patch groups
+        env:
+          # RELEASE_TOKEN (Dependabot secret) makes the merge trigger the master workflows (release, images);
+          # a merge by GITHUB_TOKEN does not. Fall back to the job token so the PR still merges.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          case ",$LABELS," in
+            *,security,*) echo "Security update: always auto-merge." ;;
+            *) case "$HEAD_REF" in
+              dependabot/github_actions/*) echo "Actions update: merge by hand (workflow change)."; exit 0 ;;
+              *-major*) echo "Major update: merge by hand."; exit 0 ;;
+            esac ;;
+          esac
+          gh pr merge --auto --squash "$PR_URL"

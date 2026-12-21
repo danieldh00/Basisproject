@@ -17,6 +17,7 @@ Dependabot-PR's zien de Actions-secrets niet, alleen deze lijst.
 | Secret | Waarvoor | Hoe |
 |---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | Claude-reviews op Dependabot-PR's | Dezelfde waarde als het Actions-secret |
+| `RELEASE_TOKEN` | Auto-merge van Dependabot-PR's (workflow `dependabot-automerge.yml`) | Dezelfde waarde als het Actions-secret. Zonder dit secret merget de PR ook, maar starten release en images na de merge niet. Het token heeft schrijfrecht op pull requests nodig. |
 
 ## GitHub App
 

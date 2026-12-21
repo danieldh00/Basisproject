@@ -40,7 +40,8 @@ updates:
       - dependency-name: php
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
     groups:
-      docker-images: { patterns: ['*'] }
+      docker-images: { patterns: ['*'], update-types: [minor, patch] }
+      docker-major: { patterns: ['*'], update-types: [major] }
   - package-ecosystem: docker-compose
     directory: /ops
     schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
@@ -50,4 +51,5 @@ updates:
       - dependency-name: postgres
         update-types: ['version-update:semver-major']
     groups:
-      compose-images: { patterns: ['*'] }
+      compose-images: { patterns: ['*'], update-types: [minor, patch] }
+      compose-major: { patterns: ['*'], update-types: [major] }
