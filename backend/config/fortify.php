@@ -24,6 +24,8 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
+        // Fortify 1.45 adds its own 6/min throttle here; the 'fortify' limiter (10/min) already covers this route.
+        'confirm-password' => 'confirm-password',
     ],
     'redirects' => [
         'login' => null,
