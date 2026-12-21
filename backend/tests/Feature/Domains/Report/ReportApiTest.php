@@ -45,7 +45,7 @@ final class ReportApiTest extends TestCase
 
     private function png(): string
     {
-        $image = imagecreatetruecolor(20, 10);
+        $image = imagecreatetruecolor(800, 400);
         imagefill($image, 0, 0, (int) imagecolorallocate($image, 20, 140, 200));
         ob_start();
         imagepng($image);

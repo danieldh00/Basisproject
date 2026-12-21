@@ -30,6 +30,8 @@ return [
     'image_too_large' => 'The image is larger than 5 MB.',
     'image_type' => 'Only png, jpg or webp. No html or other files.',
     'image_dimensions' => 'The image is too large (at most 8000 px per side and 16 megapixel).',
+    'image_too_small' => 'The image is too small. Send the full screenshot of the whole screen (at least 600 x 300 px), not a crop.',
+    'image_colour' => 'The image is not full colour (greyscale or reduced palette). Send the original full colour screenshot, unchanged.',
     'reporter_only' => 'Only the reporter (or the owner) can do this on this request.',
     'nothing_changed' => 'Nothing changed. Give at least one field with a new value.',
     'choose_not_allowed' => 'Only the reporter (or the owner) chooses an option.',

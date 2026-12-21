@@ -52,6 +52,8 @@ The builder builds a request in one go, without asking back. What you do not ask
 - Always ask for at least one of the current situation. For a bug also one of the error message.
 - Send them directly in `create-request` as `{image, description}`, with one sentence per image on what it shows.
 - If the reporter cannot provide an image, fill in `no_screenshot_reason`.
+- Send the original, full colour screenshot of the whole screen, exactly as the reporter's own screenshot tool or paste gave it: with the menu, the URL bar and the error message in view. Never crop it to a few lines, never shrink it, and never convert it to greyscale, a reduced palette or a heavily compressed copy.
+- At least 600 x 300 px. The dashboard refuses anything smaller or not full colour; then ask the reporter for the full screenshot again.
 - Images stay private in the dashboard.
 
 ## Adding later

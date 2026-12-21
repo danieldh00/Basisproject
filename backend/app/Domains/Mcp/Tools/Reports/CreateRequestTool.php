@@ -147,7 +147,7 @@ final class CreateRequestTool extends Tool
         }
         $screenshots = [];
         foreach ($items as $index => [$base64, $description]) {
-            $image = ReportImage::fromBase64($base64);
+            $image = ReportImage::fromBase64($base64, true);
             if (is_string($image)) {
                 return Response::error('Screenshot '.($index + 1).': '.__('reports.'.$image));
             }
@@ -171,7 +171,7 @@ final class CreateRequestTool extends Tool
             'page' => $schema->string()->max(200)->description('Short menu path for the list; empty = the start of "where"'),
             ...ReportTemplate::schema($schema),
             'screenshots' => $schema->array()->items($schema->object([
-                'image' => $schema->string()->description('Base64 of a png, jpg or webp')->required(),
+                'image' => $schema->string()->description('Base64 of the original full colour screenshot (png, jpg or webp, at least 600 x 300 px, not cropped)')->required(),
                 'description' => $schema->string()->max(ReportAttachment::MAX_DESCRIPTION)->description('One sentence: what is on it')->required(),
             ]))->description('At least one, at most '.ReportAttachment::MAX_SCREENSHOTS.' screenshots, max 5 MB together: the current situation, and for a bug also the error message'),
             'no_screenshot_reason' => $schema->string()->max(500)->description('Only if a screenshot is really impossible: why not'),

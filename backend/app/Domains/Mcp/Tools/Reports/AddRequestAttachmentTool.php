@@ -50,7 +50,7 @@ final class AddRequestAttachmentTool extends Tool
         if ($report->reporter_id !== $user->id && ! $user->isOwner()) {
             return Response::error((string) __('reports.reporter_only'));
         }
-        $image = ReportImage::fromBase64(McpInput::string($input, 'image') ?? '');
+        $image = ReportImage::fromBase64(McpInput::string($input, 'image') ?? '', true);
         if (is_string($image)) {
             return Response::error((string) __('reports.'.$image));
         }
@@ -72,7 +72,7 @@ final class AddRequestAttachmentTool extends Tool
     {
         return [
             'request' => $schema->string()->description('Code of your request (TAK-0012)')->required(),
-            'image' => $schema->string()->description('Screenshot as base64 (png, jpg or webp, max 5 MB)')->required(),
+            'image' => $schema->string()->description('Screenshot as base64 (original full colour, not cropped, at least 600 x 300 px; png, jpg or webp, max 5 MB)')->required(),
             'description' => $schema->string()->max(ReportAttachment::MAX_DESCRIPTION)->description('One sentence: what is on it')->required(),
         ];
     }

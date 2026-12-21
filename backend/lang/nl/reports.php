@@ -30,6 +30,8 @@ return [
     'image_too_large' => 'De afbeelding is groter dan 5 MB.',
     'image_type' => 'Alleen png, jpg of webp. Geen html of andere bestanden.',
     'image_dimensions' => 'De afbeelding is te groot (hoogstens 8000 px per zijde en 16 megapixel).',
+    'image_too_small' => 'De afbeelding is te klein. Stuur de volledige schermafbeelding van het hele scherm (minstens 600 x 300 px), geen uitsnede.',
+    'image_colour' => 'De afbeelding is niet in volle kleur (grijstinten of beperkt kleurenpalet). Stuur de originele schermafbeelding in kleur, ongewijzigd.',
     'reporter_only' => 'Alleen de melder (of de eigenaar) kan dit bij deze melding doen.',
     'nothing_changed' => 'Er is niets veranderd. Geef minstens één veld met een nieuwe waarde mee.',
     'choose_not_allowed' => 'Alleen de melder (of de eigenaar) kiest een optie.',
