@@ -9,7 +9,8 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * Talks to the integration API of the list app (ADR 0063): `GET /api/integration/v1/lists` and
- * `POST /api/integration/v1/items`, Bearer token. The address and token are the owner's own settings.
+ * `POST /api/integration/v1/items`, Bearer token. The items answer may carry `stores` (item text => shop); it is
+ * returned as a count per shop. The address and token are the owner's own settings.
  */
 final class ShoppingListClient
 {
@@ -31,7 +32,7 @@ final class ShoppingListClient
 
     /**
      * @param  list<array{name: string, quantity: float|int|null, unit: string|null}>  $items
-     * @return array{added: int, reopened: int, skipped: list<string>}
+     * @return array{added: int, reopened: int, skipped: list<string>, stores: array<string, int>}
      */
     public function push(string $list, string $source, array $items, string $key): array
     {
@@ -43,10 +44,19 @@ final class ShoppingListClient
             }
         }
 
+        $stores = [];
+        foreach (is_array($body['stores'] ?? null) ? $body['stores'] : [] as $store) {
+            if (is_string($store) && $store !== '') {
+                $store = mb_substr($store, 0, 100);
+                $stores[$store] = ($stores[$store] ?? 0) + 1;
+            }
+        }
+
         return [
             'added' => is_array($body['added'] ?? null) ? count($body['added']) : (is_int($body['added'] ?? null) ? $body['added'] : 0),
             'reopened' => is_array($body['reopened'] ?? null) ? count($body['reopened']) : (is_int($body['reopened'] ?? null) ? $body['reopened'] : 0),
             'skipped' => $skipped,
+            'stores' => $stores,
         ];
     }
 

@@ -85,6 +85,12 @@ async function send(): Promise<void> {
 function skipped(done: SendResult): number {
   return done.skipped.length
 }
+
+function shops(done: SendResult): string {
+  return Object.entries(done.stores)
+    .map(([shop, count]) => `${shop} ${String(count)}`)
+    .join(' · ')
+}
 </script>
 
 <template>
@@ -176,6 +182,12 @@ function skipped(done: SendResult): number {
           role="status"
         >
           {{ result.added + result.reopened }} toegevoegd{{ skipped(result) > 0 ? `, ${skipped(result)} stonden er al` : '' }}.
+        </p>
+        <p
+          v-if="result !== null && shops(result) !== ''"
+          class="hint shops"
+        >
+          {{ shops(result) }}
         </p>
         <p
           v-if="error"

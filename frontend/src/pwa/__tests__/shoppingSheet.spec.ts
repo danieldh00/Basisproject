@@ -83,7 +83,7 @@ describe('ShoppingSheet', () => {
   })
 
   it('sends the checked lines in the scaled amount to the chosen list', async () => {
-    vi.mocked(sendToShoppingList).mockResolvedValue({ added: 1, reopened: 0, skipped: ['Ui'] })
+    vi.mocked(sendToShoppingList).mockResolvedValue({ added: 1, reopened: 0, skipped: ['Ui'], stores: { Nettorama: 3, Slager: 1 } })
     const wrapper = await opened()
 
     await wrapper.findAll('[role="radio"]')[1]?.trigger('click')
@@ -104,6 +104,7 @@ describe('ShoppingSheet', () => {
       expect.anything(),
     )
     expect(wrapper.get('[role="status"]').text()).toBe('1 toegevoegd, 1 stonden er al.')
+    expect(wrapper.get('.shops').text()).toBe('Nettorama 3 · Slager 1')
     await wrapper.findAll('button').find((item) => item.text() === 'Klaar')?.trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })

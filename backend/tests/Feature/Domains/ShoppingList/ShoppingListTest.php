@@ -84,7 +84,7 @@ final class ShoppingListTest extends TestCase
         $this->connect();
         Http::fake([
             'http://192.0.2.10:3100/api/integration/v1/lists' => Http::response([['entity_id' => 'todo.boodschappen', 'name' => 'Boodschappen', 'open_count' => 3]]),
-            'http://192.0.2.10:3100/api/integration/v1/items' => Http::response(['list' => 'todo.boodschappen', 'added' => ['Varkensschouder'], 'reopened' => [], 'skipped' => [['name' => 'Ui', 'existing' => 'Ui (2)']]]),
+            'http://192.0.2.10:3100/api/integration/v1/items' => Http::response(['list' => 'todo.boodschappen', 'added' => ['Varkensschouder'], 'reopened' => [], 'skipped' => [['name' => 'Ui', 'existing' => 'Ui (2)']], 'stores' => ['Varkensschouder (2,4 kg)' => 'Slager', 'Kip' => 'Slager', 'Ui' => 'Nettorama']]),
         ]);
 
         $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/lists'))->assertOk()
@@ -93,7 +93,7 @@ final class ShoppingListTest extends TestCase
             'list' => 'todo.boodschappen',
             'source' => 'Pulled pork',
             'items' => [['name' => 'Varkensschouder', 'quantity' => 2.4, 'unit' => 'kg'], ['name' => ' Ui ', 'quantity' => null]],
-        ]))->assertOk()->assertJsonPath('data.data.added', 1)->assertJsonPath('data.data.reopened', 0)->assertJsonPath('data.data.skipped.0', 'Ui');
+        ]))->assertOk()->assertJsonPath('data.data.added', 1)->assertJsonPath('data.data.reopened', 0)->assertJsonPath('data.data.skipped.0', 'Ui')->assertJsonPath('data.data.stores.Slager', 2)->assertJsonPath('data.data.stores.Nettorama', 1);
 
         Http::assertSent(fn (Request $request): bool => $request->url() === 'http://192.0.2.10:3100/api/integration/v1/items'
             && $request->hasHeader('Authorization', 'Bearer '.self::TOKEN)
