@@ -147,7 +147,7 @@ final class CreateRequestTool extends Tool
         }
         $screenshots = [];
         foreach ($items as $index => [$base64, $description]) {
-            $image = ReportImage::fromBase64($base64);
+            $image = ReportImage::fromBase64($base64, true);
             if (is_string($image)) {
                 return Response::error('Screenshot '.($index + 1).': '.__('reports.'.$image));
             }

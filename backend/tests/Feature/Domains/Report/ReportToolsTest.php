@@ -308,18 +308,18 @@ final class ReportToolsTest extends TestCase
         $small = imagecreatetruecolor(265, 85);
         ob_start();
         imagepng($small);
-        $this->assertSame('image_too_small', ReportImage::fromBase64(base64_encode((string) ob_get_clean())));
+        $this->assertSame('image_too_small', ReportImage::fromBase64(base64_encode((string) ob_get_clean()), true));
 
         $palette = imagecreate(800, 400);
         imagecolorallocate($palette, 255, 255, 255);
         ob_start();
         imagepng($palette);
-        $this->assertSame('image_colour', ReportImage::fromBase64(base64_encode((string) ob_get_clean())));
+        $this->assertSame('image_colour', ReportImage::fromBase64(base64_encode((string) ob_get_clean()), true));
 
         $grey = imagecreatetruecolor(800, 400);
         ob_start();
         imagejpeg($grey);
-        $this->assertIsArray(ReportImage::fromBase64(base64_encode((string) ob_get_clean())));
+        $this->assertIsArray(ReportImage::fromBase64(base64_encode((string) ob_get_clean()), true));
     }
 
     /** A PNG signature plus an IHDR chunk for the given size, without pixel data. */

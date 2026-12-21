@@ -50,7 +50,7 @@ final class AddRequestAttachmentTool extends Tool
         if ($report->reporter_id !== $user->id && ! $user->isOwner()) {
             return Response::error((string) __('reports.reporter_only'));
         }
-        $image = ReportImage::fromBase64(McpInput::string($input, 'image') ?? '');
+        $image = ReportImage::fromBase64(McpInput::string($input, 'image') ?? '', true);
         if (is_string($image)) {
             return Response::error((string) __('reports.'.$image));
         }

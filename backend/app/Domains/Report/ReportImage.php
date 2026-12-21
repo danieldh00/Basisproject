@@ -36,7 +36,8 @@ final class ReportImage
      * @return array{mime: string, width: int, height: int, size: int, content: string}|string the clean image (content is
      *                                                                                         base64), or an error key
      */
-    public static function fromBase64(string $base64): array|string
+    /** $screenshot: also demand a full-size, full colour screenshot (reports only; wine and recipe photos can be small). */
+    public static function fromBase64(string $base64, bool $screenshot = false): array|string
     {
         // Allow a data: prefix, which some clients add.
         $base64 = preg_replace('/^data:image\/[a-z]+;base64,/i', '', trim($base64)) ?? '';
@@ -60,12 +61,12 @@ final class ReportImage
             return 'image_dimensions';
         }
 
-        if ($width < self::MIN_WIDTH || $height < self::MIN_HEIGHT) {
+        if ($screenshot && ($width < self::MIN_WIDTH || $height < self::MIN_HEIGHT)) {
             return 'image_too_small';
         }
         // Greyscale or palette (dithered, grainy) files are not a full colour screenshot. PNG colour type is byte 25.
         $pngColour = $info[2] === IMAGETYPE_PNG ? ord($bytes[25] ?? "\x02") : null;
-        if (in_array($pngColour, [0, 3, 4], true) || ($info[2] === IMAGETYPE_JPEG && ($info['channels'] ?? 3) === 1)) {
+        if ($screenshot && (in_array($pngColour, [0, 3, 4], true) || ($info[2] === IMAGETYPE_JPEG && ($info['channels'] ?? 3) === 1))) {
             return 'image_colour';
         }
 

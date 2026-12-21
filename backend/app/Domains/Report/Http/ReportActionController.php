@@ -30,7 +30,7 @@ final class ReportActionController
         }
         $screenshots = [];
         foreach (array_values($raw) as $index => $base64) {
-            $image = ReportImage::fromBase64(is_string($base64) ? $base64 : '');
+            $image = ReportImage::fromBase64(is_string($base64) ? $base64 : '', true);
             if (is_string($image)) {
                 return new JsonResponse(['message' => 'Schermafbeelding '.($index + 1).': '.__('reports.'.$image), 'code' => $image], 422);
             }
@@ -79,7 +79,7 @@ final class ReportActionController
         if ($found->reporter_id !== $user->id && ! $user->isOwner()) {
             return $this->refused(new ReportException('reporter_only'));
         }
-        $image = ReportImage::fromBase64($request->string('image')->toString());
+        $image = ReportImage::fromBase64($request->string('image')->toString(), true);
         if (is_string($image)) {
             return new JsonResponse(['message' => (string) __('reports.'.$image), 'code' => $image], 422);
         }
