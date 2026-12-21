@@ -6,6 +6,7 @@ import type { Recipe } from '@/api/recipes'
 import { fetchShoppingListStatus, fetchShoppingLists, sendToShoppingList, type SendResult, type ShoppingListChoice } from '@/api/shoppingList'
 
 import { clientFor } from '../client'
+import { purchaseAmount } from '../recipes/purchase'
 import { ingredientAmount } from '../recipes/scale'
 import { offline } from '../state'
 
@@ -72,7 +73,7 @@ async function send(): Promise<void> {
   try {
     const items = lines.value
       .filter((_, index) => picked.value[index])
-      .map((line) => ({ name: line.name, quantity: line.quantity === null ? null : Math.round(line.quantity * 1000) / 1000, unit: line.unit }))
+      .map((line) => ({ name: line.name, ...purchaseAmount(line.name, line.quantity === null ? null : Math.round(line.quantity * 1000) / 1000, line.unit) }))
     result.value = await sendToShoppingList({ list: list.value, source: props.recipe.title, items }, client)
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.userMessage : 'Versturen mislukt.'
