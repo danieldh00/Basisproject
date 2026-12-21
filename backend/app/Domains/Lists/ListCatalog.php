@@ -41,19 +41,35 @@ final class ListCatalog
      */
     public function products(string $listId): array
     {
-        $products = ListProduct::query()->select(ListProduct::COLUMNS)->where('list_id', $listId)->orderBy('name')->get();
+        return $this->productsFor([$listId])[$listId] ?? [];
+    }
+
+    /**
+     * The catalogue of several lists in two queries.
+     *
+     * @param  list<string>  $listIds
+     * @return array<string, list<array{id: string, name: string, aliases: list<string>, store: string|null, pack: array{quantity: float|int, unit: string}|null}>>
+     */
+    public function productsFor(array $listIds): array
+    {
+        $products = ListProduct::query()->select(ListProduct::COLUMNS)->whereIn('list_id', $listIds)->orderBy('name')->get();
         $aliases = [];
         foreach (DB::table('list_product_aliases')->whereIn('product_id', $products->pluck('id'))->orderBy('alias')->get(['product_id', 'alias']) as $row) {
             $aliases[Cast::string($row->product_id)][] = Cast::string($row->alias);
         }
 
-        return array_values($products->map(static fn (ListProduct $p): array => [
-            'id' => $p->id,
-            'name' => $p->name,
-            'aliases' => $aliases[$p->id] ?? [],
-            'store' => $p->store_name,
-            'pack' => $p->pack,
-        ])->all());
+        $out = array_fill_keys($listIds, []);
+        foreach ($products as $p) {
+            $out[$p->list_id][] = [
+                'id' => $p->id,
+                'name' => $p->name,
+                'aliases' => $aliases[$p->id] ?? [],
+                'store' => $p->store_name,
+                'pack' => $p->pack,
+            ];
+        }
+
+        return $out;
     }
 
     /** The shop for a typed name: the product that knows it, or null. Remembered shop wins over nothing, never over a typed one. */

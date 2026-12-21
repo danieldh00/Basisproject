@@ -61,10 +61,7 @@ final class ListSnapshot
             }
         }
 
-        $products = [];
-        foreach ($ids as $id) {
-            $products[$id] = $this->catalog->products($id);
-        }
+        $products = $this->catalog->productsFor($ids);
 
         $out = [];
         foreach ($lists as $list) {
