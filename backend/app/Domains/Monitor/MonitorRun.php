@@ -173,14 +173,16 @@ final class MonitorRun
         }
         $stillOpen = $this->work->openTaskIds($openTaskIds);
         $now = CarbonImmutable::now();
+        $canTicket = $monitor->project_id !== null && $this->work->acceptsTickets($monitor->project_id);
 
         $made = 0;
         $new = [];
         $taskIds = [];
         foreach ($groups as $fingerprint => $group) {
             $incident = $open->get($fingerprint);
-            if ($incident !== null && $incident->task_id !== null && ! in_array($incident->task_id, $stillOpen, true)) {
-                // The ticket was done or removed and the problem is back: a new ticket.
+            $ticketGone = $incident !== null && ($incident->task_id === null ? $canTicket : ! in_array($incident->task_id, $stillOpen, true));
+            if ($incident !== null && $ticketGone) {
+                // The ticket was done or deleted (task_id is nulled on delete), or none was made yet: a new ticket.
                 $incident->forceFill(['resolved_at' => $now])->save();
                 $incident = null;
             }

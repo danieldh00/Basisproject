@@ -129,6 +129,18 @@ final class MonitorApiTest extends TestCase
         $this->assertNull($monitor->fresh()?->log_cursor);
     }
 
+    public function test_a_changed_address_drops_the_stored_token(): void
+    {
+        Queue::fake();
+        $this->owner();
+        $monitor = $this->monitor('health');
+        $this->assertTrue(MonitorCredential::query()->where('monitor_id', $monitor->id)->exists());
+
+        $this->patchJson("/api/monitors/{$monitor->id}", ['url' => 'https://other.example/health'])->assertOk();
+        $this->assertFalse(MonitorCredential::query()->where('monitor_id', $monitor->id)->exists());
+        Queue::assertNothingPushed();
+    }
+
     public function test_the_token_needs_a_confirmed_password_and_never_comes_back(): void
     {
         Queue::fake();

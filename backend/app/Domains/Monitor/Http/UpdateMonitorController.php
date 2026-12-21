@@ -22,7 +22,12 @@ final class UpdateMonitorController
             $model->log_cursor = null;
             $model->logs_error = null;
         }
+        $addressChanged = $model->isDirty('url');
         $model->save();
+        if ($addressChanged) {
+            // The stored token belongs to the old address: never send it to a new host without a fresh, confirmed entry.
+            MonitorCredential::query()->where('monitor_id', $model->id)->delete();
+        }
         $audit->record('monitor.updated', StoreMonitorController::userId($request), ['monitor' => $model->name]);
 
         $ready = $model->kind === 'http' || MonitorCredential::query()->where('monitor_id', $model->id)->exists();

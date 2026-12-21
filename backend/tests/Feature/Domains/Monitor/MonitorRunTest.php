@@ -245,8 +245,19 @@ final class MonitorRunTest extends TestCase
             'app.example/health/logs*' => Http::response(['contract' => 1, 'next_cursor' => 'c3', 'entries' => [$entry('6', 'Payment failed for order 1400')]]),
             'app.example/health' => Http::response($health),
         ]);
+        $monitor = $this->run_($monitor);
+        $this->assertCount(3, $this->tickets($project->id));
+
+        // The newest ticket is deleted (task_id is nulled) and the problem comes back: a new ticket.
+        $newest = $this->tickets($project->id)[2]['id'];
+        DB::table('project_tasks')->where('id', $newest)->delete();
+        $this->fakeHttp([
+            'app.example/health/logs*' => Http::response(['contract' => 1, 'next_cursor' => 'c4', 'entries' => [$entry('7', 'Payment failed for order 1500')]]),
+            'app.example/health' => Http::response($health),
+        ]);
         $this->run_($monitor);
         $this->assertCount(3, $this->tickets($project->id));
+        $this->assertNotContains($newest, array_column($this->tickets($project->id), 'id'));
     }
 
     public function test_secrets_in_log_text_are_redacted_and_a_log_failure_does_not_fail_the_monitor(): void
