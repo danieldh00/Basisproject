@@ -6,6 +6,7 @@ use App\Domains\Monitor\Client\CheckResult;
 use App\Domains\Monitor\Client\LogEntry;
 use App\Domains\Monitor\Client\MonitorClient;
 use App\Domains\Monitor\Client\MonitorFailure;
+use App\Domains\Monitor\Client\SslExpiry;
 use App\Domains\Project\ProjectWork;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -40,6 +41,7 @@ final class MonitorRun
             $result = $this->client->check($monitor, $credential);
         }
         $this->apply($monitor, $result);
+        $this->checkCertificate($monitor);
 
         if ($monitor->kind === 'health' && $credential !== null && ! $result->failed()) {
             $this->pullLogs($monitor, $credential);
@@ -80,6 +82,9 @@ final class MonitorRun
             'details' => $result->details ?? $monitor->details,
         ])->save();
 
+        if ($state === 'down' && $monitor->muted()) {
+            return; // Maintenance: the state shows, but no ticket and no alert; the next run after the mute makes them.
+        }
         if ($state === 'down') {
             $this->down($monitor, $result);
         } elseif ($previous === 'down') {
@@ -132,7 +137,56 @@ final class MonitorRun
         if ($open->task_id !== null) {
             $this->tickets->note($open->task_id, 'Recovered: the application answered healthy again at '.$now->utc()->format('Y-m-d H:i').' UTC. Check the cause before marking this task done.');
         }
+        if ($monitor->muted()) {
+            return;
+        }
         $this->alerts->send($monitor, 'recovered', ["{$monitor->name} antwoordt weer gezond sinds ".$now->setTimezone('Europe/Amsterdam')->format('H:i').'.'], $open->task_id);
+    }
+
+    /** At most every 6 hours: when does the certificate expire, and is that soon enough for a ticket (ADR 0072). */
+    private function checkCertificate(Monitor $monitor): void
+    {
+        $now = CarbonImmutable::now();
+        if (! str_starts_with($monitor->url, 'https://') || ($monitor->ssl_checked_at !== null && $monitor->ssl_checked_at->gt($now->subHours(6)))) {
+            return;
+        }
+        $expires = SslExpiry::of($monitor->url) ?? $monitor->ssl_expires_at;
+        $monitor->forceFill(['ssl_checked_at' => $now, 'ssl_expires_at' => $expires])->save();
+        if ($expires === null) {
+            return;
+        }
+
+        $open = MonitorIncident::query()->select(MonitorIncident::COLUMNS)
+            ->where('monitor_id', $monitor->id)->where('kind', 'ssl')->whereNull('resolved_at')->first();
+        if ($expires->gt($now->addDays(Monitor::SSL_WARN_DAYS))) {
+            $open?->forceFill(['resolved_at' => $now])->save();
+
+            return;
+        }
+        if ($open !== null || $monitor->muted()) {
+            return;
+        }
+        $taskId = $this->tickets->ssl($monitor, $expires);
+        try {
+            MonitorIncident::query()->create([
+                'monitor_id' => $monitor->id,
+                'kind' => 'ssl',
+                'fingerprint' => 'ssl',
+                'title' => mb_substr($monitor->name.' certificate expires', 0, 200),
+                'task_id' => $taskId,
+                'occurrences' => 1,
+                'first_seen_at' => $now,
+                'last_seen_at' => $now,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            return;
+        }
+        $days = max(0, (int) floor($now->diffInDays($expires, false)));
+        $lines = ["Het certificaat van {$monitor->name} verloopt over {$days} dagen (".$expires->setTimezone('Europe/Amsterdam')->format('d-m-Y').').'];
+        if ($taskId !== null) {
+            $lines[] = 'Er is een ticket op het bord gezet.';
+        }
+        $this->alerts->send($monitor, 'ssl', $lines, $taskId);
     }
 
     private function pullLogs(Monitor $monitor, MonitorCredential $credential): void
@@ -144,7 +198,9 @@ final class MonitorRun
 
             return;
         }
-        $this->ingest($monitor, $page->entries);
+        if (! $monitor->muted()) {
+            $this->ingest($monitor, $page->entries);
+        }
         $monitor->forceFill(['logs_error' => null, 'log_cursor' => $page->cursor])->save();
     }
 

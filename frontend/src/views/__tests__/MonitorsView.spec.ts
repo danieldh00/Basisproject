@@ -27,6 +27,8 @@ const base = {
   app_version: null,
   uptime_24h: 100,
   uptime_7d: 99.5,
+  muted_until: null,
+  ssl_expires_at: null,
 }
 const up = { ...base, id: '11111111-1111-4111-8111-111111111111', name: 'Webshop', state: 'up' }
 const down = { ...base, id: '33333333-3333-4333-8333-333333333333', name: 'Api', state: 'down', last_error: 'timeout', uptime_24h: 50, uptime_7d: null }

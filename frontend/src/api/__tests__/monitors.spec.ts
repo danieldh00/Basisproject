@@ -34,6 +34,8 @@ const memberView = {
   app_version: '1.2.3',
   uptime_24h: 99.9,
   uptime_7d: 100,
+  muted_until: null,
+  ssl_expires_at: null,
 }
 const ownerView = {
   ...memberView,

@@ -23,6 +23,8 @@ const detail = {
   app_version: '2.1.0',
   uptime_24h: 90,
   uptime_7d: 99,
+  muted_until: null,
+  ssl_expires_at: null,
   url: 'https://shop.example/',
   enabled: true,
   expected_status: 200,
@@ -199,3 +201,53 @@ describe('MonitorPanel', () => {
     expect(wrapper.findAll('#monitor-project option')).toHaveLength(1)
   })
 })
+
+describe('MonitorPanel maintenance and certificate', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('offers mute durations and sends the chosen end time', async () => {
+    const { wrapper, calls } = await mountPanel({
+      [`GET /api/monitors/${id}`]: [200, { data: { ...detail, state: 'up', muted_until: null, ssl_expires_at: null } }],
+      [`PATCH /api/monitors/${id}`]: [200, { data: { ...detail, muted_until: '2026-12-21T10:00:00Z' } }],
+    })
+    expect(wrapper.findAll('.mute button').map((button) => button.text())).toEqual(['1 uur', '4 uur', '24 uur'])
+
+    await wrapper.findAll('.mute button')[1]?.trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`PATCH /api/monitors/${id}`)
+    expect(wrapper.text()).toContain('Gedempt voor 4 uur')
+  })
+
+  it('shows the end of a mute with a button to lift it', async () => {
+    const { wrapper, calls } = await mountPanel({
+      [`GET /api/monitors/${id}`]: [200, { data: { ...detail, muted_until: '2026-12-21T10:00:00Z' } }],
+      [`PATCH /api/monitors/${id}`]: [200, { data: { ...detail, muted_until: null } }],
+    })
+    expect(wrapper.get('.mute').text()).toContain('Gedempt tot')
+    expect(wrapper.get('.mute button').text()).toBe('Dempen opheffen')
+
+    await wrapper.get('.mute button').trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`PATCH /api/monitors/${id}`)
+    expect(wrapper.text()).toContain('Dempen opgeheven.')
+  })
+
+  it('warns when the certificate expires soon and stays calm otherwise', async () => {
+    const soon = new Date(Date.now() + 3 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z')
+    const far = new Date(Date.now() + 60 * 86_400_000).toISOString().replace(/\.\d{3}Z$/, 'Z')
+    const near = await mountPanel({ [`GET /api/monitors/${id}`]: [200, { data: { ...detail, ssl_expires_at: soon } }] })
+    const warn = near.wrapper.findAll('p').find((p) => p.text().startsWith('Certificaat verloopt op'))
+    expect(warn?.classes()).toContain('form-error')
+    expect(warn?.text()).toMatch(/nog [23] dagen/)
+
+    const quiet = await mountPanel({ [`GET /api/monitors/${id}`]: [200, { data: { ...detail, ssl_expires_at: far } }] })
+    const calm = quiet.wrapper.findAll('p').find((p) => p.text().startsWith('Certificaat verloopt op'))
+    expect(calm?.classes()).not.toContain('form-error')
+
+    const expired = await mountPanel({ [`GET /api/monitors/${id}`]: [200, { data: { ...detail, ssl_expires_at: '2026-12-01T00:00:00Z' } }] })
+    expect(expired.wrapper.text()).toContain('(verlopen)')
+  })
+})
+

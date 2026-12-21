@@ -20,7 +20,7 @@ final class MonitorAlerts
     public function __construct(private readonly PushNotifier $push, private readonly ProjectMembers $members) {}
 
     /**
-     * @param  'down'|'recovered'|'log'  $event
+     * @param  'down'|'recovered'|'log'|'ssl'  $event
      * @param  list<string>  $lines  what to say, one sentence per line
      */
     public function send(Monitor $monitor, string $event, array $lines, ?string $taskId): void
@@ -28,6 +28,7 @@ final class MonitorAlerts
         [$subject, $heading, $pushTitle] = match ($event) {
             'down' => ["Status: {$monitor->name} is niet bereikbaar", "{$monitor->name} is niet bereikbaar", 'Storing'],
             'recovered' => ["Status: {$monitor->name} is hersteld", "{$monitor->name} is hersteld", 'Hersteld'],
+            'ssl' => ["Status: certificaat van {$monitor->name} verloopt bijna", "Certificaat van {$monitor->name} verloopt bijna", 'Certificaat verloopt'],
             default => ["Status: urgente logmelding bij {$monitor->name}", "Urgente logmelding bij {$monitor->name}", 'Urgente logmelding'],
         };
         $base = rtrim(config()->string('app.url'), '/');

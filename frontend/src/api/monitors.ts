@@ -59,6 +59,10 @@ export const monitorSchema = z.object({
   app_version: z.string().nullable(),
   uptime_24h: z.number().nullable(),
   uptime_7d: z.number().nullable(),
+  /** Set while the monitor is muted for maintenance; null otherwise. */
+  muted_until: utcTimestamp.nullable(),
+  /** When the https certificate expires; null for plain http or when it could not be read. */
+  ssl_expires_at: utcTimestamp.nullable(),
   // Owner only.
   url: z.string().optional(),
   enabled: z.boolean().optional(),
@@ -84,7 +88,7 @@ const checkSchema = z.object({
 
 const incidentSchema = z.object({
   id: z.uuid(),
-  kind: z.enum(['down', 'log']),
+  kind: z.enum(['down', 'log', 'ssl']),
   title: z.string(),
   task_id: z.uuid().nullable(),
   occurrences: z.number().int(),
@@ -111,6 +115,8 @@ export interface MonitorInput {
   expected_status: number
   min_level: MonitorLevel
   notify_emails: string[]
+  /** ISO time to mute until (at most 30 days ahead); null lifts the mute. */
+  muted_until?: string | null
 }
 
 /** What the side panel sends to set a token; the Access fields both or neither. */
@@ -163,3 +169,12 @@ export function worstState(monitors: readonly Monitor[]): MonitorState | null {
   }
   return 'up'
 }
+
+/** Whole days until the certificate expires (negative when it already has); null when unknown. */
+export function sslDaysLeft(monitor: Pick<Monitor, 'ssl_expires_at'>, now: Date = new Date()): number | null {
+  if (monitor.ssl_expires_at === null) return null
+  return Math.floor((new Date(monitor.ssl_expires_at).getTime() - now.getTime()) / 86_400_000)
+}
+
+/** How many days left is worth a warning on screen (the backend makes a ticket at the same point). */
+export const SSL_WARN_DAYS = 14

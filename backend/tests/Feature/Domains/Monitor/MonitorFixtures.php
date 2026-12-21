@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Domains\Monitor;
 
+use App\Domains\Monitor\Client\SslExpiry;
 use App\Domains\Monitor\Monitor;
 use App\Domains\Monitor\MonitorCredential;
 use App\Domains\Monitor\MonitorUrl;
 use App\Domains\Project\Project;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -21,6 +23,7 @@ trait MonitorFixtures
     {
         config(['services.monitors.retry_delay_ms' => 0, 'services.monitors.failures_before_down' => 2]);
         MonitorUrl::$resolver = static fn (string $host): array => ['93.184.216.34'];
+        SslExpiry::$reader = static fn (string $host, int $port): ?CarbonImmutable => null;
         Http::preventStrayRequests();
     }
 
@@ -40,6 +43,7 @@ trait MonitorFixtures
     protected function tearDownMonitors(): void
     {
         MonitorUrl::$resolver = null;
+        SslExpiry::$reader = null;
     }
 
     protected function owner(): User

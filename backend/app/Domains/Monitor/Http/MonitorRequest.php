@@ -33,6 +33,8 @@ final class MonitorRequest extends FormRequest
             }],
             'project_id' => ['sometimes', 'nullable', 'uuid', Rule::exists('projects', 'id')->whereNull('archived_at')],
             'enabled' => ['sometimes', 'boolean'],
+            // Maintenance: null un-mutes; at most 30 days ahead so a forgotten mute cannot hide an outage for good.
+            'muted_until' => ['sometimes', 'nullable', 'date', 'after:now', 'before:+31 days'],
             'expected_status' => ['sometimes', 'integer', 'between:100,599'],
             'min_level' => ['sometimes', Rule::in(Monitor::LEVELS)],
             'notify_emails' => ['sometimes', 'array', 'max:'.Monitor::MAX_EMAILS],

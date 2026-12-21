@@ -5,6 +5,7 @@ namespace App\Domains\Monitor;
 use App\Domains\Monitor\Client\CheckResult;
 use App\Domains\Monitor\Client\LogEntry;
 use App\Domains\Project\ProjectWork;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -59,6 +60,15 @@ final class MonitorTickets
         $lines[] = 'The monitor counts repeats of this entry instead of making a second ticket while this one is open.';
 
         return $this->create($monitor, $title, implode("\n", $lines));
+    }
+
+    /** The ticket for a certificate that expires soon (or already has). */
+    public function ssl(Monitor $monitor, CarbonImmutable $expires): ?string
+    {
+        $description = "The TLS certificate of \"{$monitor->name}\" ({$monitor->url}) expires on {$expires->utc()->format('Y-m-d')} UTC.\n\n"
+            .'Renew it before then (or check that automatic renewal works). The monitor makes no second ticket for this and closes the problem itself once the certificate is valid for more than '.Monitor::SSL_WARN_DAYS.' days.';
+
+        return $this->create($monitor, "[Monitor] {$monitor->name}: certificate expires {$expires->utc()->format('Y-m-d')}", $description);
     }
 
     /** A line under the ticket, for example that the application recovered. */

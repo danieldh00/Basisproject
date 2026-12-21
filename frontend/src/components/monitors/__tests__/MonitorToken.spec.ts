@@ -25,6 +25,8 @@ function monitor(token: Monitor['token']): Monitor {
     app_version: null,
     uptime_24h: null,
     uptime_7d: null,
+    muted_until: null,
+    ssl_expires_at: null,
     token,
   }
 }
