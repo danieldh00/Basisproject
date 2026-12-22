@@ -90,6 +90,158 @@ export function antiqueTable(w: number, d: number, h: number, material: Material
   return { blocks, leg, feet }
 }
 
+/** A straight piece at any slope. */
+export interface Beam {
+  from: [number, number, number]
+  to: [number, number, number]
+  /** The way its width points, made square to its length. */
+  across: 'x' | 'y'
+  /** Width, and the size at right angles to it. */
+  wide: number
+  thick: number
+  /** A tube of `wide` instead of a flat piece. */
+  round?: true
+  material: MaterialName
+}
+export interface Frame { blocks: Block[]; beams: Beam[] }
+
+/** A wooden top in a thin steel rim, on a steel V with a floor plate under both ends. */
+export function steelTable(w: number, d: number, h: number, material: MaterialName): Frame {
+  const [r, b] = [w / 2, d / 2]
+  const long = d >= w
+  const rim = 0.006
+  const blocks: Block[] = [
+    { x: [rim - r, r - rim], y: [rim - b, b - rim], z: [h - 0.05, h], material },
+    { x: [-r, rim - r], y: [-b, b], z: [h - 0.052, h - 0.002], material: 'dark' },
+    { x: [r - rim, r], y: [-b, b], z: [h - 0.052, h - 0.002], material: 'dark' },
+    { x: [rim - r, r - rim], y: [-b, rim - b], z: [h - 0.052, h - 0.002], material: 'dark' },
+    { x: [rim - r, r - rim], y: [b - rim, b], z: [h - 0.052, h - 0.002], material: 'dark' },
+  ]
+  const beams: Beam[] = []
+  const reach = (long ? w : d) * 0.34
+  const deep = 0.12
+  for (const end of [-1, 1]) {
+    const at = end * (long ? d : w) * 0.29
+    const flat = (half: number, z0: number, z1: number): Block => {
+      const [side, along]: [[number, number], [number, number]] = [[-half, half], [at - deep / 2 - 0.02, at + deep / 2 + 0.02]]
+      return { x: long ? side : along, y: long ? along : side, z: [z0, z1], material: 'dark' }
+    }
+    blocks.push(flat(reach * 0.75, 0, 0.012), flat(reach + 0.05, h - 0.062, h - 0.052))
+    for (const side of [-1, 1]) {
+      const [low, high] = [side * 0.035, side * reach]
+      beams.push({ from: long ? [low, at, 0.012] : [at, low, 0.012], to: long ? [high, at, h - 0.06] : [at, high, h - 0.06], across: long ? 'y' : 'x', wide: deep, thick: 0.05, material: 'dark' })
+    }
+  }
+  return { blocks, beams }
+}
+
+/** An armchair on a steel frame that is open at the back, with leather stitched in diamonds. The back is at y+. */
+export function steelChair(w: number, d: number, h: number, material: MaterialName): Frame {
+  const [r, f, b] = [w / 2, -d / 2, d / 2]
+  const tube = 0.026
+  const [seat, arm] = [h * 0.54, h * 0.76]
+  const inner = r - tube - 0.006
+  const blocks: Block[] = [
+    { x: [-inner, inner], y: [f + 0.03, b - 0.13], z: [seat - 0.09, seat], material },
+    { x: [-r, r], y: [b - tube - 0.03, b - 0.03], z: [0, tube], material: 'dark' },
+    { x: [-r, r], y: [f + 0.06, f + 0.06 + tube], z: [seat - 0.09 - tube, seat - 0.09], material: 'dark' },
+  ]
+  for (const side of [-1, 1]) {
+    const x: [number, number] = side < 0 ? [-r, tube - r] : [r - tube, r]
+    blocks.push(
+      { x, y: [f + 0.04, b - 0.03], z: [0, tube], material: 'dark' },
+      { x, y: [f + 0.04, f + 0.04 + tube], z: [tube, arm], material: 'dark' },
+      { x, y: [f + 0.04, b - 0.07], z: [arm - tube, arm], material: 'dark' },
+      { x: [x[0] - 0.004, x[1] + 0.004], y: [f + 0.1, b - 0.14], z: [arm - tube - 0.004, arm + 0.006], material },
+    )
+  }
+  const [foot, top] = [b - 0.15, b - 0.035]
+  const thick = 0.07
+  const beams: Beam[] = [{ from: [0, foot, seat - 0.08], to: [0, top, h], across: 'x', wide: inner * 2, thick, material }]
+  // The stitching: two crossing sets of lines on the seat and on the front of the back.
+  const [width, low] = [inner * 2 - 0.04, seat + 0.03]
+  const slope = (top - foot) / (h - seat + 0.08)
+  const face = (z: number): number => foot + (z - seat + 0.08) * slope - (thick / 2) * Math.hypot(1, slope) - 0.001
+  const seam = (p: [number, number, number], q: [number, number, number]): void => {
+    beams.push({ from: p, to: q, across: 'x', wide: 0.003, thick: 0.002, material: 'leather' })
+  }
+  const lines = (tall: number, draw: (x0: number, v0: number, x1: number, v1: number) => void): void => {
+    const steep = 1.5
+    const step = width / 4
+    for (let start = -tall / steep; start < width - 0.001; start += step) {
+      const [from, to] = [Math.max(0, start), Math.min(width, start + tall / steep)]
+      if (to - from < 0.02) continue
+      const [v0, v1] = [(from - start) * steep, (to - start) * steep]
+      draw(from - width / 2, v0, to - width / 2, v1)
+      draw(width / 2 - from, v0, width / 2 - to, v1)
+    }
+  }
+  lines(h - low - 0.02, (x0, v0, x1, v1) => {
+    seam([x0, face(low + v0), low + v0], [x1, face(low + v1), low + v1])
+  })
+  lines(d - 0.2, (x0, v0, x1, v1) => {
+    seam([x0, f + 0.04 + v0, seat + 0.001], [x1, f + 0.04 + v1, seat + 0.001])
+  })
+  return { blocks, beams }
+}
+
+/** A folding garden chair: crossed legs of tube, with cloth between the rails. The back is at y+. */
+export function foldingChair(w: number, d: number, h: number, material: MaterialName): Frame {
+  const [r, f, b] = [w / 2, -d / 2, d / 2]
+  const tube = 0.024
+  const [seat, arm] = [h * 0.41, h * 0.6]
+  const [foot, top] = [b - 0.2, b - 0.012]
+  const beams: Beam[] = []
+  const blocks: Block[] = []
+  const pipe = (from: [number, number, number], to: [number, number, number], across: 'x' | 'y' = 'x'): void => {
+    beams.push({ from, to, across, wide: tube, thick: tube, round: true, material: 'metal' })
+  }
+  const inner = r - 0.05
+  for (const side of [-1, 1]) {
+    const [out, x] = [side * (r - tube / 2), side * inner]
+    // From the front foot to the back of the arm, and from the back foot to the front of the seat.
+    pipe([out, f + 0.05, 0.005], [out, b - 0.13, arm - 0.02])
+    pipe([side * (r - tube * 1.6), b - 0.03, 0.005], [side * (r - tube * 1.6), f + 0.05, seat])
+    pipe([x, f + 0.02, seat], [x, foot, seat - 0.02])
+    pipe([x, foot, seat - 0.02], [x * 0.96, top - 0.01, h - 0.03])
+    blocks.push({ x: side < 0 ? [-r, 0.045 - r] : [r - 0.045, r], y: [f + 0.08, b - 0.1], z: [arm - 0.02, arm], material })
+  }
+  pipe([-inner, f + 0.02, seat], [inner, f + 0.02, seat], 'y')
+  pipe([-r, b - 0.045, 0.03], [r, b - 0.045, 0.03], 'y')
+  // The bow at the top of the back is a little higher in the middle.
+  pipe([-inner * 0.97, top - 0.01, h - 0.03], [-inner * 0.6, top, h - 0.012], 'y')
+  pipe([-inner * 0.6, top, h - 0.012], [inner * 0.6, top, h - 0.012], 'y')
+  pipe([inner * 0.6, top, h - 0.012], [inner * 0.97, top - 0.01, h - 0.03], 'y')
+  const cloth = (from: [number, number, number], to: [number, number, number]): void => {
+    beams.push({ from, to, across: 'x', wide: inner * 2 - 0.01, thick: 0.006, material })
+  }
+  cloth([0, f + 0.03, seat], [0, foot, seat - 0.02])
+  const at = 0.9
+  cloth([0, foot, seat], [0, foot + (top - foot) * at, seat + (h - seat) * at])
+  return { blocks, beams }
+}
+
+/** Venetian blinds, let down and half open, with a tape every half metre or so. */
+export function blinds(w: number, d: number, h: number, material: MaterialName): Frame {
+  const blocks: Block[] = [
+    { x: [-w / 2, w / 2], y: [-d / 2, d / 2], z: [h - 0.06, h], material },
+    { x: [-w / 2, w / 2], y: [-d * 0.4, d * 0.4], z: [0, 0.02], material },
+  ]
+  const beams: Beam[] = []
+  const count = Math.max(1, Math.round((h - 0.08) / 0.055))
+  const [lean, rise] = [d * 0.32, d * 0.3]
+  for (let i = 0; i < count; i++) {
+    const z = 0.05 + ((h - 0.12) * (i + 0.5)) / count
+    beams.push({ from: [0, -lean, z - rise], to: [0, lean, z + rise], across: 'x', wide: w - 0.01, thick: 0.004, material })
+  }
+  const tapes = Math.max(2, Math.round(w / 0.6))
+  for (let i = 0; i < tapes; i++) {
+    const x = -w / 2 + (w * (i + 0.35)) / (tapes - 0.3)
+    for (const y of [-d * 0.36, d * 0.36]) blocks.push({ x: [x - 0.015, x + 0.015], y: [y - 0.001, y + 0.001], z: [0.02, h - 0.06], material })
+  }
+  return { blocks, beams }
+}
+
 /** Plain, calm furniture from a few blocks. The back or head end is at y+. */
 export function furniture(shape: Furniture, w: number, d: number, h: number, material: MaterialName): Block[] {
   const blocks: Block[] = []

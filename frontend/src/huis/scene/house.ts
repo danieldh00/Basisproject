@@ -1,7 +1,7 @@
-import { CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three'
+import { BoxGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three'
 
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
-import { antiqueTable, chesterfield, furniture } from './furniture'
+import { antiqueTable, chesterfield, blinds, foldingChair, furniture, steelChair, steelTable } from './furniture'
 import { Parts } from './parts'
 import { plant } from './plants'
 import { seeded } from './random'
@@ -244,8 +244,13 @@ export class HouseBuilder {
     bar(to - w, to, sill, head, o.frame, deep)
     bar(from + w, to - w, head - w, head, o.frame, deep)
     if (o.kind === 'door') {
-      leaf(from + w, to - w, sill + 0.01, head - w, 0.045)
-      bar(to - w - 0.17, to - w - 0.05, sill + 1.02, sill + 1.045, 'metal', 0.13)
+      this.door(o, [from + w, to - w], [sill + 0.01, head - w], leaf, (s0, s1, z0, z1) => {
+        const glass: SurfaceOptions = { ...right, level: NO_OCCLUDER }
+        this.surfaces.polygon([at(s0, middle, z0), at(s1, middle, z0), at(s1, middle, z1), at(s0, middle, z1)], 'glass', glass)
+        this.surfaces.polygon([at(s1, middle, z0), at(s0, middle, z0), at(s0, middle, z1), at(s1, middle, z1)], 'glass', { ...inside, level: NO_OCCLUDER })
+      })
+      const grip = o.handle === 'to' ? to - w - 0.17 : from + w + 0.05
+      bar(grip, grip + 0.12, sill + 1.02, sill + 1.045, 'metal', 0.13)
       return
     }
     bar(from + w, to - w, sill, sill + w, o.frame, deep)
@@ -266,6 +271,28 @@ export class HouseBuilder {
       this.surfaces.box(at(from - 0.04, wall.thickness / 2 + 0.05, sill - 0.05), times(t, to - from + 0.08), times(r, -0.16), [0, 0, 0.05 + APART], 'dark', right)
       this.surfaces.box(at(from - 0.03, -wall.thickness / 2 + 0.05, sill), times(t, to - from + 0.06), times(r, -0.2), [0, 0, 0.03], 'white', inside)
     }
+  }
+
+  /** A door leaf, with glass and raised panels where the house file has them. */
+  private door(o: Opening, s: [number, number], z: [number, number], leaf: (s0: number, s1: number, z0: number, z1: number, thick: number) => void, glass: (s0: number, s1: number, z0: number, z1: number) => void): void {
+    const thick = 0.045
+    const across = (part: number): number => s[0] + (s[1] - s[0]) * part
+    const up = (part: number): number => z[0] + (z[1] - z[0]) * part
+    const { panes } = o
+    for (const p of o.panels) leaf(across(p.x[0]), across(p.x[1]), up(p.z[0]), up(p.z[1]), thick + 0.016)
+    if (panes === undefined) {
+      leaf(s[0], s[1], z[0], z[1], thick)
+      return
+    }
+    const [s0, s1, z0, z1] = [across(panes.x[0]), across(panes.x[1]), up(panes.z[0]), up(panes.z[1])]
+    leaf(s[0], s[1], z[0], z0, thick)
+    leaf(s[0], s[1], z1, z[1], thick)
+    leaf(s[0], s0, z0, z1, thick)
+    leaf(s1, s[1], z0, z1, thick)
+    const bar = 0.011
+    for (let i = 1; i < panes.across; i++) leaf(s0 + ((s1 - s0) * i) / panes.across - bar, s0 + ((s1 - s0) * i) / panes.across + bar, z0, z1, thick * 0.8)
+    for (let i = 1; i < panes.down; i++) leaf(s0, s1, z0 + ((z1 - z0) * i) / panes.down - bar, z0 + ((z1 - z0) * i) / panes.down + bar, thick * 0.8)
+    glass(s0, s1, z0, z1)
   }
 
   private item(item: Item, floor: number, options: SurfaceOptions): void {
@@ -291,6 +318,11 @@ export class HouseBuilder {
     }
     if (item.shape === 'box') box(-w / 2, w / 2, -d / 2, d / 2, 0, h, item.material)
     else if (item.shape === 'cylinder') round(0, 0, 0, w, d, h, item.material, false)
+    else if (item.shape === 'dome' || item.shape === 'bowl') {
+      const half = item.shape === 'dome' ? 0 : Math.PI / 2
+      const m = new Matrix4().makeRotationZ(a).setPosition(...base).multiply(new Matrix4().makeScale(w, d, h)).multiply(new Matrix4().makeRotationX(Math.PI / 2))
+      this.surfaces.shape(new SphereGeometry(0.5, 24, 10, 0, Math.PI * 2, half, Math.PI / 2).scale(1, 2, 1).translate(0, half === 0 ? 0 : 1, 0), m, item.material, options)
+    }
     else if (item.shape === 'basin') {
       box(-w / 2, w / 2, -d / 2, d / 2, h * 0.2, h, item.material)
       round(0, 0, h, w * 0.7, d * 0.62, 0.006, 'frosted', false)
@@ -318,6 +350,20 @@ export class HouseBuilder {
         const foot = place.clone().multiply(new Matrix4().makeTranslation(fx, fy, 0)).multiply(upright)
         this.surfaces.shape(new LatheGeometry(leg.map(([radius, z]) => new Vector2(radius, z)), 20), foot, item.material, options)
         this.surfaces.shape(new CylinderGeometry(0.016, 0.013, 0.03, 16).translate(0, 0.015, 0), foot.clone(), 'metal', options)
+      }
+    } else if (item.shape === 'steel-table' || item.shape === 'steel-chair' || item.shape === 'folding-chair' || item.shape === 'blinds') {
+      const { blocks, beams } = { 'steel-table': steelTable, 'steel-chair': steelChair, 'folding-chair': foldingChair, blinds }[item.shape](w, d, h, item.material)
+      for (const b of blocks) box(...b.x, ...b.y, ...b.z, b.material)
+      const place = new Matrix4().makeRotationZ(a).setPosition(...base)
+      for (const { from, to, across, wide, thick, round: tube, material } of beams) {
+        const [p, q] = [new Vector3(...from), new Vector3(...to)]
+        const along = q.clone().sub(p)
+        const length = along.length()
+        along.divideScalar(length)
+        const side = across === 'x' ? new Vector3(1, 0, 0) : new Vector3(0, 1, 0)
+        side.addScaledVector(along, -side.dot(along)).normalize()
+        const stand = new Matrix4().makeBasis(side, along, side.clone().cross(along)).setPosition(p.add(q).multiplyScalar(0.5))
+        this.surfaces.shape(tube === true ? new CylinderGeometry(wide / 2, wide / 2, length, 10) : new BoxGeometry(wide, length, thick), place.clone().multiply(stand), material, options)
       }
     } else if (item.shape !== 'toilet') {
       for (const b of furniture(item.shape, w, d, h, item.material)) box(...b.x, ...b.y, ...b.z, b.material)

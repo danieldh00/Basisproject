@@ -351,13 +351,14 @@ async function takePicture(): Promise<void> {
   if (!gone) later = setTimeout(() => void takePicture(), PICTURE_MS)
 }
 onMounted(async () => {
-  if (canvas.value === null || stage.value === null) return
+  if (canvas.value === null || stage.value === null || labelLayer.value === null) return
   try {
     const { HouseScene } = await import('./scene/HouseScene')
     // The page can be left while the 3D code is still loading.
     if (gone) return
     scene.value = new HouseScene(
       canvas.value,
+      labelLayer.value,
       props.model,
       {
         haze: (colour) => stage.value?.style.setProperty('--haze', colour),
@@ -769,6 +770,7 @@ onBeforeUnmount(() => {
   font: inherit;
   font-size: 0.8125rem;
   font-weight: 600;
+  touch-action: none;
   line-height: 1.2;
   opacity: 0;
   visibility: hidden;

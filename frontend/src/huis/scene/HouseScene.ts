@@ -26,6 +26,7 @@ import type { Surface } from './parts'
 import { fingerprint, keep, readKept } from '@/api/houseStore'
 
 import { LIVE, Still } from './still'
+import { Touch } from './touch'
 import { cardNames, drawCard, type CardName } from './foliage'
 import { seasonOf } from './plants'
 import { seeded } from './random'
@@ -96,6 +97,9 @@ const VIEW_ANGLE = 32
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 /** A drawn frame that takes longer than this makes turning jerky. */
 const SLOW_MS = 24
+/** A swipe over the whole width turns the house this far, and one over the whole height tilts it this far (radians). */
+const TURN_ACROSS = 3.4
+const TILT_DOWN = 2.2
 /** Shadows of moving walls on a phone: every so many frames. */
 const SHADOW_FRAMES = 3
 const CALM_FRAME_MS = 1000 / 31
@@ -103,9 +107,9 @@ const NEAR_DEVICE = 28
 const NEAR_STREAM = 14
 const roughness: Partial<Record<MaterialName, number>> = {
   brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, corrugated: 0.7,
-  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, cognac: 0.4, mahogany: 0.24, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
+  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, cognac: 0.4, mahogany: 0.24, wenge: 0.42, zebrano: 0.5, rust: 0.45, slate: 0.75, marble: 0.2, stone: 0.8, pine: 0.55, brass: 0.35, cream: 0.95, wallpaper: 0.85, panelling: 0.6, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
 }
-const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, corrugated: 0.15, solar: 0 }
+const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, brass: 0.8, corrugated: 0.15, solar: 0 }
 
 const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 /** Shortest way round. */
@@ -169,6 +173,11 @@ export class HouseScene {
   private idle = false
   private shadowsDue = true
   private slow = 0
+  private readonly touch: Touch
+  /** How the house still turns after a swipe, in radians per second. */
+  private readonly spin = { theta: 0, phi: 0 }
+  /** What two fingers hold: the spot on the floor, and how the camera stood. */
+  private held: { floor: Vector3 | null; at: Spherical; x: number; y: number } | null = null
   /** The camera was turned since the last frame. */
   private turned = false
   /** The kept picture is out of date. */
@@ -180,7 +189,7 @@ export class HouseScene {
   private width = 1
   private height = 1
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null) {
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly names: HTMLElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.toneMapping = NeutralToneMapping
@@ -231,6 +240,8 @@ export class HouseScene {
     this.controls.dampingFactor = 0.09
     this.controls.rotateSpeed = 0.75
     this.controls.zoomToCursor = false
+    // Sliding goes over the floor, never up into the air: turning then keeps going around what is in the middle.
+    this.controls.screenSpacePanning = false
     this.controls.minPolarAngle = 0.12
     this.controls.maxPolarAngle = 1.46
     const changed = (): void => {
@@ -242,6 +253,25 @@ export class HouseScene {
     }
     this.controls.addEventListener('change', changed)
     this.controls.addEventListener('start', taken)
+    this.touch = new Touch(() => ({ width: this.width, height: this.height }), {
+      turn: (across, down) => {
+        this.steer(-across * TURN_ACROSS, -down * TILT_DOWN)
+      },
+      fling: (across, down) => {
+        if (this.calm) return
+        const limit = (v: number): number => Math.max(-4, Math.min(4, v))
+        this.spin.theta = limit(-across * TURN_ACROSS)
+        this.spin.phi = limit(-down * TILT_DOWN)
+        this.request()
+      },
+      hold: (x, y) => {
+        this.centre()
+        this.held = { floor: this.under(x, y), at: this.spherical().at, x, y }
+      },
+      carry: (x, y, zoom, twist) => {
+        this.carry(x, y, zoom, twist)
+      },
+    })
     this.listen()
     this.jump()
     void this.prepare()
@@ -395,8 +425,13 @@ export class HouseScene {
 
   private ray(e: PointerEvent): Raycaster['ray'] {
     const box = this.canvas.getBoundingClientRect()
+    return this.rayAt(e.clientX - box.left, e.clientY - box.top)
+  }
+
+  /** The line of sight through a point of the picture, in pixels. */
+  private rayAt(x: number, y: number): Raycaster['ray'] {
     const caster = new Raycaster()
-    caster.setFromCamera(new Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), this.camera)
+    caster.setFromCamera(new Vector2((x / this.width) * 2 - 1, 1 - (y / this.height) * 2), this.camera)
     return caster.ray
   }
 
@@ -408,7 +443,7 @@ export class HouseScene {
     this.between()
     this.hold()
     // An open floor is only readable from above.
-    this.controls.maxPolarAngle = view.level === null ? 1.5 : 1.2
+    this.controls.maxPolarAngle = view.level === null ? 1.5 : 1.12
     if (from !== undefined) this.controls.object.userData.side = from
     const goal = this.goal()
     if (this.calm || !this.ready) {
@@ -663,7 +698,7 @@ export class HouseScene {
   }
 
   private listen(): void {
-    const { canvas } = this
+    const { canvas, names } = this
     let down: { x: number; y: number; at: number; id: number } | null = null
     const press = (e: PointerEvent): void => {
       down = e.isPrimary ? { x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId } : null
@@ -707,6 +742,27 @@ export class HouseScene {
       if (dragging && e.type === 'pointerup') grip.drop()
       else if (this.file !== null) this.furnish(this.file)
     }
+    // Fingers have their own rules (`touch.ts`); the mouse stays with the camera controls.
+    const place = (e: PointerEvent): [number, number] => {
+      const box = canvas.getBoundingClientRect()
+      return [e.clientX - box.left, e.clientY - box.top]
+    }
+    const land = (e: PointerEvent): void => {
+      if (e.pointerType !== 'touch' || this.grip !== null) return
+      this.controls.enabled = false
+      this.spin.theta = 0
+      this.spin.phi = 0
+      if (e.isPrimary) this.touch.reset()
+      this.touch.down(e.pointerId, ...place(e), e.timeStamp)
+    }
+    const slide = (e: PointerEvent): void => {
+      if (e.pointerType === 'touch') this.touch.move(e.pointerId, ...place(e), e.timeStamp)
+    }
+    const lift = (e: PointerEvent): void => {
+      if (e.pointerType !== 'touch') return
+      this.touch.up(e.pointerId, e.timeStamp)
+      if (!this.touch.busy) this.controls.enabled = true
+    }
     const lost = (e: Event): void => {
       e.preventDefault()
       this.lost = true
@@ -731,6 +787,11 @@ export class HouseScene {
     canvas.addEventListener('pointermove', drag, true)
     canvas.addEventListener('pointerup', drop, true)
     canvas.addEventListener('pointercancel', drop, true)
+    // A finger may just as well start on a name in the picture. That can disappear on the way, so the rest is heard on the window.
+    for (const surface of [canvas, names]) surface.addEventListener('pointerdown', land, true)
+    window.addEventListener('pointermove', slide, true)
+    window.addEventListener('pointerup', lift, true)
+    window.addEventListener('pointercancel', lift, true)
     canvas.addEventListener('pointerdown', press)
     canvas.addEventListener('pointerup', release)
     canvas.addEventListener('webglcontextlost', lost)
@@ -741,6 +802,10 @@ export class HouseScene {
       canvas.removeEventListener('pointermove', drag, true)
       canvas.removeEventListener('pointerup', drop, true)
       canvas.removeEventListener('pointercancel', drop, true)
+      for (const surface of [canvas, names]) surface.removeEventListener('pointerdown', land, true)
+      window.removeEventListener('pointermove', slide, true)
+      window.removeEventListener('pointerup', lift, true)
+      window.removeEventListener('pointercancel', lift, true)
       canvas.removeEventListener('pointerdown', press)
       canvas.removeEventListener('pointerup', release)
       canvas.removeEventListener('webglcontextlost', lost)
@@ -882,14 +947,84 @@ export class HouseScene {
     this.controls.maxDistance = Math.max(30, far * 1.7)
   }
 
+  /** Turns and tilts around the middle of the picture. */
+  private steer(theta: number, phi: number): void {
+    this.flight = null
+    this.centre()
+    const { target, at } = this.spherical()
+    at.theta = Math.min(this.controls.maxAzimuthAngle, Math.max(this.controls.minAzimuthAngle, at.theta + theta))
+    at.phi += phi
+    this.place(target, at)
+    this.turned = true
+    this.request()
+  }
+
+  /** Moves so that the floor between the two fingers stays between them, nearer or further and turned along. */
+  private carry(x: number, y: number, zoom: number, twist: number): void {
+    const { held } = this
+    if (held === null) return
+    this.flight = null
+    const { target } = this.spherical()
+    const at = held.at.clone()
+    at.radius = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, at.radius / zoom))
+    at.theta = Math.min(this.controls.maxAzimuthAngle, Math.max(this.controls.minAzimuthAngle, at.theta + twist))
+    this.place(target, at)
+    const now = held.floor === null ? null : this.under(x, y)
+    if (held.floor !== null && now !== null) target.add(held.floor).sub(now)
+    else {
+      // Looking almost level there is no floor under the fingers: then slide as far as the fingers did.
+      const size = (2 * Math.tan((VIEW_ANGLE * Math.PI) / 360) * at.radius) / this.height
+      const [dx, dy] = [(x - held.x) * size, (y - held.y) * size]
+      target.x -= dx * Math.cos(at.theta) + dy * Math.sin(at.theta)
+      target.z -= dy * Math.cos(at.theta) - dx * Math.sin(at.theta)
+    }
+    held.x = x
+    held.y = y
+    this.place(this.overHouse(target), at)
+    this.turned = true
+    this.request()
+  }
+
+  /** Height of what one turns around and slides over. */
+  private deck(): number {
+    const open = this.view.level === null ? undefined : this.model.levels[this.view.level]
+    return open === undefined ? 2.4 : open.floor + 0.5
+  }
+
+  /** The spot on the floor under a point of the screen; null when the view passes over it. */
+  private under(x: number, y: number): Vector3 | null {
+    this.camera.updateMatrixWorld()
+    const hit = this.rayAt(x, y).intersectPlane(new Plane(new Vector3(0, 1, 0), -this.deck()), new Vector3())
+    return hit === null || hit.distanceTo(this.camera.position) > this.spherical().at.radius * 2.5 ? null : hit
+  }
+
+  /** Puts the turning point on the floor in the middle of the picture. The picture itself does not change. */
+  private centre(): void {
+    const { target, at } = this.spherical()
+    const ahead = target.clone().sub(this.camera.position).normalize()
+    if (ahead.y > -0.15) return
+    const far = (this.deck() - this.camera.position.y) / ahead.y
+    if (far < at.radius * 0.4 || far > at.radius * 2) return
+    this.controls.target.copy(this.camera.position).addScaledVector(ahead, far)
+  }
+
+  /** The middle of the picture stays over the open floor, or over the plot, so the house never gets lost. */
+  private overHouse(target: Vector3): Vector3 {
+    const open = this.view.level === null ? undefined : this.model.levels[this.view.level]
+    const { ground } = this.model.outside
+    const points = open?.rooms.flatMap((r) => r.outline) ?? []
+    const [x, y] = open === undefined ? [ground.x, ground.y] : [points.map((p) => p[0]), points.map((p) => p[1])]
+    target.x = Math.min(Math.max(...x), Math.max(Math.min(...x), target.x))
+    target.z = Math.min(-Math.min(...y), Math.max(-Math.max(...y), target.z))
+    return target
+  }
+
   /** Keeps the visitor on the plot and out of the walls. */
   private guard(): void {
     const { target } = this.controls
-    const { x, y } = this.model.outside.ground
     const open = this.view.level === null ? undefined : this.model.levels[this.view.level]
     const before = target.clone()
-    target.x = Math.min(x[1], Math.max(x[0], target.x))
-    target.z = Math.min(-y[0], Math.max(-y[1], target.z))
+    this.overHouse(target)
     const floor = open?.floor ?? 0
     target.y = Math.min(floor + (open === undefined ? 8 : 2.5), Math.max(floor - 0.5, target.y))
     this.camera.position.add(target.clone().sub(before))
@@ -1012,6 +1147,12 @@ export class HouseScene {
       if (t >= 1) this.flight = null
       busy = true
     } else {
+      if (Math.abs(this.spin.theta) + Math.abs(this.spin.phi) > 0.02) {
+        this.steer(this.spin.theta * seconds, this.spin.phi * seconds)
+        const slower = Math.exp(-5.5 * seconds)
+        this.spin.theta *= slower
+        this.spin.phi *= slower
+      }
       this.controls.update()
       this.guard()
       this.camera.lookAt(this.controls.target)

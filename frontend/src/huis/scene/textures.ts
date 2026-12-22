@@ -90,6 +90,65 @@ function rough(c: Rgb, period: number, cells: number, vary: number, depth: numbe
   }
 }
 
+/** Wood with fine upright stripes, as on kitchen fronts. */
+function streaks(c: Rgb): Recipe {
+  const period = 1.2
+  return {
+    period: [period, period * 2],
+    pixels: [1024, 128],
+    draw(x, y) {
+      const [u, v] = [x / period, y / (period * 2)]
+      const line = noise(u, v, 340, 3, 81) * 0.55 + noise(u, v, 130, 2, 82) * 0.45
+      return { colour: shade(c, 0.55 + line * 0.95), height: line * 0.0004 }
+    },
+  }
+}
+
+/** Wallpaper with stems and leaves in a second colour. */
+function foliage(c: Rgb, motif: Rgb): Recipe {
+  const [cell, cells] = [0.075, 8]
+  const period = cell * cells
+  return {
+    period: [period, period],
+    pixels: [512, 512],
+    draw(x, y) {
+      let drawn = 0
+      const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)]
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+          const [a, b] = [mod(cx + i, cells), mod(cy + j, cells)]
+          const angle = hash(a, b, 91) * Math.PI * 2
+          const dx = x - (cx + i + 0.3 + hash(a, b, 92) * 0.4) * cell
+          const dy = y - (cy + j + 0.3 + hash(a, b, 93) * 0.4) * cell
+          const [along, across] = [dx * Math.cos(angle) + dy * Math.sin(angle), dy * Math.cos(angle) - dx * Math.sin(angle)]
+          const leaf = 1 - Math.hypot(along / 0.042, across / (0.017 * (1 - along / 0.09)))
+          // The outline and the vein of a leaf stay in the ground colour.
+          drawn = Math.max(drawn, step(0, 0.12, leaf) * step(0.0008, 0.0022, Math.abs(across)))
+        }
+      }
+      const stem = Math.abs(mod(x + Math.sin((y / period) * Math.PI * 4) * 0.02, period / 2) - period / 4)
+      drawn = Math.max(drawn, 1 - step(0.003, 0.005, stem))
+      return { colour: blend(c, motif, drawn), height: drawn * 0.0003 }
+    },
+  }
+}
+
+/** Polished stone with light veins. */
+function veins(c: Rgb, vein: Rgb): Recipe {
+  const period = 1.8
+  return {
+    period: [period, period],
+    pixels: [512, 512],
+    draw(x, y) {
+      const [u, v] = [x / period, y / period]
+      const bend = cloud(u, v, 5, 5, 71)
+      const line = (cells: number, seed: number): number => 1 - step(0, 0.05, Math.abs(cloud(u + bend * 0.12, v + bend * 0.2, cells, cells, seed) - 0.5))
+      const light = Math.min(1, line(4, 72) * 0.75 + line(9, 73) * 0.35 + step(0.6, 0.75, bend) * 0.3)
+      return { colour: blend(c, vein, light), height: 0 }
+    },
+  }
+}
+
 /** Short grass: thin blades in three greens, with a few dry ones. */
 function lawn(c: Rgb): Recipe {
   const period = 2.4
@@ -216,6 +275,17 @@ export const defaultColours: Record<MaterialName, string> = {
   leather: '#6b3a2b',
   cognac: '#7d4526',
   mahogany: '#54231a',
+  wenge: '#3a2a22',
+  cream: '#cfc3a0',
+  wallpaper: '#a98f4a',
+  panelling: '#463a2b',
+  zebrano: '#4b4037',
+  rust: '#96603c',
+  slate: '#3b3d3c',
+  marble: '#4a3f35',
+  stone: '#8b8172',
+  pine: '#7a4a28',
+  brass: '#b0904f',
   rug: '#9c8568',
   asphalt: '#8b898a',
   'far-brick': '#c4b2a4',
@@ -246,6 +316,24 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
       return bond(c, [0.55, 0.53, 0.5], 0.6, 0.6, 2, 2, 0.004, 0.06, 0.0015, [512, 512])
     case 'planks':
       return boards(c, 0.17, 8, 1.6, 0.36, 0.0012)
+    case 'pine':
+      return boards(c, 0.16, 6, 2.2, 0.35, 0.001)
+    case 'zebrano':
+      return streaks(c)
+    case 'wallpaper':
+      return foliage(c, [0.86, 0.82, 0.7])
+    case 'marble':
+      return veins(c, [0.78, 0.72, 0.63])
+    case 'rust':
+      return bond(c, [0.32, 0.25, 0.2], 0.6, 0.3, 4, 6, 0.003, 0.25, 0.001, [512, 512])
+    case 'slate':
+      return rough(c, 1.3, 7, 0.5, 0.004)
+    case 'stone':
+      return rough(c, 0.3, 12, 0.4, 0.004)
+    case 'cream':
+      return rough(c, 1.2, 8, 0.035, 0.0006)
+    case 'wenge':
+      return boards(c, 0.22, 6, 2.4, 0.3, 0.0008)
     case 'mahogany':
       return boards(c, 0.3, 4, 2.4, 0.16, 0.0003)
     case 'wood':
