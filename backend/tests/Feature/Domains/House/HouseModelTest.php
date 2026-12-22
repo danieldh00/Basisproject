@@ -61,6 +61,19 @@ final class HouseModelTest extends TestCase
         $this->assertDatabaseCount('house_models', 0);
     }
 
+    public function test_the_complete_example_house_of_the_page_is_accepted(): void
+    {
+        // The page's own example uses every part of the format, so a part that only one side knows fails here.
+        $house = json_decode((string) file_get_contents(base_path('../frontend/src/huis/demo/house.json')), true);
+        $this->assertIsArray($house);
+        $this->assertArrayHasKey('places', $house);
+        $this->assertArrayHasKey('unmeasured', $house);
+
+        $this->confirmedOwner();
+        $this->putJson('/api/house/model', ['model' => $house])->assertOk();
+        $this->getJson('/api/house/model')->assertOk()->assertJson(['data' => ['model' => $house]]);
+    }
+
     /**
      * @param  array<string, mixed>  $change
      */
