@@ -3,29 +3,32 @@ import { computed, onMounted, shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
-import { fetchHouseModel } from '@/api/house'
+import { fetchHouseDevices, fetchHouseModel } from '@/api/house'
 
 import HouseStage from './HouseStage.vue'
+import LiveHouse from './LiveHouse.vue'
 import LiveValue from './LiveValue.vue'
+import type { HouseDevices } from './model/devices'
 import type { HouseModel } from './model/schema'
+import { dashboardSource, type HouseSource } from './source'
 
-/** The live house (ADR 0077 and 0078): loads the private house file, or the invented example, and shows it in 3D. */
+/** The live house (ADR 0077 to 0079): loads the private house and device files, or the invented example, and shows it in 3D. */
 const props = defineProps<{ example?: boolean }>()
 
-type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel }
+type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel; file: HouseDevices | null; source: HouseSource }
 const state = shallowRef<State>({ kind: 'loading' })
-const model = computed(() => (state.value.kind === 'house' ? state.value.model : null))
+const house = computed(() => (state.value.kind === 'house' ? state.value : null))
 
 async function load(): Promise<void> {
   state.value = { kind: 'loading' }
   try {
     if (props.example) {
-      const { exampleHouse } = await import('./demo/example')
-      state.value = { kind: 'house', model: exampleHouse() }
+      const { exampleDevices, exampleHouse, exampleSource } = await import('./demo/example')
+      state.value = { kind: 'house', model: exampleHouse(), file: exampleDevices(), source: exampleSource() }
       return
     }
-    const stored = await fetchHouseModel()
-    state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model }
+    const [stored, devices] = await Promise.all([fetchHouseModel(), fetchHouseDevices()])
+    state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model, file: devices?.devices ?? null, source: dashboardSource }
   } catch (e) {
     state.value = { kind: 'failed', message: e instanceof ApiError ? e.userMessage : 'Laden mislukt.' }
   }
@@ -34,12 +37,18 @@ onMounted(load)
 </script>
 
 <template>
-  <HouseStage
-    v-if="model !== null"
-    :model="model"
+  <LiveHouse
+    v-if="house !== null && house.file !== null"
+    :model="house.model"
+    :file="house.file"
+    :source="house.source"
     :example="example"
+  />
+  <HouseStage
+    v-else-if="house !== null"
+    :model="house.model"
   >
-    <LiveValue v-if="!example" />
+    <LiveValue />
   </HouseStage>
   <section
     v-else

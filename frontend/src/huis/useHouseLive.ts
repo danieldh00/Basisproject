@@ -1,17 +1,16 @@
-import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, type Ref, type ShallowRef } from 'vue'
 
 import { ApiError } from '@/api/errors'
-import { fetchHouseLive, type HouseLive } from '@/api/house'
 
 const INTERVAL_MS = 2000
 
 /**
- * The live value, asked again two seconds after each answer. A hidden page asks nothing (then the server also stops
+ * Live values, asked again two seconds after each answer. A hidden page asks nothing (then the server also stops
  * calling Home Assistant) and asks at once when it is visible again. After a failure the last value stays, with `live`
  * off, so an old value is never shown as current.
  */
-export function useHouseLive(load: () => Promise<HouseLive> = () => fetchHouseLive()): { data: Ref<HouseLive | null>; error: Ref<string | null> } {
-  const data: Ref<HouseLive | null> = ref(null)
+export function useHouseLive<T extends { live: boolean }>(load: () => Promise<T>): { data: ShallowRef<T | null>; error: Ref<string | null> } {
+  const data: ShallowRef<T | null> = shallowRef(null)
   const error = ref<string | null>(null)
   let timer: ReturnType<typeof setTimeout> | null = null
   let loading = false

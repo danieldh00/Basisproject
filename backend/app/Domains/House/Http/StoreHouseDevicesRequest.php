@@ -21,7 +21,7 @@ final class StoreHouseDevicesRequest extends FormRequest
         $entity = 'regex:'.HouseDevices::ENTITY;
 
         return [
-            'devices' => ['bail', 'required', 'array:version,energy,weather,persons,devices,furniture', function (string $attribute, mixed $value, Closure $fail): void {
+            'devices' => ['bail', 'required', 'array:version,energy,weather,persons,devices', function (string $attribute, mixed $value, Closure $fail): void {
                 if (strlen((string) $this->getContent()) > PlainData::MAX_BYTES || ! PlainData::check($value)) {
                     $fail(__('house.devices'));
                 }

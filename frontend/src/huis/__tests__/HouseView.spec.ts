@@ -3,15 +3,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
 
-import { exampleHouse } from '../demo/example'
+import { exampleDevices, exampleHouse, exampleSource } from '../demo/example'
 import HouseView from '../HouseView.vue'
 import type { HouseSceneEvents } from '../scene/HouseScene'
 
 /** jsdom has no WebGL: the scene is replaced by a record of what the page asks of it. */
-const fake = vi.hoisted(() => ({ show: vi.fn(), resize: vi.fn(), nudge: vi.fn(), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
+const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
 vi.mock('../scene/HouseScene', () => ({
   HouseScene: class {
     show = fake.show
+    update = fake.update
     resize = fake.resize
     nudge = fake.nudge
     dispose = fake.dispose
@@ -23,7 +24,9 @@ vi.mock('../scene/HouseScene', () => ({
 }))
 
 const stored = { uploaded_at: '2026-12-22T10:00:00Z', model: exampleHouse() }
-const quiet: Routes = { 'GET /api/house/live': [200, { data: { connected: false, live: false, error: null, value: null } }] }
+const quiet: Routes = {
+  'GET /api/house/devices': [200, { data: null }],
+  'GET /api/house/live': [200, { data: { connected: false, live: false, error: null, value: null } }] }
 
 async function open(routes: Routes, props = {}) {
   const calls = stubFetch({ ...quiet, ...routes })
@@ -40,6 +43,7 @@ describe('HouseView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     fake.broken = false
+    localStorage.clear()
     vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn() })
     vi.stubGlobal('matchMedia', () => ({ matches: false }))
   })
@@ -58,10 +62,12 @@ describe('HouseView', () => {
     expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null }, undefined)
     expect(wrapper.get('h1').text()).toBe('Begane grond')
 
-    fake.events?.room('werkkamer')
+    fake.events?.tap('room:werkkamer')
     await flushPromises()
-    expect(wrapper.get('.info').text()).toMatch(/Werkkamer.*3,6 × 3,7 m.*Maten geschat/)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'werkkamer' }, undefined)
 
+    // Escape closes the panel first, then the room, then the level.
+    await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
     expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null }, undefined)
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
@@ -73,8 +79,8 @@ describe('HouseView', () => {
 
   it('says what is estimated', async () => {
     const { wrapper } = await open({ 'GET /api/house/model': [200, { data: stored }] })
-    await wrapper.get('button[aria-controls="huis-schattingen"]').trigger('click')
-    expect(wrapper.get('#huis-schattingen').text()).toContain('Maten van de werkkamer.')
+    await wrapper.findAll('button').find((b) => b.text() === 'Uitleg')?.trigger('click')
+    expect(wrapper.get('[data-panel=info]').text()).toContain('Maten van de werkkamer.')
     wrapper.unmount()
   })
 
@@ -95,6 +101,58 @@ describe('HouseView', () => {
     const broken = await open({ 'GET /api/house/model': [200, { data: { ...stored, model: { version: 1 } } }] })
     expect(broken.wrapper.find('[role=alert]').exists()).toBe(true)
     broken.wrapper.unmount()
+  })
+
+  describe('with a device file', () => {
+    const routes = async (change: (states: Awaited<ReturnType<ReturnType<typeof exampleSource>['states']>>) => void = () => undefined): Promise<Routes> => {
+      const states = await exampleSource().states()
+      change(states)
+      return {
+        'GET /api/house/model': [200, { data: stored }],
+        'GET /api/house/devices': [200, { data: { uploaded_at: '2026-12-22T10:00:00Z', devices: exampleDevices() } }],
+        'GET /api/house/states': [200, { data: states }],
+        'GET /api/house/history': [200, { data: { status: 'pending', fetched_at: null, start: '2026-12-21T23:00:00Z', end: '2026-12-22T23:00:00Z', series: {} } }],
+      }
+    }
+
+    it('shows a tapped device next to its object and hands live values to the scene', async () => {
+      const { wrapper } = await open(await routes())
+      await vi.waitFor(() => {
+        expect(fake.update).toHaveBeenCalled()
+      })
+      expect(wrapper.get('.state').text()).toContain('Live · Sam thuis, Robin weg')
+      fake.events?.tap('device:koelkast')
+      await flushPromises()
+      expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'keuken' }, undefined)
+      expect(wrapper.get('[data-panel="device:koelkast"]').text()).toMatch(/Koelkast.*W/)
+      expect(wrapper.find('[data-line="device:koelkast"]').exists()).toBe(true)
+      wrapper.unmount()
+    })
+
+    it('never shows an old value as live', async () => {
+      const { wrapper } = await open(await routes((s) => {
+        s.live = false
+        s.error = 'unreachable'
+      }))
+      await vi.waitFor(() => {
+        expect(wrapper.get('.state').text()).toMatch(/Home Assistant is niet bereikbaar.*Laatste stand van/)
+      })
+      expect(wrapper.get('[data-panel=energy]').text()).toContain('Het verbruik is nu niet te berekenen')
+      expect(wrapper.get('[data-panel=energy]').text()).toContain('Niet live')
+      expect(wrapper.get('[data-panel=weather]').text()).toContain('niet beschikbaar')
+      wrapper.unmount()
+    })
+
+    it('lists the devices with their state when 3D does not work', async () => {
+      fake.broken = true
+      const { wrapper } = await open(await routes())
+      await vi.waitFor(() => {
+        expect(wrapper.text()).toContain('Rookmelder keuken')
+      })
+      await wrapper.findAll('.row').find((r) => r.text().includes('Leeslamp'))?.trigger('click')
+      expect(wrapper.text()).toContain('Helderheid')
+      wrapper.unmount()
+    })
   })
 
   it('shows the example without asking the server for the house', async () => {

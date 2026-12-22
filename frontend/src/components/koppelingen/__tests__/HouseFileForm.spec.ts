@@ -2,16 +2,16 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
-import { exampleHouse } from '@/huis/demo/example'
+import { exampleDevices, exampleHouse } from '@/huis/demo/example'
 
-import HouseModelForm from '../HouseModelForm.vue'
+import HouseFileForm from '../HouseFileForm.vue'
 
 const model = exampleHouse()
 const stored = { uploaded_at: '2026-12-22T10:00:00Z', model }
 
-async function open(routes: Routes) {
+async function open(routes: Routes, kind: 'model' | 'devices' = 'model') {
   const calls = stubFetch(routes)
-  const wrapper = mount(HouseModelForm)
+  const wrapper = mount(HouseFileForm, { props: { kind } })
   await flushPromises()
   const choose = async (text: string): Promise<void> => {
     const input = wrapper.get<HTMLInputElement>('input[type=file]')
@@ -19,13 +19,13 @@ async function open(routes: Routes) {
     await input.trigger('change')
     await vi.waitFor(async () => {
       await flushPromises()
-      expect(wrapper.text()).toMatch(/geplaatst|geen huisbestand\. Kies|klopt niet/)
+      expect(wrapper.text()).toMatch(/geplaatst|Dit is geen|klopt niet/)
     })
   }
   return { calls, wrapper, choose }
 }
 
-describe('HouseModelForm', () => {
+describe('HouseFileForm', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
@@ -45,5 +45,15 @@ describe('HouseModelForm', () => {
     await choose(JSON.stringify({ ...model, name: '' }))
     expect(wrapper.get('[role=alert]').text()).toContain('klopt niet bij "name"')
     expect(calls).toHaveLength(1)
+  })
+
+  it('stores a device file, and refuses one with an entity this page may not read', async () => {
+    const devices = exampleDevices()
+    const { calls, wrapper, choose } = await open({ 'GET /api/house/devices': [200, { data: null }], 'PUT /api/house/devices': [200, { data: { uploaded_at: '2026-12-22T10:00:00Z', devices } }] }, 'devices')
+    await choose(JSON.stringify({ ...devices, persons: [{ name: 'Sam', entity: 'lock.voordeur' }] }))
+    expect(wrapper.get('[role=alert]').text()).toContain('klopt niet bij "persons.0.entity"')
+    await choose(JSON.stringify(devices))
+    expect(wrapper.text()).toContain('20 apparaten, geplaatst')
+    expect(calls).toEqual(['GET /api/house/devices', 'PUT /api/house/devices'])
   })
 })

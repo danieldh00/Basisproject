@@ -1,0 +1,59 @@
+import type { HouseContext } from './context'
+import { filterOf, isOutdoors, type Filter } from './model/devices'
+import type { FlowView } from './model/flow'
+import { degrees, watts, type DeviceNow } from './model/live'
+import { roomSize } from './model/rooms'
+import type { HouseModel } from './model/schema'
+
+/** The small texts in the 3D picture, most important first: when two touch, the later one gives way. */
+export interface Mark {
+  /** The same ids as the scene: `room:hal`, `device:lamp`, `stream:solar`. */
+  id: string
+  name: string
+  detail: string | null
+  tone: 'room' | 'device' | 'warning' | 'solar' | 'grid' | 'stream'
+  /** Unavailable: shown pale. */
+  off: boolean
+}
+
+export function marks(model: HouseModel, context: HouseContext | null, view: FlowView, filter: Filter | null, flowing: string[]): Mark[] {
+  const level = view.level === null ? undefined : model.levels[view.level]
+  const result: Mark[] = []
+  const devices = context?.file.devices ?? []
+  const states = context?.data.devices.value ?? new Map<string, DeviceNow>()
+  const energy = context?.data.energy.value
+  const listed = new Set<string>()
+
+  for (const d of devices) {
+    const state = states.get(d.id)
+    const warned = (state?.warnings.length ?? 0) > 0
+    const here = level === undefined ? isOutdoors(d) : d.level === level.id && !isOutdoors(d)
+    const picked = filter !== null && filterOf(d) === filter
+    const inRoom = view.room !== null && d.room === view.room
+    if (!here || (!warned && !picked && !inRoom) || (view.room !== null && !inRoom)) continue
+    listed.add(d.id)
+    result.push({ id: `device:${d.id}`, name: d.name, detail: warned ? (state?.warnings[0] ?? null) : (state?.text ?? null), tone: warned ? 'warning' : 'device', off: state?.condition === 'unknown' })
+  }
+  result.sort((a, b) => Number(b.tone === 'warning') - Number(a.tone === 'warning'))
+
+  if (view.energy && view.room === null && energy !== undefined) {
+    const text = (n: number | null): string | null => (n === null ? null : watts(Math.abs(n)))
+    for (const id of flowing) {
+      if (id === 'grid') result.push({ id: 'stream:grid', name: (energy.grid ?? 0) < 0 ? 'Naar het net' : 'Net', detail: text(energy.grid), tone: 'grid', off: false })
+      else if (id === 'solar') result.push({ id: 'stream:solar', name: 'Zon', detail: text(energy.solar), tone: 'solar', off: false })
+      else if (id === 'unmeasured') result.push({ id: 'stream:unmeasured', name: 'Niet gemeten', detail: text(energy.unmeasured), tone: 'stream', off: false })
+      else if (!listed.has(id)) {
+        const device = devices.find((d) => d.id === id)
+        result.push({ id: `device:${id}`, name: device?.name ?? id, detail: text(states.get(id)?.power ?? null), tone: 'device', off: false })
+      }
+    }
+  }
+  // Largest room first: when labels touch, the smaller room gives way.
+  for (const r of [...(level?.rooms ?? [])].sort((a, b) => roomSize(b).area - roomSize(a).area)) {
+    if (r.id === view.room) continue
+    const now = context?.data.rooms.value.get(r.id)
+    const facts = [now?.temperature == null ? null : degrees(now.temperature), now?.power == null ? null : watts(now.power)].filter((q) => q !== null)
+    result.push({ id: `room:${r.id}`, name: r.name, detail: view.room !== null || facts.length === 0 ? null : facts.join(' · '), tone: 'room', off: false })
+  }
+  return result
+}

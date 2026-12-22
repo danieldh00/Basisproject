@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 
-import { houseErrorLabel } from '@/api/house'
+import { fetchHouseLive, houseErrorLabel } from '@/api/house'
 
 import { useHouseLive } from './useHouseLive'
 
-/** The one live value of the koppeling, small. The devices in the house replace it in step 4. */
-const { data, error } = useHouseLive()
+/** The one live value of the koppeling, small. Only shown while there is no device file yet. */
+const { data, error } = useHouseLive(() => fetchHouseLive())
 
 const number = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
 const clock = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', second: '2-digit' })

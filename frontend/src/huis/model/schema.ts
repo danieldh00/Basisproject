@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 /**
  * The house file (ADR 0078): geometry of one house as plain numbers, separate from the code that draws it and from the
- * place of the devices (step 4). Metres, seen from the back garden: x to the right, y from the back to the front, z up.
+ * place of the devices (`devices.ts`). Metres, seen from the back garden: x to the right, y from the back to the front, z up.
  * Real house files are private: they live in the dashboard's database, never in this repository.
  */
 const metre = z.number().min(-200).max(200)
@@ -17,7 +17,7 @@ const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loop
 
 export const materialNames = [
   'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
-  'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'leaves', 'blossom',
+  'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
 ] as const
 export const materialName = z.enum(materialNames)
 export type MaterialName = z.infer<typeof materialName>
@@ -53,7 +53,8 @@ const wall = z.object({
 })
 
 const item = z.object({
-  shape: z.enum(['box', 'cylinder', 'toilet', 'basin']),
+  /** Furniture has its back or head end at y+ before turning. */
+  shape: z.enum(['box', 'cylinder', 'toilet', 'basin', 'sofa', 'table', 'chair', 'bed', 'plant']),
   /** Middle of the underside. */
   at: point3,
   /** Width (x), depth (y) and height. */
