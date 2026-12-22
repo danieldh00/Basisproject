@@ -214,7 +214,8 @@ final class HouseTest extends TestCase
     {
         Sleep::fake();
         $this->assertSame(0, Artisan::call('house:listen', ['--rounds' => 3]));
-        Sleep::assertSleptTimes(3);
+        // Two seconds each, in short naps.
+        Sleep::assertSleptTimes(3 * 8);
     }
 
     private function owner(): User

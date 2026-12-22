@@ -8,7 +8,7 @@ namespace App\Domains\House;
  * of its entities and from its name. A device this page has no use for is left out, and so are all its entities.
  *
  * @phpstan-type Entity array{id: string, text: string, own: string, class: string, unit: string, main: bool}
- * @phpstan-type Found array{id: string, name: string, kind: string, area: string|null, entities: array<string, string>, within?: string}
+ * @phpstan-type Found array{id: string, name: string, kind: string, area: string|null, entities: array<string, string>, within?: string, control?: string}
  */
 final class HouseDiscovery
 {
@@ -34,9 +34,10 @@ final class HouseDiscovery
     /**
      * @param  array{areas: list<array<array-key, mixed>>, devices: list<array<array-key, mixed>>, entities: list<array<array-key, mixed>>, energy: array<array-key, mixed>, costs: array<array-key, mixed>}  $registry
      * @param  array<string, array{name: string, class: string, unit: string, tracked: bool}>  $traits
+     * @param  array<array-key, mixed>  $extras  automations and scripts the house file names
      * @return array<string, mixed>
      */
-    public static function devices(array $registry, array $traits): array
+    public static function devices(array $registry, array $traits, array $extras = []): array
     {
         $areas = [];
         foreach ($registry['areas'] as $area) {
@@ -72,6 +73,13 @@ final class HouseDiscovery
             $group = $owner[$meters[$device['entities']['energy'] ?? '']['within'] ?? ''] ?? null;
             if ($group !== null && $group !== $device['id'] && in_array($group, $ids, true)) {
                 $found[$i]['within'] = $group;
+            }
+        }
+        $found = [...$found, ...self::extras($extras, $traits)];
+        foreach ($found as $i => $device) {
+            $rule = isset($device['entities']['state']) ? HouseControl::rule($device['kind'], $device['name']) : null;
+            if ($rule !== null) {
+                $found[$i]['control'] = $rule;
             }
         }
 
@@ -207,6 +215,26 @@ final class HouseDiscovery
 
         // Without a switch only a meter chosen under Energy counts: many a service has an energy sensor.
         return $energy === null || ! isset($meters[$energy]) ? [] : [$device('plug', ['power' => $power, 'energy' => $energy])];
+    }
+
+    /**
+     * Automations and scripts are private to a house and there can be many, so the owner names the ones to show.
+     *
+     * @param  array<array-key, mixed>  $extras
+     * @param  array<string, array{name: string, class: string, unit: string, tracked: bool}>  $traits
+     * @return list<Found>
+     */
+    private static function extras(array $extras, array $traits): array
+    {
+        $found = [];
+        foreach (array_slice(array_values($extras), 0, 20) as $i => $extra) {
+            $entity = is_array($extra) ? self::text($extra, 'entity') : '';
+            if (is_array($extra) && isset($traits[$entity]) && preg_match('/\A(automation|script)\.[a-z0-9_]{1,200}\z/', $entity, $match) === 1) {
+                $found[] = ['id' => 'extra-'.($i + 1), 'name' => mb_substr(self::text($extra, 'name') ?: $traits[$entity]['name'] ?: $entity, 0, 60), 'kind' => $match[1], 'area' => null, 'entities' => ['state' => $entity]];
+            }
+        }
+
+        return $found;
     }
 
     /**

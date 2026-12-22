@@ -4,6 +4,7 @@ namespace App\Domains\House\Http;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\House\HouseModel;
+use App\Domains\House\HouseReading;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,8 @@ final class HouseModelController
     {
         $house = DB::transaction(function () use ($request): HouseModel {
             HouseModel::query()->delete();
+            // The file can name other automations, so the list of devices is made again.
+            HouseReading::query()->where('key', HouseReading::DEVICES)->update(['tried_at' => null]);
 
             return HouseModel::query()->create(['content' => $request->house()]);
         });

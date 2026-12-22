@@ -2,6 +2,7 @@
 
 namespace App\Domains\House\Console;
 
+use App\Domains\House\HouseCommand;
 use App\Domains\House\HouseListener;
 use Illuminate\Console\Command;
 use Illuminate\Support\Sleep;
@@ -28,7 +29,11 @@ final class ListenHouseCommand extends Command
 
                 return self::FAILURE;
             }
-            Sleep::for($wait)->seconds();
+            // Short naps: a tap on the page should not wait for the next round.
+            $naps = $wait * 4;
+            do {
+                Sleep::for(250)->milliseconds();
+            } while (--$naps > 0 && ! HouseCommand::due()->exists());
         }
 
         return self::SUCCESS;

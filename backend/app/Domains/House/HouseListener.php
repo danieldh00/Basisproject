@@ -16,7 +16,7 @@ final class HouseListener
 
     private const int WAIT_AFTER_REFUSAL = 300;
 
-    public function __construct(private readonly HomeAssistantClient $client, private readonly HouseRefresh $refresh) {}
+    public function __construct(private readonly HomeAssistantClient $client, private readonly HouseRefresh $refresh, private readonly HouseCommands $commands) {}
 
     /** @return int seconds to wait before the next round */
     public function round(): int
@@ -30,6 +30,8 @@ final class HouseListener
         }
         $error = null;
         try {
+            // A tap goes first; the list of devices can take a moment.
+            $this->commands->send($connection);
             $devices = $this->refresh->devices($connection);
             if ($devices === null) {
                 $value = $this->client->state($connection);

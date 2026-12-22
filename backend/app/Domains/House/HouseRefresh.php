@@ -14,7 +14,7 @@ final readonly class HouseRefresh
 
     private const int KEEP_DAYS = 7;
 
-    public function __construct(private HomeAssistantClient $client, private HomeAssistantSocket $socket) {}
+    public function __construct(private HomeAssistantClient $client, private HomeAssistantSocket $socket, private HouseCommands $commands) {}
 
     /**
      * The devices as Home Assistant knows them now. When asking fails the last list stays in use; null when there never
@@ -28,7 +28,9 @@ final readonly class HouseRefresh
         if (! $tried instanceof \DateTimeInterface || now()->subSeconds(self::DEVICES_SECONDS)->greaterThanOrEqualTo($tried)) {
             try {
                 $registry = $this->socket->registry($connection);
-                HouseReading::store(HouseReading::DEVICES, HouseDiscovery::devices($registry, $this->client->traits($connection)));
+                $traits = $this->client->traits($connection);
+                $extras = HouseModel::query()->select(['id', 'content'])->first()->content['extras'] ?? [];
+                HouseReading::store(HouseReading::DEVICES, HouseDiscovery::devices($registry, $traits, is_array($extras) ? $extras : []));
             } catch (HouseFailure $e) {
                 HouseReading::failed(HouseReading::DEVICES, $e->reason);
                 if ($e->reason === 'unauthorized') {
@@ -53,6 +55,8 @@ final readonly class HouseRefresh
             ]);
         }
         HouseReading::store(HouseReading::STATES, $states);
+        // After the states are stored: the page must not hear "done" next to the old state.
+        $this->commands->confirm($states);
         $this->forecast($connection, $devices);
         $this->history($connection, $devices);
     }

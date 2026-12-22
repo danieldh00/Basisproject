@@ -8,7 +8,7 @@ use RuntimeException;
 final class HouseFailure extends RuntimeException
 {
     /**
-     * @param  'unreachable'|'unauthorized'|'entity_missing'|'invalid_response'|'blocked_url'  $reason
+     * @param  'unreachable'|'unauthorized'|'entity_missing'|'invalid_response'|'blocked_url'|'refused'  $reason
      */
     public function __construct(public readonly string $reason)
     {

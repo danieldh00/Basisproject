@@ -8,8 +8,8 @@ namespace App\Domains\House;
  */
 final readonly class HouseDevices
 {
-    /** Kinds of entity this read-only page can use. */
-    public const string ENTITY = '/\A(sensor|binary_sensor|switch|light|climate|person|weather|sun)\.[a-z0-9_]{1,200}\z/';
+    /** Kinds of entity this page can use. */
+    public const string ENTITY = '/\A(sensor|binary_sensor|switch|light|climate|person|weather|sun|automation|script)\.[a-z0-9_]{1,200}\z/';
 
     /** Meters in the energy part that have statistics in Home Assistant. */
     private const array METERS = ['imported', 'exported', 'importCost', 'exportCost', 'solarEnergy', 'gas', 'gasCost', 'water'];
@@ -57,15 +57,42 @@ final readonly class HouseDevices
         return array_values(array_unique(array_filter($found, self::isSensor(...))));
     }
 
+    public function has(string $device): bool
+    {
+        return $this->device($device) !== null;
+    }
+
+    /**
+     * What a command for this device goes to; null when the page has no control for it.
+     *
+     * @return array{entity: string, control: string}|null
+     */
+    public function controlled(string $device): ?array
+    {
+        $item = $this->device($device);
+        $entity = $item === null ? null : (self::part($item, 'entities')['state'] ?? null);
+        $control = $item['control'] ?? null;
+
+        return is_string($entity) && preg_match(self::ENTITY, $entity) === 1 && is_string($control) ? ['entity' => $entity, 'control' => $control] : null;
+    }
+
     /** The sensor behind the 24-hour chart of a device, or null when it has nothing to draw. */
     public function chart(string $device): ?string
     {
-        foreach (self::part($this->content, 'devices') as $item) {
-            if (is_array($item) && ($item['id'] ?? null) === $device) {
-                $entities = self::part($item, 'entities');
-                $sensor = $entities['power'] ?? $entities['temperature'] ?? null;
+        $entities = self::part($this->device($device) ?? [], 'entities');
+        $sensor = $entities['power'] ?? $entities['temperature'] ?? null;
 
-                return self::isSensor($sensor) ? $sensor : null;
+        return self::isSensor($sensor) ? $sensor : null;
+    }
+
+    /**
+     * @return array<array-key, mixed>|null
+     */
+    private function device(string $id): ?array
+    {
+        foreach (self::part($this->content, 'devices') as $item) {
+            if (is_array($item) && ($item['id'] ?? null) === $id) {
+                return $item;
             }
         }
 
