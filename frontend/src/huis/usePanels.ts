@@ -10,14 +10,16 @@ interface Saved {
   /** Where the user dragged a panel, as a part of the free width and height. */
   moved: Record<PanelId, Spot>
 }
-export type Screen = 'laptop' | 'tablet' | 'phone'
+/** `tall` is an upright tablet or window: it has the sheet of a phone, below the house. */
+export type Screen = 'laptop' | 'tablet' | 'tall' | 'phone'
+export const hasSheet = (screen: Screen): boolean => screen === 'phone' || screen === 'tall'
 
-const KEY = 'huis:panelen'
+/** Renamed when the page began to open with closed panels: what was open before was mostly the old start. */
+const KEY = 'huis:panelen-2'
 const fixed = ['weather', 'energy', 'list', 'info']
 /** The edit mode is never open by itself after loading, so `place` is not in the list above. */
 const stands = (id: PanelId): boolean => fixed.includes(id) || id === 'place'
-const limits: Record<Screen, number> = { laptop: 3, tablet: 3, phone: 1 }
-const start: Record<Screen, PanelId[]> = { laptop: ['weather', 'energy'], tablet: ['weather', 'energy'], phone: [] }
+const limits: Record<Screen, number> = { laptop: 3, tablet: 3, tall: 1, phone: 1 }
 
 export interface Panels {
   open: ComputedRef<PanelId[]>
@@ -36,11 +38,14 @@ export interface Panels {
 export function usePanels(screen: Ref<Screen>, known: (id: PanelId) => boolean): Panels {
   const state = ref<Saved>(load(screen.value))
   watch(screen, (next) => {
+    // Turning the tablet keeps what is being looked at.
+    const now = state.value.open.filter((id) => !fixed.includes(id)).pop()
     state.value = load(next)
+    if (now !== undefined) show(now)
   })
 
   function load(kind: Screen): Saved {
-    const fresh: Saved = { open: [...start[kind]], pinned: [], moved: {} }
+    const fresh: Saved = { open: [], pinned: [], moved: {} }
     try {
       const saved = JSON.parse(localStorage.getItem(`${KEY}:${kind}`) ?? 'null') as Partial<Saved> | null
       if (saved === null || !Array.isArray(saved.open) || !Array.isArray(saved.pinned)) return fresh

@@ -20,7 +20,7 @@ const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loop
 export const materialNames = [
   'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
   'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
-  'paint', 'paint-low', 'leather', 'rug',
+  'paint', 'paint-low', 'leather', 'cognac', 'rug',
   // Only for what stands around the plot: quieter than the house itself.
   'asphalt', 'far-brick', 'far-roof', 'far-glass', 'far-wood',
 ] as const
@@ -59,7 +59,7 @@ const wall = z.object({
 
 const item = z.object({
   /** Furniture has its back or head end at y+ before turning. */
-  shape: z.enum(['box', 'cylinder', 'toilet', 'basin', 'sofa', 'table', 'chair', 'bed', 'plant']),
+  shape: z.enum(['box', 'cylinder', 'toilet', 'basin', 'sofa', 'chesterfield', 'table', 'chair', 'bed', 'plant']),
   /** Middle of the underside. */
   at: point3,
   /** Width (x), depth (y) and height. */
@@ -111,7 +111,7 @@ const level = z.object({
   walls: z.array(wall).max(60),
   rooms: z.array(room).min(1).max(30),
   stairs: z.array(stairs).max(4).default([]),
-  items: z.array(item).max(120).default([]),
+  items: z.array(item).max(240).default([]),
   spots: z.array(spots).max(20).default([]),
 })
 

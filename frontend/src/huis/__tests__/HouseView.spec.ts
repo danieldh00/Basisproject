@@ -141,6 +141,8 @@ describe('HouseView', () => {
       await vi.waitFor(() => {
         expect(wrapper.get('.state').text()).toMatch(/Home Assistant is niet bereikbaar.*Laatste stand van/)
       })
+      expect(wrapper.find('.facts').exists()).toBe(false)
+      for (const name of [/^Weer openen/, /^Energie openen/]) await wrapper.findAll('button').find((b) => name.test(b.attributes('aria-label') ?? ''))?.trigger('click')
       expect(wrapper.get('[data-panel=energy]').text()).toContain('Het verbruik is nu niet te berekenen')
       expect(wrapper.get('[data-panel=energy]').text()).toContain('Niet live')
       expect(wrapper.get('[data-panel=weather]').text()).toContain('niet beschikbaar')
@@ -171,6 +173,40 @@ describe('HouseView', () => {
       }
       return { wrapper, click }
     }
+
+    it('opens calm: no panels, and one line that leads to what stands out', async () => {
+      const { wrapper } = await start()
+      expect(wrapper.findAll('[data-panel]')).toHaveLength(0)
+      const facts = wrapper.get('.facts')
+      await facts.get('button:last-child').trigger('click')
+      expect(wrapper.findAll('[data-panel]')).toHaveLength(1)
+      // The line belongs to the overview, not to a floor.
+      await wrapper.get('nav button[aria-label="Begane grond"]').trigger('click')
+      expect(wrapper.find('.facts').exists()).toBe(false)
+      wrapper.unmount()
+    })
+
+    it('has Indelen under Uitleg on a phone, and keeps the panel open when a tablet is turned', async () => {
+      const size = (width: number, height: number) => {
+        vi.stubGlobal('innerWidth', width)
+        vi.stubGlobal('innerHeight', height)
+      }
+      size(430, 800)
+      const { wrapper, click } = await start()
+      const names = () => wrapper.findAll('.extra button').map((b) => b.text())
+      expect(names()).not.toContain('Indelen')
+      await click('Uitleg')
+      await wrapper.get('[data-panel=info] .arrange').trigger('click')
+      expect(wrapper.find('[data-panel=place]').exists()).toBe(true)
+      wrapper.unmount()
+
+      size(1024, 1366)
+      const tablet = await start()
+      expect(tablet.wrapper.get('.stage').classes()).toContain('tall')
+      await tablet.click('Uitleg')
+      expect(tablet.wrapper.find('[data-panel=info]').exists()).toBe(true)
+      tablet.wrapper.unmount()
+    })
 
     it('switches a lamp with the second tap, and shows the old state until it is confirmed', async () => {
       const { wrapper } = await start()

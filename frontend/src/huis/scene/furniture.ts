@@ -10,6 +10,46 @@ export interface Block {
 
 type Furniture = Extract<Item['shape'], 'sofa' | 'table' | 'chair' | 'bed'>
 
+/** The round parts of a chesterfield: arms and back end in a roll of the same height, and the leather is buttoned. */
+export interface Chesterfield {
+  blocks: Block[]
+  rolls: { from: [number, number, number]; to: [number, number, number]; radius: number }[]
+  buttons: [number, number, number][]
+}
+export function chesterfield(w: number, d: number, h: number, material: MaterialName): Chesterfield {
+  const [l, r, f, b] = [-w / 2, w / 2, -d / 2, d / 2]
+  const radius = Math.min(0.11, h * 0.16)
+  const thick = radius * 1.5
+  const z = h - radius
+  const blocks: Block[] = []
+  const add = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: MaterialName = material): void => {
+    blocks.push({ x: [x0, x1], y: [y0, y1], z: [z0, z1], material: m })
+  }
+  for (const x of [l + 0.05, r - 0.11]) for (const y of [f + 0.05, b - 0.11]) add(x, x + 0.06, y, y + 0.06, 0, 0.08, 'wood')
+  const [left, right, back] = [l + radius + thick / 2, r - radius - thick / 2, b - radius - thick / 2]
+  add(left - 0.01, right + 0.01, f + 0.03, back + 0.01, 0.08, 0.27)
+  add(left - thick, left, f + 0.02, b - 0.03, 0.08, z)
+  add(right, right + thick, f + 0.02, b - 0.03, 0.08, z)
+  add(left, right, back, back + thick, 0.08, z)
+  const seats = Math.max(1, Math.round((right - left) / 0.7))
+  const width = (right - left) / seats
+  for (let i = 0; i < seats; i++) add(left + i * width + 0.006, left + (i + 1) * width - 0.006, f, back - 0.006, 0.27, 0.44)
+  const rolls: Chesterfield['rolls'] = [
+    { from: [left - thick / 2, f, z], to: [left - thick / 2, b - radius, z], radius },
+    { from: [right + thick / 2, f, z], to: [right + thick / 2, b - radius, z], radius },
+    { from: [l + radius, back + thick / 2, z], to: [r - radius, back + thick / 2, z], radius },
+  ]
+  // Buttons in a diamond pattern, on the inside of the back and the arms.
+  const buttons: Chesterfield['buttons'] = []
+  const rows = [0.5, 0.5 + (z - 0.55) / 2, z - 0.05]
+  rows.forEach((height, row) => {
+    const shift = row % 2 === 0 ? 0 : 0.075
+    for (let x = left + 0.09 + shift; x < right - 0.05; x += 0.15) buttons.push([x, back, height])
+    for (let y = f + 0.12 + shift; y < back - 0.05; y += 0.15) buttons.push([left, y, height], [right, y, height])
+  })
+  return { blocks, rolls, buttons }
+}
+
 /** Plain, calm furniture from a few blocks. The back or head end is at y+. */
 export function furniture(shape: Furniture, w: number, d: number, h: number, material: MaterialName): Block[] {
   const blocks: Block[] = []

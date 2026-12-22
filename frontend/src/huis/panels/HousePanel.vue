@@ -173,5 +173,7 @@ h2 {
   overflow: hidden auto;
   overscroll-behavior: contain;
   padding: 2px 18px 18px;
+  /* What goes on below fades out, instead of a line cut in half. */
+  mask-image: linear-gradient(#000 calc(100% - 18px), transparent);
 }
 </style>

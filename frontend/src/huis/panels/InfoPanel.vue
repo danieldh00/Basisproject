@@ -5,7 +5,8 @@ import type { HouseContext } from '../context'
 import { isLoose } from '../model/devices'
 
 /** How the picture looks, what the lines mean, and what about the house is still an estimate. */
-const props = defineProps<{ model: HouseContext['model']; file: HouseContext['file'] | null }>()
+const props = defineProps<{ model: HouseContext['model']; file: HouseContext['file'] | null; arrange?: boolean }>()
+const emit = defineEmits<{ arrange: [] }>()
 const streams = defineModel<boolean>('streams', { required: true })
 const tint = defineModel<boolean>('tint', { required: true })
 const guessed = computed(() => props.file?.devices.filter((d) => d.placed && d.estimated).length ?? 0)
@@ -33,6 +34,14 @@ const loose = computed(() => props.file?.devices.filter(isLoose) ?? [])
       </ul>
       <p>Hoe dikker en sneller, hoe meer stroom. Geen lijn betekent geen stroom. De route is een illustratie: de echte leidingen lopen anders.</p>
     </template>
+    <button
+      v-if="arrange && file !== null"
+      type="button"
+      class="arrange"
+      @click="emit('arrange')"
+    >
+      Indelen
+    </button>
     <h3>Tijd en weer</h3>
     <p>
       Sleep de zon langs haar baan voor een ander uur, of kies een andere dag. Dan zie je het weer, de lampen en de stroom van toen, met het gemiddelde per uur. Van later is er alleen de weersverwachting. Bedienen kan alleen live.
@@ -68,6 +77,19 @@ const loose = computed(() => props.file?.devices.filter(isLoose) ?? [])
 </template>
 
 <style scoped>
+.arrange {
+  width: 100%;
+  min-height: var(--target-min);
+  margin-top: 12px;
+  border: 1px solid rgb(var(--ink) / 18%);
+  border-radius: var(--radius-pill);
+  background: var(--raised);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
 label {
   display: flex;
   align-items: center;

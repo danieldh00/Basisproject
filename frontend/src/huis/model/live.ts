@@ -51,7 +51,7 @@ export interface DeviceNow {
   warnings: string[]
   /** Extra lines for the panel. */
   facts: { name: string; value: string }[]
-  /** Light colour (0-255) and how bright (0-1), for lamps that are on and for the switch of a lamp. */
+  /** Light colour (0-255) and how bright (0-1), for lamps that are on and for the switch or plug of a lamp. */
   glow: { colour: [number, number, number]; level: number } | null
 }
 
@@ -138,7 +138,7 @@ export function deviceNow(device: Device, states: States, now: number): DeviceNo
     return { ...result, condition: 'quiet', text }
   }
   if (device.kind === 'script') return { ...result, condition: on ? 'on' : main === null ? 'unknown' : 'quiet', text: on ? 'Bezig' : main === null ? 'Niet beschikbaar' : 'Klaar om te starten' }
-  if (device.kind === 'wall-switch' && on) result.glow = { colour: whiteOf(2700), level: 1 }
+  if ((device.kind === 'wall-switch' || device.lights === true) && on) result.glow = { colour: whiteOf(2700), level: 1 }
   if (device.kind === 'remote') return { ...result, text: battery === null ? 'Aan' : `Batterij ${whole.format(battery)}%` }
 
   const working = power !== null && Math.abs(power) >= 1

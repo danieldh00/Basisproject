@@ -20,6 +20,7 @@ type Spot = Pick<Device, 'level' | 'room' | 'at' | 'turn' | 'estimated' | 'place
 export function placeDevices(found: FoundDevices, house: HouseModel, layout: Layout = {}): HouseDevices {
   const rooms = house.levels.flatMap((level) => level.rooms.map((room) => ({ level, room })))
   const taken: Device[] = []
+  const lit = new Set(house.levels.flatMap((l) => l.spots.map((s) => s.entity)))
   const chosen = (d: FoundDevice): HouseModel['places'][number] | undefined => house.places.find((p) => Object.values(d.entities).includes(p.entity))
 
   const put = (item: string): NonNullable<Layout[string]['spot']> | undefined => {
@@ -49,7 +50,7 @@ export function placeDevices(found: FoundDevices, house: HouseModel, layout: Lay
   // Devices with a spot of their own first, so the others keep out of their way.
   const fixed = (d: FoundDevice): number => Number(put(d.id) !== undefined || chosen(d) !== undefined)
   for (const d of [...found.devices].sort((a, b) => fixed(b) - fixed(a))) {
-    taken.push({ ...d, kind: chosen(d)?.kind ?? d.kind, hidden: layout[d.id]?.hidden === true, shown: layout[d.id]?.shown === true, ...spot(d) })
+    taken.push({ ...d, kind: chosen(d)?.kind ?? d.kind, hidden: layout[d.id]?.hidden === true, shown: layout[d.id]?.shown === true, lights: d.entities.state !== undefined && lit.has(d.entities.state), ...spot(d) })
   }
   const order = new Map(found.devices.map((d, i) => [d.id, i]))
   taken.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))

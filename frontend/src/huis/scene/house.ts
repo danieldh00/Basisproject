@@ -1,7 +1,7 @@
-import { CylinderGeometry, Matrix4, SphereGeometry, Vector3 } from 'three'
+import { CylinderGeometry, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
 
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
-import { furniture } from './furniture'
+import { chesterfield, furniture } from './furniture'
 import { Parts } from './parts'
 import { plant } from './plants'
 import { seeded } from './random'
@@ -281,6 +281,16 @@ export class HouseBuilder {
       const pot = Math.min(w, 0.42) * 0.62
       round(0, 0, 0, pot, pot, h * 0.26, 'clay', false)
       plant(this.surfaces, this.random, { kind: 'shrub', at: [base[0], base[1]], radius: w / 2, height: h * 0.86, blossom: false }, options, this.detail, base[2] + h * 0.14)
+    } else if (item.shape === 'chesterfield') {
+      const { blocks, rolls, buttons } = chesterfield(w, d, h, item.material)
+      for (const b of blocks) box(...b.x, ...b.y, ...b.z, b.material)
+      const place = new Matrix4().makeRotationZ(a).setPosition(...base)
+      for (const { from, to, radius } of rolls) {
+        const [p, q] = [new Vector3(...from), new Vector3(...to)]
+        const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), q.clone().sub(p).normalize())
+        this.surfaces.shape(new CylinderGeometry(radius, radius, p.distanceTo(q), 24), place.clone().multiply(new Matrix4().compose(p.add(q).multiplyScalar(0.5), turn, new Vector3(1, 1, 1))), item.material, options)
+      }
+      for (const [bx, by, bz] of buttons) this.surfaces.shape(new SphereGeometry(0.014, 8, 6), place.clone().multiply(new Matrix4().makeTranslation(bx, by, bz)), 'cabinet', options)
     } else if (item.shape !== 'toilet') {
       for (const b of furniture(item.shape, w, d, h, item.material)) box(...b.x, ...b.y, ...b.z, b.material)
     } else {

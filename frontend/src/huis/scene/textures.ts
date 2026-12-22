@@ -214,6 +214,7 @@ export const defaultColours: Record<MaterialName, string> = {
   paint: '#a9ae9b',
   'paint-low': '#9aa8bb',
   leather: '#6b3a2b',
+  cognac: '#7d4526',
   rug: '#9c8568',
   asphalt: '#8b898a',
   'far-brick': '#c4b2a4',
@@ -264,6 +265,7 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
     case 'fabric':
       return rough(c, 0.35, 40, 0.09, 0.003)
     case 'leather':
+    case 'cognac':
       return rough(c, 0.5, 9, 0.22, 0.0012)
     case 'rug':
       return rough(c, 0.4, 30, 0.4, 0.004)

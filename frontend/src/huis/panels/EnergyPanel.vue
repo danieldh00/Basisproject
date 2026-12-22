@@ -115,6 +115,7 @@ function step(by: number): void {
       </p>
     </div>
 
+    <div class="history">
     <div
       class="tabs"
       role="group"
@@ -263,6 +264,7 @@ function step(by: number): void {
         </p>
       </template>
     </template>
+    </div>
   </div>
 </template>
 
@@ -270,6 +272,18 @@ function step(by: number): void {
 .energy {
   display: flex;
   flex-direction: column;
+}
+
+/* What happens now stays in view, the history scrolls below it. A low screen needs all its height for scrolling. */
+@media (height >= 600px) {
+  .now {
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    margin-inline: -18px;
+    padding: 0 18px 10px;
+    background: var(--glass);
+  }
 }
 
 p {
