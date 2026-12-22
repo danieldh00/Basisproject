@@ -108,6 +108,7 @@ function key(e: KeyboardEvent): void {
     </div>
     <svg
       ref="track"
+      data-layout-ignore
       :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
       :class="{ held }"
       role="slider"

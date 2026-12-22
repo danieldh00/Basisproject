@@ -13,6 +13,13 @@ const SHINE_SECONDS = 0.16
 const around = (from: number, to: number): number => ((((to - from) % 360) + 540) % 360) - 180
 const numbers = ['clouds', 'rain', 'snow', 'wet', 'white', 'fog', 'wind'] as const
 
+/** No eye sees the difference between these two. */
+function alike(a: Sky, b: Sky): boolean {
+  const close = (x: number, y: number, by: number): boolean => Math.abs(around(x, y)) < by
+  return close(a.sun.azimuth, b.sun.azimuth, 0.25) && close(a.sun.elevation, b.sun.elevation, 0.15) && close(a.moon.azimuth, b.moon.azimuth, 0.5) && close(a.moon.elevation, b.moon.elevation, 0.3)
+    && a.air.thunder === b.air.thunder && close(a.air.from, b.air.from, 5) && numbers.every((key) => Math.abs(a.air[key] - b.air[key]) < (key === 'wind' ? 0.2 : 0.01))
+}
+
 /** Everything that comes from above: sun or moon, sky, haze, clouds and wind. It glides from one moment to the next. */
 export class Firmament {
   readonly air: Air = { ...calmAir }
@@ -55,6 +62,8 @@ export class Firmament {
   private readonly facing: number
 
   aim(sky: Sky): void {
+    // The sun creeps on with every answer of the server; drawing the whole sky again waits until it can be seen.
+    if (this.settled && this.goal !== null && alike(this.goal, sky)) return
     this.goal = sky
     this.settled = false
   }

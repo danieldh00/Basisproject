@@ -30,7 +30,7 @@ test('signs in on the page and then shows the live value, without the dashboard 
 
 test('opens a level, a room and a device in the example house', async ({ page }) => {
   // No camera flights, and time for slow frames.
-  test.setTimeout(150_000)
+  test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockApi(page)
   await page.goto('/huis/voorbeeld')
@@ -46,29 +46,31 @@ test('opens a level, a room and a device in the example house', async ({ page })
   await expect(page.getByRole('region', { name: 'Leeslamp' })).toHaveCount(0)
 })
 
-test('switches, asks first where needed and moves a device in the example house', async ({ page }) => {
-  test.setTimeout(150_000)
+test('switches and asks first where needed, from the list that also works without 3D', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  const lamp = page.getByRole('switch', { name: /^Leeslamp/ })
+  await lamp.click()
+  await expect(lamp).not.toBeChecked({ timeout: 15_000 })
+  await page.getByRole('button', { name: /^Frituurpan/ }).click()
+  const fryer = page.getByRole('switch', { name: 'Frituurpan', exact: true })
+  await fryer.click()
+  await expect(page.getByText('Frituurpan aanzetten?')).toBeVisible()
+  await page.getByRole('button', { name: 'Ja, zet aan' }).click()
+  await expect(fryer).toBeChecked({ timeout: 15_000 })
+})
+
+test('moves a device in the example house and takes it back', async ({ page }) => {
+  test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockApi(page)
   await page.goto('/huis/voorbeeld')
   await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
-  const open = async (name: string) => {
-    if ((await page.locator('.filters').count()) === 0) await page.getByRole('button', { name: 'Apparaten', exact: true }).click()
-    await page.locator('.row', { hasText: name }).first().click()
-    return page.getByRole('region', { name })
-  }
-  const lamp = await open('Leeslamp')
-  await lamp.getByRole('switch').click()
-  await expect(lamp.getByRole('switch')).not.toBeChecked({ timeout: 25_000 })
-  const fryer = await open('Frituurpan')
-  await fryer.getByRole('switch').click()
-  await expect(fryer).toContainText('Frituurpan aanzetten?')
-  await fryer.getByRole('button', { name: 'Ja, zet aan' }).click()
-  await expect(fryer.getByRole('switch')).toBeChecked({ timeout: 25_000 })
-
-  // On a phone the buttons at the bottom make room for the open sheet.
-  const close = page.getByRole('button', { name: / sluiten$/ })
-  while ((await close.count()) > 0) await close.first().click()
+  // The list of the edit mode is about the floor on the screen.
+  await page.getByRole('button', { name: 'Begane grond' }).click()
   await page.getByRole('button', { name: 'Indelen' }).click()
   await page.locator('.pick', { hasText: 'Leeslamp' }).click()
   await page.getByRole('button', { name: 'Naar rechts' }).click()
@@ -77,7 +79,7 @@ test('switches, asks first where needed and moves a device in the example house'
 })
 
 test('looks at yesterday and comes back to the present', async ({ page }) => {
-  test.setTimeout(150_000)
+  test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockApi(page)
   await page.goto('/huis/voorbeeld')
