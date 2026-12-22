@@ -72,3 +72,8 @@ export function fetchShoppingLists(client: ApiClient = api): Promise<ShoppingLis
 export function sendToShoppingList(input: { list: string; source: string; items: ShoppingItem[] }, client: ApiClient = api): Promise<SendResult> {
   return queued(client.request('/api/shopping-list/items', { method: 'POST', body: input, schema: queuedSchema }), sendDataSchema, client)
 }
+
+/** Loads everything of the list app into the dashboard (ADR 0073): the worker fetches and imports, one line per list comes back. */
+export function importFromShoppingList(replace: boolean, client: ApiClient = api): Promise<string[]> {
+  return queued(client.request('/api/shopping-list/import', { method: 'POST', body: { replace }, schema: queuedSchema }), z.array(z.string().max(500)).max(100), client)
+}

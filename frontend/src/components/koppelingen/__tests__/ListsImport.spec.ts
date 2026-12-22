@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubFetch } from '@/__tests__/fake-api'
+import { pollSettings } from '@/api/shoppingList'
 
 import ListsImport from '../ListsImport.vue'
 
@@ -13,9 +14,30 @@ async function pick(wrapper: ReturnType<typeof mount>, text: string): Promise<vo
   await flushPromises()
 }
 
+const token = '0193a1c2-7d4e-7f00-8a00-0000000000bb'
+
 describe('ListsImport', () => {
+  beforeEach(() => {
+    pollSettings.everyMs = 0
+  })
   afterEach(() => {
+    pollSettings.everyMs = 1000
     vi.unstubAllGlobals()
+  })
+
+  it('imports from the linked list app with one tap and shows the report', async () => {
+    const calls = stubFetch({
+      'POST /api/shopping-list/import': [202, { data: { token } }],
+      [`GET /api/shopping-list/results/${token}`]: [200, { data: { status: 'done', data: ['todo.boodschappen: 3 items, 1 winkels, 0 sjablonen, 2 producten'] } }],
+    })
+    const wrapper = mount(ListsImport)
+
+    await wrapper.findAll('button').find((b) => b.text().startsWith('Importeren'))?.trigger('click')
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('todo.boodschappen: 3 items')
+    })
+
+    expect(calls[0]).toBe('POST /api/shopping-list/import')
   })
 
   it('sends the export and shows one line per list', async () => {

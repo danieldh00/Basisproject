@@ -2,6 +2,9 @@
 
 namespace App\Domains\ShoppingList;
 
+use App\Domains\Lists\Cast;
+use App\Domains\Lists\ListImporter;
+use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -21,8 +24,8 @@ final class ShoppingListCallJob implements ShouldQueue
     public int $timeout = 40;
 
     /**
-     * @param  'lists'|'send'  $kind
-     * @param  array{list?: string, source?: string, items?: list<array{name: string, quantity: float|int|null, unit: string|null}>, key?: string}  $payload
+     * @param  'lists'|'send'|'import'  $kind
+     * @param  array{list?: string, source?: string, items?: list<array{name: string, quantity: float|int|null, unit: string|null}>, key?: string, user?: string, replace?: bool}  $payload
      */
     public function __construct(public readonly string $token, public readonly string $kind, public readonly array $payload = []) {}
 
@@ -36,16 +39,34 @@ final class ShoppingListCallJob implements ShouldQueue
         Cache::put(self::cacheKey($token), ['status' => 'pending'], self::KEEP_SECONDS);
     }
 
-    public function handle(ShoppingListClient $client): void
+    public function handle(ShoppingListClient $client, ListImporter $importer): void
     {
         try {
-            $data = $this->kind === 'lists'
-                ? $client->lists()
-                : $client->push($this->payload['list'] ?? '', $this->payload['source'] ?? 'dashboard', $this->payload['items'] ?? [], $this->payload['key'] ?? $this->token);
+            $data = match ($this->kind) {
+                'lists' => $client->lists(),
+                'import' => $this->import($client, $importer),
+                default => $client->push($this->payload['list'] ?? '', $this->payload['source'] ?? 'dashboard', $this->payload['items'] ?? [], $this->payload['key'] ?? $this->token),
+            };
             Cache::put(self::cacheKey($this->token), ['status' => 'done', 'data' => $data], self::KEEP_SECONDS);
         } catch (ShoppingListUnavailable $e) {
             Cache::put(self::cacheKey($this->token), ['status' => 'error', 'message' => $e->getMessage()], self::KEEP_SECONDS);
         }
+    }
+
+    /**
+     * The owner's import of the list app into the dashboard: fetch the export and load it in this job, so the data
+     * never passes through the browser.
+     *
+     * @return list<string> one line per list
+     */
+    private function import(ShoppingListClient $client, ListImporter $importer): array
+    {
+        $owner = User::query()->select(['id', 'role'])->find($this->payload['user'] ?? '');
+        if ($owner === null) {
+            throw new ShoppingListUnavailable('Onbekende gebruiker.');
+        }
+
+        return $importer->import(Cast::map($client->export()), $owner, $this->payload['replace'] ?? false);
     }
 
     public function failed(): void

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\ShoppingList;
 
+use App\Domains\Lists\ListItem;
 use App\Domains\ShoppingList\ShoppingListCallJob;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -126,6 +127,29 @@ final class ShoppingListTest extends TestCase
         $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/lists'))->assertStatus(502)->assertSee('token');
         Http::fake(['*' => Http::response('', 500)]);
         $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/items', ['list' => 'todo.x', 'items' => [['name' => 'Zout']]]))->assertStatus(502);
+    }
+
+    public function test_the_import_fetches_the_export_from_the_list_app_and_loads_it(): void
+    {
+        $this->connect();
+        $export = ['meta' => ['soort' => 'lijstjes-export'], 'ha' => ['lists' => [['entity_id' => 'todo.boodschappen', 'name' => 'Boodschappen']], 'items' => ['todo.boodschappen' => [['uid' => 'u1', 'summary' => 'Melk', 'status' => 'needs_action', 'description' => "\u{1F3EA} Nettorama"]]]], 'data' => []];
+        Http::fake(['http://192.0.2.10:3100/api/integration/v1/export' => Http::response($export)]);
+
+        $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/import'))->assertOk()
+            ->assertJsonPath('data.status', 'done')->assertJsonCount(1, 'data.data');
+        $this->assertSame(['Melk'], ListItem::query()->pluck('name')->all());
+        Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer '.self::TOKEN));
+
+        $member = User::factory()->member()->withTwoFactor()->create();
+        $this->actingAs($member)->postJson('/api/shopping-list/import')->assertForbidden();
+    }
+
+    public function test_an_old_list_app_without_export_says_so(): void
+    {
+        $this->connect();
+        Http::fake(['http://192.0.2.10:3100/api/integration/v1/export' => Http::response(['error' => 'not_found'], 404)]);
+
+        $this->polled($this->actingAs($this->owner)->postJson('/api/shopping-list/import'))->assertStatus(502)->assertJsonPath('message', fn (string $m): bool => str_contains($m, '0.15.0'));
     }
 
     public function test_items_are_validated_and_members_are_refused(): void

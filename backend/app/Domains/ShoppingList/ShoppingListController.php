@@ -2,7 +2,10 @@
 
 namespace App\Domains\ShoppingList;
 
+use App\Domains\Team\UserRole;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -61,6 +64,15 @@ final class ShoppingListController
         ]);
     }
 
+    /** Loads everything of the list app into the dashboard (ADR 0073). The worker fetches and imports; poll the result. */
+    public function importFromApp(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && $user->role === UserRole::Owner, 403);
+
+        return $this->queue('import', ['user' => $user->id, 'replace' => $request->boolean('replace')]);
+    }
+
     /** pending, or the outcome of the call; 404 once the answer has expired or the token is unknown. */
     public function result(string $token): JsonResponse
     {
@@ -76,8 +88,8 @@ final class ShoppingListController
     }
 
     /**
-     * @param  'lists'|'send'  $kind
-     * @param  array{list?: string, source?: string, items?: list<array{name: string, quantity: float|int|null, unit: string|null}>, key?: string}  $payload
+     * @param  'lists'|'send'|'import'  $kind
+     * @param  array{list?: string, source?: string, items?: list<array{name: string, quantity: float|int|null, unit: string|null}>, key?: string, user?: string, replace?: bool}  $payload
      */
     private function queue(string $kind, array $payload): JsonResponse
     {

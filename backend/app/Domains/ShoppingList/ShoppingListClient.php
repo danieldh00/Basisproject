@@ -61,16 +61,30 @@ final class ShoppingListClient
     }
 
     /**
+     * Everything the list app knows (lists, items, shops, templates, settings, catalogue, history), for the one-off
+     * import into the dashboard (ADR 0073). Older versions of the list app have no such route.
+     *
+     * @return array<mixed>
+     */
+    public function export(): array
+    {
+        return $this->send(fn (PendingRequest $http, string $url) => $http->timeout(30)->get($url.'/api/integration/v1/export'), 'De lijstenapp is te oud voor deze import. Werk de add-on bij (versie 0.15.0 of nieuwer) en probeer het opnieuw.');
+    }
+
+    /**
      * @param  callable(PendingRequest, string): Response  $call
      * @return array<mixed>
      */
-    private function send(callable $call): array
+    private function send(callable $call, ?string $notFound = null): array
     {
         $connection = $this->connection->get() ?? throw new ShoppingListUnavailable('De boodschappenlijst is nog niet gekoppeld.');
         try {
             $response = $call(Http::withToken($connection['token'])->acceptJson()->connectTimeout(5)->timeout(15), $connection['url']);
         } catch (ConnectionException) {
             throw new ShoppingListUnavailable('De boodschappenlijst is niet bereikbaar. Controleer het adres en of de app aanstaat.');
+        }
+        if ($response->status() === 404 && $notFound !== null) {
+            throw new ShoppingListUnavailable($notFound);
         }
         if ($response->status() === 401 || $response->status() === 404) {
             throw new ShoppingListUnavailable('De boodschappenlijst weigert het token of de koppeling staat daar uit. Controleer het token.');
