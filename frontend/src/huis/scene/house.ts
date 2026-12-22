@@ -1,0 +1,399 @@
+import { CylinderGeometry, Matrix4, SphereGeometry, Vector3 } from 'three'
+
+import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
+import { Parts } from './parts'
+import { seeded } from './random'
+import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceOptions } from './surfaces'
+
+/** A wall that can sink: where it stands, which way is out, and its height range. */
+export interface WallPart {
+  part: number
+  level: number
+  middle: Point2
+  /** Direction to the outside; null for a wall between two rooms. */
+  out: Point2 | null
+  floor: number
+  top: number
+}
+export interface HouseParts {
+  walls: WallPart[]
+  /** Floor, stairs and fixed items per level. */
+  levels: number[]
+  /** Everything above the top level, and the flat roofs with the level they cover. */
+  covers: { part: number; level: number }[]
+  neighbours: number
+  fences: WallPart[]
+  /** Loose items outside, such as a rain pipe or canopy, which are cut off with the walls. */
+  tall: { part: number; top: number }[]
+}
+
+const ROOF = 90
+const add = (p: Point3, q: Point3, k = 1): Point3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]
+const times = (p: Point3, k: number): Point3 => [p[0] * k, p[1] * k, p[2] * k]
+
+export class HouseBuilder {
+  readonly surfaces = new SurfaceBuilder()
+  readonly parts = new Parts()
+  readonly result: HouseParts
+  private readonly random = seeded(7)
+
+  constructor(private readonly model: HouseModel, private readonly detail: number) {
+    const still = this.parts.add()
+    this.result = { walls: [], levels: [], covers: [], neighbours: this.parts.add(), fences: [], tall: [] }
+    model.levels.forEach((level, i) => {
+      this.level(level, i)
+    })
+    if (model.roof !== undefined) this.gable(model.roof)
+    for (const roof of model.flatRoofs) this.flat(roof)
+    this.outside(still)
+  }
+
+  private level(level: Level, index: number): void {
+    const part = this.parts.add()
+    this.result.levels.push(part)
+    const inside: SurfaceOptions = { part, level: index, receives: index }
+    const out: SurfaceOptions = { part, level: index, receives: OUTSIDE }
+    if (level.slab !== undefined) {
+      const { outline, thickness, material } = level.slab
+      const top = level.floor - 0.012
+      const ring = ccw(outline)
+      this.surfaces.polygon(ring.map(([x, y]) => [x, y, top]), material, inside)
+      ring.forEach(([x, y], i) => {
+        const [nx, ny] = ring[(i + 1) % ring.length] ?? [x, y]
+        this.surfaces.polygon([[x, y, top - thickness], [nx, ny, top - thickness], [nx, ny, top], [x, y, top]], material, out)
+      })
+    }
+    for (const room of level.rooms) this.surfaces.polygon(ccw(room.outline).map(([x, y]) => [x, y, level.floor]), room.floor, inside)
+    for (const wall of level.walls) this.wall(wall, level, index)
+    for (const s of level.stairs) {
+      const depth = (s.y[1] - s.y[0]) / s.steps
+      const rise = (s.z[1] - s.z[0]) / s.steps
+      for (let i = 0; i < s.steps; i++) {
+        const y = s.up === 'front' ? s.y[0] + i * depth : s.y[1] - (i + 1) * depth
+        const z = level.floor + s.z[0] + (i + 1) * rise
+        this.surfaces.block(s.x, [y - 0.02, y + depth], [z - 0.045, z], s.material, inside)
+        const riser = s.up === 'front' ? y : y + depth - 0.015
+        this.surfaces.block([s.x[0] + 0.01, s.x[1] - 0.01], [riser, riser + 0.015], [z - rise, z - 0.045], 'white', inside)
+      }
+    }
+    for (const item of level.items) this.item(item, level.floor, inside)
+  }
+
+  private wall(wall: Wall, level: Level, index: number): void {
+    const part = this.parts.add()
+    const [ax, ay] = wall.from
+    const [bx, by] = wall.to
+    const length = Math.hypot(bx - ax, by - ay)
+    if (length < 0.01) return
+    const t: Point3 = [(bx - ax) / length, (by - ay) / length, 0]
+    const r: Point3 = [t[1], -t[0], 0]
+    const bottom = level.floor + wall.base
+    const top = bottom + (wall.height ?? level.ceiling - wall.base)
+    const half = wall.thickness / 2
+    this.result.walls.push({ part, level: index, middle: [(ax + bx) / 2, (ay + by) / 2], out: wall.outer ? [r[0], r[1]] : null, floor: level.floor, top })
+
+    const at = (s: number, o: number, z: number): Point3 => [ax + t[0] * s + r[0] * o, ay + t[1] * s + r[1] * o, z]
+    const inside: SurfaceOptions = { part, level: index, receives: index }
+    const right: SurfaceOptions = wall.outer ? { ...inside, receives: OUTSIDE } : inside
+    const roof = wall.underRoof ? this.model.roof : undefined
+    const height = (s: number): number => (roof === undefined ? top : Math.min(top, underside(roof, ay + t[1] * s)))
+    const bends = roof === undefined ? [] : bendsAlong(roof, ay, t[1], length, top)
+
+    /** One solid piece of the wall, from the floor or an opening up to the top or an opening. */
+    const piece = (from: number, to: number, low: number, high: number | null): void => {
+      if (to - from < 0.001) return
+      const stops = [from, ...(high === null ? bends.filter((s) => s > from + 0.001 && s < to - 0.001) : []), to]
+      for (let i = 0; i + 1 < stops.length; i++) {
+        const a = stops[i] ?? from
+        const b = stops[i + 1] ?? to
+        const ha = Math.max(low, high ?? height(a))
+        const hb = Math.max(low, high ?? height(b))
+        if (Math.max(ha, hb) - low < 0.001) continue
+        this.surfaces.polygon([at(a, half, low), at(b, half, low), at(b, half, hb), at(a, half, ha)], wall.right, right)
+        this.surfaces.polygon([at(b, -half, low), at(a, -half, low), at(a, -half, ha), at(b, -half, hb)], wall.left, inside)
+        if (high === null) this.surfaces.polygon([at(a, half, ha), at(b, half, hb), at(b, -half, hb), at(a, -half, ha)], 'plaster', inside)
+        // A hair wider than the wall, so no gap shows between the lid and the sides.
+        const wide = half + 0.004
+        this.surfaces.polygon([at(a, wide, low), at(b, wide, low), at(b, -wide, low), at(a, -wide, low)], 'plaster', { ...inside, lid: [low, Math.min(ha, hb)] })
+      }
+    }
+    const reveal = (points: (o: number) => [Point3, Point3], flip: boolean): void => {
+      for (const [o1, o2, material, options] of [[half, 0, wall.right, right], [0, -half, wall.left, inside]] as const) {
+        const [p, q] = points(o1)
+        const [p2, q2] = points(o2)
+        this.surfaces.polygon(flip ? [p, p2, q2, q] : [p, q, q2, p2], material, options)
+      }
+    }
+
+    let cursor = 0
+    for (const o of [...wall.openings].sort((a, b) => a.from - b.from)) {
+      const from = Math.max(o.from, cursor)
+      const to = Math.min(o.to, length)
+      if (to <= from) continue
+      const sill = level.floor + o.sill
+      const head = Math.min(level.floor + o.head, top)
+      piece(cursor, from, bottom, null)
+      if (sill > bottom + 0.001) {
+        piece(from, to, bottom, sill)
+        reveal((x) => [at(from, x, sill), at(to, x, sill)], false)
+      }
+      piece(from, to, head, null)
+      reveal((x) => [at(from, x, head), at(to, x, head)], true)
+      reveal((x) => [at(from, x, Math.max(sill, bottom)), at(from, x, head)], true)
+      reveal((x) => [at(to, x, Math.max(sill, bottom)), at(to, x, head)], false)
+      this.fill(o, from, to, sill, head, at, t, r, wall, inside, right)
+      cursor = to
+    }
+    piece(cursor, length, bottom, null)
+    // Both ends.
+    reveal((x) => [at(0, x, bottom), at(0, x, height(0))], false)
+    reveal((x) => [at(length, x, bottom), at(length, x, height(length))], true)
+  }
+
+  /** Frame, glass or door leaf in an opening. */
+  private fill(o: Opening, from: number, to: number, sill: number, head: number, at: (s: number, o: number, z: number) => Point3, t: Point3, r: Point3, wall: Wall, inside: SurfaceOptions, right: SurfaceOptions): void {
+    if (o.kind === 'open') return
+    const w = wall.outer ? 0.065 : 0.04
+    const deep = wall.outer ? 0.08 : wall.thickness + 0.02
+    const middle = wall.outer ? wall.thickness * 0.12 : 0
+    const bar = (s0: number, s1: number, z0: number, z1: number, material: MaterialName, thick: number, options = right): void => {
+      if (s1 - s0 <= 0.002 || z1 - z0 <= 0.002) return
+      this.surfaces.box(at(s0, middle + thick / 2, z0), times(t, s1 - s0), times(r, -thick), [0, 0, z1 - z0], material, options)
+      const [o0, o1] = [middle + thick / 2 + 0.003, middle - thick / 2 - 0.003]
+      this.surfaces.polygon([at(s0, o0, z0), at(s1, o0, z0), at(s1, o1, z0), at(s0, o1, z0)], material, { ...options, lid: [z0, z1] })
+    }
+    bar(from, from + w, sill, head, o.frame, deep)
+    bar(to - w, to, sill, head, o.frame, deep)
+    bar(from + w, to - w, head - w, head, o.frame, deep)
+    if (o.kind === 'door') {
+      bar(from + w, to - w, sill + 0.01, head - w, o.leaf, 0.045)
+      bar(to - w - 0.17, to - w - 0.05, sill + 1.02, sill + 1.045, 'metal', 0.13)
+      return
+    }
+    bar(from + w, to - w, sill, sill + w, o.frame, deep)
+    for (const m of o.mullions) bar(from + (to - from) * m - 0.03, from + (to - from) * m + 0.03, sill + w, head - w, o.frame, deep)
+    const glass: SurfaceOptions = { ...right, level: NO_OCCLUDER }
+    this.surfaces.polygon([at(from + w, middle, sill + w), at(to - w, middle, sill + w), at(to - w, middle, head - w), at(from + w, middle, head - w)], 'glass', glass)
+    this.surfaces.polygon([at(to - w, middle, sill + w), at(from + w, middle, sill + w), at(from + w, middle, head - w), at(to - w, middle, head - w)], 'glass', { ...inside, level: NO_OCCLUDER })
+    if (o.kind === 'window' && wall.outer) {
+      this.surfaces.box(at(from - 0.04, wall.thickness / 2 + 0.05, sill - 0.05), times(t, to - from + 0.08), times(r, -0.16), [0, 0, 0.05], 'dark', right)
+      this.surfaces.box(at(from - 0.03, -wall.thickness / 2 + 0.05, sill), times(t, to - from + 0.06), times(r, -0.2), [0, 0, 0.03], 'white', inside)
+    }
+  }
+
+  private item(item: Item, floor: number, options: SurfaceOptions): void {
+    const [w, d, h] = item.size
+    const a = (item.turn * Math.PI) / 180
+    const x: Point3 = [Math.cos(a), Math.sin(a), 0]
+    const y: Point3 = [-Math.sin(a), Math.cos(a), 0]
+    const base: Point3 = [item.at[0], item.at[1], floor + item.at[2]]
+    const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material: MaterialName): void => {
+      const corner = add(add([base[0], base[1], base[2] + z0], x, x0), y, y0)
+      const [a1, b1] = [times(x, x1 - x0), times(y, y1 - y0)]
+      this.surfaces.box(corner, a1, b1, [0, 0, z1 - z0], material, options)
+      this.surfaces.polygon([corner, add(corner, a1), add(add(corner, a1), b1), add(corner, b1)], material, { ...options, lid: [corner[2], corner[2] + z1 - z0] })
+    }
+    const round = (cx: number, cy: number, z0: number, sx: number, sy: number, sz: number, material: MaterialName, dome: boolean): void => {
+      const geometry = dome ? new SphereGeometry(0.5, 28, 14, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2) : new CylinderGeometry(0.5, 0.5, 1, 32)
+      const c = add(add([base[0], base[1], base[2] + z0], x, cx), y, cy)
+      const m = new Matrix4().makeRotationZ(a).setPosition(c[0], c[1], c[2])
+      m.multiply(new Matrix4().makeScale(sx, sy, sz)).multiply(new Matrix4().makeRotationX(Math.PI / 2))
+      if (!dome) m.multiply(new Matrix4().makeTranslation(0, 0.5, 0))
+      else m.multiply(new Matrix4().makeTranslation(0, 0.5, 0))
+      this.surfaces.shape(geometry, m, material, options)
+    }
+    if (item.shape === 'box') box(-w / 2, w / 2, -d / 2, d / 2, 0, h, item.material)
+    else if (item.shape === 'cylinder') round(0, 0, 0, w, d, h, item.material, false)
+    else if (item.shape === 'basin') {
+      box(-w / 2, w / 2, -d / 2, d / 2, h * 0.2, h, item.material)
+      round(0, 0, h, w * 0.7, d * 0.62, 0.006, 'frosted', false)
+      box(-0.012, 0.012, d * 0.3, d * 0.42, h, h + 0.13, 'metal')
+    } else {
+      // Toilet: the back (y+) stands against the wall.
+      box(-w / 2, w / 2, d * 0.3, d / 2, h * 0.45, h, item.material)
+      round(0, -d * 0.1, h * 0.05, w * 0.92, d * 0.8, h * 0.9, item.material, true)
+      round(0, -d * 0.1, h * 0.52, w * 0.95, d * 0.82, 0.035, item.material, false)
+    }
+  }
+
+  private gable(roof: GableRoof): void {
+    const part = this.parts.add()
+    this.result.covers.push({ part, level: this.model.levels.length })
+    const o: SurfaceOptions = { part, level: ROOF, receives: OUTSIDE }
+    const [x0, x1] = roof.x
+    const ridge: Point3 = [0, roof.ridge[0], roof.ridge[1]]
+    for (const side of ['back', 'front'] as const) {
+      const eave: Point3 = [0, roof[side][0], roof[side][1]]
+      const long = Math.hypot(ridge[1] - eave[1], ridge[2] - eave[2])
+      const d: Point3 = [0, (ridge[1] - eave[1]) / long, (ridge[2] - eave[2]) / long]
+      const s = side === 'back' ? 1 : -1
+      const n: Point3 = [0, -d[2] * s, d[1] * s]
+      // Seen from outside, "right" is x+ at the back and x- at the front.
+      const u: Point3 = [s, 0, 0]
+      const left = side === 'back' ? x0 : x1
+      const on = (x: number, along: number, high: number): Point3 => add(add([x, eave[1], eave[2]], d, along), n, high)
+      const block = (cx: number, along: number, w: number, h: number, low: number, high: number, material: MaterialName): void => {
+        this.surfaces.box(on(cx - (w / 2) * s, along - h / 2, low), times(u, w), times(d, h), times(n, high - low), material, o)
+      }
+      const wide = x1 - x0
+      this.surfaces.polygon([on(left, 0, 0), add(on(left, 0, 0), u, wide), add(on(left, long, 0), u, wide), on(left, long, 0)], roof.material, o)
+      this.surfaces.box(on(left, 0, -roof.thickness), times(u, wide), times(d, long), times(n, roof.thickness - 0.02), 'white', o)
+      // Ridge tiles and gutter.
+      this.surfaces.box(on(left, long - 0.16, 0.01), times(u, wide), times(d, 0.17), times(n, 0.05), roof.material, o)
+      this.surfaces.box(add([left, eave[1] - 0.13 * s, eave[2] - 0.13], u, 0), times(u, wide), [0, 0.15 * s, 0], [0, 0, 0.13], roof.gutter, o)
+      for (const p of roof.panels.filter((q) => q.side === side)) {
+        block(p.x, p.along, p.width, p.height, 0.09, 0.125, 'dark')
+        block(p.x, p.along, p.width - 0.03, p.height - 0.03, 0.12, 0.13, 'solar')
+      }
+      for (const w of roof.windows.filter((q) => q.side === side)) {
+        block(w.x, w.along, w.width + 0.12, w.height + 0.12, -0.02, 0.075, 'dark')
+        block(w.x, w.along, w.width - 0.06, w.height - 0.06, 0.07, 0.085, 'glass')
+      }
+      for (const dormer of roof.dormers.filter((q) => q.side === side)) {
+        const face = side === 'back' ? dormer.y[0] : dormer.y[1]
+        const [z0, z1] = dormer.z
+        this.surfaces.block(dormer.x, dormer.y, [z0, z1], dormer.material, o)
+        this.surfaces.block([dormer.x[0] - 0.12, dormer.x[1] + 0.12], [dormer.y[0] - 0.1, dormer.y[1] + 0.15], [z1, z1 + 0.15], 'white', o)
+        const w = dormer.x[1] - dormer.x[0] - 0.12
+        const from = side === 'back' ? dormer.x[0] + 0.06 : dormer.x[1] - 0.06
+        const bar = (a: number, b: number, low: number, high: number, material: MaterialName, thick: number): void => {
+          this.surfaces.box([from + a * s, face - thick * s, low], times(u, b - a), [0, thick * s, 0], [0, 0, high - low], material, o)
+        }
+        const low = z0 + Math.min(0.35, (z1 - z0) * 0.25)
+        bar(0, w, low, z1 - 0.04, 'white', 0.03)
+        const pane = w / dormer.windows
+        for (let i = 0; i < dormer.windows; i++) bar(i * pane + 0.05, (i + 1) * pane - 0.05, low + 0.07, z1 - 0.11, 'glass', 0.036)
+      }
+    }
+    for (const c of roof.chimneys) this.item(c, 0, o)
+  }
+
+  private flat(roof: HouseModel['flatRoofs'][number]): void {
+    const part = this.parts.add()
+    const level = Math.max(0, this.model.levels.findIndex((l) => l.id === roof.level))
+    this.result.covers.push({ part, level: level + 1 })
+    const o: SurfaceOptions = { part, level: level + 0.9, receives: OUTSIDE }
+    this.surfaces.block(roof.x, roof.y, [roof.z, roof.z + roof.thickness], roof.edge, o)
+    this.surfaces.block([roof.x[0] + 0.05, roof.x[1] - 0.05], [roof.y[0] + 0.05, roof.y[1] - 0.05], [roof.z + roof.thickness, roof.z + roof.thickness + 0.012], roof.top, o)
+  }
+
+  private outside(part: number): void {
+    const { ground, patches, fences, items, neighbours, plants } = this.model.outside
+    const o: SurfaceOptions = { part, level: 0, receives: OUTSIDE }
+    // The plot stands on a base, like a model on a table.
+    this.surfaces.block(ground.x, ground.y, [-0.55, -0.06], 'concrete', o)
+    for (const p of patches) {
+      this.surfaces.block(p.x, p.y, [-0.06, p.z], p.material, o)
+      if (p.material === 'grass') this.blades(p.x, p.y, p.z, o)
+    }
+    for (const f of fences) {
+      const own = this.parts.add()
+      const length = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1])
+      if (length < 0.01) continue
+      const t: Point3 = [(f.to[0] - f.from[0]) / length, (f.to[1] - f.from[1]) / length, 0]
+      const r: Point3 = [t[1], -t[0], 0]
+      this.result.fences.push({ part: own, level: 0, middle: [(f.from[0] + f.to[0]) / 2, (f.from[1] + f.to[1]) / 2], out: [r[0], r[1]], floor: 0, top: f.height })
+      const options = { ...o, part: own }
+      this.surfaces.box(add([f.from[0], f.from[1], 0.03], r, 0.02), times(t, length), times(r, -0.04), [0, 0, f.height - 0.03], f.material, options)
+      const posts = Math.max(1, Math.round(length / 1.8))
+      for (let i = 0; i <= posts; i++) this.surfaces.box(add(add([f.from[0], f.from[1], 0], t, (length * i) / posts - 0.035), r, 0.05), times(t, 0.07), times(r, -0.1), [0, 0, f.height + 0.05], 'metal', options)
+    }
+    for (const item of items) {
+      const own = this.parts.add()
+      this.result.tall.push({ part: own, top: item.at[2] + item.size[2] })
+      this.item(item, 0, { ...o, part: own })
+    }
+    const far: SurfaceOptions = { part: this.result.neighbours, level: ROOF, receives: OUTSIDE }
+    for (const n of neighbours) {
+      const ring = ccw(n.profile)
+      const [a, b] = n.x
+      this.surfaces.polygon(ring.map(([y, z]) => [b, y, z]), 'clay', far)
+      this.surfaces.polygon([...ring].reverse().map(([y, z]) => [a, y, z]), 'clay', far)
+      ring.forEach(([y, z], i) => {
+        const [ny, nz] = ring[(i + 1) % ring.length] ?? [y, z]
+        this.surfaces.polygon([[a, y, z], [a, ny, nz], [b, ny, nz], [b, y, z]], 'clay', far)
+      })
+    }
+    for (const p of plants) this.plant(p, o)
+  }
+
+  private blades(x: [number, number], y: [number, number], z: number, o: SurfaceOptions): void {
+    const rnd = this.random
+    const count = Math.min(26000, Math.round((x[1] - x[0]) * (y[1] - y[0]) * 420 * this.detail))
+    for (let i = 0; i < count; i++) {
+      const px = x[0] + rnd() * (x[1] - x[0])
+      const py = y[0] + rnd() * (y[1] - y[0])
+      const a = rnd() * Math.PI * 2
+      const w = 0.007 + rnd() * 0.006
+      const h = 0.035 + rnd() * 0.04
+      const lean = 0.03 * rnd()
+      const c = Math.cos(a)
+      const s = Math.sin(a)
+      this.surfaces.leaf([new Vector3(px - c * w, py - s * w, z), new Vector3(px + c * w, py + s * w, z), new Vector3(px - s * lean, py + c * lean, z + h)], new Vector3(c * 0.35, s * 0.35, 0.9).normalize(), 'grass', o)
+    }
+  }
+
+  private plant(p: HouseModel['outside']['plants'][number], o: SurfaceOptions): void {
+    const rnd = this.random
+    const [x, y] = p.at
+    const tree = p.kind === 'tree'
+    if (tree) this.item({ shape: 'cylinder', at: [x, y, 0], size: [0.12, 0.12, p.height - p.radius], turn: 0, material: 'wood' }, 0, o)
+    const middle = tree ? p.height - p.radius : p.height * 0.42
+    const tall = tree ? p.radius : p.height * 0.58
+    const count = Math.round((tree ? 3400 : 1500) * Math.min(1.6, p.radius * p.radius * 2 + 0.35) * this.detail)
+    // Several overlapping balls instead of one, for an uneven outline.
+    const balls = Array.from({ length: 7 }, (_, i) => {
+      const a = i * 1.1 + rnd()
+      const k = i === 0 ? 0 : 0.45
+      return { x: Math.cos(a) * p.radius * k, y: Math.sin(a) * p.radius * k, z: (rnd() - 0.4) * tall * k, r: i === 0 ? 0.78 : 0.45 + rnd() * 0.18 }
+    })
+    for (let i = 0; i < count; i++) {
+      const ball = balls[Math.floor(rnd() * balls.length)]
+      if (ball === undefined) continue
+      const n = new Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1)
+      if (n.lengthSq() > 1 || n.lengthSq() < 0.01) continue
+      n.normalize()
+      const deep = ball.r * (0.72 + rnd() * 0.32)
+      const c = new Vector3(x + ball.x + n.x * p.radius * deep, y + ball.y + n.y * p.radius * deep, Math.max(0.03, middle + ball.z + n.z * tall * deep))
+      const across = new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(n).normalize()
+      const along = n.clone().multiplyScalar(0.55).add(new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)).cross(across).normalize()
+      const size = 0.035 + rnd() * 0.03
+      const flower = p.blossom && rnd() < 0.13
+      const k = flower ? 0.8 : 1
+      this.surfaces.leaf(
+        [c.clone().addScaledVector(along, -size * k), c.clone().addScaledVector(across, size * 0.5 * k), c.clone().addScaledVector(along, size * k), c.clone().addScaledVector(across, -size * 0.5 * k)],
+        n.clone().add(new Vector3(0, 0, 0.35)).normalize(),
+        flower ? 'blossom' : 'leaves',
+        o,
+      )
+    }
+  }
+}
+
+function ccw(outline: Point2[]): Point2[] {
+  const twice = outline.reduce((sum, [x, y], i) => {
+    const [nx, ny] = outline[(i + 1) % outline.length] ?? [x, y]
+    return sum + x * ny - nx * y
+  }, 0)
+  return twice < 0 ? [...outline].reverse() : outline
+}
+
+/** Height of the underside of the roof at a depth y. */
+export function underside(roof: GableRoof, y: number): number {
+  const [ry, rz] = roof.ridge
+  const [ey, ez] = y < ry ? roof.back : roof.front
+  const slope = (rz - ez) / (ry - ey)
+  const flatThickness = roof.thickness * Math.hypot(1, slope)
+  return ez + (y - ey) * slope - flatThickness
+}
+
+/** Where the top edge of a wall changes direction: under the ridge, and where the roof meets its full height. */
+function bendsAlong(roof: GableRoof, start: number, direction: number, length: number, top: number): number[] {
+  if (Math.abs(direction) < 0.001) return []
+  const ys = [roof.ridge[0]]
+  for (const [ey, ez] of [roof.back, roof.front]) {
+    const slope = (roof.ridge[1] - ez) / (roof.ridge[0] - ey)
+    ys.push(ey + (top + roof.thickness * Math.hypot(1, slope) - ez) / slope)
+  }
+  return ys.map((y) => (y - start) / direction).filter((s) => s > 0 && s < length).sort((a, b) => a - b)
+}

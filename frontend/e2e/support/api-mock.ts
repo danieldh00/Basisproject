@@ -1,3 +1,4 @@
+import exampleHouse from '../../src/huis/demo/house.json' with { type: 'json' }
 import type { Page } from '@playwright/test'
 
 import { mockExternalSources } from './external-mock'
@@ -294,6 +295,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   await page.route('**/api/house/connection', (route) =>
     route.fulfill({ json: { data: { base_url: 'https://home.example.com', entity_id: 'sensor.voorbeeld_vermogen', token_hint: 'Ab12', error: null, checked_at: '2026-12-22T10:00:00Z' } } }),
   )
+  await page.route('**/api/house/model', (route) => route.fulfill({ json: { data: { uploaded_at: '2026-12-22T10:00:00Z', model: exampleHouse } } }))
   await page.route('**/api/house/live', (route) =>
     route.fulfill({
       json: { data: { connected: true, live: true, error: null, value: { name: 'Voorbeeld vermogen', state: '412.5', unit: 'W', changed_at: '2026-12-22T10:00:00Z', seen_at: '2026-12-22T10:00:01Z' } } },

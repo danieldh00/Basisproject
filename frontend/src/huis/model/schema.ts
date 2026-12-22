@@ -1,0 +1,145 @@
+import { z } from 'zod'
+
+/**
+ * The house file (ADR 0078): geometry of one house as plain numbers, separate from the code that draws it and from the
+ * place of the devices (step 4). Metres, seen from the back garden: x to the right, y from the back to the front, z up.
+ * Real house files are private: they live in the dashboard's database, never in this repository.
+ */
+const metre = z.number().min(-200).max(200)
+const size = z.number().min(0.005).max(200)
+const name = z.string().min(1).max(60)
+const id = z.string().regex(/^[a-z0-9-]{1,40}$/)
+const colour = z.string().regex(/^#[0-9a-f]{6}$/i)
+
+export const point2 = z.tuple([metre, metre])
+export const point3 = z.tuple([metre, metre, metre])
+const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.')
+
+export const materialNames = [
+  'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
+  'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'leaves', 'blossom',
+] as const
+export const materialName = z.enum(materialNames)
+export type MaterialName = z.infer<typeof materialName>
+
+/** `from` and `to` are measured along the wall, `sill` and `head` from the floor of the level. */
+const opening = z.object({
+  from: metre,
+  to: metre,
+  sill: metre,
+  head: metre,
+  kind: z.enum(['open', 'window', 'door', 'glass-door']),
+  /** Where the uprights stand, as a fraction of the width. */
+  mullions: z.array(z.number().min(0).max(1)).max(8).default([]),
+  frame: materialName.default('white'),
+  leaf: materialName.default('white'),
+})
+
+const wall = z.object({
+  from: point2,
+  to: point2,
+  thickness: size,
+  /** Height range above the floor of the level; left out = up to the ceiling. */
+  base: metre.default(0),
+  height: size.optional(),
+  /** Right-hand side, walking from `from` to `to`. An outer wall has its outside here. */
+  right: materialName.default('plaster'),
+  left: materialName.default('plaster'),
+  /** An outer wall sinks away when it stands between the viewer and the rooms. */
+  outer: z.boolean().default(false),
+  /** Follows the underside of the sloping roof. */
+  underRoof: z.boolean().default(false),
+  openings: z.array(opening).max(12).default([]),
+})
+
+const item = z.object({
+  shape: z.enum(['box', 'cylinder', 'toilet', 'basin']),
+  /** Middle of the underside. */
+  at: point3,
+  /** Width (x), depth (y) and height. */
+  size: z.tuple([size, size, size]),
+  turn: z.number().min(-360).max(360).default(0),
+  material: materialName.default('white'),
+})
+
+const stairs = z.object({ x: range, y: range, z: range, steps: z.number().int().min(2).max(30), up: z.enum(['front', 'back']), material: materialName.default('planks') })
+
+const room = z.object({
+  id,
+  name,
+  outline: z.array(point2).min(3).max(40),
+  floor: materialName.default('planks'),
+  /** True when the measurements are estimates instead of taken from a plan or tape measure. */
+  estimated: z.boolean().default(false),
+})
+
+const level = z.object({
+  id,
+  name,
+  /** For the narrow buttons on a phone. */
+  short: z.string().min(1).max(14).optional(),
+  /** Height of the finished floor above the ground. */
+  floor: metre,
+  ceiling: size,
+  slab: z.object({ outline: z.array(point2).min(3).max(40), thickness: size, material: materialName.default('concrete') }).optional(),
+  walls: z.array(wall).max(60),
+  rooms: z.array(room).min(1).max(30),
+  stairs: z.array(stairs).max(4).default([]),
+  items: z.array(item).max(120).default([]),
+})
+
+const onSlope = z.object({
+  side: z.enum(['back', 'front']),
+  /** Middle, from the left (x) and measured up along the slope from the eave. */
+  x: metre,
+  along: metre,
+  width: size,
+  height: size,
+})
+
+const gableRoof = z.object({
+  x: range,
+  /** Points of the outside as [y, z]: back eave, ridge, front eave. */
+  back: point2,
+  ridge: point2,
+  front: point2,
+  thickness: size.default(0.22),
+  material: materialName.default('roof-tiles'),
+  gutter: materialName.default('trim'),
+  panels: z.array(onSlope).max(60).default([]),
+  windows: z.array(onSlope).max(12).default([]),
+  dormers: z.array(z.object({ side: z.enum(['back', 'front']), x: range, y: range, z: range, material: materialName.default('trim'), windows: z.number().int().min(1).max(6).default(3) })).max(4).default([]),
+  chimneys: z.array(item).max(6).default([]),
+})
+
+const flatRoof = z.object({ level: id, x: range, y: range, z: metre, thickness: size, edge: materialName.default('white'), top: materialName.default('roofing') })
+
+export const houseModelSchema = z.object({
+  version: z.literal(1),
+  name,
+  /** What was not measured, in plain Dutch; shown on the page. */
+  estimates: z.array(z.string().min(1).max(200)).max(30).default([]),
+  colours: z.partialRecord(materialName, colour).default({}),
+  levels: z.array(level).min(1).max(6),
+  roof: gableRoof.optional(),
+  flatRoofs: z.array(flatRoof).max(10).default([]),
+  outside: z.object({
+    ground: z.object({ x: range, y: range }),
+    patches: z.array(z.object({ x: range, y: range, z: metre.default(0), material: materialName })).max(40).default([]),
+    fences: z.array(z.object({ from: point2, to: point2, height: size, material: materialName.default('wood') })).max(20).default([]),
+    items: z.array(item).max(60).default([]),
+    /** Attached houses, drawn as plain volumes. The profile is [y, z], going round. */
+    neighbours: z.array(z.object({ x: range, profile: z.array(point2).min(3).max(12) })).max(6).default([]),
+    plants: z.array(z.object({ kind: z.enum(['shrub', 'tree']), at: point2, radius: size, height: size, blossom: z.boolean().default(false) })).max(40).default([]),
+  }),
+})
+
+export type HouseModel = z.infer<typeof houseModelSchema>
+export type Level = HouseModel['levels'][number]
+export type Wall = Level['walls'][number]
+export type Opening = Wall['openings'][number]
+export type Room = Level['rooms'][number]
+export type Item = Level['items'][number]
+export type GableRoof = NonNullable<HouseModel['roof']>
+export type Point2 = z.infer<typeof point2>
+export type Point3 = z.infer<typeof point3>

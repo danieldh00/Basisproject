@@ -59,6 +59,7 @@ export const screens: Screen[] = [
   { name: 'koppeling-home-assistant', path: '/instellingen/koppelingen/home-assistant', view: 'src/views/KoppelingenView.vue' },
   // The live house page (ADR 0077): own entry, shown inside Home Assistant.
   { name: 'house', path: '/huis/', view: 'src/huis/HouseView.vue' },
+  { name: 'house-example', path: '/huis/voorbeeld', view: 'src/huis/HouseView.vue' },
   { name: 'house-login', path: '/huis/inloggen', view: 'src/views/LoginView.vue', visitor: 'guest' },
   { name: 'koppeling-bouwtokens', path: '/instellingen/koppelingen/bouwtokens', view: 'src/views/KoppelingenView.vue' },
   { name: 'mcp-clients', path: '/instellingen/ai-koppeling', view: 'src/views/McpClientsView.vue' },

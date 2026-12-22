@@ -1,116 +1,98 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onMounted, shallowRef } from 'vue'
+import { RouterLink } from 'vue-router'
 
-import { houseErrorLabel } from '@/api/house'
+import { ApiError } from '@/api/errors'
+import { fetchHouseModel } from '@/api/house'
 
-import { useHouseLive } from './useHouseLive'
+import HouseStage from './HouseStage.vue'
+import LiveValue from './LiveValue.vue'
+import type { HouseModel } from './model/schema'
 
-/**
- * Test page of the live house (ADR 0077, step 2 of 6): proves that signing in and one live value work inside Home
- * Assistant, on every device. The 3D house replaces it in the next steps.
- */
-const { data, error } = useHouseLive()
+/** The live house (ADR 0077 and 0078): loads the private house file, or the invented example, and shows it in 3D. */
+const props = defineProps<{ example?: boolean }>()
 
-const number = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
-const clock = new Intl.DateTimeFormat('nl-NL', { timeZone: 'Europe/Amsterdam', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel }
+const state = shallowRef<State>({ kind: 'loading' })
+const model = computed(() => (state.value.kind === 'house' ? state.value.model : null))
 
-const value = computed(() => data.value?.value ?? null)
-const available = computed(() => value.value !== null && !['unavailable', 'unknown'].includes(value.value.state))
-const shown = computed(() => {
-  if (value.value === null) return ''
-  if (!available.value) return 'Niet beschikbaar'
-  const state = value.value.state
-  const parsed = Number(state)
-  return state.trim() !== '' && Number.isFinite(parsed) ? number.format(parsed) : state
-})
-const live = computed(() => data.value?.live === true && available.value)
-const problem = computed(() => error.value ?? houseErrorLabel(data.value?.error ?? null))
-
-const framed = window.self !== window.top
-const size = ref('')
-function measure(): void {
-  size.value = `${String(window.innerWidth)} × ${String(window.innerHeight)}`
+async function load(): Promise<void> {
+  state.value = { kind: 'loading' }
+  try {
+    if (props.example) {
+      const { exampleHouse } = await import('./demo/example')
+      state.value = { kind: 'house', model: exampleHouse() }
+      return
+    }
+    const stored = await fetchHouseModel()
+    state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model }
+  } catch (e) {
+    state.value = { kind: 'failed', message: e instanceof ApiError ? e.userMessage : 'Laden mislukt.' }
+  }
 }
-onMounted(() => {
-  measure()
-  window.addEventListener('resize', measure)
-})
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', measure)
-})
+onMounted(load)
 </script>
 
 <template>
-  <section class="card test">
-    <h1>Huis: testpagina</h1>
-
+  <HouseStage
+    v-if="model !== null"
+    :model="model"
+    :example="example"
+  >
+    <LiveValue v-if="!example" />
+  </HouseStage>
+  <section
+    v-else
+    class="card message"
+  >
+    <h1>Huis</h1>
     <p
-      v-if="data === null && problem === null"
+      v-if="state.kind === 'loading'"
       role="status"
     >
       Laden…
     </p>
-    <p v-else-if="data?.connected === false">
-      Home Assistant is nog niet gekoppeld.
-      <a
-        href="/instellingen/koppelingen/home-assistant"
-        target="_blank"
-        rel="noopener"
-      >Koppeling instellen</a>
-    </p>
-    <template v-else-if="value !== null">
-      <p class="name">
-        {{ value.name }}
+    <template v-else-if="state.kind === 'none'">
+      <p>Er staat nog geen huisbestand in het dashboard. Kies het bestand bij de koppeling met Home Assistant.</p>
+      <p class="links">
+        <a
+          class="btn btn-primary"
+          href="/instellingen/koppelingen/home-assistant"
+          target="_blank"
+          rel="noopener"
+        >Huisbestand kiezen</a>
+        <RouterLink
+          class="btn-link"
+          :to="{ name: 'example' }"
+        >
+          Voorbeeldhuis bekijken
+        </RouterLink>
       </p>
-      <p
-        class="value"
-        :class="{ old: !live }"
-      >
-        {{ shown }}<span
-          v-if="available && value.unit !== null"
-          class="unit"
-        >&nbsp;{{ value.unit }}</span>
-      </p>
-      <p class="state">
-        <span
-          class="pill"
-          :class="{ live }"
-        >{{ live ? 'Live' : 'Niet live' }}</span>
-        Gelezen om {{ clock.format(new Date(value.seen_at)) }}
-      </p>
+      <LiveValue />
     </template>
-    <p
-      v-else-if="problem === null"
-      role="status"
-    >
-      Wachten op de eerste waarde…
-    </p>
-
-    <p
-      v-if="problem !== null"
-      class="form-error"
-      role="alert"
-    >
-      {{ problem }}
-    </p>
-
-    <dl class="facts">
-      <div>
-        <dt>Getoond in Home Assistant</dt>
-        <dd>{{ framed ? 'ja' : 'nee' }}</dd>
-      </div>
-      <div>
-        <dt>Beschikbaar scherm</dt>
-        <dd>{{ size }}</dd>
-      </div>
-    </dl>
+    <template v-else-if="state.kind === 'failed'">
+      <p
+        class="form-error"
+        role="alert"
+      >
+        {{ state.message }}
+      </p>
+      <button
+        type="button"
+        class="btn btn-secondary"
+        @click="load"
+      >
+        Opnieuw proberen
+      </button>
+    </template>
   </section>
 </template>
 
 <style scoped>
-.test {
+.message {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 12px;
   justify-self: center;
   width: 100%;
@@ -121,62 +103,10 @@ p {
   margin: 0;
 }
 
-.name,
-.facts {
-  color: var(--color-text-muted);
-}
-
-.value {
-  font-size: clamp(2.5rem, 12vw, 4rem);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-
-.value.old {
-  color: var(--color-text-muted);
-}
-
-.unit {
-  font-size: 0.45em;
-  font-weight: 500;
-}
-
-.state {
+.links {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-}
-
-.pill {
-  padding: 2px 10px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-pill);
-  font-weight: 600;
-}
-
-.pill.live {
-  border-color: transparent;
-  background: var(--color-highlight);
-}
-
-.facts {
-  display: grid;
-  gap: 4px;
-  margin: 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
-  font-size: 0.875rem;
-}
-
-.facts div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.facts dd {
-  margin: 0;
+  gap: 8px 16px;
 }
 </style>

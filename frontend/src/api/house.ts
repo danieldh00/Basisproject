@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { houseModelSchema, type HouseModel } from '@/huis/model/schema'
+
 import { api, type ApiClient } from './http'
 
 /**
@@ -73,4 +75,22 @@ export function removeHouseConnection(client: ApiClient = api): Promise<HouseCon
 
 export function fetchHouseLive(client: ApiClient = api): Promise<HouseLive> {
   return client.request('/api/house/live', { schema: oneLive })
+}
+
+const modelPath = '/api/house/model'
+
+/** The private house file (ADR 0078), or null when none is uploaded yet. */
+const oneModel = z.object({ data: z.object({ uploaded_at: utcTimestamp, model: houseModelSchema }).nullable() }).transform((answer) => answer.data)
+export type StoredHouse = z.infer<typeof oneModel>
+
+export function fetchHouseModel(client: ApiClient = api): Promise<StoredHouse> {
+  return client.request(modelPath, { schema: oneModel })
+}
+
+export function saveHouseModel(model: HouseModel, client: ApiClient = api): Promise<StoredHouse> {
+  return client.request(modelPath, { method: 'PUT', body: { model }, schema: oneModel })
+}
+
+export function removeHouseModel(client: ApiClient = api): Promise<StoredHouse> {
+  return client.request(modelPath, { method: 'DELETE', schema: oneModel })
 }

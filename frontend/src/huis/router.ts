@@ -15,6 +15,8 @@ export async function houseGuard(to: RouteLocationNormalized): Promise<true | Ro
   }
   const user = session.user
   const target = user === null ? 'login' : user.role === 'owner' && user.two_factor_enabled ? 'house' : 'unavailable'
+  // The example house shows no private data, but it is still behind the same sign-in.
+  if (target === 'house' && to.name === 'example') return true
   return to.name === target ? true : { name: target, replace: true }
 }
 
@@ -22,6 +24,7 @@ const router = createRouter({
   history: createWebHistory('/huis/'),
   routes: [
     { path: '/', name: 'house', component: HouseView },
+    { path: '/voorbeeld', name: 'example', component: HouseView, props: { example: true } },
     // The same sign-in screen as the dashboard: one session, one set of rules.
     { path: '/inloggen', name: 'login', component: () => import('@/views/LoginView.vue') },
     { path: '/niet-beschikbaar', name: 'unavailable', component: () => import('./UnavailableView.vue') },

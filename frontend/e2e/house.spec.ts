@@ -20,7 +20,22 @@ test('signs in on the page and then shows the live value, without the dashboard 
 
   await expect(page.locator('.value')).toHaveText(/412,5\sW/)
   await expect(page.getByText('Live', { exact: true })).toBeVisible()
-  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toHaveCount(0)
+})
+
+test('opens a level and a room in the example house', async ({ page }) => {
+  // CI draws WebGL in software: skip the camera flights and allow for slow frames.
+  test.slow()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible({ timeout: 25_000 })
+  await page.getByRole('button', { name: 'Begane grond' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Begane grond')
+  await page.getByRole('button', { name: 'Woonkamer' }).click()
+  await expect(page.locator('.info')).toContainText('m²', { timeout: 25_000 })
+  await page.getByRole('button', { name: 'Terug naar de verdieping' }).click()
+  await expect(page.locator('.info')).toHaveCount(0)
 })
 
 test('refuses an owner without 2FA', async ({ page }) => {
