@@ -157,15 +157,18 @@ const place = z.object({
 /** What lies around the plot. It only sets the scene, so it is drawn plainly: ground, houses, trees and hedges. */
 const around = z.object({
   /** A material that comes first lies under the others; the rest is grass. */
-  land: z.array(z.object({ outline: z.array(point2).min(3).max(60), material: materialName })).max(150).default([]),
+  land: z.array(z.object({ outline: z.array(point2).min(3).max(60), material: materialName })).max(220).default([]),
   /** Blocks with the ridge along their own width; without `ridge` the roof is flat. Those that touch disappear together. */
   houses: z.array(z.object({
     at: point2, size: z.tuple([size, size]), turn: z.number().min(-360).max(360).default(0), eave: size, ridge: size.optional(),
     /** Boxes on the roof: along the ridge, and how high their flat top is. */
     dormers: z.array(z.object({ side: z.enum(['back', 'front']), x: range, top: size })).max(12).default([]),
   })).max(150).default([]),
-  trees: z.array(z.object({ kind: z.enum(['tree', 'conifer', 'shrub']).default('tree'), at: point2, radius: size, height: size })).max(100).default([]),
-  borders: z.array(z.object({ kind: z.enum(['hedge', 'fence']), from: point2, to: point2, height: size })).max(160).default([]),
+  trees: z.array(z.object({ kind: z.enum(['tree', 'conifer', 'shrub']).default('tree'), at: point2, radius: size, height: size,
+    /** Always in view from outside, also in front of the house. */
+    keep: z.boolean().default(false),
+  })).max(250).default([]),
+  borders: z.array(z.object({ kind: z.enum(['hedge', 'fence']), from: point2, to: point2, height: size })).max(200).default([]),
 })
 
 export const houseModelSchema = z.object({

@@ -63,19 +63,19 @@ describe('HouseView', () => {
     expect(wrapper.get('h1').text()).toBe('Voorbeeldhuis')
 
     await wrapper.get('nav button[aria-label="Begane grond"]').trigger('click')
-    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null, cut: null }, undefined)
     expect(wrapper.get('h1').text()).toBe('Begane grond')
 
     fake.events?.tap('room:werkkamer')
     await flushPromises()
-    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'werkkamer' }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'werkkamer', cut: null }, undefined)
 
     // Escape closes the panel first, then the room, then the level.
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
-    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null, cut: null }, undefined)
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
-    expect(fake.show).toHaveBeenLastCalledWith({ level: null, room: null }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: null, room: null, cut: null }, undefined)
 
     wrapper.unmount()
     expect(fake.dispose).toHaveBeenCalledOnce()
@@ -127,7 +127,7 @@ describe('HouseView', () => {
       expect(wrapper.get('.state').text()).toContain('Live · Sam thuis, Robin weg')
       fake.events?.tap('device:koelkast')
       await flushPromises()
-      expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'keuken' }, undefined)
+      expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'keuken', cut: null }, undefined)
       expect(wrapper.get('[data-panel="device:koelkast"]').text()).toMatch(/Koelkast.*W/)
       expect(wrapper.find('[data-line="device:koelkast"]').exists()).toBe(true)
       wrapper.unmount()

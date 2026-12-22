@@ -1,7 +1,7 @@
 /* The colours of the house page: warm paper by day, deep night blue after sunset. */
 :root {
   --ink: 41 37 36;
-  --glass: rgb(255 253 250 / 92%);
+  --glass: rgb(255 253 250 / 96%);
   --edge: rgb(255 255 255 / 72%);
   --raised: #fff;
   --warm: #fdeedb;
@@ -12,7 +12,7 @@
 
 .night {
   --ink: 226 232 246;
-  --glass: rgb(24 31 48 / 90%);
+  --glass: rgb(24 31 48 / 95%);
   --edge: rgb(190 208 245 / 16%);
   --raised: rgb(226 232 246 / 15%);
   --warm: #4b3518;

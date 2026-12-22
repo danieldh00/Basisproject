@@ -1,5 +1,6 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three'
 
+import type { InnerName } from './surfaces'
 import type { MaterialName } from '../model/schema'
 
 /**
@@ -85,6 +86,23 @@ function rough(c: Rgb, period: number, cells: number, vary: number, depth: numbe
       const n = cloud(u, v, cells, cells, 21)
       const fine = noise(u, v, 90, 90, 22)
       return { colour: shade(c, 1 + (n - 0.5) * vary + (fine - 0.5) * vary * 0.5), height: (n * 0.6 + fine * 0.4) * depth }
+    },
+  }
+}
+
+/** Short grass: thin blades in three greens, with a few dry ones. */
+function lawn(c: Rgb): Recipe {
+  const period = 2.4
+  return {
+    period: [period, period],
+    pixels: [512, 512],
+    draw(x, y) {
+      const [u, v] = [x / period, y / period]
+      const blade = noise(u, v, 256, 96, 61) * 0.5 + noise(u, v, 90, 256, 62) * 0.5
+      const tuft = cloud(u, v, 20, 20, 63)
+      const dry = step(0.62, 0.8, noise(u, v, 60, 60, 64)) * 0.35
+      const tone = 0.62 + blade * 0.56 + (tuft - 0.5) * 0.3
+      return { colour: blend(shade(c, tone), shade([0.62, 0.56, 0.36], tone), dry), height: (blade * 0.7 + tuft * 0.3) * 0.02 }
     },
   }
 }
@@ -186,7 +204,7 @@ export const defaultColours: Record<MaterialName, string> = {
   roofing: '#434545',
   metal: '#9aa0a3',
   clay: '#dcd9d3',
-  solar: '#101318',
+  solar: '#1d2839',
   wood: '#b08459',
   cabinet: '#5d5046',
   worktop: '#232324',
@@ -204,16 +222,20 @@ export const defaultColours: Record<MaterialName, string> = {
   'far-glass': '#4a565d',
 }
 
-function recipe(name: MaterialName, c: Rgb): Recipe | null {
+function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
   switch (name) {
     case 'brick':
       return bond(c, [0.7, 0.66, 0.6], 0.22, 0.0625, 8, 32, 0.011, 0.34, 0.005, [1024, 1024])
     case 'far-brick':
-      return bond(c, [0.72, 0.69, 0.64], 0.22, 0.0625, 8, 32, 0.011, 0.16, 0.003, [512, 512])
+      return bond(c, [0.72, 0.69, 0.64], 0.22, 0.0625, 8, 32, 0.011, 0.3, 0.004, [512, 512])
     case 'far-roof':
       return pans(c)
     case 'far-wood':
-      return rough(c, 1.2, 10, 0.3, 0.004)
+      return boards(c, 0.14, 8, 2.6, 0.4, 0.003)
+    case 'slabs':
+      return bond(c, [0.4, 0.39, 0.35], 0.3, 0.3, 6, 6, 0.007, 0.2, 0.003, [512, 512])
+    case 'bark':
+      return rough(c, 0.5, 9, 0.7, 0.012)
     case 'asphalt':
       return rough(c, 1.6, 12, 0.2, 0.002)
     case 'pavers':
@@ -254,7 +276,7 @@ function recipe(name: MaterialName, c: Rgb): Recipe | null {
     case 'soil':
       return rough(c, 1.1, 12, 0.75, 0.03, 512)
     case 'grass':
-      return rough(c, 1.6, 14, 0.4, 0.024, 512)
+      return lawn(c)
     default:
       return null
   }
@@ -266,7 +288,7 @@ export interface SurfaceTextures {
 }
 
 /** Null for a plain surface, which only needs its colour. */
-export function drawSurface(name: MaterialName, colour: string, anisotropy: number): SurfaceTextures | null {
+export function drawSurface(name: MaterialName | InnerName, colour: string, anisotropy: number): SurfaceTextures | null {
   const chosen = recipe(name, parseColour(colour))
   if (chosen === null) return null
   const [w, h] = chosen.pixels

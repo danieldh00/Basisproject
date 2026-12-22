@@ -25,11 +25,11 @@ const stops: Stop[] = [
   { at: -7, zenith: '#14234b', horizon: '#3a456b', top: [0.2, 0.28, 0.54], side: [0.34, 0.34, 0.48], ground: [0.12, 0.12, 0.15], ambient: 1.2, sun: '#8fb0ea', strength: 0 },
   { at: -4.5, zenith: '#23396a', horizon: '#6f767f', top: [0.25, 0.34, 0.61], side: [0.5, 0.48, 0.5], ground: [0.17, 0.16, 0.17], ambient: 1.18, sun: '#8fb0ea', strength: 0 },
   { at: -2.5, zenith: '#33508a', horizon: '#c08d80', top: [0.32, 0.42, 0.7], side: [0.78, 0.58, 0.52], ground: [0.24, 0.21, 0.2], ambient: 1.15, sun: '#ff9a55', strength: 0 },
-  { at: 1, zenith: '#5478b3', horizon: '#e9b48d', top: [0.42, 0.54, 0.8], side: [1, 0.78, 0.6], ground: [0.36, 0.31, 0.27], ambient: 1.3, sun: '#ff9f5a', strength: 0.75 },
-  { at: 7, zenith: '#6b97cd', horizon: '#eed2b2', top: [0.49, 0.62, 0.86], side: [1, 0.88, 0.75], ground: [0.44, 0.39, 0.33], ambient: 1.45, sun: '#ffc88c', strength: 2.1 },
-  { at: 12, zenith: '#6ea1da', horizon: '#dfe2de', top: [0.53, 0.66, 0.88], side: [1, 0.93, 0.84], ground: [0.48, 0.43, 0.37], ambient: 1.55, sun: '#ffdbb2', strength: 2.45 },
-  { at: 20, zenith: '#6fa3dc', horizon: '#dfe4e6', top: [0.54, 0.67, 0.88], side: [1, 0.95, 0.88], ground: [0.5, 0.45, 0.39], ambient: 1.6, sun: '#ffe6c8', strength: 2.65 },
-  { at: 45, zenith: '#639ada', horizon: '#dfe6ea', top: [0.54, 0.67, 0.88], side: [1, 0.96, 0.9], ground: [0.5, 0.46, 0.4], ambient: 1.6, sun: '#fff2e0', strength: 2.8 },
+  { at: 1, zenith: '#5478b3', horizon: '#e9b48d', top: [0.42, 0.54, 0.8], side: [1, 0.78, 0.6], ground: [0.36, 0.31, 0.27], ambient: 1.08, sun: '#ff9f5a', strength: 1.7 },
+  { at: 7, zenith: '#6b97cd', horizon: '#eed2b2', top: [0.49, 0.62, 0.86], side: [1, 0.88, 0.75], ground: [0.44, 0.39, 0.33], ambient: 1.12, sun: '#ffc88c', strength: 3.5 },
+  { at: 12, zenith: '#6ea1da', horizon: '#dfe2de', top: [0.53, 0.66, 0.88], side: [1, 0.93, 0.84], ground: [0.48, 0.43, 0.37], ambient: 1.24, sun: '#ffdbb2', strength: 3.7 },
+  { at: 20, zenith: '#6fa3dc', horizon: '#dfe4e6', top: [0.54, 0.67, 0.88], side: [1, 0.95, 0.88], ground: [0.5, 0.45, 0.39], ambient: 1.26, sun: '#ffe6c8', strength: 3.9 },
+  { at: 45, zenith: '#639ada', horizon: '#dfe6ea', top: [0.54, 0.67, 0.88], side: [1, 0.96, 0.9], ground: [0.5, 0.46, 0.4], ambient: 1.26, sun: '#fff2e0', strength: 4 },
 ]
 const greyness = 0.86
 const luma = (c: Color): number => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
@@ -59,7 +59,8 @@ export function lookFor(elevation: number, air: Pick<Air, 'clouds' | 'fog'>): Lo
     top: pale(plain('top'), cool, 1.05 * town),
     side: pale(plain('side'), cool, 0.82 * town),
     ground: pale(plain('ground'), [1, 1, 1], 0.9 * town),
-    ambient: number('ambient') * (1 - 0.1 * shut),
+    // Under a closed sky the light that is lost from the sun comes from everywhere.
+    ambient: number('ambient') * (1 + (0.18 - 0.28 * night) * shut),
     sun: named('sun'),
     strength: number('strength') * Math.pow(1 - shut, 1.4),
     night,

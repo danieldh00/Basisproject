@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { forgetHouse } from './houseStore'
 import { api, type ApiClient } from './http'
 
 /**
@@ -52,6 +53,7 @@ export async function endOtherSessions(client: ApiClient = api): Promise<number>
 }
 
 export function logout(client: ApiClient = api): Promise<void> {
+  forgetHouse()
   return client.request('/api/auth/logout', { method: 'POST' })
 }
 

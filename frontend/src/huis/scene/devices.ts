@@ -8,6 +8,7 @@ import { isOutdoors, type Device, type HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point3 } from '../model/schema'
 import { deviceModel, type Finish } from './models'
+import { LIVE } from './still'
 
 /** More lamps than this share the light of the nearest one; every light costs time on every pixel. */
 const MAX_LIGHTS = 6
@@ -55,6 +56,9 @@ export function warmth(degrees: number): string {
   return stops[last]?.[1] ?? '#ffffff'
 }
 
+/** Hangs on the ceiling. */
+const overhead = new Set(['ceiling-lamp', 'smoke-alarm'])
+
 /** The devices as objects in the house, with their light, and the tint and pulse of a room. */
 export class Devices {
   readonly group = new Group()
@@ -64,7 +68,7 @@ export class Devices {
   private readonly shared = new Map<Finish, MeshStandardMaterial>()
   private readonly gone = new MeshStandardMaterial({ color: '#a7a39c', roughness: 1, transparent: true, opacity: 0.5 })
   private readonly haloMap: CanvasTexture
-  private level: number | null = null
+  private level: number | 'all' | null = null
   private editing = false
 
   constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
@@ -115,6 +119,7 @@ export class Devices {
           ring.rotation.x = -Math.PI / 2
           ring.position.set(sensor.at[0], level.floor + 0.03, -sensor.at[1])
           ring.visible = false
+          ring.layers.set(LIVE)
           this.pulses.push({ level: i, room: room.id, ring })
           this.group.add(ring)
         }
@@ -133,9 +138,11 @@ export class Devices {
   }
 
   /** Which level is open. From outside only the lamps on the walls can be seen. */
-  open(level: number | null): void {
+  open(level: number | 'all' | null): void {
     this.level = level
-    for (const s of this.shown) s.group.visible = (isOutdoors(s.device) ? level === null : level === s.level) && (this.editing || !s.device.hidden)
+    for (const s of this.shown) s.group.visible = (level === 'all' || (isOutdoors(s.device) ? level === null : level === s.level)) && (this.editing || !s.device.hidden)
+    // Without a ceiling a lamp on it would float: then only its light is seen.
+    for (const s of this.shown) for (const { mesh } of s.meshes) mesh.visible = this.editing || !overhead.has(s.device.kind)
     this.rooms()
   }
 
@@ -151,7 +158,7 @@ export class Devices {
         s.shine.emissive.copy(colour)
         s.shine.emissiveIntensity = glow === null ? 0 : 0.35 + 1.1 * glow.level
         if (s.halo !== null) {
-          s.halo.visible = glow !== null
+          s.halo.visible = glow !== null && !overhead.has(s.device.kind)
           s.halo.material.color.copy(colour)
           s.halo.material.opacity = glow === null ? 0 : 0.3 + 0.5 * glow.level
         }

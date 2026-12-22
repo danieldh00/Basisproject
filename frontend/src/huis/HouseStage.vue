@@ -18,6 +18,7 @@ import WeatherIcon from './panels/WeatherIcon.vue'
 import RoomList from './RoomList.vue'
 import type { HouseNow, HouseScene, Label } from './scene/HouseScene'
 import { useEditing } from './useEditing'
+import { keepPicture, lastPicture } from './picture'
 import { usePanels, type Screen } from './usePanels'
 
 /**
@@ -36,6 +37,8 @@ const status = ref<'loading' | 'ready' | 'lost' | 'none'>('loading')
 const level = ref<number | null>(null)
 const room = ref<string | null>(null)
 const side = ref<'back' | 'front'>('back')
+/** The house cut through, seen from the left or the right. */
+const cut = ref<-1 | 1 | null>(null)
 const energyView = ref(false)
 const streams = ref(true)
 const tint = ref(false)
@@ -67,7 +70,7 @@ const title = computed(() => open.value?.name ?? props.model.name)
 const view = computed<FlowView>(() => ({ level: level.value, room: room.value, energy: energyView.value, shown: streams.value }))
 const flowing = computed(() => (data.value === null || context.value === null ? new Map() : flows(props.model, context.value.file, view.value, data.value.energy.value, data.value.devices.value)))
 // The corners of a chosen stream must not lie behind the names of devices.
-const labels = computed(() => (edit.route.value !== null ? [] : marks(props.model, context.value, view.value, filter.value, [...flowing.value.keys()], edit.on.value)))
+const labels = computed(() => (edit.route.value !== null ? [] : marks(props.model, context.value, view.value, filter.value, [...flowing.value.keys()], edit.on.value, cut.value !== null)))
 const isOpen = (id: string): boolean => (edit.on.value ? edit.chosen.value === id : false) || panels.open.value.includes(id)
 const weather = computed(() => data.value?.weather.value ?? null)
 const use = computed(() => data.value?.energy.value.use ?? null)
@@ -108,10 +111,18 @@ function leave(keep: string | null = null): void {
 }
 function goTo(next: number | null): void {
   leave()
+  cut.value = null
   level.value = next
   room.value = null
 }
+function toggleCut(): void {
+  leave()
+  level.value = null
+  room.value = null
+  cut.value = cut.value === null ? -1 : null
+}
 function openRoom(at: number, id: string): void {
+  cut.value = null
   level.value = at
   room.value = id
   panels.show(`room:${id}`)
@@ -122,6 +133,7 @@ function openDevice(id: string): void {
   const at = props.model.levels.findIndex((l) => l.id === device.level)
   const inside = props.model.levels[at]?.rooms.some((r) => r.id === device.room) ?? false
   // In the energy view of the whole house the picture stays: the stream is what was tapped.
+  if (cut.value !== null) cut.value = null
   if (device.placed && !(energyView.value && level.value === null)) {
     level.value = isOutdoors(device) || at < 0 ? null : at
     room.value = inside ? (device.room ?? null) : null
@@ -138,6 +150,7 @@ function look(id: string): void {
   if (next !== level.value) goTo(next)
 }
 function startEditing(): void {
+  cut.value = null
   for (const id of panels.open.value) if (id.includes(':')) panels.hide(id)
   room.value = null
   filter.value = null
@@ -175,7 +188,7 @@ function pick(id: string | null): void {
   const [kind, object = ''] = id.split(':')
   if (panels.open.value.includes(id) && !panels.pinned(id)) close(id)
   else if (kind === 'device') openDevice(object)
-  else if (kind === 'room') openRoom(level.value ?? 0, object)
+  else if (kind === 'room') openRoom(level.value ?? allRooms.value.find((r) => r.id === object)?.level ?? 0, object)
   else if (context.value?.file.devices.some((d) => d.id === object)) openDevice(object)
   else panels.show(id)
 }
@@ -190,11 +203,14 @@ function back(): void {
   }
   if (panels.back()) return
   if (room.value !== null) room.value = null
-  else level.value = null
+  else {
+    cut.value = null
+    level.value = null
+  }
 }
 
-watch([level, room, side], ([l, r, s], [, , before]) => {
-  scene.value?.show({ level: l, room: r }, s === before ? undefined : s)
+watch([level, room, side, cut], ([l, r, s, c], [, , before]) => {
+  scene.value?.show({ level: l, room: r, cut: c }, s === before ? undefined : s)
 })
 watch(() => context.value?.file, (file) => {
   if (file !== undefined) scene.value?.furnish(file)
@@ -227,17 +243,19 @@ function place(next: Label[]): void {
     return { l: q.left, t: q.top, w: q.width, h: q.height }
   })]
   const spots = new Map(next.map((q) => [q.id, q]))
-  for (const el of root.children) {
-    if (!(el instanceof HTMLElement)) continue
+  // All sizes are read before anything is moved, so the browser lays the page out once per frame.
+  const sizes = new Map([...root.children].filter((el) => el instanceof HTMLElement).map((el) => [el, [el.offsetWidth, el.offsetHeight] as const]))
+  const [across, down] = [root.clientWidth, root.clientHeight]
+  for (const [el, [width, height]] of sizes) {
     const id = el.dataset.mark ?? ''
     const label = spots.get(id)
-    const w = el.offsetWidth + 8
-    const h = el.offsetHeight
+    const w = width + 8
+    const h = height
     // A device keeps its own picture free: its text hangs above it.
     const up = id.startsWith('room:') ? 0 : 26
     const box = label === undefined ? null : { l: label.x - w / 2, t: label.y - up - h / 2, w, h }
     // Half outside the picture is not readable.
-    const inside = box !== null && box.l >= 0 && box.t >= 4 && box.l + w <= root.clientWidth && box.t + h <= root.clientHeight
+    const inside = box !== null && box.l >= 0 && box.t >= 4 && box.l + w <= across && box.t + h <= down
     const free = inside && label?.visible === true && !taken.some((q) => box.l < q.l + q.w && box.l + w > q.l && box.t < q.t + q.h && box.t + h > q.t)
     if (free) taken.push(box)
     if (label !== undefined) el.style.transform = `translate(${label.x.toFixed(1)}px, ${(label.y - up).toFixed(1)}px) translate(-50%, -50%)`
@@ -297,6 +315,14 @@ function onKey(e: KeyboardEvent): void {
   scene.value?.nudge(...step)
 }
 
+/** Keeps what is in view now for the next time, only the plain house from outside and in the present. */
+let later: ReturnType<typeof setTimeout> | null = null
+const PICTURE_MS = 300_000
+async function takePicture(): Promise<void> {
+  const plain = level.value === null && cut.value === null && side.value === 'back' && !energyView.value && !edit.on.value && moment.value?.live.value !== false
+  if (!props.example && plain && status.value === 'ready' && document.visibilityState === 'visible') await keepPicture((await scene.value?.picture()) ?? null)
+  if (!gone) later = setTimeout(() => void takePicture(), PICTURE_MS)
+}
 onMounted(async () => {
   if (canvas.value === null || stage.value === null) return
   try {
@@ -308,7 +334,10 @@ onMounted(async () => {
       props.model,
       {
         haze: (colour) => stage.value?.style.setProperty('--haze', colour),
-        ready: () => (status.value = 'ready'),
+        ready: () => {
+          status.value = 'ready'
+          later = setTimeout(() => void takePicture(), 5000)
+        },
         labels: place,
         tap,
         moved: edit.moved,
@@ -329,6 +358,7 @@ onMounted(async () => {
 })
 onBeforeUnmount(() => {
   gone = true
+  if (later !== null) clearTimeout(later)
   observer?.disconnect()
   scene.value?.dispose()
   scene.value = null
@@ -376,6 +406,12 @@ onBeforeUnmount(() => {
     :class="[screen, { night: dark }]"
     @keydown.esc="back"
   >
+    <img
+      v-if="lastPicture !== null && example !== true"
+      class="last"
+      :src="lastPicture"
+      alt=""
+    >
     <canvas
       ref="canvas"
       class="canvas"
@@ -475,7 +511,7 @@ onBeforeUnmount(() => {
     </header>
 
     <p
-      v-if="status !== 'ready'"
+      v-if="status !== 'ready' && (status === 'lost' || lastPicture === null || example === true)"
       class="busy"
       role="status"
     >
@@ -547,12 +583,29 @@ onBeforeUnmount(() => {
           Alleen {{ filterNames[filter].toLowerCase() }}<span aria-hidden="true">×</span><span class="visually-hidden">, filter weghalen</span>
         </button>
         <button
-          v-if="level === null"
+          v-if="level === null && cut === null"
           type="button"
           class="glass chip"
           @click="side = side === 'back' ? 'front' : 'back'"
         >
           {{ side === 'back' ? 'Voorkant' : 'Achterkant' }}
+        </button>
+        <button
+          v-if="cut !== null"
+          type="button"
+          class="glass chip"
+          @click="cut = cut === -1 ? 1 : -1"
+        >
+          Andere kant
+        </button>
+        <button
+          v-if="!edit.on.value"
+          type="button"
+          class="glass chip"
+          :aria-pressed="cut !== null"
+          @click="toggleCut"
+        >
+          Doorsnede
         </button>
         <button
           v-if="context !== null || model.estimates.length > 0"
@@ -587,7 +640,7 @@ onBeforeUnmount(() => {
       >
         <button
           type="button"
-          :aria-current="level === null ? 'true' : undefined"
+          :aria-current="level === null && cut === null ? 'true' : undefined"
           @click="goTo(null)"
         >
           Buiten
@@ -618,6 +671,14 @@ onBeforeUnmount(() => {
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
+}
+
+.last {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .canvas {
@@ -769,8 +830,6 @@ h1 {
   border: 1px solid var(--edge);
   background: var(--glass);
   box-shadow: 0 6px 24px rgb(60 45 30 / 14%);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
 }
 
 .time {

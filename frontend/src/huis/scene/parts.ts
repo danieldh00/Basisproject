@@ -1,4 +1,6 @@
-import { Vector2, Vector4, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three'
+import { Vector2, Vector3, Vector4, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three'
+
+import { MAX_SPOTS, spotLight, type SpotUniforms } from './spots'
 
 /**
  * Everything that moves when the house opens is a "part": a wall that sinks, a roof that lifts. All parts share one
@@ -6,6 +8,8 @@ import { Vector2, Vector4, type IUniform, type Material, type WebGLProgramParame
  */
 export const MAX_PARTS = 160
 const OPEN = 1000
+/** The ground stays when the house is cut through. */
+const CUT_FLOOR = '0.0'
 
 /** What the weather does to every surface, shared by all materials. */
 export interface WeatherUniforms {
@@ -17,8 +21,15 @@ export interface WeatherUniforms {
   /** 0 by day, 1 in the dark, when the eye sees hardly any colour. */
   uNight: IUniform<number>
 }
-/** `leaf` moves in the wind, `blade` only at its tip; `plain` is for depth and shadows. */
-export type Surface = 'solid' | 'glass' | 'leaf' | 'blade' | 'plain'
+/** The house cut through from the side, and the light of the spots inside it. */
+export interface CutUniforms extends SpotUniforms {
+  /** Which side is taken away (-1, 0 or 1) and where the cut is. */
+  uCut: IUniform<Vector2>
+  /** 1 with an open floor in the dark: then what is outside steps back. */
+  uOpen: IUniform<number>
+}
+/** `leaf` and `card` move in the wind, `blade` only at its tip; `plain` is for depth, the shades are for shadows. */
+export type Surface = 'solid' | 'glass' | 'leaf' | 'blade' | 'plain' | 'card' | 'shade' | 'card-shade'
 
 const patches = /* glsl */ `
   float speck(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
@@ -33,7 +44,9 @@ const weathered = (shines: boolean, tufts: boolean): string => /* glsl */ `
   float broad = patches(vSpot.xz * 0.09) * 0.6 + patches(vSpot.xz * 0.31) * 0.4;
   // Large soft patches, so wide ground does not show its repeating texture.
   float land = step(1.5, vPart.w) * step(0.95, vUp) * step(vSpot.y, 0.0);
-  diffuseColor.rgb *= mix(1.0, 0.86 + 0.32 * broad, land);
+  diffuseColor.rgb *= mix(1.0, 0.8 + 0.42 * broad, land);
+  // Little light gets to the foot of a wall, a fence or a shrub.
+  diffuseColor.rgb *= mix(1.0, mix(0.58, 1.0, smoothstep(-0.05, 1.1, vSpot.y)), step(1.5, vPart.w) * (1.0 - step(0.95, vUp)));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), 0.62 * uNight * outdoors);
   if (outdoors > 0.5 && uWet + uSnow > 0.001) {
     float puddle = smoothstep(0.52, 0.72, patches(vSpot.xz * 0.9) * 0.65 + patches(vSpot.xz * 2.7) * 0.35) * step(0.97, vUp) * step(vSpot.y, 0.3);
@@ -53,11 +66,17 @@ export interface Part {
   /** 1 is solid, 0 is gone. */
   fade: number
   lift: number
+  /** Keeps its shadow when it fades: a tree that makes way for the view is still there. */
+  shade: boolean
 }
 
 export class Parts {
   readonly uniform: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
   readonly weather: WeatherUniforms = { uTime: { value: 0 }, uWind: { value: new Vector2() }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 } }
+  readonly cut: CutUniforms = {
+    uCut: { value: new Vector2() }, uOpen: { value: 0 }, uSpotCount: { value: 0 },
+    uSpotAt: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotRoom: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotLight: { value: Array.from({ length: MAX_SPOTS }, () => new Vector3()) },
+  }
   private readonly goals: Part[] = []
 
   get free(): number {
@@ -66,7 +85,7 @@ export class Parts {
 
   add(): number {
     if (this.goals.length >= MAX_PARTS) throw new Error('Te veel onderdelen in het huisbestand.')
-    return this.goals.push({ cut: OPEN, fade: 1, lift: 0 }) - 1
+    return this.goals.push({ cut: OPEN, fade: 1, lift: 0, shade: false }) - 1
   }
 
   /** `from` is the top of the part, so a wall sinks from there instead of from the clouds. */
@@ -77,6 +96,7 @@ export class Parts {
     part.cut = goal.cut ?? OPEN
     part.fade = goal.fade ?? 1
     part.lift = goal.lift ?? 0
+    part.shade = goal.shade ?? false
     if (part.cut < OPEN && now.x >= OPEN) now.x = from
     if (part.cut >= OPEN && now.x < OPEN) part.cut = from + 0.01
   }
@@ -93,42 +113,53 @@ export class Parts {
         moving = true
         return Math.abs(to - from) < 0.004 ? to : from + (to - from) * t
       }
-      now.set(next(now.x, goal.cut), next(now.y, goal.fade), next(now.z, goal.lift), 0)
+      now.set(next(now.x, goal.cut), next(now.y, goal.fade), next(now.z, goal.lift), goal.shade ? 1 : 0)
     })
     return moving
   }
 
   /** Teaches a standard or depth material to follow the table, and the weather. */
   attach(material: Material, surface: Surface = 'plain'): void {
-    const moves = surface === 'leaf' || surface === 'blade'
-    const loose = surface === 'leaf' ? 'smoothstep(0.1, 2.5, position.y)' : 'smoothstep(0.02, 0.08, position.y) * 0.3'
+    const moves = surface === 'leaf' || surface === 'blade' || surface.startsWith('card')
+    const loose = surface !== 'blade' ? 'smoothstep(0.1, 2.5, position.y)' : 'smoothstep(0.02, 0.08, position.y) * 0.3'
     const sway = /* glsl */ `
         float gust = sin(uTime * 1.3 + position.x * 0.35 + position.z * 0.28) + 0.45 * sin(uTime * 3.7 + position.x * 2.1 + position.y * 1.7) + 0.25 * sin(uTime * 7.3 + position.z * 5.0);
         transformed.xz += uWind * (0.5 + 0.5 * gust) * ${loose};`
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
       shader.uniforms.uParts = this.uniform
-      Object.assign(shader.uniforms, this.weather)
+      Object.assign(shader.uniforms, this.weather, this.cut)
       shader.vertexShader = `attribute vec4 aPart;\nuniform vec4 uParts[${String(MAX_PARTS)}];\nuniform float uTime;\nuniform vec2 uWind;\nvarying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\n${shader.vertexShader}`.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
         vec4 part = uParts[int(aPart.x + 0.5)];
-        vPart = vec4(part.x, part.y, position.y, aPart.w);
+        vPart = vec4(part.x, ${surface.endsWith('shade') ? 'max(part.y, part.w)' : 'part.y'}, position.y, aPart.w);
         vSpot = position;
         vUp = normal.y;
         if (aPart.y > -999.0) {
           vPart.z = aPart.y < part.x && part.x < aPart.z ? part.x - 1.0 : part.x + 1.0;
           transformed.y = part.x - 0.0005;
         }${moves ? sway : ''}
-        transformed.y += part.z;`,
+        transformed.y += part.z;
+        // What is gone altogether does not have to be filled in.
+        if (vPart.y <= 0.0) transformed = vec3(0.0);`,
       )
-      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\n${patches}\n${shader.fragmentShader}`.replace(
+      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uOpen;\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${shader.fragmentShader}`.replace(
         '#include <clipping_planes_fragment>',
         `if (vPart.z > vPart.x || fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vPart.y) discard;
+        if (uCut.x != 0.0 && (vSpot.x - uCut.y) * uCut.x > 0.0 && vSpot.y > ${CUT_FLOOR}) discard;
+        // Of what is around the plot nothing stays standing there, not even the foot of a fence.
+        if (uCut.x != 0.0 && vPart.w > 1.5 && (${surface === 'solid' ? '!gl_FrontFacing || ' : ''}vUp < 0.5 && (vSpot.x - uCut.y) * uCut.x > -0.4)) discard;
         #include <clipping_planes_fragment>`,
       )
+      if (surface === 'solid') {
+        // A wall that is cut through shows its inside: that is drawn as one even face.
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `if (uCut.x != 0.0 && !gl_FrontFacing) outgoingLight = vec3(0.045, 0.041, 0.038);\n#include <opaque_fragment>`)
+      }
+      // A card stands for a round clump: both of its sides catch the light of that clump.
+      if (surface === 'card') shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
       // No two leaves are the same green.
-      const tint = surface === 'leaf' ? 'diffuseColor.rgb *= 0.72 + 0.5 * speck(floor(vSpot.xz * 9.0) + floor(vSpot.y * 9.0) * 3.1);' : ''
-      if (surface !== 'plain' && surface !== 'glass') shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n#include <lights_physical_fragment>`)
+      const tint = surface === 'card' ? 'diffuseColor.rgb *= 0.78 + 0.44 * patches(vSpot.xz * 1.3 + vSpot.y);' : surface === 'leaf' ? 'diffuseColor.rgb *= 0.72 + 0.5 * speck(floor(vSpot.xz * 9.0) + floor(vSpot.y * 9.0) * 3.1);' : ''
+      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= 1.0 - 0.55 * uOpen * outdoors;\n#include <lights_physical_fragment>`)
     }
     material.customProgramCacheKey = () => `house-parts-${surface}`
   }

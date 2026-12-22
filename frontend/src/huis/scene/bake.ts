@@ -67,6 +67,8 @@ export interface Bake {
   texture: Texture
   /** Does a part of the work; false when it is finished. */
   step: (directions: number) => boolean
+  /** The finished light, one byte per texel. */
+  read: () => Promise<Uint8Array<ArrayBuffer>>
   dispose: () => void
 }
 
@@ -170,6 +172,11 @@ export function createBake(renderer: WebGLRenderer, geometry: BufferGeometry, at
         if (done === DIRECTIONS) draw(result, screenScene, true)
       })
       return done < DIRECTIONS
+    },
+    async read() {
+      const all = new Uint8Array(atlas * atlas * 4)
+      await renderer.readRenderTargetPixelsAsync(result, 0, 0, atlas, atlas, all)
+      return Uint8Array.from({ length: atlas * atlas }, (_, i) => all[i * 4] ?? 0)
     },
     dispose() {
       for (const item of [sum, result, depth, depth.depthTexture, depthMaterial, collectMaterial, finishMaterial, plane]) item?.dispose()
