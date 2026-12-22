@@ -16,7 +16,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tool;
 
 #[Name('update-house-file')]
-#[Description('Changes parts of the private house file behind the live 3D house (/huis). Read the part first with get-house-file and keep the shape of its neighbours: the page refuses a file with unknown fields. All changes are saved together or not at all, in the given order. The answer holds the old values, so a change can be put back. Change only what the owner asked for. Places of devices and routes of power are not in this file: the owner drags those in the house itself.')]
+#[Description('Changes parts of the private house file behind the live 3D house (/huis). Read the part first with get-house-file and keep the shape of its neighbours: the page refuses a file with unknown fields. All changes are saved together or not at all, in the given order. The answer holds the old values, so a change can be put back. Change only what the owner asked for. Places of devices and their power lines are dragged by the owner in the house itself; `routes` holds only a course that is known, such as the solar cable.')]
 final class UpdateHouseFileTool extends Tool
 {
     private const int MAX_CHANGES = 100;

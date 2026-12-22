@@ -18,7 +18,7 @@ final class HouseFile
     public static function rules(): array
     {
         return [
-            'model' => ['bail', 'required', 'array:version,name,estimates,colours,levels,places,unmeasured,roof,flatRoofs,outside', function (string $attribute, mixed $value, Closure $fail): void {
+            'model' => ['bail', 'required', 'array:version,name,estimates,colours,levels,places,unmeasured,routes,roof,flatRoofs,outside', function (string $attribute, mixed $value, Closure $fail): void {
                 if (strlen((string) json_encode($value)) > PlainData::MAX_BYTES || ! PlainData::check($value)) {
                     $fail(__('house.model'));
                 }

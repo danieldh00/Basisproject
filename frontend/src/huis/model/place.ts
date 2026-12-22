@@ -53,7 +53,7 @@ export function placeDevices(found: FoundDevices, house: HouseModel, layout: Lay
   }
   const order = new Map(found.devices.map((d, i) => [d.id, i]))
   taken.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-  const routes = Object.fromEntries(Object.entries(layout).flatMap(([item, placing]) => (placing.route === undefined ? [] : [[item, placing.route]])))
+  const routes = { ...house.routes, ...Object.fromEntries(Object.entries(layout).flatMap(([item, placing]) => (placing.route === undefined ? [] : [[item, placing.route]]))) }
   const energy = found.energy === undefined ? undefined : { ...found.energy, unmeasured: put('unmeasured') ?? house.unmeasured ?? largest(house) }
   return { ...found, energy, devices: taken, routes }
 }

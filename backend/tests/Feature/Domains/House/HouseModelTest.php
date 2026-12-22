@@ -68,6 +68,7 @@ final class HouseModelTest extends TestCase
         $this->assertIsArray($house);
         $this->assertArrayHasKey('places', $house);
         $this->assertArrayHasKey('unmeasured', $house);
+        $this->assertArrayHasKey('routes', $house);
 
         $this->confirmedOwner();
         $this->putJson('/api/house/model', ['model' => $house])->assertOk();

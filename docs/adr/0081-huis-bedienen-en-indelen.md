@@ -21,7 +21,7 @@ schermen hetzelfde. Bestanden kiezen in de instellingen wil hij niet meer. De ap
   dat er, met de reden.
 - **Bedienen kan alleen met live waarden.** Oude cijfers of een verbroken verbinding zetten de knoppen uit.
 - **De indeling staat apart van het huisbestand**, versleuteld in `house_placings`: één rij per apparaat of stroomlijn met plek, verborgen of route.
-  Volgorde: eigen indeling, dan `places` uit het huisbestand, dan een automatische plek. Een rij weghalen geeft de automatische plek terug.
+  Volgorde: eigen indeling, dan `places` en `routes` uit het huisbestand, dan een automatische plek. Een rij weghalen geeft de automatische plek terug.
 - **Automatiseringen en scripts staan standaard niet op de pagina.** De eigenaar vinkt ze aan in de bewerkmodus; tot dan bestaan ze voor de
   bediening niet (404).
 - **Het huis zelf verandert via de MCP-koppeling van de eigenaar.** `get-house-file` leest het huisbestand of een deel ervan, `update-house-file`

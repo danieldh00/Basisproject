@@ -159,6 +159,8 @@ export const houseModelSchema = z.object({
   places: z.array(place).max(150).default([]),
   /** Where the stream "Niet gemeten" ends. */
   unmeasured: z.object({ level: id, at: point3 }).optional(),
+  /** The corners of a power stream whose real course is known, by stream; the ends stay with what they belong to. */
+  routes: z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.array(point3).min(1).max(16)).default({}),
   roof: gableRoof.optional(),
   flatRoofs: z.array(flatRoof).max(10).default([]),
   outside: z.object({

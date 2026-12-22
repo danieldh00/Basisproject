@@ -172,6 +172,13 @@ describe('the layout', () => {
     expect(corners(route)).toEqual(expect.arrayContaining([[1, 1, 0.2], [2, 1, 0.2]]))
   })
 
+  it('leads a stream as the house file says, unless the owner moved it', () => {
+    const known = { ...house, routes: { solar: [[1, 1, -0.5]] satisfies [number, number, number][] } }
+    const course = (layout: Layout) => corners(routes(known, placeDevices(exampleList(), known, layout)).find((r) => r.id === 'solar') ?? { id: '', kind: 'solar', device: null, level: 0, points: [] })
+    expect(course({})).toEqual([[1, 1, -0.5]])
+    expect(course({ solar: { route: [[2, 2, 0.1]] } })).toEqual([[2, 2, 0.1]])
+  })
+
   it('reads an empty PHP array as no layout', () => {
     expect(layoutSchema.parse([])).toEqual({})
   })
