@@ -9,6 +9,7 @@ import { session } from '@/session'
 
 import { clientFor } from '../client'
 import ListStatus from '../components/ListStatus.vue'
+import { useEmbedded } from '../embed'
 import { adopt, deleteList, renameList, view } from '../lists/store'
 import { offline } from '../state'
 
@@ -18,6 +19,7 @@ import { offline } from '../state'
  */
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const { root } = useEmbedded()
 const client = clientFor('lists')
 
 const list = computed(() => view.value?.lists.find((candidate) => candidate.id === props.id) ?? null)
@@ -90,7 +92,10 @@ function removeList(): void {
 </script>
 
 <template>
-  <main class="page">
+  <component
+    :is="root"
+    class="page"
+  >
     <ListStatus />
     <p
       v-if="list === null"
@@ -258,7 +263,7 @@ function removeList(): void {
         Lijstje verwijderen
       </button>
     </template>
-  </main>
+  </component>
 </template>
 
 <style scoped>

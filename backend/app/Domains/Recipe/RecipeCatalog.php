@@ -26,6 +26,12 @@ final class RecipeCatalog
             ->get();
     }
 
+    /** Number of active recipes. */
+    public function count(): int
+    {
+        return Recipe::query()->whereNull('archived_at')->count();
+    }
+
     /** One active recipe, or ModelNotFoundException (404). */
     public function find(string $id): Recipe
     {

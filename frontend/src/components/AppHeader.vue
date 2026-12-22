@@ -5,6 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { fetchWaitingCount } from '@/api/reports'
 import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
+import { clearCachedData } from '@/pwa/updates'
 
 import { isBuilder, isMember, isRecipes, session, signOut } from '@/session'
 
@@ -17,7 +18,8 @@ interface NavItem {
 
 /** Main navigation. Add an item here when a feature adds a top-level route. */
 const items: readonly NavItem[] = [
-  { label: 'Overzicht', to: { name: 'home' } },
+  // Lijstjes has a button on the start screen instead of its own menu item, so Overzicht stays lit there.
+  { label: 'Overzicht', to: { name: 'home' }, prefix: '/lijstjes' },
   { label: 'Projecten', to: { name: 'projects' } },
   { label: 'Ideeën', to: { name: 'ideas' } },
   { label: 'Taken', to: { name: 'reports' } },
@@ -114,7 +116,10 @@ const { busy, error, run } = useSubmit()
 /** Only leaves the page once the server ended the session; otherwise says so (no false sense of safety). */
 async function onSignOut(): Promise<void> {
   const ok = await run(() => signOut())
-  if (ok) await router.replace({ name: 'login' })
+  if (!ok) return
+  // Same as in the phone app: the local copy of the lists does not stay behind in the browser.
+  await clearCachedData()
+  await router.replace({ name: 'login' })
 }
 </script>
 

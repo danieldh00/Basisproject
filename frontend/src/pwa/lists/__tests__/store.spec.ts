@@ -63,4 +63,12 @@ describe('offline queue', () => {
     await flush()
     expect(pending.value).toBe(0)
   })
+  it('an answer that arrives after sign-out does not bring the lists back', async () => {
+    stubFetch({ 'GET /api/lists/content': [200, { data: snapshot() }] })
+    const running = flush()
+    clearLists()
+    await running
+    expect(view.value).toBeNull()
+    expect(localStorage.getItem('lijstjes:base')).toBeNull()
+  })
 })

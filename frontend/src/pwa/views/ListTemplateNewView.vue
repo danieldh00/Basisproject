@@ -6,12 +6,14 @@ import { ApiError } from '@/api/errors'
 import { addListTemplate } from '@/api/lists'
 
 import { clientFor } from '../client'
+import { useEmbedded } from '../embed'
 import { adopt } from '../lists/store'
 import { offline, useDirty } from '../state'
 
 /** A new template (ADR 0073): a name and one item per line. Needs a connection, like in the add-on. */
 const props = defineProps<{ id: string }>()
 const router = useRouter()
+const { root } = useEmbedded()
 const name = ref('')
 const lines = ref('')
 const error = ref<string | null>(null)
@@ -36,7 +38,10 @@ async function save(): Promise<void> {
 </script>
 
 <template>
-  <main class="page">
+  <component
+    :is="root"
+    class="page"
+  >
     <form
       class="form"
       @submit.prevent="save"
@@ -78,5 +83,5 @@ async function save(): Promise<void> {
         Opslaan
       </button>
     </form>
-  </main>
+  </component>
 </template>

@@ -3,12 +3,14 @@ import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import ListStatus from '../components/ListStatus.vue'
+import { useEmbedded } from '../embed'
 import { editItem, removeItem, view } from '../lists/store'
 import { useDirty } from '../state'
 
 /** Edit one item (ADR 0073): name, shop, note and due date (a date only). Only what changed goes in the queue. */
 const props = defineProps<{ id: string; item: string }>()
 const router = useRouter()
+const { root } = useEmbedded()
 
 const original = computed(() => view.value?.items[props.id]?.find((candidate) => candidate.id === props.item) ?? null)
 const shops = computed(() => view.value?.stores[props.id] ?? [])
@@ -57,7 +59,10 @@ function remove(): void {
 </script>
 
 <template>
-  <main class="page">
+  <component
+    :is="root"
+    class="page"
+  >
     <ListStatus />
     <p
       v-if="original === null"
@@ -122,5 +127,5 @@ function remove(): void {
         Verwijderen
       </button>
     </form>
-  </main>
+  </component>
 </template>

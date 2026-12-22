@@ -1,10 +1,10 @@
 # Lijstjes
 
-Boodschappenlijst en andere lijstjes in de telefoon-app: items toevoegen en afvinken (ook zonder bereik), winkels per lijst, sjablonen, suggesties tijdens het typen, delen per lijst en "Naar lijstje" vanuit een recept.
+Boodschappenlijst en andere lijstjes in de telefoon-app en op de pc: items toevoegen en afvinken (ook zonder bereik), winkels per lijst, sjablonen, suggesties tijdens het typen, delen per lijst en "Naar lijstje" vanuit een recept.
 
 Where: `backend/app/Domains/Lists` (`ListSync`, `ListWriter`, `ListSnapshot`, `AddIngredients`, `ProductMatcher`, `ListImporter`)
-Frontend: `frontend/src/pwa/lists` (wachtrij `store.ts`, `project.ts`), schermen `frontend/src/pwa/views/List*View.vue`, tab Lijstjes in `/pwa`
-ADR: 0073
+Frontend: `frontend/src/pwa/lists` (wachtrij `store.ts`, `project.ts`), schermen `frontend/src/pwa/views/List*View.vue`, tab Lijstjes in `/pwa`; op de pc `/lijstjes` (`frontend/src/views/ListsView.vue`, toont dezelfde schermen in een paneel)
+ADR: 0073, 0075
 
 - `GET /api/lists/content` geeft alles in één antwoord; `POST /api/lists/sync` is de offline wachtrij (mutaties met eigen uuid, idempotent, veldniveau).
 - Winkels, sjablonen, instellingen en delen: `/api/lists/{list}/stores|templates|settings|members` (online, antwoord = nieuwe snapshot).
