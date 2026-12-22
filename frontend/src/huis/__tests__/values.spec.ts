@@ -152,7 +152,7 @@ describe('weather', () => {
   const states = { 'weather.voorbeeld': state('rainy', { temperature: 11, wind_speed: 24, wind_bearing: 225 }) }
   const data: HouseStates = {
     connected: true, live: true, error: null, seen_at: null, commands: [], states,
-    forecast: { fetched_at: new Date(now - 60_000).toISOString(), failed: false, hours: [{ time: '2026-06-10T12:00:00Z', temperature: 11, precipitation: 0.4 }, { time: '2026-06-10T15:00:00Z', temperature: 14 }, { time: '2026-06-11T03:00:00Z', temperature: 2 }] },
+    forecast: { fetched_at: new Date(now - 60_000).toISOString(), failed: false, days: [], hours: [{ time: '2026-06-10T12:00:00Z', temperature: 11, precipitation: 0.4 }, { time: '2026-06-10T15:00:00Z', temperature: 14 }, { time: '2026-06-11T03:00:00Z', temperature: 2 }] },
   }
 
   it('names only what the source gives, for the rest of today', () => {
@@ -164,7 +164,7 @@ describe('weather', () => {
 
   it('tells how old the forecast is once updating fails', () => {
     const fetched = '2026-06-10T11:30:00Z'
-    expect(weatherNow(file, { ...data, forecast: { fetched_at: fetched, failed: true, hours: [] } }, now)?.staleSince).toBe(fetched)
+    expect(weatherNow(file, { ...data, forecast: { fetched_at: fetched, failed: true, days: [], hours: [] } }, now)?.staleSince).toBe(fetched)
   })
 })
 

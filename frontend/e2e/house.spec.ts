@@ -76,6 +76,22 @@ test('switches, asks first where needed and moves a device in the example house'
   await expect(page.getByRole('button', { name: 'Ongedaan maken' })).toBeDisabled()
 })
 
+test('looks at yesterday and comes back to the present', async ({ page }) => {
+  test.setTimeout(150_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
+  const time = page.getByRole('region', { name: 'Tijd en dag' })
+  // On a phone the slider opens with a button.
+  const chip = page.getByRole('button', { name: 'Tijd', exact: true })
+  if (await chip.isVisible()) await chip.click()
+  await time.getByRole('button', { name: 'Vorige dag' }).click()
+  await expect(time.getByRole('slider')).toHaveAttribute('aria-valuetext', /^Gisteren .*Gemeten$/, { timeout: 25_000 })
+  await time.getByRole('button', { name: 'Terug naar live' }).click()
+  await expect(time.getByRole('slider')).toHaveAttribute('aria-valuetext', /Live$/, { timeout: 25_000 })
+})
+
 test('refuses an owner without 2FA', async ({ page }) => {
   await mockApi(page, 'owner-without-2fa')
   await page.goto('/huis/')

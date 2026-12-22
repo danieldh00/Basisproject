@@ -3,6 +3,7 @@ import { CylinderGeometry, Matrix4, SphereGeometry, Vector3 } from 'three'
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
 import { furniture } from './furniture'
 import { Parts } from './parts'
+import { plant } from './plants'
 import { seeded } from './random'
 import { winder } from './stairs'
 import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceOptions } from './surfaces'
@@ -264,7 +265,7 @@ export class HouseBuilder {
     } else if (item.shape === 'plant') {
       const pot = Math.min(w, 0.42) * 0.62
       round(0, 0, 0, pot, pot, h * 0.26, 'clay', false)
-      this.plant({ kind: 'shrub', at: [base[0], base[1]], radius: w / 2, height: h * 0.86, blossom: false }, options, base[2] + h * 0.14)
+      plant(this.surfaces, this.random, { kind: 'shrub', at: [base[0], base[1]], radius: w / 2, height: h * 0.86, blossom: false }, options, this.detail, base[2] + h * 0.14)
     } else if (item.shape !== 'toilet') {
       for (const b of furniture(item.shape, w, d, h, item.material)) box(...b.x, ...b.y, ...b.z, b.material)
     } else {
@@ -384,7 +385,7 @@ export class HouseBuilder {
         this.surfaces.polygon([[a, y, z], [a, ny, nz], [b, ny, nz], [b, y, z]], 'clay', far)
       })
     }
-    for (const p of plants) this.plant(p, o)
+    for (const p of plants) plant(this.surfaces, this.random, p, o, this.detail)
   }
 
   private blades(x: [number, number], y: [number, number], z: number, o: SurfaceOptions): void {
@@ -402,45 +403,9 @@ export class HouseBuilder {
       this.surfaces.leaf([new Vector3(px - c * w, py - s * w, z), new Vector3(px + c * w, py + s * w, z), new Vector3(px - s * lean, py + c * lean, z + h)], new Vector3(c * 0.35, s * 0.35, 0.9).normalize(), 'grass', o)
     }
   }
-
-  private plant(p: HouseModel['outside']['plants'][number], o: SurfaceOptions, floor = 0): void {
-    const rnd = this.random
-    const [x, y] = p.at
-    const tree = p.kind === 'tree'
-    if (tree) this.item({ shape: 'cylinder', at: [x, y, 0], size: [0.12, 0.12, p.height - p.radius], turn: 0, material: 'wood' }, 0, o)
-    const middle = floor + (tree ? p.height - p.radius : p.height * 0.42)
-    const tall = tree ? p.radius : p.height * 0.58
-    const count = Math.round((tree ? 3400 : 1500) * Math.min(1.6, p.radius * p.radius * 2 + 0.35) * this.detail)
-    // Several overlapping balls instead of one, for an uneven outline.
-    const balls = Array.from({ length: 7 }, (_, i) => {
-      const a = i * 1.1 + rnd()
-      const k = i === 0 ? 0 : 0.45
-      return { x: Math.cos(a) * p.radius * k, y: Math.sin(a) * p.radius * k, z: (rnd() - 0.4) * tall * k, r: i === 0 ? 0.78 : 0.45 + rnd() * 0.18 }
-    })
-    for (let i = 0; i < count; i++) {
-      const ball = balls[Math.floor(rnd() * balls.length)]
-      if (ball === undefined) continue
-      const n = new Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1)
-      if (n.lengthSq() > 1 || n.lengthSq() < 0.01) continue
-      n.normalize()
-      const deep = ball.r * (0.72 + rnd() * 0.32)
-      const c = new Vector3(x + ball.x + n.x * p.radius * deep, y + ball.y + n.y * p.radius * deep, Math.max(0.03, middle + ball.z + n.z * tall * deep))
-      const across = new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(n).normalize()
-      const along = n.clone().multiplyScalar(0.55).add(new Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5)).cross(across).normalize()
-      const size = 0.035 + rnd() * 0.03
-      const flower = p.blossom && rnd() < 0.13
-      const k = flower ? 0.8 : 1
-      this.surfaces.leaf(
-        [c.clone().addScaledVector(along, -size * k), c.clone().addScaledVector(across, size * 0.5 * k), c.clone().addScaledVector(along, size * k), c.clone().addScaledVector(across, -size * 0.5 * k)],
-        n.clone().add(new Vector3(0, 0, 0.35)).normalize(),
-        flower ? 'blossom' : 'leaves',
-        o,
-      )
-    }
-  }
 }
 
-function ccw(outline: Point2[]): Point2[] {
+export function ccw(outline: Point2[]): Point2[] {
   const twice = outline.reduce((sum, [x, y], i) => {
     const [nx, ny] = outline[(i + 1) % outline.length] ?? [x, y]
     return sum + x * ny - nx * y

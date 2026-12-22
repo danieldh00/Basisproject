@@ -57,6 +57,25 @@ final readonly class HouseDevices
         return array_values(array_unique(array_filter($found, self::isSensor(...))));
     }
 
+    /**
+     * @return list<string> the lamps and the switches that work a lamp
+     */
+    public function lamps(): array
+    {
+        $found = [];
+        foreach (self::part($this->content, 'devices') as $device) {
+            $entity = is_array($device) ? (self::part($device, 'entities')['state'] ?? null) : null;
+            if (! is_array($device) || ! is_string($entity) || preg_match('/\A(light|switch)\.[a-z0-9_]{1,200}\z/', $entity) !== 1) {
+                continue;
+            }
+            if (str_starts_with($entity, 'light.') || in_array($device['kind'] ?? null, ['lamp', 'ceiling-lamp', 'outdoor-lamp', 'wall-switch'], true)) {
+                $found[$entity] = true;
+            }
+        }
+
+        return array_keys($found);
+    }
+
     public function has(string $device): bool
     {
         return $this->device($device) !== null;

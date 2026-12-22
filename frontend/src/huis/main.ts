@@ -4,6 +4,7 @@ import { api } from '@/api/http'
 import { forgetUser } from '@/session'
 
 import '../assets/main.css'
+import './theme.css'
 import HouseApp from './HouseApp.vue'
 import router from './router'
 

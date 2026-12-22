@@ -61,7 +61,9 @@ export interface StreamFacts {
 }
 
 /** From, to, power now and use today of one stream. */
-export function streamFacts(id: string, file: HouseDevices, energy: EnergyNow, devices: Map<string, DeviceNow>, today: (id: string | undefined) => number | null): StreamFacts {
+export function streamFacts(id: string, file: HouseDevices, energy: EnergyNow, devices: Map<string, DeviceNow>, counter: ((id: string | undefined) => number | null) | null): StreamFacts {
+  // Without a counter it is about another moment, and nothing is said about today.
+  const today = counter ?? ((): null => null)
   const roles = file.energy
   const show = (n: number | null): string => (n === null ? 'Niet beschikbaar' : watts(Math.abs(n)))
   const amount = (n: number | null): string | null => (n === null ? null : kwh(n))
@@ -82,7 +84,7 @@ export function streamFacts(id: string, file: HouseDevices, energy: EnergyNow, d
   }
   const mix = energy.use === null || energy.use < 1 || energy.solarToHouse === null
     ? null
-    : `In de meterkast komt alles samen. Nu is ${String(Math.round((energy.solarToHouse / energy.use) * 100))}% daarvan eigen zon.`
+    : `In de meterkast komt alles samen. ${counter === null ? 'Toen was' : 'Nu is'} ${String(Math.round((energy.solarToHouse / energy.use) * 100))}% daarvan eigen zon.`
   if (id === 'unmeasured') {
     const taken = today(roles?.imported)
     const sun = roles?.solarEnergy === undefined ? 0 : today(roles.solarEnergy)

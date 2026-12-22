@@ -16,7 +16,7 @@ const context: HouseContext = {
   },
   source: props.source,
   arrange: props.arrange,
-  data: useHouse(() => props.file, props.source),
+  data: useHouse(props.model, () => props.file, props.source),
 }
 </script>
 

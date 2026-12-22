@@ -1,4 +1,4 @@
-import { computed, reactive, watch, type ComputedRef } from 'vue'
+import { computed, reactive, ref, watch, type ComputedRef, type Ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
 import { houseErrorLabel, type HouseCommand, type HouseStates } from '@/api/house'
@@ -7,9 +7,9 @@ import { abilityOf, type Ability, type Action, type Wish } from './model/control
 import type { HouseDevices } from './model/devices'
 
 export interface HouseControl {
-  /** What the device can do; null when it has no controls. */
+  /** What the device can do; null when it has no controls, or while the page shows another moment. */
   ability: (id: string) => Ability | null
-  /** Controls work: the values are live. */
+  /** Controls work: the values are live and the page shows the present. */
   enabled: ComputedRef<boolean>
   /** A command for this device is on its way and Home Assistant has not confirmed it yet. */
   busy: (id: string) => boolean
@@ -31,11 +31,11 @@ const labels: Record<string, string> = {
  * Sends commands and follows them (ADR 0081). The page keeps showing the old state until Home Assistant reports the new
  * one; what the user asked is only shown as "bezig".
  */
-export function useControl(file: () => HouseDevices, states: ComputedRef<HouseStates | null>, deliver: (wish: Wish) => Promise<HouseCommand>, look: () => void, now: () => number = Date.now): HouseControl {
+export function useControl(file: () => HouseDevices, states: ComputedRef<HouseStates | null>, deliver: (wish: Wish) => Promise<HouseCommand>, look: () => void, now: () => number = Date.now, present: Ref<boolean> = ref(true)): HouseControl {
   let turns = 0
   const sent = reactive(new Map<string, Sent>())
   const problems = reactive(new Map<string, string>())
-  const enabled = computed(() => states.value?.live === true)
+  const enabled = computed(() => states.value?.live === true && present.value)
   const abilities = computed(() => new Map(file().devices.map((d) => [d.id, abilityOf(d, states.value?.live === true ? states.value.states : {})])))
   const keyOf = (wish: Wish): string => `${wish.device}:${wish.action}`
 
@@ -73,7 +73,7 @@ export function useControl(file: () => HouseDevices, states: ComputedRef<HouseSt
   })
 
   return {
-    ability: (id) => abilities.value.get(id) ?? null,
+    ability: (id) => (present.value ? (abilities.value.get(id) ?? null) : null),
     enabled,
     busy: (id) => [...sent.values()].some((s) => s.wish.device === id),
     wished: (id, action) => sent.get(`${id}:${action}`)?.wish.value,

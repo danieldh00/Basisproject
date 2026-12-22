@@ -359,7 +359,7 @@ button {
   padding: 0 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: 22px;
-  background: #fff;
+  background: var(--raised);
   color: var(--color-text);
   font: inherit;
   font-size: 0.875rem;
@@ -390,7 +390,7 @@ button:disabled {
 }
 
 .pick:hover {
-  background: rgb(41 37 36 / 6%);
+  background: rgb(var(--ink) / 6%);
 }
 
 .moves {
@@ -453,7 +453,7 @@ button:disabled {
   padding: 0 10px;
   border: 1px solid var(--color-border-strong);
   border-radius: 12px;
-  background: #fff;
+  background: var(--raised);
   color: var(--color-text);
   font: inherit;
   font-size: 1rem;
@@ -491,7 +491,7 @@ button:disabled {
   grid-template-columns: 3fr 2fr;
   gap: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgb(41 37 36 / 12%);
+  border-top: 1px solid rgb(var(--ink) / 12%);
 }
 
 .ready {
@@ -508,6 +508,6 @@ button:disabled {
 .problem {
   padding: 8px 12px;
   border-radius: 12px;
-  background: #fdeedb;
+  background: var(--warm);
 }
 </style>

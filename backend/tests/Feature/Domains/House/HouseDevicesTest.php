@@ -154,20 +154,23 @@ final class HouseDevicesTest extends TestCase
         $this->connect();
         Http::fake(['*/api/states' => Http::response([]), '*/api/services/*' => Http::sequence()
             ->push(['service_response' => ['weather.example' => ['forecast' => [['datetime' => '2026-12-22T12:00:00+00:00', 'temperature' => 6]]]]])
+            ->push(['service_response' => ['weather.example' => ['forecast' => [['datetime' => '2026-12-22T00:00:00+00:00', 'temperature' => 8, 'templow' => 3]]]]])
             ->push('', 500)]);
         $listener = $this->app->make(HouseListener::class);
         HouseWatch::touch();
         $listener->round();
         $listener->round();
         $asked = static fn (): int => Http::recorded(static fn (Request $r): bool => str_contains($r->url(), 'get_forecasts'))->count();
-        $this->assertSame(1, $asked());
+        // Once per hour and once per day.
+        $this->assertSame(2, $asked());
 
         $this->travel(16)->minutes();
         HouseWatch::touch();
         $listener->round();
-        $this->assertSame(2, $asked());
+        $this->assertSame(3, $asked());
         $this->getJson('/api/house/states')->assertOk()->assertJsonPath('data.live', true)
-            ->assertJsonPath('data.forecast.failed', true)->assertJsonPath('data.forecast.hours.0.temperature', 6);
+            ->assertJsonPath('data.forecast.failed', true)->assertJsonPath('data.forecast.hours.0.temperature', 6)
+            ->assertJsonPath('data.forecast.days.0.templow', 3);
     }
 
     public function test_history_is_fetched_once_and_a_finished_day_is_kept(): void

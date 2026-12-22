@@ -20,6 +20,8 @@ const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loop
 export const materialNames = [
   'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
   'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
+  // Only for what stands around the plot: quieter than the house itself.
+  'asphalt', 'far-brick', 'far-roof', 'far-glass', 'far-wood',
 ] as const
 export const materialName = z.enum(materialNames)
 export type MaterialName = z.infer<typeof materialName>
@@ -149,6 +151,18 @@ const place = z.object({
   estimated: z.boolean().default(true),
 })
 
+/** What lies around the plot. It only sets the scene, so it is drawn plainly: ground, houses, trees and hedges. */
+const around = z.object({
+  /** A material that comes first lies under the others; the rest is grass. */
+  land: z.array(z.object({ outline: z.array(point2).min(3).max(60), material: materialName })).max(150).default([]),
+  /** Blocks with the ridge along their own width; without `ridge` the roof is flat. Those that touch disappear together. */
+  houses: z.array(z.object({
+    at: point2, size: z.tuple([size, size]), turn: z.number().min(-360).max(360).default(0), eave: size, ridge: size.optional(),
+  })).max(150).default([]),
+  trees: z.array(z.object({ kind: z.enum(['tree', 'conifer', 'shrub']).default('tree'), at: point2, radius: size, height: size })).max(100).default([]),
+  borders: z.array(z.object({ kind: z.enum(['hedge', 'fence']), from: point2, to: point2, height: size })).max(80).default([]),
+})
+
 export const houseModelSchema = z.object({
   version: z.literal(1),
   name,
@@ -171,6 +185,11 @@ export const houseModelSchema = z.object({
     /** Attached houses, drawn as plain volumes. The profile is [y, z], going round. */
     neighbours: z.array(z.object({ x: range, profile: z.array(point2).min(3).max(12) })).max(6).default([]),
     plants: z.array(z.object({ kind: z.enum(['shrub', 'tree']), at: point2, radius: size, height: size, blossom: z.boolean().default(false) })).max(40).default([]),
+    /** Compass direction the front looks at, in degrees clockwise from the north; for the sun and the wind. */
+    facing: z.number().min(0).max(360).default(0),
+    /** Latitude and longitude, for the course of the sun. One decimal is enough. */
+    location: z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]).optional(),
+    around: around.default({ land: [], houses: [], trees: [], borders: [] }),
   }),
 })
 

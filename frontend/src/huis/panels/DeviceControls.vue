@@ -232,7 +232,7 @@ onBeforeUnmount(flush)
   gap: 6px;
   margin-top: 10px;
   padding-top: 8px;
-  border-top: 1px solid rgb(41 37 36 / 12%);
+  border-top: 1px solid rgb(var(--ink) / 12%);
 }
 
 p {
@@ -336,7 +336,7 @@ p {
   height: 32px;
   border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgb(41 37 36 / 45%);
+  box-shadow: 0 0 0 1px rgb(var(--ink) / 45%);
 }
 
 .heat button {
@@ -344,7 +344,7 @@ p {
   height: 52px;
   border: 1px solid var(--color-border-strong);
   border-radius: 50%;
-  background: #fff;
+  background: var(--raised);
   color: var(--color-text);
   font: inherit;
   font-size: 1.5rem;
@@ -416,6 +416,6 @@ button:disabled {
 .problem {
   padding: 8px 12px;
   border-radius: 12px;
-  background: #fdeedb;
+  background: var(--warm);
 }
 </style>

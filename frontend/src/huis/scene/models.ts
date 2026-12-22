@@ -92,12 +92,12 @@ export function deviceModel(kind: DeviceKind): { pieces: Piece[]; height: number
       box(0.2, -0.304, 1.7, 0.05, 0.006, 0.012, 'sign')
       return { pieces, height: 1.88 }
     case 'freezer':
-      box(0, 0, 0.03, 0.56, 0.58, 0.82, 'white')
-      box(0, -0.293, 0.3, 0.54, 0.01, 0.008, 'grey')
-      box(0, -0.293, 0.55, 0.54, 0.01, 0.008, 'grey')
-      box(0, -0.305, 0.76, 0.3, 0.02, 0.018, 'steel')
-      box(0.22, -0.294, 0.79, 0.04, 0.006, 0.01, 'sign')
-      return { pieces, height: 0.87 }
+      // An upright one, with its handle across the top of the door.
+      box(0, 0, 0.03, 0.59, 0.6, 1.72, 'white')
+      box(0, -0.303, 0.12, 0.57, 0.008, 0.006, 'grey')
+      box(0, -0.315, 1.42, 0.34, 0.025, 0.02, 'steel')
+      box(0.2, -0.304, 1.62, 0.06, 0.006, 0.012, 'sign')
+      return { pieces, height: 1.78 }
     case 'oven':
       box(0, 0, 0, 0.59, 0.05, 0.58, 'dark')
       box(0, -0.028, 0.06, 0.5, 0.008, 0.34, 'glass')

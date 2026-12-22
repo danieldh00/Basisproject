@@ -179,7 +179,7 @@ export const defaultColours: Record<MaterialName, string> = {
   pavers: '#80604f',
   concrete: '#b1ada4',
   soil: '#5c4937',
-  grass: '#66753f',
+  grass: '#717d50',
   corrugated: '#7c4632',
   'corrugated-roof': '#93805f',
   'roof-tiles': '#5a514e',
@@ -191,14 +191,27 @@ export const defaultColours: Record<MaterialName, string> = {
   cabinet: '#5d5046',
   worktop: '#232324',
   fabric: '#c9bfb0',
-  leaves: '#5d7a37',
+  leaves: '#64794a',
   blossom: '#cfa9b6',
+  asphalt: '#8b898a',
+  'far-brick': '#c4b2a4',
+  'far-roof': '#857e7a',
+  'far-wood': '#94806a',
+  'far-glass': '#4a565d',
 }
 
 function recipe(name: MaterialName, c: Rgb): Recipe | null {
   switch (name) {
     case 'brick':
       return bond(c, [0.7, 0.66, 0.6], 0.22, 0.0625, 8, 32, 0.011, 0.34, 0.005, [1024, 1024])
+    case 'far-brick':
+      return bond(c, [0.72, 0.69, 0.64], 0.22, 0.0625, 8, 32, 0.011, 0.16, 0.003, [512, 512])
+    case 'far-roof':
+      return pans(c)
+    case 'far-wood':
+      return rough(c, 1.2, 10, 0.3, 0.004)
+    case 'asphalt':
+      return rough(c, 1.6, 12, 0.2, 0.002)
     case 'pavers':
       return bond(c, [0.33, 0.3, 0.27], 0.21, 0.07, 8, 24, 0.006, 0.4, 0.005, [512, 512])
     case 'tiles':
@@ -231,7 +244,7 @@ function recipe(name: MaterialName, c: Rgb): Recipe | null {
     case 'soil':
       return rough(c, 1.1, 12, 0.75, 0.03, 512)
     case 'grass':
-      return rough(c, 1.6, 14, 0.7, 0.03, 512)
+      return rough(c, 1.6, 14, 0.4, 0.024, 512)
     default:
       return null
   }

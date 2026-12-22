@@ -144,6 +144,8 @@ const forecastHour = z.object({
   time: utcTimestamp,
   condition: z.string().optional(),
   temperature: z.number().optional(),
+  /** Only in the forecast per day. */
+  templow: z.number().optional(),
   precipitation: z.number().optional(),
   precipitation_probability: z.number().optional(),
   wind_speed: z.number().optional(),
@@ -190,7 +192,7 @@ export const houseStatesSchema = z.object({
   })),
   /** Those of the last minute, oldest first. */
   commands: z.array(command).default([]),
-  forecast: z.object({ fetched_at: utcTimestamp, failed: z.boolean(), hours: z.array(forecastHour) }).nullable(),
+  forecast: z.object({ fetched_at: utcTimestamp, failed: z.boolean(), hours: z.array(forecastHour), days: z.array(forecastHour).default([]) }).nullable(),
 })
 export type HouseStates = z.infer<typeof houseStatesSchema>
 const oneStates = z.object({ data: houseStatesSchema }).transform((answer) => answer.data)
@@ -223,4 +225,28 @@ const oneHistory = z.object({ data: houseHistorySchema }).transform((answer) => 
 
 export function fetchHouseHistory(question: HistoryQuestion, client: ApiClient = api): Promise<HouseHistory> {
   return client.request(`/api/house/history?${new URLSearchParams(question).toString()}`, { schema: oneHistory })
+}
+
+/** The weather and the lamps of one day as Home Assistant recorded them (ADR 0082). */
+export const houseDaySchema = z.object({
+  status: z.enum(['pending', 'ready', 'failed']),
+  fetched_at: utcTimestamp.nullable(),
+  weather: z.array(z.object({
+    /** Seconds since 1970. */
+    at: z.number(),
+    condition: z.string(),
+    temperature: z.number().optional(),
+    humidity: z.number().optional(),
+    wind: z.number().optional(),
+    bearing: z.number().optional(),
+    clouds: z.number().optional(),
+  })),
+  /** Every change: time, on, brightness (0-255), colour temperature and colour. */
+  lamps: z.record(z.string(), z.array(z.tuple([z.number(), z.boolean(), z.number().nullable(), z.number().nullable(), z.tuple([z.number(), z.number(), z.number()]).nullable()]))),
+})
+export type HouseDayLog = z.infer<typeof houseDaySchema>
+const oneDay = z.object({ data: houseDaySchema }).transform((answer) => answer.data)
+
+export function fetchHouseDay(date: string, client: ApiClient = api): Promise<HouseDayLog> {
+  return client.request(`/api/house/day?date=${date}`, { schema: oneDay })
 }

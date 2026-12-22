@@ -1,0 +1,180 @@
+import { Color, DirectionalLight, Fog, Vector2, Vector3, type Camera, type Scene, type WebGLRenderer } from 'three'
+
+import { calmAir, type Air, type Sky } from '../model/air'
+import type { HouseModel } from '../model/schema'
+import { skyward } from '../model/sky'
+import { lookFor } from './look'
+import type { WeatherUniforms } from './parts'
+import { Dome } from './sky'
+
+const RAD = Math.PI / 180
+/** The soft light is worked out again at most this often while the sky changes. */
+const SHINE_SECONDS = 0.16
+const around = (from: number, to: number): number => ((((to - from) % 360) + 540) % 360) - 180
+const numbers = ['clouds', 'rain', 'snow', 'wet', 'white', 'fog', 'wind'] as const
+
+/** Everything that comes from above: sun or moon, sky, haze, clouds and wind. It glides from one moment to the next. */
+export class Firmament {
+  readonly air: Air = { ...calmAir }
+  /** How dark it is, 0 to 1. */
+  night = 0
+  /** The colour of the far distance, for the page around the picture. */
+  haze = ''
+  /** Where the wind blows to in the scene (x and z), in metres per second. */
+  readonly wind = new Vector2()
+  private readonly dome: Dome
+  private readonly light = new DirectionalLight()
+  private readonly now = { azimuth: 200, elevation: 40, moonAzimuth: 0, moonElevation: -30, lit: 0.5, waxing: true }
+  private goal: Sky | null = null
+  private settled = false
+  private due = true
+  private since = 1
+  private ambient = 1
+  private drift = 0
+  private flash = { at: 6, left: 0 }
+  private readonly middle: Vector3
+  private readonly reach: number
+
+  constructor(renderer: WebGLRenderer, private readonly scene: Scene, private readonly weather: WeatherUniforms, model: HouseModel, shadows: number) {
+    this.dome = new Dome(renderer)
+    const { x, y } = model.outside.ground
+    this.facing = model.outside.facing
+    this.reach = Math.hypot(x[1] - x[0], y[1] - y[0]) / 2 + (shadows < 4096 ? 4 : 9)
+    this.middle = new Vector3((x[0] + x[1]) / 2, 2, -(y[0] + y[1]) / 2)
+    const { shadow, target } = this.light
+    target.position.copy(this.middle)
+    this.light.castShadow = true
+    shadow.mapSize.set(shadows, shadows)
+    shadow.normalBias = 0.025
+    shadow.bias = -0.0004
+    shadow.radius = 2.4
+    Object.assign(shadow.camera, { left: -this.reach, right: this.reach, top: this.reach, bottom: -this.reach, near: 1, far: this.reach * 5 })
+    scene.add(this.dome.mesh, this.light, target)
+  }
+
+  private readonly facing: number
+
+  aim(sky: Sky): void {
+    this.goal = sky
+    this.settled = false
+  }
+
+  /** Whether the weather itself keeps the picture moving. */
+  get moving(): boolean {
+    const { air } = this
+    return air.rain > 0.01 || air.snow > 0.01 || air.wind > 0.8 || air.thunder
+  }
+
+  /** Moves on by a frame; true while the light changes. `jump` goes there at once, `open` is a floor seen from above. */
+  step(seconds: number, jump: boolean, open: boolean): boolean {
+    if (!jump) this.weather.uTime.value = (this.weather.uTime.value + seconds) % 7200
+    this.drift = (this.drift + seconds * (0.002 + this.air.wind * 0.0012)) % 1000
+    this.dome.set('uDrift', this.drift)
+    this.since += seconds
+    const changed = !this.settled && this.goal !== null
+    if (changed) this.glide(seconds, jump)
+    this.lightning(seconds, jump)
+    if (changed || this.due) this.paint(jump)
+    // In the dark an open floor still has to be readable, like a map under a lamp.
+    this.scene.environmentIntensity = this.ambient * (1 + (open ? 0.7 * this.night : 0)) + this.flash.left * 3
+    return changed || this.due || this.flash.left > 0
+  }
+
+  private glide(seconds: number, jump: boolean): void {
+    const { goal, now, air } = this
+    if (goal === null) return
+    let far = 0
+    const near = (from: number, to: number, rate: number, scale: number): number => {
+      const next = jump ? to : from + (to - from) * (1 - Math.exp(-seconds * rate))
+      if (Math.abs(to - next) < scale * 0.004) return to
+      far = Math.max(far, Math.abs(to - next) / scale)
+      return next
+    }
+    now.azimuth += near(0, around(now.azimuth, goal.sun.azimuth), 7, 25)
+    now.elevation = near(now.elevation, goal.sun.elevation, 7, 25)
+    now.moonAzimuth += near(0, around(now.moonAzimuth, goal.moon.azimuth), 7, 25)
+    now.moonElevation = near(now.moonElevation, goal.moon.elevation, 7, 25)
+    now.lit = goal.moon.lit
+    now.waxing = goal.moon.waxing
+    for (const key of numbers) air[key] = near(air[key], goal.air[key], 2.2, key === 'wind' ? 10 : 1)
+    air.from = goal.air.from
+    air.thunder = goal.air.thunder
+    this.settled = far === 0
+  }
+
+  private lightning(seconds: number, still: boolean): void {
+    const { flash } = this
+    if (!this.air.thunder || still) {
+      flash.left = 0
+    } else {
+      flash.at -= seconds
+      flash.left = Math.max(0, flash.left - seconds * 3.2)
+      if (flash.at < 0) {
+        flash.at = 7 + Math.random() * 9
+        flash.left = 0.55
+      }
+    }
+    this.dome.set('uFlash', flash.left)
+  }
+
+  private paint(jump: boolean): void {
+    const { now, air } = this
+    const look = lookFor(now.elevation, air)
+    const sun = new Vector3(...skyward({ azimuth: now.azimuth, elevation: now.elevation }, this.facing))
+    const moon = new Vector3(...skyward({ azimuth: now.moonAzimuth, elevation: now.moonElevation }, this.facing))
+    this.night = look.night
+    this.dome.set('uClouds', Math.max(air.clouds, air.fog))
+    this.dome.set('uLit', now.lit)
+    this.dome.set('uWaxing', now.waxing ? 1 : 0)
+    this.dome.paint(look, sun, moon)
+    this.haze = look.horizon.getStyle()
+    const { fog } = this.scene
+    if (fog instanceof Fog) fog.color.copy(look.horizon)
+
+    // One lamp throws the shadows: the sun, or after dusk the moon.
+    const moonlit = now.elevation < -3.5 && now.moonElevation > 3
+    const from = moonlit ? { azimuth: now.moonAzimuth, elevation: now.moonElevation } : { azimuth: now.azimuth, elevation: now.elevation }
+    // A lamp right on the horizon would draw shadows without end.
+    const way = new Vector3(...skyward({ ...from, elevation: Math.max(5, from.elevation) }, this.facing))
+    this.light.position.copy(this.middle).addScaledVector(way, this.reach * 2)
+    this.light.color.copy(moonlit ? new Color('#9dbcf2') : look.sun)
+    this.light.intensity = moonlit ? 0.75 * now.lit * Math.min(1, (now.moonElevation - 3) / 8) * Math.min(1, (-3.5 - now.elevation) / 3) * (1 - Math.max(air.clouds, air.fog) * 0.9) : look.strength
+
+    const strength = Math.min(1, air.wind / 14)
+    const to = (air.from + 180 - this.facing) * RAD
+    this.wind.set(Math.sin(to), -Math.cos(to)).multiplyScalar(air.wind)
+    this.weather.uWind.value.set(Math.sin(to), -Math.cos(to)).multiplyScalar(0.012 + 0.16 * strength)
+    if (air.wind < 0.3) this.weather.uWind.value.set(0, 0)
+    this.weather.uNight.value = look.night
+    this.weather.uWet.value = air.wet
+    this.weather.uSnow.value = air.white
+    this.ambient = look.ambient
+    this.due = true
+    if (this.since < SHINE_SECONDS && !jump) return
+    this.since = 0
+    this.due = false
+    this.dome.shine(look, sun, this.scene)
+  }
+
+  /** Keeps the sky around the viewer, and the haze behind the house. */
+  follow(camera: Camera, target: Vector3): void {
+    this.dome.mesh.position.copy(camera.position)
+    const { fog } = this.scene
+    const away = camera.position.distanceTo(target)
+    if (!(fog instanceof Fog)) return
+    const thick = this.air.fog
+    fog.near = (away + 12) * (1 - thick) + away * 0.5 * thick
+    fog.far = away + 75 * (1 - thick) + 26 * thick
+  }
+
+  reset(): void {
+    this.dome.reset()
+    this.due = true
+    this.since = 1
+  }
+
+  dispose(): void {
+    this.dome.dispose()
+    this.light.dispose()
+  }
+}

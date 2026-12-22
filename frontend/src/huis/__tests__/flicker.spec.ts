@@ -2,16 +2,22 @@ import { describe, expect, it } from 'vitest'
 
 import { exampleHouse } from '../demo/example'
 import type { HouseModel } from '../model/schema'
+import { Around3D } from '../scene/around'
 import { HouseBuilder } from '../scene/house'
+import { Parts } from '../scene/parts'
 
 type P = [number, number]
 interface Face { material: string; part: number; normal: number[]; plane: number; flat: P[]; middle: number[] }
 /** Closer than this, the graphics card cannot tell from afar which of two faces is in front. */
 const APART = 0.0015
 
-function faces(model: HouseModel): Face[] {
+type Built = ReturnType<HouseBuilder['surfaces']['build']>['geometries']
+export const house = (model: HouseModel): Built => new HouseBuilder(model, 0.1).surfaces.build(1024).geometries
+export const around = (model: HouseModel): Built => new Around3D(model, new Parts(), 0.1).surfaces.build(1024).geometries
+
+function faces(built: Built): Face[] {
   const result: Face[] = []
-  for (const [material, geometry] of new HouseBuilder(model, 0.1).surfaces.build(1024).geometries) {
+  for (const [material, geometry] of built) {
     if (['leaves', 'blossom', 'grass'].includes(material)) continue
     const [p, n, part] = [geometry.getAttribute('position'), geometry.getAttribute('normal'), geometry.getAttribute('aPart')]
     for (let i = 0; i < p.count; i += 3) {
@@ -48,9 +54,9 @@ function shared(a: P[], b: P[]): number {
 }
 
 /** Pairs of faces of another material that look the same way from the same place: on the screen they flicker. */
-export function fights(model: HouseModel): string[] {
+export function fights(built: Built): string[] {
   const groups = new Map<string, Face[]>()
-  for (const face of faces(model)) {
+  for (const face of faces(built)) {
     const key = face.normal.map((v) => v.toFixed(2)).join()
     groups.set(key, [...(groups.get(key) ?? []), face])
   }
@@ -73,6 +79,7 @@ export function fights(model: HouseModel): string[] {
 
 describe('faces', () => {
   it('never puts two different surfaces in exactly the same place', () => {
-    expect(fights(exampleHouse())).toEqual([])
+    expect(fights(house(exampleHouse()))).toEqual([])
+    expect(fights(around(exampleHouse()))).toEqual([])
   })
 })

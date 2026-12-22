@@ -153,7 +153,7 @@ svg:focus-visible {
 }
 
 .axis {
-  stroke: rgb(41 37 36 / 28%);
+  stroke: rgb(var(--ink) / 28%);
 }
 
 .line {
@@ -164,11 +164,11 @@ svg:focus-visible {
 }
 
 .area {
-  fill: rgb(84 72 60 / 14%);
+  fill: rgb(var(--ink) / 14%);
 }
 
 circle {
-  fill: #54483c;
+  fill: var(--line);
   stroke: #fff;
   stroke-width: 2;
 }

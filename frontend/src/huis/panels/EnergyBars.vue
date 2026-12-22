@@ -143,7 +143,7 @@ svg:focus-visible {
 }
 
 .axis {
-  stroke: rgb(41 37 36 / 28%);
+  stroke: rgb(var(--ink) / 28%);
 }
 
 text {

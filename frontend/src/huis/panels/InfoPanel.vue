@@ -33,6 +33,11 @@ const loose = computed(() => props.file?.devices.filter(isLoose) ?? [])
       </ul>
       <p>Hoe dikker en sneller, hoe meer stroom. Geen lijn betekent geen stroom. De route is een illustratie: de echte leidingen lopen anders.</p>
     </template>
+    <h3>Tijd en weer</h3>
+    <p>
+      Sleep de zon langs haar baan voor een ander uur, of kies een andere dag. Dan zie je het weer, de lampen en de stroom van toen, met het gemiddelde per uur. Van later is er alleen de weersverwachting. Bedienen kan alleen live.
+    </p>
+    <p>Het weer komt uit Home Assistant (bron Met.no), niet van een meter aan huis. Dagen van voor de eerste opname hebben geen weer.</p>
     <template v-if="loose.length > 0">
       <h3>Nog te plaatsen</h3>
       <p>Deze apparaten staan in Home Assistant in een ruimte die dit huis niet heeft. Met Indelen geef je ze een plek:</p>

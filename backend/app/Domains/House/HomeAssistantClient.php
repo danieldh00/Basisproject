@@ -100,15 +100,16 @@ final class HomeAssistantClient
     }
 
     /**
-     * The hourly forecast, only the fields the source gave.
+     * The forecast per hour or per day, only the fields the source gave.
      *
+     * @param  'hourly'|'daily'  $type
      * @return list<array<string, int|float|string>>
      *
      * @throws HouseFailure
      */
-    public function forecast(HouseConnection $connection, string $entity): array
+    public function forecast(HouseConnection $connection, string $entity, string $type = 'hourly'): array
     {
-        $json = self::call($connection, 'POST', '/api/services/weather/get_forecasts?return_response', ['entity_id' => $entity, 'type' => 'hourly']);
+        $json = self::call($connection, 'POST', '/api/services/weather/get_forecasts?return_response', ['entity_id' => $entity, 'type' => $type]);
         $hours = data_get($json, ['service_response', $entity, 'forecast']);
         if (! is_array($hours)) {
             throw new HouseFailure('invalid_response');
@@ -120,7 +121,7 @@ final class HomeAssistantClient
             }
             $clean[] = [
                 'time' => self::time($hour['datetime'])->toIso8601ZuluString(),
-                ...self::pick($hour, ['condition', 'temperature', 'precipitation', 'precipitation_probability', 'wind_speed', 'wind_bearing', 'cloud_coverage']),
+                ...self::pick($hour, ['condition', 'temperature', 'templow', 'precipitation', 'precipitation_probability', 'wind_speed', 'wind_bearing', 'cloud_coverage']),
             ];
         }
 

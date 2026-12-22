@@ -1,9 +1,11 @@
-import type { HistoryQuestion, HouseCommand, HouseHistory, HouseStates } from '@/api/house'
+import type { HistoryQuestion, HouseCommand, HouseDayLog, HouseHistory, HouseStates } from '@/api/house'
 
 import type { HouseDevices } from '../model/devices'
 import type { Wish } from '../model/control'
 import { isoDate, stepDate } from '../model/history'
 import type { Layout } from '../model/layout'
+import { boundsOf } from '../model/moment'
+import { MIDDLE, sunAt } from '../model/sky'
 import type { HouseSource } from '../source'
 
 /**
@@ -34,7 +36,12 @@ function chance(text: string): number {
 }
 const wave = (now: number, seconds: number): number => Math.sin((now / 1000 / seconds) * Math.PI * 2)
 /** Sun strength 0-1 at an hour of the day. */
-const sunAt = (hour: number): number => Math.max(0, Math.sin(((hour - 7) / 12) * Math.PI))
+const sunny = (hour: number): number => Math.max(0, Math.sin(((hour - 7) / 12) * Math.PI))
+
+/** The invented weather of an hour: it changes once or twice a day. */
+const weatherOf = (date: string, hour: number): (typeof weathers)[number] => weathers[Math.floor(chance(`${date}${String(Math.floor(hour / 9))}`) * weathers.length)] ?? { state: 'cloudy', temperature: 10, rain: 0, wind: 10 }
+
+const seen = (kind: string, at: number): string => (kind === 'sunny' && sunAt(at, MIDDLE).elevation < 0 ? 'clear-night' : kind)
 
 export function demoSource(file: HouseDevices, clock: () => number = Date.now): HouseSource {
   const started = clock()
@@ -124,9 +131,10 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
     file.persons.forEach((p, i) => {
       put(p.entity, i === 0 ? 'home' : 'not_home')
     })
-    put(file.weather?.entity, weather?.state ?? 'cloudy', null, { temperature: weather?.temperature, humidity: 71, wind_speed: weather?.wind, wind_bearing: 225 })
+    put(file.weather?.entity, seen(weather?.state ?? 'cloudy', now), null, { temperature: weather?.temperature, humidity: 71, wind_speed: weather?.wind, wind_bearing: 225 })
     put(file.weather?.outdoor, weather?.temperature ?? 10, '°C')
-    put(file.weather?.sun, 'above_horizon', null, { elevation: 31, azimuth: 190 })
+    const sun = sunAt(now, MIDDLE)
+    put(file.weather?.sun, sun.elevation > 0 ? 'above_horizon' : 'below_horizon', null, { elevation: sun.elevation, azimuth: sun.azimuth })
     const hour = Math.floor(now / 3_600_000) * 3_600_000
     return {
       connected: true,
@@ -138,13 +146,39 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
       forecast: {
         fetched_at: stamp,
         failed: false,
-        hours: Array.from({ length: 24 }, (_, i) => {
+        hours: Array.from({ length: 36 }, (_, i) => {
           const at = hour + i * 3_600_000
           const wet = weather !== undefined && weather.rain > 0 && chance(String(at)) > 0.35
-          return { time: new Date(at).toISOString(), condition: wet || i === 0 ? weather?.state : 'partlycloudy', temperature: (weather?.temperature ?? 10) + 2 * wave(at, 86_400), precipitation: i === 0 || wet ? weather?.rain : 0 }
+          return { time: new Date(at).toISOString(), condition: seen(wet || i === 0 ? (weather?.state ?? 'cloudy') : 'partlycloudy', at), temperature: (weather?.temperature ?? 10) + 2 * wave(at, 86_400), precipitation: i === 0 || wet ? weather?.rain : 0 }
+        }),
+        // Beyond those hours only one line per day, as a real source does.
+        days: Array.from({ length: 6 }, (_, i) => {
+          const date = stepDate(isoDate(new Date(now)), 'day', i)
+          const kind = weatherOf(date, 12)
+          return { time: new Date(boundsOf(date)[0]).toISOString(), condition: kind.state, temperature: kind.temperature + 2, templow: kind.temperature - 4, precipitation: kind.rain * 5, wind_speed: kind.wind, wind_bearing: 225 }
         }),
       },
     }
+  }
+
+  /** One day of weather and lamps; anything older than ten days was never kept. */
+  function day(date: string): HouseDayLog {
+    const now = clock()
+    const [start, end] = boundsOf(date)
+    const log: HouseDayLog = { status: 'ready', fetched_at: new Date(now).toISOString(), weather: [], lamps: {} }
+    if (date < stepDate(isoDate(new Date(now)), 'day', -10)) return log
+    for (let t = start, h = 0; t < Math.min(end, now); t += 3_600_000, h++) {
+      const kind = weatherOf(date, h)
+      log.weather.push({ at: t / 1000, condition: seen(kind.state, t), temperature: Math.round((kind.temperature + 3 * Math.sin(((h - 9) / 24) * Math.PI * 2)) * 10) / 10, humidity: 74, wind: kind.wind, bearing: 225 })
+    }
+    for (const d of file.devices) {
+      const id = d.entities.state
+      if (id === undefined || !(id.startsWith('light.') || d.kind === 'wall-switch') || d.id === 'logeerlamp') continue
+      const at = (hours: number): number => start / 1000 + Math.round((hours + chance(d.id + date)) * 3600)
+      const on = (time: number): HouseDayLog['lamps'][string][number] => [time, true, d.kind === 'lamp' ? 150 : 215, null, null]
+      log.lamps[id] = [[start / 1000, false, null, null, null] as HouseDayLog['lamps'][string][number], on(at(6)), [at(8), false, null, null, null] as HouseDayLog['lamps'][string][number], on(at(16)), [at(22), false, null, null, null] as HouseDayLog['lamps'][string][number]].filter(([time]) => time * 1000 <= now)
+    }
+    return log
   }
 
   function history(question: HistoryQuestion): HouseHistory {
@@ -185,7 +219,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
     const add = (id: string | undefined, amount: (start: number, i: number) => number): void => {
       if (id !== undefined) answer.series[id] = starts.filter((s) => (s + (period === 'day' ? 3600 : 0)) * 1000 <= now).map((s, i) => row(s, amount(s, i)))
     }
-    const share = (i: number): number => (period === 'day' ? sunAt(i) : 0.32)
+    const share = (i: number): number => (period === 'day' ? sunny(i) : 0.32)
     const luck = (s: number, key: string): number => 0.6 + 0.8 * chance(`${key}${String(s)}`)
     const sun = (s: number, i: number): number => 1.5 * share(i) * size * luck(s, 'zon')
     const back = (s: number, i: number): number => Math.max(0, sun(s, i) - 0.45 * size * luck(s, 'huis'))
@@ -205,6 +239,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
 
   return {
     states: () => Promise.resolve(states()),
+    day: (date) => Promise.resolve(day(date)),
     history: (question) => Promise.resolve(history(question)),
     command: (wish) => {
       const row: HouseCommand = { id: String(commands.length + 1), device: wish.device, action: wish.action, status: 'sent', error: null }
