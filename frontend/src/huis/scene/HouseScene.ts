@@ -90,7 +90,7 @@ const NEAR_DEVICE = 28
 const NEAR_STREAM = 14
 const roughness: Partial<Record<MaterialName, number>> = {
   brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, corrugated: 0.7,
-  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
+  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
 }
 const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, corrugated: 0.15, solar: 0 }
 
@@ -121,6 +121,8 @@ export class HouseScene {
   private readonly glow: Glow
   /** Corners of the house that nothing around it may hide. */
   private readonly outline: Point3[]
+  /** The same, but closer together: a narrow tree in front of the house is in the way too. */
+  private readonly walls: Point3[]
   private readonly atlas: number
   private readonly bakeGeometry: BufferGeometry
   private readonly cleanup: (() => void)[] = []
@@ -189,6 +191,8 @@ export class HouseScene {
     const [wx, wy] = [span(xs, model.outside.ground.x), span(ys, model.outside.ground.y)]
     const top = model.roof?.ridge[1] ?? 6
     this.outline = [...wx.flatMap((x) => wy.map((y): Point3 => [x, y, 1.2])), [(wx[0] + wx[1]) / 2, (wy[0] + wy[1]) / 2, top * 0.7]]
+    const along = ([a, b]: [number, number], steps: number): number[] => Array.from({ length: steps + 1 }, (_, i) => a + ((b - a) * i) / steps)
+    this.walls = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
     this.spots = new Spots(model)
     this.scene.add(this.handles.group, this.spots.group)
@@ -810,22 +814,38 @@ export class HouseScene {
     const tall = level === null ? undefined : this.model.levels[level]
     for (const item of result.tall) parts.aim(item.part, tall === undefined || item.top < tall.floor + 1.5 ? {} : { cut: tall.floor + LOW_WALL }, item.top)
     for (const f of result.fences) parts.aim(f.part, level === 0 && facing(f) ? { cut: 0.3 } : {}, f.top)
-    for (const a of this.around.asides) parts.aim(a.part, (gone && a.attached) || this.hides(a) ? { fade: 0 } : {}, 0)
+    for (const a of this.around.asides) {
+      if (a.eave === null) {
+        parts.aim(a.part, this.hides(a) ? { fade: 0 } : {}, 0)
+        continue
+      }
+      // Houses always stay, so there is never an empty lawn where one stands: in the way they are cut open, next door at the height of the open floor.
+      const open = a.attached ? tall !== undefined || this.within(a) : this.hides(a)
+      parts.aim(a.part, open ? { cut: Math.min(a.eave, (a.attached ? (tall?.floor ?? 0) : 0) + LOW_WALL) } : {}, a.eave)
+    }
     return parts.step(jump ? 1 : Math.min(0.05, (performance.now() - this.last) / 1000), jump || this.calm)
+  }
+
+  /** Whether the viewer is in or right next to something around the plot. */
+  private within(aside: Aside): boolean {
+    const eye = this.camera.position
+    return aside.spots.some(({ at, radius }) => Math.hypot(eye.x - at[0], -eye.z - at[1]) < radius + 2 && eye.y < aside.top + 1.5)
   }
 
   /** Whether something around the plot stands between the viewer and the house, or around the viewer. */
   private hides(aside: Aside): boolean {
     const eye = this.camera.position
     const [ex, ey] = [eye.x, -eye.z]
-    return aside.spots.some(({ at, radius }) => {
-      if (Math.hypot(ex - at[0], ey - at[1]) < radius + 2 && eye.y < aside.top + 1.5) return true
-      return this.outline.some(([x, y, z]) => {
+    if (this.within(aside)) return true
+    return aside.spots.some(({ at, radius }) =>
+      (aside.eave === null ? this.walls : this.outline).some(([x, y, z]) => {
         const [dx, dy] = [x - ex, y - ey]
         const t = ((at[0] - ex) * dx + (at[1] - ey) * dy) / Math.max(0.01, dx * dx + dy * dy)
-        return t > 0 && t < 0.96 && Math.hypot(ex + dx * t - at[0], ey + dy * t - at[1]) < radius * 0.92 && eye.y + (z - eye.y) * t < aside.top
-      })
-    })
+        // Looking down, a line that passes over the middle of a crown can still go through its far side.
+        const far = aside.eave === null ? Math.min(1, t + (radius * 0.8) / Math.max(0.1, Math.hypot(dx, dy))) : t
+        return t > 0 && t < 0.96 && Math.hypot(ex + dx * t - at[0], ey + dy * t - at[1]) < radius * 0.92 && eye.y + (z - eye.y) * far < aside.top
+      }),
+    )
   }
 
   private request(): void {

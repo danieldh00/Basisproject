@@ -20,6 +20,7 @@ const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loop
 export const materialNames = [
   'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
   'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
+  'paint', 'paint-low', 'leather', 'rug',
   // Only for what stands around the plot: quieter than the house itself.
   'asphalt', 'far-brick', 'far-roof', 'far-glass', 'far-wood',
 ] as const
@@ -65,6 +66,8 @@ const item = z.object({
   size: z.tuple([size, size, size]),
   turn: z.number().min(-360).max(360).default(0),
   material: materialName.default('white'),
+  /** Hangs on or stands against the nearest wall of its level, and disappears with it when that wall sinks. */
+  hangs: z.boolean().default(false),
 })
 
 const stairs = z.object({
@@ -158,9 +161,11 @@ const around = z.object({
   /** Blocks with the ridge along their own width; without `ridge` the roof is flat. Those that touch disappear together. */
   houses: z.array(z.object({
     at: point2, size: z.tuple([size, size]), turn: z.number().min(-360).max(360).default(0), eave: size, ridge: size.optional(),
+    /** Boxes on the roof: along the ridge, and how high their flat top is. */
+    dormers: z.array(z.object({ side: z.enum(['back', 'front']), x: range, top: size })).max(12).default([]),
   })).max(150).default([]),
   trees: z.array(z.object({ kind: z.enum(['tree', 'conifer', 'shrub']).default('tree'), at: point2, radius: size, height: size })).max(100).default([]),
-  borders: z.array(z.object({ kind: z.enum(['hedge', 'fence']), from: point2, to: point2, height: size })).max(80).default([]),
+  borders: z.array(z.object({ kind: z.enum(['hedge', 'fence']), from: point2, to: point2, height: size })).max(160).default([]),
 })
 
 export const houseModelSchema = z.object({

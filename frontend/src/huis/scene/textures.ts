@@ -193,6 +193,10 @@ export const defaultColours: Record<MaterialName, string> = {
   fabric: '#c9bfb0',
   leaves: '#64794a',
   blossom: '#cfa9b6',
+  paint: '#a9ae9b',
+  'paint-low': '#9aa8bb',
+  leather: '#6b3a2b',
+  rug: '#9c8568',
   asphalt: '#8b898a',
   'far-brick': '#c4b2a4',
   'far-roof': '#857e7a',
@@ -231,10 +235,16 @@ function recipe(name: MaterialName, c: Rgb): Recipe | null {
     case 'solar':
       return cells(c)
     case 'plaster':
+    case 'paint':
+    case 'paint-low':
     case 'clay':
       return rough(c, 1.2, 8, 0.035, 0.0006)
     case 'fabric':
       return rough(c, 0.35, 40, 0.09, 0.003)
+    case 'leather':
+      return rough(c, 0.5, 9, 0.22, 0.0012)
+    case 'rug':
+      return rough(c, 0.4, 30, 0.4, 0.004)
     case 'carpet':
       return rough(c, 0.6, 24, 0.3, 0.004)
     case 'concrete':

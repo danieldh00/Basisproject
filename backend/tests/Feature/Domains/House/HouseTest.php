@@ -164,6 +164,8 @@ final class HouseTest extends TestCase
     #[DataProvider('failures')]
     public function test_a_failure_becomes_a_code_and_waits(int $status, array|string $body, string $code, int $wait): void
     {
+        // The clock stands still, otherwise a new second during the test ends the wait early.
+        $this->freezeSecond();
         Http::fake(['https://home.example.com/*' => Http::response($body, $status, ['Location' => 'https://evil.example/'])]);
         $this->connection();
         $listener = $this->app->make(HouseListener::class);

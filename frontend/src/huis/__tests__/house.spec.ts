@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { exampleHouse } from '../demo/example'
 import { contains, roomSize } from '../model/rooms'
 import { houseModelSchema } from '../model/schema'
+import { Around3D } from '../scene/around'
 import { HouseBuilder, underside } from '../scene/house'
+import { Parts } from '../scene/parts'
 import { winder } from '../scene/stairs'
 import { pack } from '../scene/surfaces'
 
@@ -55,6 +57,43 @@ describe('HouseBuilder', () => {
     const outer = points.filter((q) => Math.abs(q.x) > 4 && q.height > 3)
     expect(outer.length).toBeGreaterThan(10)
     expect(outer.filter((q) => q.height > underside(roof, q.y) + roof.thickness)).toEqual([])
+  })
+})
+
+describe('things that hang on a wall', () => {
+  it('belong to the nearest wall, so they are cut along with it', () => {
+    const raw = exampleHouse()
+    const wall = raw.levels[0]?.walls[0]
+    if (wall === undefined) throw new Error('example has walls')
+    const at = [(wall.from[0] + wall.to[0]) / 2, (wall.from[1] + wall.to[1]) / 2 + 0.3, 1.5]
+    const parts = (hangs: boolean): Set<number> => {
+      const item = { shape: 'box', at, size: [0.4, 0.2, 0.3], material: 'leather', hangs }
+      const house = new HouseBuilder(houseModelSchema.parse({ ...raw, levels: raw.levels.map((l, i) => (i === 0 ? { ...l, items: [item] } : l)) }), 0.1)
+      const part = house.surfaces.build(1024).geometries.get('leather')?.getAttribute('aPart')
+      expect(part?.count).toBeGreaterThan(0)
+      return new Set(Array.from({ length: part?.count ?? 0 }, (_, i) => part?.getX(i) ?? -1))
+    }
+    const own = new HouseBuilder(raw, 0.1).result.walls[0]?.part
+    expect([...parts(true)]).toEqual([own])
+    expect([...parts(false)]).not.toContain(own)
+  })
+})
+
+describe('houses next door', () => {
+  const raw = exampleHouse()
+  const { ground } = raw.outside
+  const next = { at: [ground.x[0] - 3, 0], size: [6, 8], eave: 5, ridge: 8, dormers: [{ side: 'front', x: [-1, 1], top: 7 }] }
+  const away = { at: [ground.x[0] - 30, 0], size: [6, 8], eave: 5, ridge: 8 }
+  const model = houseModelSchema.parse({ ...raw, outside: { ...raw.outside, around: { houses: [next, away], trees: [{ kind: 'tree', at: [0, ground.y[0] - 6], radius: 2, height: 8 }] } } })
+  const { asides, surfaces } = new Around3D(model, new Parts(), 0.1)
+
+  it('can be cut open below their eaves instead of vanishing, trees cannot', () => {
+    expect(asides.map((a) => [a.attached, a.eave])).toEqual([[true, 4.95], [false, 4.95], [false, null]])
+  })
+
+  it('have a closed inside for when they are cut open', () => {
+    const inside = surfaces.build(64).geometries.get('concrete')?.getAttribute('aPart')
+    expect(new Set(Array.from({ length: inside?.count ?? 0 }, (_, i) => inside?.getX(i)))).toEqual(new Set(asides.slice(0, 2).map((a) => a.part)))
   })
 })
 
