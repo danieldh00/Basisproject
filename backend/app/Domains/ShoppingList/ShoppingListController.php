@@ -2,10 +2,8 @@
 
 namespace App\Domains\ShoppingList;
 
-use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
@@ -65,10 +63,10 @@ final class ShoppingListController
     }
 
     /** Loads everything of the list app into the dashboard (ADR 0073). The worker fetches and imports; poll the result. */
-    public function importFromApp(Request $request): JsonResponse
+    public function importFromApp(ImportFromAppRequest $request): JsonResponse
     {
         $user = $request->user();
-        abort_unless($user instanceof User && $user->role === UserRole::Owner, 403);
+        assert($user instanceof User);
 
         return $this->queue('import', ['user' => $user->id, 'replace' => $request->boolean('replace')]);
     }

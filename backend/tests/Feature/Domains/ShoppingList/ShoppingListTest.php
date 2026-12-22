@@ -140,6 +140,7 @@ final class ShoppingListTest extends TestCase
         $this->assertSame(['Melk'], ListItem::query()->pluck('name')->all());
         Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer '.self::TOKEN));
 
+        $this->actingAs($this->owner)->postJson('/api/shopping-list/import', ['replace' => 'abc'])->assertUnprocessable()->assertJsonValidationErrors('replace');
         $member = User::factory()->member()->withTwoFactor()->create();
         $this->actingAs($member)->postJson('/api/shopping-list/import')->assertForbidden();
     }
