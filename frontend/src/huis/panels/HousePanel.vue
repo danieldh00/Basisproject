@@ -101,8 +101,6 @@ function key(e: KeyboardEvent): void {
   border-radius: 20px;
   background: var(--glass);
   box-shadow: 0 10px 34px rgb(60 45 30 / 16%);
-  backdrop-filter: blur(16px) saturate(1.2);
-  -webkit-backdrop-filter: blur(16px) saturate(1.2);
   color: var(--color-text);
 }
 

@@ -39,6 +39,7 @@ export class Firmament {
   private ambient = 1
   private drift = 0
   private flash = { at: 6, left: 0 }
+  private open = false
   private readonly middle: Vector3
   private readonly reach: number
 
@@ -46,7 +47,7 @@ export class Firmament {
     this.dome = new Dome(renderer)
     const { x, y } = model.outside.ground
     this.facing = model.outside.facing
-    this.reach = Math.hypot(x[1] - x[0], y[1] - y[0]) / 2 + (shadows < 4096 ? 4 : 9)
+    this.reach = Math.hypot(x[1] - x[0], y[1] - y[0]) / 2 + (shadows < 4096 ? 9 : 18)
     this.middle = new Vector3((x[0] + x[1]) / 2, 2, -(y[0] + y[1]) / 2)
     const { shadow, target } = this.light
     target.position.copy(this.middle)
@@ -68,10 +69,10 @@ export class Firmament {
     this.settled = false
   }
 
-  /** Whether the weather itself keeps the picture moving. */
-  get moving(): boolean {
+  /** Whether the weather itself keeps the picture moving; on a phone the leaves hang still while nobody turns the house. */
+  moves(leaves: boolean): boolean {
     const { air } = this
-    return air.rain > 0.01 || air.snow > 0.01 || air.wind > 0.8 || air.thunder
+    return air.rain > 0.01 || air.snow > 0.01 || (leaves && air.wind > 0.8) || air.thunder
   }
 
   /** Moves on by a frame; true while the light changes. `jump` goes there at once, `open` is a floor seen from above. */
@@ -80,12 +81,15 @@ export class Firmament {
     this.drift = (this.drift + seconds * (0.002 + this.air.wind * 0.0012)) % 1000
     this.dome.set('uDrift', this.drift)
     this.since += seconds
+    if (open !== this.open) {
+      this.open = open
+      this.due = true
+    }
     const changed = !this.settled && this.goal !== null
     if (changed) this.glide(seconds, jump)
     this.lightning(seconds, jump)
     if (changed || this.due) this.paint(jump)
-    // In the dark an open floor still has to be readable, like a map under a lamp.
-    this.scene.environmentIntensity = this.ambient * (1 + (open ? 0.7 * this.night : 0)) + this.flash.left * 3
+    this.scene.environmentIntensity = this.ambient * (1 + (open ? 0.25 * this.night : 0)) + this.flash.left * 3
     return changed || this.due || this.flash.left > 0
   }
 
@@ -146,6 +150,13 @@ export class Firmament {
     // A lamp right on the horizon would draw shadows without end.
     const way = new Vector3(...skyward({ ...from, elevation: Math.max(5, from.elevation) }, this.facing))
     this.light.position.copy(this.middle).addScaledVector(way, this.reach * 2)
+    // In the dark an open floor still has to be readable, like a map under a lamp: neutral light instead of the blue of the night.
+    const lamp = this.open ? look.night : 0
+    if (lamp > 0) {
+      look.top.lerp(new Color(0.5, 0.47, 0.42), lamp)
+      look.side.lerp(new Color(0.42, 0.38, 0.33), lamp)
+      look.ground.lerp(new Color(0.2, 0.18, 0.16), lamp)
+    }
     this.light.color.copy(moonlit ? new Color('#9dbcf2') : look.sun)
     this.light.intensity = moonlit ? 0.75 * now.lit * Math.min(1, (now.moonElevation - 3) / 8) * Math.min(1, (-3.5 - now.elevation) / 3) * (1 - Math.max(air.clouds, air.fog) * 0.9) : look.strength
 
@@ -154,6 +165,7 @@ export class Firmament {
     this.wind.set(Math.sin(to), -Math.cos(to)).multiplyScalar(air.wind)
     this.weather.uWind.value.set(Math.sin(to), -Math.cos(to)).multiplyScalar(0.012 + 0.16 * strength)
     if (air.wind < 0.3) this.weather.uWind.value.set(0, 0)
+    if (moonlit) this.light.intensity *= 1 - 0.6 * lamp
     this.weather.uNight.value = look.night
     this.weather.uWet.value = air.wet
     this.weather.uSnow.value = air.white

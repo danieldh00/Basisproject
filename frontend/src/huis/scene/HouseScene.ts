@@ -1,6 +1,6 @@
 import {
-  NeutralToneMapping, BackSide, DoubleSide, Fog, Mesh, MeshDepthMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene,
-  Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type BufferGeometry,
+  DataTexture, FrontSide, LinearFilter, RedFormat, NeutralToneMapping, BackSide, DoubleSide, Fog, Mesh, MeshDepthMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene,
+  Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Texture,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
@@ -23,6 +23,13 @@ import { Spots } from './spots'
 import { Streams, type StreamNow } from './streams'
 import { OUTSIDE } from './surfaces'
 import type { Surface } from './parts'
+import { fingerprint, keep, readKept } from '@/api/houseStore'
+
+import { LIVE, Still } from './still'
+import { cardNames, drawCard, type CardName } from './foliage'
+import { seasonOf } from './plants'
+import { seeded } from './random'
+import type { InnerName, SurfaceName } from './surfaces'
 import { defaultColours, drawSurface } from './textures'
 
 /**
@@ -34,6 +41,8 @@ export interface HouseView {
   level: number | null
   /** Room the camera is at, by id. */
   room: string | null
+  /** The whole house cut through and seen from the side: from the left (-1) or the right (1). */
+  cut?: -1 | 1 | null
 }
 /** Everything live in the scene, worked out by the page. */
 export interface HouseNow {
@@ -85,6 +94,10 @@ const LOW_WALL = 0.28
 const INNER_WALL = 1.15
 const VIEW_ANGLE = 32
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
+/** A drawn frame that takes longer than this makes turning jerky. */
+const SLOW_MS = 24
+/** Shadows of moving walls on a phone: every so many frames. */
+const SHADOW_FRAMES = 3
 const CALM_FRAME_MS = 1000 / 31
 const NEAR_DEVICE = 28
 const NEAR_STREAM = 14
@@ -111,11 +124,13 @@ export class HouseScene {
   private readonly camera = new PerspectiveCamera(VIEW_ANGLE, 1, 0.4, 420)
   private readonly controls: OrbitControls
   private readonly house: HouseBuilder
-  private readonly materials = new Map<MaterialName, MeshStandardMaterial>()
+  private readonly materials = new Map<SurfaceName, MeshStandardMaterial>()
   private readonly geometries: BufferGeometry[] = []
   private readonly around: Around3D
   /** The same materials for what is around the plot, which has no baked light. */
-  private readonly outer = new Map<MaterialName, MeshStandardMaterial>()
+  private readonly outer = new Map<SurfaceName, MeshStandardMaterial>()
+  /** What throws the shadow of a card has the same holes. */
+  private readonly holes = new Map<CardName, MeshDepthMaterial[]>()
   private readonly firmament: Firmament
   private readonly rain: Rain
   private readonly glow: Glow
@@ -138,6 +153,8 @@ export class HouseScene {
   private readonly shells: Mesh[] = []
   private ghost = { now: 0, goal: 0 }
   private bake: Bake | null = null
+  /** Light worked out on an earlier visit. */
+  private kept: DataTexture | null = null
   private view: HouseView = { level: null, room: null }
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
   private flight: { from: { target: Vector3; at: Spherical }; to: { target: Vector3; at: Spherical }; start: number; length: number } | null = null
@@ -152,6 +169,13 @@ export class HouseScene {
   private idle = false
   private shadowsDue = true
   private slow = 0
+  /** The camera was turned since the last frame. */
+  private turned = false
+  /** The kept picture is out of date. */
+  private stale = true
+  private readonly still: Still | null
+  private readonly small: boolean
+  private frames = 0
   private ratio: number
   private width = 1
   private height = 1
@@ -167,9 +191,11 @@ export class HouseScene {
     // A computer without a graphics card draws everything with its processor: then the plainest picture there is.
     const plain = isSoftware(this.renderer.getContext())
     const small = plain || Math.min(window.screen.width, window.screen.height) < 700
-    this.ratio = plain ? 0.5 : Math.min(window.devicePixelRatio, 2)
+    this.small = small
+    this.ratio = plain ? 0.5 : Math.min(window.devicePixelRatio, small ? 1.75 : 2)
+    this.still = small ? new Still(this.renderer) : null
     this.house = new HouseBuilder(model, small ? 0.5 : 1)
-    this.around = new Around3D(model, this.house.parts, plain ? 0.1 : small ? 0.45 : 1)
+    this.around = new Around3D(model, this.house.parts, plain ? 0.1 : small ? 0.45 : 1, seasonOf(new Date()))
     const built = this.house.surfaces.build(Math.min(small ? 1024 : 2048, this.renderer.capabilities.maxTextureSize))
     this.atlas = built.atlas
     this.bakeGeometry = built.bake
@@ -194,8 +220,10 @@ export class HouseScene {
     const along = ([a, b]: [number, number], steps: number): number[] => Array.from({ length: steps + 1 }, (_, i) => a + ((b - a) * i) / steps)
     this.walls = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
-    this.spots = new Spots(model)
-    this.scene.add(this.handles.group, this.spots.group)
+    this.spots = new Spots(model, this.house.parts.cut)
+    this.scene.add(this.handles.group)
+    for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
+    this.camera.layers.enable(LIVE)
     if (file !== null) this.furnish(file)
 
     this.controls = new OrbitControls(this.camera, canvas)
@@ -206,7 +234,7 @@ export class HouseScene {
     this.controls.minPolarAngle = 0.12
     this.controls.maxPolarAngle = 1.46
     const changed = (): void => {
-      this.idle = false
+      this.turned = true
       this.request()
     }
     const taken = (): void => {
@@ -246,9 +274,12 @@ export class HouseScene {
     this.devices = new Devices(this.model, file, this.calm)
     this.streams = new Streams(this.routes)
     this.scene.add(this.devices.group, this.streams.group)
+    this.streams.group.traverse((o) => {
+      o.layers.set(LIVE)
+    })
     this.streams.resize(this.width, this.height)
     this.devices.arrange(this.editing.on)
-    this.devices.open(this.view.level)
+    this.devices.open(this.shownLevel())
     this.between()
     this.hold()
     this.shadowsDue = true
@@ -263,9 +294,14 @@ export class HouseScene {
     this.request()
   }
 
+  /** The open level, or all of them in the cut house. */
+  private shownLevel(): number | 'all' | null {
+    return this.view.cut != null ? 'all' : this.view.level
+  }
+
   private between(): void {
     const { level: at } = this.view
-    this.spots.open(at)
+    this.spots.open(this.shownLevel())
     const level = at === null ? undefined : this.model.levels[at]
     // The ground floor also shows what lies in the crawl space.
     this.streams?.between(level === undefined ? null : [at === 0 ? -100 : level.floor - 0.1, level.floor + level.ceiling + 0.2])
@@ -367,11 +403,12 @@ export class HouseScene {
   /** Shows another level or room; the camera flies there. */
   show(view: HouseView, from?: 'front' | 'back'): void {
     this.view = view
-    this.devices?.open(view.level)
+    this.slice(view.cut ?? null)
+    this.devices?.open(this.shownLevel())
     this.between()
     this.hold()
     // An open floor is only readable from above.
-    this.controls.maxPolarAngle = view.level === null ? 1.46 : 1.2
+    this.controls.maxPolarAngle = view.level === null ? 1.5 : 1.2
     if (from !== undefined) this.controls.object.userData.side = from
     const goal = this.goal()
     if (this.calm || !this.ready) {
@@ -382,6 +419,36 @@ export class HouseScene {
       this.flight = { from: now, to: goal, start: performance.now(), length: 1100 }
     }
     this.request()
+  }
+
+  /** Takes the side of the house away, up to the inside of the outer wall. */
+  private slice(side: -1 | 1 | null): void {
+    const { uCut } = this.house.parts.cut
+    if (uCut.value.x === (side ?? 0)) return
+    const xs = this.model.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline.map((p) => p[0])))
+    uCut.value.set(side ?? 0, side === 1 ? Math.min(...xs.filter((x) => x > Math.max(...xs) - 0.15)) - 0.023 : Math.max(...xs.filter((x) => x < Math.min(...xs) + 0.15)) + 0.023)
+    // A wall that is cut through is seen from the inside too.
+    for (const [name, material] of [...this.materials, ...this.outer]) {
+      if (surfaceOf(name) !== 'solid') continue
+      material.side = side === null ? FrontSide : DoubleSide
+      material.needsUpdate = true
+    }
+    // Only a little to the left and right: from behind there is nothing to see.
+    const middle = ((side ?? 1) * Math.PI) / 2
+    this.controls.minAzimuthAngle = side === null ? -Infinity : middle - 0.9
+    this.controls.maxAzimuthAngle = side === null ? Infinity : middle + 0.9
+    this.shadowsDue = true
+  }
+
+  /** The house as it is now, to show at once the next time. */
+  picture(): Promise<Blob | null> {
+    if (!this.shown || this.lost || this.disposed) return Promise.resolve(null)
+    this.renderer.render(this.scene, this.camera)
+    this.stale = true
+    this.request()
+    return new Promise((resolve) => {
+      this.canvas.toBlob(resolve, 'image/jpeg', 0.84)
+    })
   }
 
   resize(width: number, height: number, insets: Insets): void {
@@ -419,6 +486,7 @@ export class HouseScene {
     })
     this.controls.dispose()
     this.bake?.dispose()
+    this.kept?.dispose()
     this.firmament.dispose()
     this.rain.dispose()
     this.glow.dispose()
@@ -436,20 +504,21 @@ export class HouseScene {
       m.normalMap?.dispose()
       m.dispose()
     }
-    this.spots.dispose()
+    this.still?.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
   }
 
   /** One mesh per material, with a shadow that follows the moving parts. */
-  private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: MaterialName): void {
+  private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: SurfaceName): void {
     const mesh = new Mesh(geometry, material)
-    const foliage = name === 'leaves' || name === 'blossom' || name === 'grass'
+    const foliage = isCard(name) || name === 'leaves' || name === 'blossom' || name === 'grass'
     mesh.frustumCulled = false
     mesh.receiveShadow = true
     mesh.castShadow = name !== 'glass' && name !== 'grass'
     const depth = new MeshDepthMaterial({ side: foliage ? DoubleSide : BackSide })
-    this.house.parts.attach(depth)
+    this.house.parts.attach(depth, isCard(name) ? 'card-shade' : 'shade')
+    if (isCard(name)) this.holes.set(name, [...(this.holes.get(name) ?? []), depth])
     mesh.customDepthMaterial = depth
     this.cleanup.push(() => {
       depth.dispose()
@@ -458,25 +527,31 @@ export class HouseScene {
     this.scene.add(mesh)
   }
 
-  private material(name: MaterialName, set = this.materials): MeshStandardMaterial {
+  private colour(name: Exclude<SurfaceName, CardName>): string {
+    if (name === 'bark') return '#6f6353'
+    const known = name === 'slabs' ? 'concrete' : name
+    return this.model.colours[known] ?? defaultColours[known]
+  }
+
+  private material(name: SurfaceName, set = this.materials): MeshStandardMaterial {
     const known = set.get(name)
     if (known !== undefined) return known
-    const colour = this.model.colours[name] ?? defaultColours[name]
-    const material = new MeshStandardMaterial({ color: colour, roughness: roughness[name] ?? 0.85, metalness: metalness[name] ?? 0 })
+    const colour = isCard(name) ? '#ffffff' : this.colour(name)
+    const material = new MeshStandardMaterial({ color: colour, roughness: isCard(name) || isInner(name) ? 0.9 : (roughness[name] ?? 0.85), metalness: isCard(name) || isInner(name) ? 0 : (metalness[name] ?? 0) })
     if (name === 'glass') {
       material.transparent = true
       material.opacity = 0.62
       material.depthWrite = false
       material.envMapIntensity = 1.7
     }
-    if (name === 'leaves' || name === 'blossom' || name === 'grass') material.side = DoubleSide
+    if (isCard(name) || name === 'leaves' || name === 'blossom' || name === 'grass') material.side = DoubleSide
     this.house.parts.attach(material, surfaceOf(name))
     set.set(name, material)
     return material
   }
 
   /** A copy that only fills the depth, so a see-through house shows its nearest side and not every wall behind it. */
-  private shell(geometry: BufferGeometry, name: MaterialName): void {
+  private shell(geometry: BufferGeometry, name: SurfaceName): void {
     const material = new MeshDepthMaterial({ colorWrite: false })
     this.house.parts.attach(material, surfaceOf(name))
     const mesh = new Mesh(geometry, material)
@@ -513,7 +588,11 @@ export class HouseScene {
     for (const name of new Set([...this.materials.keys(), ...this.outer.keys()])) {
       await pause()
       if (this.disposed) return
-      const textures = drawSurface(name, this.model.colours[name] ?? defaultColours[name], anisotropy)
+      if (isCard(name)) {
+        this.dress(name, drawCard(name, seeded(cardNames.indexOf(name) + 3), anisotropy))
+        continue
+      }
+      const textures = drawSurface(name, this.colour(name), anisotropy)
       if (textures === null) continue
       for (const material of [this.materials.get(name), this.outer.get(name)]) {
         if (material === undefined) continue
@@ -526,10 +605,25 @@ export class HouseScene {
     }
     await this.bakeLight()
     if (this.isGone()) return
-    this.ready = true
     this.aim(true)
+    this.firmament.step(0, true, this.view.level !== null)
+    // All programs at once and in the background, instead of one by one in the first frame.
+    await this.renderer.compileAsync(this.scene, this.camera)
+    if (this.isGone()) return
+    this.ready = true
     this.request()
     this.events.ready()
+  }
+
+  /** Puts the drawing on the cards, and its holes in their shadow. */
+  private dress(name: CardName, map: DataTexture | null): void {
+    if (map === null) return
+    for (const material of [this.materials.get(name), this.outer.get(name), ...(this.holes.get(name) ?? [])]) {
+      if (material === undefined) continue
+      material.map = map
+      material.alphaTest = 0.3
+      material.needsUpdate = true
+    }
   }
 
   private isGone(): boolean {
@@ -539,12 +633,31 @@ export class HouseScene {
   private async bakeLight(): Promise<void> {
     this.firmament.reset()
     this.bake?.dispose()
+    this.bake = null
+    // The name of this file changes with every version of the code, so light of an older version is never used.
+    const key = await fingerprint(JSON.stringify([this.model, this.atlas, import.meta.url]))
+    const kept = key === null ? null : await readKept('light', key)
+    if (this.isGone()) return
+    if (kept?.length === this.atlas * this.atlas) {
+      this.kept?.dispose()
+      const light = new DataTexture(kept, this.atlas, this.atlas, RedFormat)
+      light.magFilter = light.minFilter = LinearFilter
+      light.needsUpdate = true
+      this.kept = light
+      this.shade(light)
+      return
+    }
     this.bake = createBake(this.renderer, this.bakeGeometry, this.atlas, [...this.model.levels.map((_, i) => i), OUTSIDE])
     while (!this.isGone() && this.bake.step(12)) await new Promise((resolve) => setTimeout(resolve))
     if (this.isGone()) return
-    this.bake.texture.channel = 1
+    this.shade(this.bake.texture)
+    if (key !== null) void this.bake.read().then((light) => keep('light', key, light.buffer)).catch(() => undefined)
+  }
+
+  private shade(light: Texture): void {
+    light.channel = 1
     for (const material of this.materials.values()) {
-      material.aoMap = this.bake.texture
+      material.aoMap = light
       material.needsUpdate = true
     }
   }
@@ -698,7 +811,12 @@ export class HouseScene {
       return points
     }
     const { ground } = this.model.outside
-    for (const x of ground.x) for (const y of ground.y) push(x, y, -0.5)
+    if (this.view.cut != null) {
+      const all = this.model.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline))
+      for (const [x, y] of all) push(x, y, 0)
+    } else {
+      for (const x of ground.x) for (const y of ground.y) push(x, y, -0.5)
+    }
     const { roof } = this.model
     if (roof !== undefined) for (const x of roof.x) push(x, roof.ridge[0], roof.ridge[1] + 0.6)
     return points
@@ -710,9 +828,10 @@ export class HouseScene {
     const high = points.reduce((a, b) => a.clone().max(b), points[0]?.clone() ?? new Vector3())
     const front = this.controls.object.userData.side === 'front'
     const outside = this.view.level === null
+    const cut = this.view.cut ?? null
     const portrait = this.width < this.height
-    const theta = (front && outside ? Math.PI : 0) + (outside ? -0.46 : -0.42)
-    const phi = outside ? 1.08 : this.view.room !== null ? 0.72 : portrait ? 0.5 : 0.62
+    const theta = cut !== null ? (cut * Math.PI) / 2 - cut * 0.12 : (front && outside ? Math.PI : 0) + (outside ? -0.46 : -0.42)
+    const phi = cut !== null ? 1.4 : outside ? 1.08 : this.view.room !== null ? 0.72 : portrait ? 0.5 : 0.62
     const target = low.clone().add(high).multiplyScalar(0.5)
     const toCamera = new Vector3().setFromSpherical(new Spherical(1, phi, theta))
     const right = new Vector3(0, 1, 0).cross(toCamera).normalize()
@@ -815,8 +934,13 @@ export class HouseScene {
     for (const item of result.tall) parts.aim(item.part, tall === undefined || item.top < tall.floor + 1.5 ? {} : { cut: tall.floor + LOW_WALL }, item.top)
     for (const f of result.fences) parts.aim(f.part, level === 0 && facing(f) ? { cut: 0.3 } : {}, f.top)
     for (const a of this.around.asides) {
+      if (this.view.cut != null) {
+        parts.aim(a.part, a.eave === null && this.within(a) ? { fade: 0, shade: true } : a.eave !== null && !a.attached && this.within(a) ? { cut: LOW_WALL } : {}, a.eave ?? 0)
+        continue
+      }
       if (a.eave === null) {
-        parts.aim(a.part, this.hides(a) ? { fade: 0 } : {}, 0)
+        const away = a.keep && !gone ? this.within(a) : this.hides(a)
+        parts.aim(a.part, { fade: away ? 0 : 1, shade: true }, 0)
         continue
       }
       // Houses always stay, so there is never an empty lawn where one stands: in the way they are cut open, next door at the height of the open floor.
@@ -848,7 +972,13 @@ export class HouseScene {
     )
   }
 
+  /** Something changed: draw again. */
   private request(): void {
+    this.stale = true
+    this.again()
+  }
+
+  private again(): void {
     if (this.frame !== 0 || this.disposed) return
     this.frame = requestAnimationFrame(() => {
       this.frame = 0
@@ -859,15 +989,16 @@ export class HouseScene {
   /** Whether something in the picture runs by itself, while the camera and the house stand still. */
   private alive(now: number): boolean {
     const pulsing = this.devices?.advance(now / 1000) ?? false
-    return !this.calm && (pulsing || (this.streams?.running ?? false) || this.firmament.moving)
+    return !this.calm && (pulsing || (this.streams?.running ?? false) || this.firmament.moves(!this.small))
   }
 
   private tick(): void {
     if (!this.ready || this.lost || document.visibilityState !== 'visible') return
     const now = performance.now()
+    if (this.turned) this.idle = false
     // Only the running lights ask for this frame: skip every other one.
     if (this.idle && now - this.last < CALM_FRAME_MS - 4) {
-      this.request()
+      this.again()
       return
     }
     const seconds = Math.min(0.1, (now - this.last) / 1000)
@@ -886,39 +1017,59 @@ export class HouseScene {
       this.camera.lookAt(this.controls.target)
     }
     if (this.aim(false)) busy = true
-    const sky = this.firmament.step(seconds, this.calm || !this.shown, this.view.level !== null)
+    const { turned } = this
+    this.turned = false
+    const sky = this.firmament.step(seconds, this.calm || !this.shown, this.shownLevel() !== null)
     if (this.firmament.haze !== this.haze) {
       this.haze = this.firmament.haze
       this.events.haze(this.haze)
     }
     this.firmament.follow(this.camera, this.controls.target)
-    this.glow.night(this.view.level === null ? this.firmament.night : 0)
+    // Around an open floor the evening stays dark, so the floor itself stands out.
+    this.house.parts.cut.uOpen.value = this.shownLevel() === null ? 0 : this.firmament.night
+    this.glow.night(this.shownLevel() === null ? this.firmament.night : 0)
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, this.controls.target, this.camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
-    if (busy || sky || this.shadowsDue) this.renderer.shadowMap.needsUpdate = true
-    this.shadowsDue = busy
+    this.frames++
+    const often = !this.small || this.frames % SHADOW_FRAMES === 0
+    const moves = busy || sky
+    if (moves ? often : this.shadowsDue) this.renderer.shadowMap.needsUpdate = true
+    this.shadowsDue = moves
     if (!this.calm) this.streams?.advance(seconds)
     const alive = this.alive(now)
     if (this.editing.on) this.handles.fit(this.camera)
-    this.renderer.render(this.scene, this.camera)
-    this.labels()
-    this.pace(now, busy)
-    this.moving = busy
+    // Nobody turns the house: a phone draws it once and then only the running lights.
+    if (this.still !== null && alive && !busy && !sky && !turned) {
+      if (this.stale) {
+        this.still.take(this.scene, this.camera)
+        this.labels()
+      }
+      this.stale = false
+      this.still.show(this.scene, this.camera)
+    } else {
+      this.stale = true
+      this.renderer.render(this.scene, this.camera)
+      this.labels()
+    }
+    this.pace(now, busy || turned)
+    this.moving = busy || turned
     this.shown = true
     this.last = now
     // A turn of the camera comes in as an event and draws at full pace.
-    this.idle = !busy && !sky && alive
-    if (busy || sky || alive) this.request()
+    this.idle = !busy && !sky && !turned && alive
+    if (busy || sky || turned || alive) this.again()
   }
 
   /** Lowers the resolution when the device cannot keep up. */
   private pace(now: number, busy: boolean): void {
     const took = now - this.last
     if (!busy || !this.moving || took > 250) return
-    this.slow = took > 30 ? this.slow + 1 : Math.max(0, this.slow - 1)
-    if (this.slow < 12 || this.ratio <= 1) return
+    this.slow = took > SLOW_MS ? this.slow + 1 : Math.max(0, this.slow - 1)
+    // Never below this: a coarse picture is worse than a slightly slower one.
+    const least = Math.min(window.devicePixelRatio, 1.25)
+    if (this.slow < 12 || this.ratio <= least) return
     this.slow = 0
-    this.ratio = Math.max(1, this.ratio * 0.8)
+    this.ratio = Math.max(least, this.ratio * 0.85)
     this.renderer.setPixelRatio(this.ratio)
     this.renderer.setSize(this.width, this.height, false)
   }
@@ -929,6 +1080,14 @@ export class HouseScene {
     for (const room of level?.rooms ?? []) {
       const { centre } = roomSize(room)
       labels.push({ id: `room:${room.id}`, ...this.onScreen([centre[0], centre[1], (level?.floor ?? 0) + 0.1]) })
+    }
+    const { x: side, y: at } = this.house.parts.cut.uCut.value
+    // Of the cut house only the rooms at the cut have their name.
+    if (side !== 0) for (const l of this.model.levels) {
+      for (const room of l.rooms) {
+        if (!room.outline.some(([x]) => Math.abs(x - at) < 0.4)) continue
+        labels.push({ id: `room:${room.id}`, ...this.onScreen([at, roomSize(room).centre[1], l.floor + 1.9]) })
+      }
     }
     for (const d of this.devices?.visible() ?? []) labels.push({ id: `device:${d.id}`, ...this.onScreen(d.at) })
     for (const s of this.streams?.visible() ?? []) {
@@ -942,6 +1101,9 @@ export class HouseScene {
   }
 }
 
-function surfaceOf(name: MaterialName): Surface {
-  return name === 'leaves' || name === 'blossom' ? 'leaf' : name === 'grass' ? 'blade' : name === 'glass' ? 'glass' : 'solid'
+const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs'
+const isCard = (name: SurfaceName): name is CardName => (cardNames as readonly string[]).includes(name)
+
+function surfaceOf(name: SurfaceName): Surface {
+  return isCard(name) ? 'card' : name === 'leaves' || name === 'blossom' ? 'leaf' : name === 'grass' ? 'blade' : name === 'glass' ? 'glass' : 'solid'
 }

@@ -1,6 +1,7 @@
 import { BufferAttribute, BufferGeometry, Matrix4, ShapeUtils, Vector2, Vector3 } from 'three'
 
 import type { MaterialName, Point3 } from '../model/schema'
+import type { CardName } from './foliage'
 
 /**
  * Collects flat surfaces in house coordinates (x right, y to the front, z up) and turns them into one geometry per
@@ -11,6 +12,11 @@ export const OUTSIDE = 99
 export const AROUND = 100
 /** Never throws a shadow in the baked light: glass. */
 export const NO_OCCLUDER = 1000
+
+/** The materials of the house file, and those only the scene itself uses. */
+/** Surfaces the scene picks itself; the house file does not know them. */
+export type InnerName = 'bark' | 'slabs'
+export type SurfaceName = MaterialName | CardName | InnerName
 
 export interface SurfaceOptions {
   /** Row in the table of moving parts. */
@@ -46,21 +52,21 @@ const NO_LID: [number, number] = [-1000, -1000]
 const up = new Vector3(0, 0, 1)
 
 export interface Built {
-  geometries: Map<MaterialName, BufferGeometry>
+  geometries: Map<SurfaceName, BufferGeometry>
   /** All baked surfaces together, for the light map. */
   bake: BufferGeometry
   atlas: number
 }
 
 export class SurfaceBuilder {
-  private readonly groups = new Map<MaterialName, Group>()
+  private readonly groups = new Map<SurfaceName, Group>()
   /** Without a light map there are no rectangles to pack. */
   constructor(private readonly baked = true) {}
 
   private readonly rects: Rect[] = [{ width: 0.1, height: 0.1, x: 0, y: 0, w: 0, h: 0 }]
 
   /** A flat polygon, counter-clockwise when you look at its visible side. */
-  polygon(points: Point3[], material: MaterialName, options: SurfaceOptions): void {
+  polygon(points: Point3[], material: SurfaceName, options: SurfaceOptions): void {
     const p = points.map((q) => new Vector3(...q))
     const n = new Vector3()
     p.forEach((a, i) => {
@@ -93,7 +99,7 @@ export class SurfaceBuilder {
   }
 
   /** A box from a corner and three edges; `skip` leaves out faces nobody sees. */
-  box(corner: Point3, a: Point3, b: Point3, c: Point3, material: MaterialName, options: SurfaceOptions, skip: ('bottom' | 'back')[] = []): void {
+  box(corner: Point3, a: Point3, b: Point3, c: Point3, material: SurfaceName, options: SurfaceOptions, skip: ('bottom' | 'back')[] = []): void {
     const at = (i: number, j: number, k: number): Point3 => [
       corner[0] + a[0] * i + b[0] * j + c[0] * k,
       corner[1] + a[1] * i + b[1] * j + c[1] * k,
@@ -107,12 +113,12 @@ export class SurfaceBuilder {
     this.polygon([at(1, 0, 0), at(1, 1, 0), at(1, 1, 1), at(1, 0, 1)], material, options)
   }
 
-  block(x: [number, number], y: [number, number], z: [number, number], material: MaterialName, options: SurfaceOptions): void {
+  block(x: [number, number], y: [number, number], z: [number, number], material: SurfaceName, options: SurfaceOptions): void {
     this.box([x[0], y[0], z[0]], [x[1] - x[0], 0, 0], [0, y[1] - y[0], 0], [0, 0, z[1] - z[0]], material, options)
   }
 
   /** A curved shape made elsewhere, in house coordinates. It keeps its own normals and is not in the light map. */
-  shape(geometry: BufferGeometry, matrix: Matrix4, material: MaterialName, options: SurfaceOptions): void {
+  shape(geometry: BufferGeometry, matrix: Matrix4, material: SurfaceName, options: SurfaceOptions): void {
     const g = geometry.index === null ? geometry : geometry.toNonIndexed()
     g.applyMatrix4(matrix)
     const position = g.getAttribute('position')
@@ -127,7 +133,7 @@ export class SurfaceBuilder {
   }
 
   /** One leaf or blade: a small face with a chosen normal, so foliage is lit as a soft whole. */
-  leaf(points: Vector3[], normal: Vector3, material: MaterialName, options: SurfaceOptions): void {
+  leaf(points: Vector3[], normal: Vector3, material: SurfaceName, options: SurfaceOptions): void {
     const group = this.group(material)
     for (let i = 1; i + 1 < points.length; i++) {
       for (const q of [points[0], points[i], points[i + 1]]) {
@@ -136,9 +142,18 @@ export class SurfaceBuilder {
     }
   }
 
+  /** A flat card with a drawing on it: foot left, foot right, top right, top left. */
+  card(points: [Vector3, Vector3, Vector3, Vector3], normal: Vector3, material: CardName, options: SurfaceOptions): void {
+    const group = this.group(material)
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      const q = points[i]
+      if (q !== undefined) this.vertex(group, q, normal, new Vector2(i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0), 0, [0.5, 0.5], options)
+    }
+  }
+
   build(maxAtlas: number): Built {
     const atlas = pack(this.rects, maxAtlas)
-    const geometries = new Map<MaterialName, BufferGeometry>()
+    const geometries = new Map<SurfaceName, BufferGeometry>()
     const all: { position: number[]; normal: number[]; uv1: number[]; light: number[] } = { position: [], normal: [], uv1: [], light: [] }
     for (const [material, g] of this.groups) {
       const count = g.rect.length
@@ -174,7 +189,7 @@ export class SurfaceBuilder {
     return { geometries, bake, atlas }
   }
 
-  private group(material: MaterialName): Group {
+  private group(material: SurfaceName): Group {
     let group = this.groups.get(material)
     if (group === undefined) {
       group = { position: [], normal: [], uv: [], rect: [], local: [], part: [], level: [], receives: [] }

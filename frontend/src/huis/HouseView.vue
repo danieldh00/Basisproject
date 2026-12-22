@@ -9,6 +9,7 @@ import HouseStage from './HouseStage.vue'
 import LiveHouse from './LiveHouse.vue'
 import LiveValue from './LiveValue.vue'
 import { foundDevicesSchema, type HouseDevices } from './model/devices'
+import { lastPicture, loadPicture } from './picture'
 import { placeDevices } from './model/place'
 import type { HouseModel } from './model/schema'
 import { dashboardSource, type HouseSource } from './source'
@@ -61,7 +62,10 @@ async function load(): Promise<void> {
     state.value = { kind: 'failed', message: e instanceof ApiError ? e.userMessage : 'Laden mislukt.' }
   }
 }
-onMounted(load)
+onMounted(() => {
+  if (!props.example) void loadPicture()
+  return load()
+})
 onBeforeUnmount(() => {
   gone = true
   if (timer !== null) clearTimeout(timer)
@@ -83,6 +87,12 @@ onBeforeUnmount(() => {
   >
     <LiveValue />
   </HouseStage>
+  <img
+    v-else-if="state.kind === 'loading' && lastPicture !== null && example !== true"
+    class="last"
+    :src="lastPicture"
+    alt="Huis wordt geladen"
+  >
   <section
     v-else
     class="card message"
@@ -131,6 +141,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* The house of the last visit, until the live one is there. */
+.last {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .message {
   display: flex;
   flex-direction: column;

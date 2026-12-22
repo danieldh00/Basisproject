@@ -1,7 +1,8 @@
 import type { HouseModel, MaterialName, Point2, Point3 } from '../model/schema'
+import { contains } from '../model/rooms'
 import { ccw } from './house'
 import type { Parts } from './parts'
-import { hedge, plant } from './plants'
+import { hedge, plant, undergrowth, verge, type Season } from './plants'
 import { seeded } from './random'
 import { AROUND, SurfaceBuilder, type SurfaceOptions } from './surfaces'
 
@@ -13,6 +14,8 @@ export interface Aside {
   top: number
   /** Houses are never gone, only cut open: this is the highest place where that can be. Null for trees, which do fade. */
   eave: number | null
+  /** Never makes way for the house from outside. */
+  keep: boolean
   /** Built against the house, so cut at the same height as an open floor. */
   attached: boolean
 }
@@ -49,7 +52,7 @@ export class Around3D {
   readonly asides: Aside[] = []
   private readonly random = seeded(23)
 
-  constructor(model: HouseModel, private readonly parts: Parts, private readonly detail: number) {
+  constructor(model: HouseModel, private readonly parts: Parts, private readonly detail: number, season: Season = 'leaf') {
     const { around, ground } = model.outside
     const still: SurfaceOptions = { part: parts.add(), level: 0, receives: AROUND }
     this.surfaces.polygon(Array.from({ length: 48 }, (_, i): Point3 => {
@@ -60,7 +63,8 @@ export class Around3D {
     around.land.forEach((piece) => {
       // Every material a little higher than the last, so two that overlap do not flicker.
       const z = GROUND + 0.008 + kinds.indexOf(piece.material) * 0.004
-      this.surfaces.polygon(ccw(piece.outline).map(([x, y]): Point3 => [x, y, z]), piece.material, still)
+      this.surfaces.polygon(ccw(piece.outline).map(([x, y]): Point3 => [x, y, z]), piece.material === 'concrete' ? 'slabs' : piece.material, still)
+      if (piece.material === 'soil') this.grow(piece.outline, still)
     })
     const plot: Point2[] = [[ground.x[0], ground.y[0]], [ground.x[1], ground.y[0]], [ground.x[1], ground.y[1]], [ground.x[0], ground.y[1]]]
     for (const row of rows(around.houses)) {
@@ -73,20 +77,25 @@ export class Around3D {
         spots: row.map((b) => ({ at: b.at, radius: Math.hypot(b.size[0], b.size[1]) / 2 })),
         top,
         eave: Math.min(...row.map((b) => b.eave)) - 0.05,
+        keep: false,
         attached: row.some((b) => touch(corners(b), plot)),
       })
     }
     for (const b of around.borders) {
       if (b.kind === 'hedge') hedge(this.surfaces, this.random, b.from, b.to, b.height, still, detail)
-      else this.fence(b.from, b.to, b.height, still)
+      else {
+        this.fence(b.from, b.to, b.height, still)
+        const away = Math.hypot(b.from[0] + b.to[0], b.from[1] + b.to[1]) / 2
+        if (away < 32) verge(this.surfaces, this.random, b.from, b.to, still, detail)
+      }
     }
     const far = (p: Point2): number => Math.hypot(p[0], p[1])
     for (const t of [...around.trees].sort((a, b) => far(a.at) - far(b.at))) {
-      const part = t.height < 2.5 || far(t.at) > 45 ? still.part : this.own(still.part)
+      const part = t.height < 4 || far(t.at) > 45 ? still.part : this.own(still.part)
       // What stands far away is seen small, so it needs fewer leaves.
       const fewer = detail * Math.min(1, Math.max(0.3, 22 / Math.max(1, far(t.at))))
-      plant(this.surfaces, this.random, { ...t, blossom: false }, { ...still, part }, fewer)
-      if (part !== still.part) this.asides.push({ part, spots: [{ at: t.at, radius: t.radius }], top: t.height, eave: null, attached: false })
+      plant(this.surfaces, this.random, { ...t, blossom: false }, { ...still, part }, fewer, 0, season)
+      if (part !== still.part) this.asides.push({ part, spots: [{ at: t.at, radius: t.radius }], top: t.height, eave: null, attached: false, keep: t.keep })
     }
   }
 
@@ -94,11 +103,37 @@ export class Around3D {
     return this.parts.free > SPARE ? this.parts.add() : otherwise
   }
 
+  /** Undergrowth on open soil: close together near the house, thinner further away. */
+  private grow(outline: Point2[], o: SurfaceOptions): void {
+    const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+    const away = Math.hypot((x0 + x1) / 2, (y0 + y1) / 2)
+    const count = Math.min(420, (x1 - x0) * (y1 - y0) * 2.6 * this.detail * Math.min(1, 20 / Math.max(1, away)))
+    for (let i = 0; i < count; i++) {
+      const at: Point2 = [x0 + this.random() * (x1 - x0), y0 + this.random() * (y1 - y0)]
+      if (contains(outline, at)) undergrowth(this.surfaces, this.random, at, o)
+    }
+  }
+
+  /** Boards between concrete posts, with a rail on top. */
   private fence(from: Point2, to: Point2, height: number, o: SurfaceOptions): void {
     const length = Math.hypot(to[0] - from[0], to[1] - from[1])
     if (length < 0.1) return
     const t: Point3 = [(to[0] - from[0]) / length, (to[1] - from[1]) / length, 0]
-    this.surfaces.box([from[0] - t[1] * 0.02, from[1] + t[0] * 0.02, 0.04], [t[0] * length, t[1] * length, 0], [t[1] * 0.04, -t[0] * 0.04, 0], [0, 0, height - 0.04], 'far-wood', o, ['bottom'])
+    const box = (start: number, long: number, thick: number, low: number, high: number, material: MaterialName): void => {
+      const c: Point3 = [from[0] + t[0] * start - (t[1] * thick) / 2, from[1] + t[1] * start + (t[0] * thick) / 2, low]
+      this.surfaces.box(c, [t[0] * long, t[1] * long, 0], [t[1] * thick, -t[0] * thick, 0], [0, 0, high - low], material, o, ['bottom'])
+    }
+    const panels = Math.max(1, Math.round(length / 1.85))
+    const wide = length / panels
+    for (let i = 0; i < panels; i++) {
+      // No two panels are exactly as high.
+      const top = height - 0.06 - this.random() * 0.05
+      box(i * wide + 0.05, wide - 0.1, 0.035, 0.22, top, 'far-wood')
+      box(i * wide + 0.05, wide - 0.1, 0.05, -0.03, 0.22, 'concrete')
+      box(i * wide + 0.05, wide - 0.1, 0.075, top, top + 0.03, 'far-wood')
+    }
+    for (let i = 0; i <= panels; i++) box(i * wide - 0.05, 0.1, 0.1, -0.03, height, 'concrete')
   }
 
   /** A quiet house: walls, windows, a roof with an edge, and a chimney. */
@@ -155,23 +190,42 @@ export class Around3D {
     // One home per six metres or so, each with a door and a wide window below and two windows above.
     const homes = Math.max(1, Math.round((2 * w) / 6))
     const wide = (2 * w) / homes
-    const out = (depth: number): [number, number] => (s > 0 ? [-d - depth, -d + depth] : [d - depth, d + depth])
-    const pane = (x0: number, x1: number, z0: number, z1: number, material: MaterialName): void => {
+    const rnd = this.random
+    /** From inside the wall to `depth` in front of it; the deeper one also starts deeper, so no two faces coincide. */
+    const out = (depth: number): [number, number] => (s > 0 ? [-d - depth, -d + 0.02 + depth] : [d - 0.02 - depth, d + depth])
+    const pane = (x0: number, x1: number, z0: number, z1: number, lights: number): void => {
       block([x0, x1], out(0.03), [z0, z1], 'white')
-      block([x0 + 0.08, x1 - 0.08], out(0.045), [z0 + 0.08, z1 - 0.08], material)
+      const each = (x1 - x0 - 0.06) / lights
+      for (let i = 0; i < lights; i++) {
+        const [a, b] = [x0 + 0.06 + i * each, x0 + i * each + each]
+        block([a, b], out(0.04), [z0 + 0.07, z1 - 0.07], 'far-glass')
+        // A curtain drawn aside, or a blind halfway down.
+        const kind = rnd()
+        if (kind < 0.35) block(i === 0 ? [a - 0.002, a + 0.18] : [b - 0.18, b + 0.002], out(0.043), [z0 + 0.068, z1 - 0.068], 'fabric')
+        else if (kind < 0.6) block([a - 0.002, b + 0.002], out(0.043), [z1 - 0.07 - (z1 - z0) * (0.15 + rnd() * 0.3), z1 - 0.068], 'fabric')
+      }
+      block([x0 - 0.05, x1 + 0.05], out(0.1), [z0 - 0.07, z0], 'dark')
+      block([x0 - 0.05, x1 + 0.05], out(0.008), [z1, z1 + 0.1], 'dark')
     }
     for (let i = 0; i < homes; i++) {
       const x = -w + i * wide
       const [a, b] = [x + wide * 0.1, x + wide * 0.9]
       if (eave > 2.4) {
-        pane(a, a + 1, 0.05, 2.3, 'trim')
-        pane(a + 1.5, b, s > 0 ? 0.55 : 0.1, 2.3, 'far-glass')
+        const doors: MaterialName[] = ['trim', 'dark', 'wood', 'white', 'cabinet']
+        block([a, a + 1], out(0.03), [0.05, 2.3], 'white')
+        block([a + 0.07, a + 0.93], out(0.05), [0.08, 2.23], doors[Math.floor(rnd() * doors.length)] ?? 'trim')
+        block([a + 0.27, a + 0.73], out(0.058), [1.25, 1.95], 'far-glass')
+        block([a - 0.1, a + 1.1], out(0.5), [-0.03, 0.05], 'concrete')
+        if (s > 0 || rnd() < 0.5) pane(a + 1.5, b, 0.75, 2.3, 3)
+        else pane(a + 1.5, b, 0.12, 2.3, 2)
       }
       if (eave > PITCH + 2) {
-        const top = Math.min(PITCH + 2.3, eave - 0.2)
-        pane(a, a + wide * 0.33, PITCH + 0.95, top, 'far-glass')
-        pane(b - wide * 0.33, b, PITCH + 0.95, top, 'far-glass')
+        const top = Math.min(PITCH + 2.3, eave - 0.25)
+        pane(a, a + wide * 0.33, PITCH + 0.95, top, 2)
+        pane(b - wide * 0.33, b, PITCH + 0.95, top, 2)
       }
+      // The rain pipe between two homes.
+      block([x + 0.1, x + 0.18], out(0.1), [GROUND, eave - 0.1], 'metal')
     }
   }
 }

@@ -1,115 +1,87 @@
-import {
-  AdditiveBlending, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, PointLight,
-} from 'three'
+import { Color, Vector3, Vector4, type IUniform } from 'three'
 
 import type { HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
-import type { HouseModel } from '../model/schema'
+import { contains } from '../model/rooms'
+import type { HouseModel, Point2 } from '../model/schema'
 
-interface Ring {
-  level: number
-  entity: string | undefined
-  group: Group
-  face: MeshBasicMaterial
-  pool: MeshBasicMaterial
-  light: PointLight | null
+/** So many spots can be on in the picture at once. */
+export const MAX_SPOTS = 16
+
+export interface SpotUniforms {
+  uSpotCount: IUniform<number>
+  /** Place in the scene, and the height of the room below it. */
+  uSpotAt: IUniform<Vector4[]>
+  /** The room it hangs in: lowest and highest x and z. Light does not go through a wall. */
+  uSpotRoom: IUniform<Vector4[]>
+  uSpotLight: IUniform<Vector3[]>
 }
 
-const OFF = '#d8d2c6'
-/** Real lights cost time on every pixel; the other groups only have their pools of light on the floor. */
-const MAX_LIGHTS = 3
+interface Spot { level: number; entity: string; at: Vector4; room: Vector4 }
 
-/** The small lamps in the ceilings of the house file, with a soft pool of light on the floor below while they are on. */
+/** Light of the spots on what lies under them: a round pool on the floor and the bed, an arch on the wall. */
+export const spotLight = /* glsl */ `
+  vec3 spotted = vec3(0.0);
+  for (int i = 0; i < ${String(MAX_SPOTS)}; i++) {
+    if (i >= uSpotCount) break;
+    vec4 at = uSpotAt[i];
+    vec4 room = uSpotRoom[i];
+    float down = at.y - vSpot.y;
+    if (down < 0.02 || down > at.w || vSpot.x < room.x || vSpot.x > room.y || vSpot.z < room.z || vSpot.z > room.w) continue;
+    float wide = 0.07 + down * 0.5;
+    float pool = 1.0 - smoothstep(0.0, wide, length(vSpot.xz - at.xz));
+    spotted += uSpotLight[i] * pool * pool * (0.35 + 0.65 * max(vUp, 0.0)) * 5.5 / (0.8 + down * down * 0.4);
+  }
+  totalEmissiveRadiance += diffuseColor.rgb * spotted;`
+
+/** The small lamps in the ceilings of the house file, and the ceiling lamps. The lamps themselves hang in a ceiling that is not drawn, so only their light is seen. */
 export class Spots {
-  readonly group = new Group()
-  private readonly rings: Ring[] = []
-  private readonly body = new CylinderGeometry(0.05, 0.05, 0.035, 24)
-  private readonly glass = new CircleGeometry(0.038, 24)
-  private readonly floor = new PlaneGeometry(1.9, 1.9)
-  private readonly metal = new MeshStandardMaterial({ color: '#efece6', roughness: 0.4 })
-  private readonly soft = pool()
+  private readonly fixed: Spot[] = []
+  private hung: { file: HouseDevices; list: Spot[] } | null = null
+  /** Null for the closed house, 'all' for the house cut through. */
+  private level: number | 'all' | null = null
+  private last: [HouseDevices | null, Map<string, DeviceNow>] = [null, new Map()]
 
-  constructor(house: HouseModel) {
-    let lights = 0
+  constructor(private readonly house: HouseModel, private readonly uniforms: SpotUniforms) {
     house.levels.forEach((level, i) => {
       for (const { entity, at } of level.spots) {
-        const ring: Ring = {
-          level: i,
-          entity,
-          group: new Group(),
-          face: new MeshBasicMaterial({ color: OFF }),
-          pool: new MeshBasicMaterial({ map: this.soft, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, fog: false }),
-          light: null,
-        }
-        for (const [x, y, z] of at) {
-          const lamp = new Mesh(this.body, this.metal)
-          lamp.position.set(x, level.floor + z - 0.0175, -y)
-          // Seen from above the ceiling is open, so the light shows on both sides.
-          const [down, up] = [new Mesh(this.glass, ring.face), new Mesh(this.glass, ring.face)]
-          down.rotation.x = Math.PI / 2
-          down.position.set(x, level.floor + z - 0.037, -y)
-          up.rotation.x = -Math.PI / 2
-          up.position.set(x, level.floor + z + 0.002, -y)
-          const spot = new Mesh(this.floor, ring.pool)
-          spot.rotation.x = -Math.PI / 2
-          spot.position.set(x, level.floor + 0.02, -y)
-          ring.group.add(lamp, down, up, spot)
-        }
-        if (entity !== undefined && lights < MAX_LIGHTS) {
-          lights++
-          const middle = [0, 1, 2].map((k) => at.reduce((sum, p) => sum + (p[k] ?? 0), 0) / at.length)
-          ring.light = new PointLight('#ffd9a0', 0, 4, 1.6)
-          ring.light.position.set(middle[0] ?? 0, level.floor + (middle[2] ?? 0) - 0.25, -(middle[1] ?? 0))
-          ring.group.add(ring.light)
-        }
-        this.rings.push(ring)
-        this.group.add(ring.group)
+        if (entity !== undefined) for (const [x, y, z] of at) this.fixed.push(this.spot(i, entity, [x, y], z))
       }
     })
-    this.open(null)
   }
 
-  open(level: number | null): void {
-    for (const ring of this.rings) ring.group.visible = ring.level === level
+  private spot(level: number, entity: string, [x, y]: Point2, z: number): Spot {
+    const at = this.house.levels[level]
+    const outline = at?.rooms.find((r) => contains(r.outline, [x, y]))?.outline ?? [[x - 2, y - 2], [x + 2, y + 2]]
+    const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
+    return { level, entity, at: new Vector4(x, (at?.floor ?? 0) + z, -y, z + 0.05), room: new Vector4(Math.min(...xs) - 0.02, Math.max(...xs) + 0.02, -Math.max(...ys) - 0.02, -Math.min(...ys) + 0.02) }
+  }
+
+  open(level: number | 'all' | null): void {
+    this.level = level
+    this.update(...this.last)
   }
 
   update(file: HouseDevices | null, now: Map<string, DeviceNow>): void {
-    for (const ring of this.rings) {
-      const device = ring.entity === undefined ? undefined : file?.devices.find((d) => d.entities.state === ring.entity)
+    this.last = [file, now]
+    if (file !== null && this.hung?.file !== file) {
+      const lamps = file.devices.filter((d) => d.kind === 'ceiling-lamp' && d.placed && !d.hidden)
+      this.hung = { file, list: lamps.map((d) => this.spot(Math.max(0, this.house.levels.findIndex((l) => l.id === d.level)), d.entities.state ?? '', [d.at[0], d.at[1]], d.at[2])) }
+    }
+    const { uSpotAt, uSpotRoom, uSpotLight, uSpotCount } = this.uniforms
+    let count = 0
+    for (const spot of [...this.fixed, ...(this.hung?.list ?? [])]) {
+      if (count >= MAX_SPOTS || this.level === null || (this.level !== 'all' && spot.level !== this.level)) continue
+      const device = file?.devices.find((d) => d.entities.state === spot.entity)
       const glow = device === undefined ? null : (now.get(device.id)?.glow ?? null)
-      const colour = glow === null ? new Color(OFF) : new Color().setRGB(glow.colour[0] / 255, glow.colour[1] / 255, glow.colour[2] / 255, 'srgb')
-      ring.face.color.copy(glow === null ? colour : colour.clone().lerp(new Color('#ffffff'), 0.5))
-      ring.pool.color.copy(colour)
-      ring.pool.opacity = glow === null ? 0 : 0.12 + 0.26 * glow.level
-      if (ring.light !== null) {
-        ring.light.color.copy(colour)
-        ring.light.intensity = glow === null ? 0 : 1 + 5 * glow.level
-      }
+      if (glow === null) continue
+      uSpotAt.value[count]?.copy(spot.at)
+      uSpotRoom.value[count]?.copy(spot.room)
+      const colour = new Color().setRGB(glow.colour[0] / 255, glow.colour[1] / 255, glow.colour[2] / 255, 'srgb')
+      // The eye sees a lamp at ten per cent as clearly dimmed, not as nearly off.
+      uSpotLight.value[count]?.set(colour.r, colour.g, colour.b).multiplyScalar(0.06 + 0.94 * Math.pow(glow.level, 1.3))
+      count++
     }
+    uSpotCount.value = count
   }
-
-  dispose(): void {
-    for (const ring of this.rings) {
-      ring.face.dispose()
-      ring.pool.dispose()
-      ring.light?.dispose()
-    }
-    for (const part of [this.body, this.glass, this.floor, this.metal, this.soft]) part.dispose()
-  }
-}
-
-/** A round pool of light with a soft edge, drawn once. */
-function pool(): CanvasTexture {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 128
-  const context = canvas.getContext('2d')
-  if (context !== null) {
-    const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64)
-    gradient.addColorStop(0, 'rgb(255 255 255 / 100%)')
-    gradient.addColorStop(0.45, 'rgb(255 255 255 / 62%)')
-    gradient.addColorStop(1, 'rgb(255 255 255 / 0%)')
-    context.fillStyle = gradient
-    context.fillRect(0, 0, 128, 128)
-  }
-  return new CanvasTexture(canvas)
 }

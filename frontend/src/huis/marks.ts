@@ -16,7 +16,7 @@ export interface Mark {
   off: boolean
 }
 
-export function marks(model: HouseModel, context: HouseContext | null, view: FlowView, filter: Filter | null, flowing: string[], editing = false): Mark[] {
+export function marks(model: HouseModel, context: HouseContext | null, view: FlowView, filter: Filter | null, flowing: string[], editing = false, cut = false): Mark[] {
   const level = view.level === null ? undefined : model.levels[view.level]
   const result: Mark[] = []
   const devices = context?.file.devices ?? []
@@ -53,7 +53,7 @@ export function marks(model: HouseModel, context: HouseContext | null, view: Flo
     }
   }
   // Largest room first: when labels touch, the smaller room gives way.
-  for (const r of [...(level?.rooms ?? [])].sort((a, b) => roomSize(b).area - roomSize(a).area)) {
+  for (const r of [...(cut ? model.levels.flatMap((l) => l.rooms) : (level?.rooms ?? []))].sort((a, b) => roomSize(b).area - roomSize(a).area)) {
     if (r.id === view.room) continue
     const now = context?.data.rooms.value.get(r.id)
     const facts = [now?.temperature == null ? null : degrees(now.temperature), now?.power == null ? null : watts(now.power)].filter((q) => q !== null)
