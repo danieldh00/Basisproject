@@ -3,13 +3,15 @@ import { onBeforeUnmount, onMounted, ref, shallowRef, type Ref, type ShallowRef 
 import { ApiError } from '@/api/errors'
 
 const INTERVAL_MS = 2000
+/** While a command is on its way. */
+const BUSY_MS = 500
 
 /**
  * Live values, asked again two seconds after each answer. A hidden page asks nothing (then the server also stops
  * calling Home Assistant) and asks at once when it is visible again. After a failure the last value stays, with `live`
  * off, so an old value is never shown as current.
  */
-export function useHouseLive<T extends { live: boolean }>(load: () => Promise<T>): { data: ShallowRef<T | null>; error: Ref<string | null> } {
+export function useHouseLive<T extends { live: boolean }>(load: () => Promise<T>, busy: () => boolean = () => false): { data: ShallowRef<T | null>; error: Ref<string | null>; look: () => void } {
   const data: ShallowRef<T | null> = shallowRef(null)
   const error = ref<string | null>(null)
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -34,7 +36,7 @@ export function useHouseLive<T extends { live: boolean }>(load: () => Promise<T>
   }
 
   function schedule(): void {
-    if (!stopped) timer = setTimeout(() => void tick(), INTERVAL_MS)
+    if (!stopped) timer = setTimeout(() => void tick(), busy() ? BUSY_MS : INTERVAL_MS)
   }
 
   const onVisible = (): void => void tick()
@@ -49,5 +51,5 @@ export function useHouseLive<T extends { live: boolean }>(load: () => Promise<T>
     if (timer !== null) clearTimeout(timer)
   })
 
-  return { data, error }
+  return { data, error, look: onVisible }
 }

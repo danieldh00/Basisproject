@@ -3,10 +3,10 @@
 namespace App\Domains\House\Http;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\House\HouseFile;
 use App\Domains\House\HouseModel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * The house file of the 3D house (ADR 0078): read by the page, replaced or removed from Instellingen → Koppelingen →
@@ -14,9 +14,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class HouseModelController
 {
-    public function show(): JsonResponse
+    public function show(HouseFile $file): JsonResponse
     {
-        $house = HouseModel::query()->select(['id', 'content', 'created_at'])->first();
+        $house = $file->current();
 
         return self::answer($house === null ? null : [
             'uploaded_at' => $house->created_at?->utc()->toIso8601ZuluString(),
@@ -24,13 +24,9 @@ final class HouseModelController
         ]);
     }
 
-    public function store(StoreHouseModelRequest $request, AuditLog $audit): JsonResponse
+    public function store(StoreHouseModelRequest $request, HouseFile $file, AuditLog $audit): JsonResponse
     {
-        $house = DB::transaction(function () use ($request): HouseModel {
-            HouseModel::query()->delete();
-
-            return HouseModel::query()->create(['content' => $request->house()]);
-        });
+        $house = $file->replace($request->house());
         $audit->record('house.model_saved', self::userId($request), []);
 
         return self::answer(['uploaded_at' => $house->created_at?->utc()->toIso8601ZuluString(), 'model' => $house->content]);

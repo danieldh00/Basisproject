@@ -13,4 +13,7 @@ return [
     'builder_token_not_found' => 'This builder token does not exist (any more) or was already revoked.',
     'builder_token_limit' => 'This builder already has the maximum number of active builder tokens. Revoke one first.',
     'builder_token_not_builder' => 'Choose a user with the builder role who is not blocked.',
+    'house_missing' => 'There is no house file yet. The owner uploads the first one in the dashboard (Settings → Connections → Home Assistant).',
+    'house_path' => 'Nothing was saved: ":path" is not in the house file. Read the part above it with get-house-file.',
+    'house_invalid' => 'Nothing was saved: the house file would no longer be valid (:reason)',
 ];

@@ -1,6 +1,6 @@
 # ADR 0080: Apparaten, stroom en weer live uit Home Assistant
 
-- Status: voorgesteld (stap 4 van 6; geaccepteerd zodra Daniël deze stap goedkeurt)
+- Status: geaccepteerd (stap 4 van 6). Bediening en indelen: ADR 0081
 - Datum: 2026-12-22
 - Bouwt voort op: ADR 0077 (huispagina in Home Assistant), ADR 0078 (huisbestand en 3D-weergave)
 

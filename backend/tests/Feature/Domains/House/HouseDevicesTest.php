@@ -66,7 +66,7 @@ final class HouseDevicesTest extends TestCase
             self::state('sensor.secret', '1'),
         ];
         Http::fake(['*/api/states' => Http::response($traits), '*/api/services/*' => Http::response('', 500)]);
-        $this->getJson('/api/house/devices')->assertOk()->assertExactJson(['data' => ['status' => 'pending', 'error' => null, 'devices' => null]]);
+        $this->getJson('/api/house/devices')->assertOk()->assertExactJson(['data' => ['status' => 'pending', 'error' => null, 'devices' => null, 'layout' => []]]);
 
         $registry = [
             ['type' => 'auth_required'],
@@ -92,7 +92,7 @@ final class HouseDevicesTest extends TestCase
         $this->getJson('/api/house/devices')->assertOk()->assertJsonPath('data.status', 'ready')
             ->assertJsonPath('data.devices.energy', ['meter' => 'aa11', 'power' => 'sensor.grid_power', 'imported' => 'sensor.grid_in', 'importCost' => 'sensor.grid_in_cost'])
             ->assertJsonPath('data.devices.persons', [['name' => 'Sam', 'entity' => 'person.sam']])
-            ->assertJsonPath('data.devices.devices.1', ['id' => 'bb22', 'name' => 'Leeslamp', 'kind' => 'lamp', 'area' => 'Woonkamer', 'entities' => ['state' => 'light.lamp']])
+            ->assertJsonPath('data.devices.devices.1', ['id' => 'bb22', 'name' => 'Leeslamp', 'kind' => 'lamp', 'area' => 'Woonkamer', 'entities' => ['state' => 'light.lamp'], 'control' => 'direct'])
             ->assertJsonPath('data.devices.devices.2.area', null);
         $this->assertStringContainsString('config/device_registry/list', $asked());
         $states = $this->getJson('/api/house/states')->assertOk()->assertJsonPath('data.live', true)->json('data.states');

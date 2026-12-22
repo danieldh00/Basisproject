@@ -2,6 +2,7 @@
 
 namespace App\Domains\House\Http;
 
+use App\Domains\House\HouseCommand;
 use App\Domains\House\HouseConnection;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
@@ -13,7 +14,7 @@ use Illuminate\Http\JsonResponse;
  */
 final class HouseStatesController
 {
-    private const int LIVE_SECONDS = 15;
+    public const int LIVE_SECONDS = 15;
 
     public function __invoke(): JsonResponse
     {
@@ -31,6 +32,7 @@ final class HouseStatesController
             'seen_at' => $states?->fetched_at?->utc()->toIso8601ZuluString(),
             // An empty list would become [] in JSON, and the page expects an object.
             'states' => (object) ($states->content ?? []),
+            'commands' => HouseCommand::recent(),
             'forecast' => $forecast?->content === null ? null : [
                 'fetched_at' => $forecast->fetched_at?->utc()->toIso8601ZuluString(),
                 'failed' => $forecast->error !== null,

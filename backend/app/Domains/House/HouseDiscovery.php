@@ -8,11 +8,13 @@ namespace App\Domains\House;
  * of its entities and from its name. A device this page has no use for is left out, and so are all its entities.
  *
  * @phpstan-type Entity array{id: string, text: string, own: string, class: string, unit: string, main: bool}
- * @phpstan-type Found array{id: string, name: string, kind: string, area: string|null, entities: array<string, string>, within?: string}
+ * @phpstan-type Found array{id: string, name: string, kind: string, area: string|null, entities: array<string, string>, within?: string, control?: string}
  */
 final class HouseDiscovery
 {
     private const int MAX_DEVICES = 150;
+
+    private const int MAX_EXTRAS = 100;
 
     /** What an appliance is called, Dutch or English. The order matters: "koelvries" is a fridge. */
     private const array APPLIANCES = [
@@ -72,6 +74,13 @@ final class HouseDiscovery
             $group = $owner[$meters[$device['entities']['energy'] ?? '']['within'] ?? ''] ?? null;
             if ($group !== null && $group !== $device['id'] && in_array($group, $ids, true)) {
                 $found[$i]['within'] = $group;
+            }
+        }
+        $found = [...$found, ...self::extras($traits)];
+        foreach ($found as $i => $device) {
+            $rule = isset($device['entities']['state']) ? HouseControl::rule($device['kind'], $device['name']) : null;
+            if ($rule !== null) {
+                $found[$i]['control'] = $rule;
             }
         }
 
@@ -207,6 +216,25 @@ final class HouseDiscovery
 
         // Without a switch only a meter chosen under Energy counts: many a service has an energy sensor.
         return $energy === null || ! isset($meters[$energy]) ? [] : [$device('plug', ['power' => $power, 'energy' => $energy])];
+    }
+
+    /**
+     * Automations and scripts. The page shows one only after the owner picked it there; until then the server refuses to
+     * start or stop it (HouseCommandController).
+     *
+     * @param  array<string, array{name: string, class: string, unit: string, tracked: bool}>  $traits
+     * @return list<Found>
+     */
+    private static function extras(array $traits): array
+    {
+        $found = [];
+        foreach ($traits as $entity => $trait) {
+            if (preg_match('/\A(automation|script)\.[a-z0-9_]{1,200}\z/', $entity, $match) === 1) {
+                $found[] = ['id' => 'x-'.substr(hash('sha256', $entity), 0, 16), 'name' => mb_substr($trait['name'] ?: $entity, 0, 60), 'kind' => $match[1], 'area' => null, 'entities' => ['state' => $entity]];
+            }
+        }
+
+        return array_slice($found, 0, self::MAX_EXTRAS);
     }
 
     /**

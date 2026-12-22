@@ -23,7 +23,7 @@ const tint = defineModel<boolean>('tint', { required: true })
 
 const layer = useTemplateRef<HTMLDivElement>('layer')
 const lines = useTemplateRef<SVGSVGElement>('lines')
-const widths: Record<string, number> = { weather: 272, energy: 320, list: 320, info: 330, device: 296, room: 296, stream: 280 }
+const widths: Record<string, number> = { weather: 272, energy: 320, list: 320, info: 330, place: 310, device: 296, room: 296, stream: 280 }
 const kindOf = (id: PanelId): string => id.split(':')[0] ?? ''
 const sheet = computed(() => props.screen === 'phone')
 /** While dragging, before the place is saved. */
@@ -47,13 +47,14 @@ function title(id: PanelId): string {
   if (kind === 'energy') return 'Huis en energie'
   if (kind === 'list') return 'Apparaten'
   if (kind === 'info') return 'Weergave en uitleg'
+  if (kind === 'place') return 'Indelen'
   const { context } = props
   if (kind === 'stream' && context !== null) return streamFacts(object, context.file, context.data.energy.value, context.data.devices.value, context.data.value).title
   if (kind === 'device') return context?.file.devices.find((d) => d.id === object)?.name ?? object
   return props.model.levels.flatMap((l) => l.rooms).find((r) => r.id === object)?.name ?? object
 }
 function badge(id: PanelId): string | null {
-  if (id === 'list' || id === 'info' || props.context === null) return null
+  if (id === 'list' || id === 'info' || id === 'place' || props.context === null) return null
   if (!props.context.data.live.value) return 'Niet live'
   return id === 'weather' ? 'Verwachting' : 'Live'
 }
@@ -201,7 +202,7 @@ defineExpose({ place, report })
           :badge="badge(id)"
           :live="context?.data.live.value === true && id !== 'weather'"
           :pinned="panels.pinned(id)"
-          :pinnable="!sheet"
+          :pinnable="!sheet && id !== 'place'"
           :movable="!sheet"
           @close="emit('close', id)"
           @pin="panels.pin(id)"
@@ -215,6 +216,10 @@ defineExpose({ place, report })
             v-model:tint="tint"
             :model="model"
             :file="context?.file ?? null"
+          />
+          <slot
+            v-else-if="id === 'place'"
+            name="place"
           />
           <PanelBody
             v-else-if="context !== null"

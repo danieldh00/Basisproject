@@ -88,6 +88,18 @@ final class HomeAssistantClient
     }
 
     /**
+     * Calls one service, such as `light.turn_on`. Which ones is decided by HouseControl.
+     *
+     * @param  array<string, mixed>  $data
+     *
+     * @throws HouseFailure
+     */
+    public function act(HouseConnection $connection, string $service, array $data): void
+    {
+        self::call($connection, 'POST', '/api/services/'.str_replace('.', '/', $service), $data);
+    }
+
+    /**
      * The hourly forecast, only the fields the source gave.
      *
      * @return list<array<string, int|float|string>>
@@ -116,7 +128,7 @@ final class HomeAssistantClient
     }
 
     /**
-     * @param  array<string, string>  $body
+     * @param  array<string, mixed>  $body
      *
      * @throws HouseFailure
      */
@@ -134,9 +146,11 @@ final class HomeAssistantClient
         }
 
         return match ($response->status()) {
-            200 => $response->json(),
+            200, 201 => $response->json(),
             401, 403 => throw new HouseFailure('unauthorized'),
             404 => throw new HouseFailure('entity_missing'),
+            // Home Assistant understood the command, but it or the device will not do it.
+            400, 500 => throw new HouseFailure($method === 'POST' ? 'refused' : 'unreachable'),
             default => throw new HouseFailure('unreachable'),
         };
     }
@@ -150,14 +164,20 @@ final class HomeAssistantClient
     private static function attributes(string $id, array $attributes): array
     {
         $kept = match (strstr($id, '.', true)) {
-            'light' => ['brightness', 'color_temp_kelvin'],
-            'climate' => ['current_temperature', 'temperature', 'hvac_action'],
+            'light' => ['brightness', 'color_temp_kelvin', 'min_color_temp_kelvin', 'max_color_temp_kelvin'],
+            'climate' => ['current_temperature', 'temperature', 'hvac_action', 'min_temp', 'max_temp', 'target_temp_step'],
             'weather' => ['temperature', 'humidity', 'wind_speed', 'wind_bearing', 'cloud_coverage', 'pressure'],
             'sun' => ['elevation', 'azimuth'],
             'binary_sensor', 'sensor' => ['device_class'],
             default => [],
         };
         $clean = self::pick($attributes, $kept);
+        // What the device can do, for its controls.
+        foreach (['supported_color_modes', 'hvac_modes'] as $key) {
+            if (is_array($attributes[$key] ?? null)) {
+                $clean[$key] = array_values(array_filter(array_slice($attributes[$key], 0, 12), static fn (mixed $mode): bool => is_string($mode) && preg_match('/\A[a-z_]{1,20}\z/', $mode) === 1));
+            }
+        }
         $colour = $attributes['rgb_color'] ?? null;
         if (str_starts_with($id, 'light.') && is_array($colour) && count($colour) === 3) {
             $clean['rgb_color'] = array_map(static fn (mixed $part): int => is_numeric($part) ? max(0, min(255, (int) $part)) : 0, array_values($colour));

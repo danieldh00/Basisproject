@@ -33,6 +33,11 @@ const ROOF = 90
 const add = (p: Point3, q: Point3, k = 1): Point3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]
 const times = (p: Point3, k: number): Point3 => [p[0] * k, p[1] * k, p[2] * k]
 
+/** Thickness of the sides of a dormer. */
+const CHEEK = 0.08
+/** Enough to keep two faces from flickering through each other; too little to see. */
+const APART = 0.004
+
 export class HouseBuilder {
   readonly surfaces = new SurfaceBuilder()
   readonly parts = new Parts()
@@ -167,7 +172,8 @@ export class HouseBuilder {
     }
 
     let cursor = 0
-    for (const o of [...wall.openings].sort((a, b) => a.from - b.from)) {
+    const openings = [...wall.openings].sort((a, b) => a.from - b.from)
+    for (const o of openings) {
       const from = Math.max(o.from, cursor)
       const to = Math.min(o.to, length)
       if (to <= from) continue
@@ -180,15 +186,21 @@ export class HouseBuilder {
       }
       piece(from, to, head, null)
       reveal((x) => [at(from, x, head), at(to, x, head)], true)
-      reveal((x) => [at(from, x, Math.max(sill, bottom)), at(from, x, head)], true)
-      reveal((x) => [at(to, x, Math.max(sill, bottom)), at(to, x, head)], false)
+      // Next to another opening there is only wall where that one is closed.
+      const edge = (s: number, flip: boolean, next: Opening | undefined): void => {
+        const low = Math.max(sill, bottom)
+        const parts = next === undefined ? [[low, head]] : [[low, Math.min(head, level.floor + next.sill)], [Math.max(low, level.floor + next.head), head]]
+        for (const [a = 0, b = 0] of parts) if (b - a > 0.001) reveal((x) => [at(s, x, a), at(s, x, b)], flip)
+      }
+      edge(from, true, openings.find((q) => Math.abs(q.to - from) < 0.001))
+      edge(to, false, openings.find((q) => Math.abs(q.from - to) < 0.001))
       this.fill(o, from, to, sill, head, at, t, r, wall, inside, right)
       cursor = to
     }
     piece(cursor, length, bottom, null)
-    // Both ends.
-    reveal((x) => [at(0, x, bottom), at(0, x, height(0))], false)
-    reveal((x) => [at(length, x, bottom), at(length, x, height(length))], true)
+    // Both ends, a hair back: many end exactly in the face of another wall.
+    reveal((x) => [at(APART, x, bottom), at(APART, x, height(0))], false)
+    reveal((x) => [at(length - APART, x, bottom), at(length - APART, x, height(length))], true)
   }
 
   /** Frame, glass or door leaf in an opening. */
@@ -217,7 +229,7 @@ export class HouseBuilder {
     this.surfaces.polygon([at(from + w, middle, sill + w), at(to - w, middle, sill + w), at(to - w, middle, head - w), at(from + w, middle, head - w)], 'glass', glass)
     this.surfaces.polygon([at(to - w, middle, sill + w), at(from + w, middle, sill + w), at(from + w, middle, head - w), at(to - w, middle, head - w)], 'glass', { ...inside, level: NO_OCCLUDER })
     if (o.kind === 'window' && wall.outer) {
-      this.surfaces.box(at(from - 0.04, wall.thickness / 2 + 0.05, sill - 0.05), times(t, to - from + 0.08), times(r, -0.16), [0, 0, 0.05], 'dark', right)
+      this.surfaces.box(at(from - 0.04, wall.thickness / 2 + 0.05, sill - 0.05), times(t, to - from + 0.08), times(r, -0.16), [0, 0, 0.05 + APART], 'dark', right)
       this.surfaces.box(at(from - 0.03, -wall.thickness / 2 + 0.05, sill), times(t, to - from + 0.06), times(r, -0.2), [0, 0, 0.03], 'white', inside)
     }
   }
@@ -283,8 +295,12 @@ export class HouseBuilder {
         this.surfaces.box(on(cx - (w / 2) * s, along - h / 2, low), times(u, w), times(d, h), times(n, high - low), material, o)
       }
       const wide = x1 - x0
-      this.surfaces.polygon([on(left, 0, 0), add(on(left, 0, 0), u, wide), add(on(left, long, 0), u, wide), on(left, long, 0)], roof.material, o)
-      this.surfaces.box(on(left, 0, -roof.thickness), times(u, wide), times(d, long), times(n, roof.thickness - 0.02), 'white', o)
+      // The slope with a real hole behind every roof window and dormer, so you look into the attic.
+      for (const q of around([0, wide], [0, long], openings(roof, side, long, (x) => (x - left) * s))) {
+        const at = (x: number, along: number, high: number): Point3 => add(on(left, along, high), u, x)
+        this.surfaces.polygon([at(q.x[0], q.y[0], 0), at(q.x[1], q.y[0], 0), at(q.x[1], q.y[1], 0), at(q.x[0], q.y[1], 0)], roof.material, o)
+        this.surfaces.box(at(q.x[0], q.y[0], -roof.thickness), times(u, q.x[1] - q.x[0]), times(d, q.y[1] - q.y[0] - (q.y[1] === long ? 0.01 : 0)), times(n, roof.thickness - 0.02), 'white', o)
+      }
       // Ridge tiles and gutter.
       this.surfaces.box(on(left, long - 0.16, 0.01), times(u, wide), times(d, 0.17), times(n, 0.05), roof.material, o)
       this.surfaces.box(add([left, eave[1] - 0.13 * s, eave[2] - 0.13], u, 0), times(u, wide), [0, 0.15 * s, 0], [0, 0, 0.13], roof.gutter, o)
@@ -293,23 +309,30 @@ export class HouseBuilder {
         block(p.x, p.along, p.width - 0.03, p.height - 0.03, 0.12, 0.13, 'solar')
       }
       for (const w of roof.windows.filter((q) => q.side === side)) {
-        block(w.x, w.along, w.width + 0.12, w.height + 0.12, -0.02, 0.075, 'dark')
-        block(w.x, w.along, w.width - 0.06, w.height - 0.06, 0.07, 0.085, 'glass')
+        for (const end of [-1, 1]) {
+          block(w.x + (end * (w.width + 0.03)) / 2, w.along, 0.09, w.height + 0.12, -0.02, 0.075, 'dark')
+          block(w.x, w.along + (end * (w.height + 0.03)) / 2, w.width - 0.06, 0.09, -0.02, 0.075, 'dark')
+        }
+        block(w.x, w.along, w.width - 0.06, w.height - 0.06, 0.04, 0.055, 'glass')
       }
       for (const dormer of roof.dormers.filter((q) => q.side === side)) {
         const face = side === 'back' ? dormer.y[0] : dormer.y[1]
         const [z0, z1] = dormer.z
-        this.surfaces.block(dormer.x, dormer.y, [z0, z1], dormer.material, o)
+        for (const x of [dormer.x[0], dormer.x[1] - CHEEK]) this.surfaces.block([x, x + CHEEK], dormer.y, [z0, z1], dormer.material, o)
         this.surfaces.block([dormer.x[0] - 0.12, dormer.x[1] + 0.12], [dormer.y[0] - 0.1, dormer.y[1] + 0.15], [z1, z1 + 0.15], 'white', o)
         const w = dormer.x[1] - dormer.x[0] - 0.12
         const from = side === 'back' ? dormer.x[0] + 0.06 : dormer.x[1] - 0.06
-        const bar = (a: number, b: number, low: number, high: number, material: MaterialName, thick: number): void => {
-          this.surfaces.box([from + a * s, face - thick * s, low], times(u, b - a), [0, thick * s, 0], [0, 0, high - low], material, o)
+        // From the inside of the front (negative) to a little outside it.
+        const plate = (a: number, b: number, low: number, high: number, material: MaterialName, inner: number, outer: number): void => {
+          this.surfaces.box([from + a * s, face - outer * s, low], times(u, b - a), [0, (outer - inner) * s, 0], [0, 0, high - low], material, o)
         }
         const low = z0 + Math.min(0.35, (z1 - z0) * 0.25)
-        bar(0, w, low, z1 - 0.04, 'white', 0.03)
+        plate(-0.06, w + 0.06, z0, low, dormer.material, -0.08, 0)
+        plate(0, w, low, low + 0.07, 'white', -0.06, 0.03)
+        plate(0, w, z1 - 0.11, z1 + 0.002, 'white', -0.06, 0.03)
         const pane = w / dormer.windows
-        for (let i = 0; i < dormer.windows; i++) bar(i * pane + 0.05, (i + 1) * pane - 0.05, low + 0.07, z1 - 0.11, 'glass', 0.036)
+        for (let i = 0; i <= dormer.windows; i++) plate(Math.max(0, i * pane - 0.05), Math.min(w, i * pane + 0.05), low + 0.07, z1 - 0.11, 'white', -0.06, 0.03)
+        for (let i = 0; i < dormer.windows; i++) plate(i * pane + 0.05, (i + 1) * pane - 0.05, low + 0.07, z1 - 0.11, 'glass', -0.01, 0.005)
       }
     }
     for (const c of roof.chimneys) this.item(c, 0, o)
@@ -423,6 +446,42 @@ function ccw(outline: Point2[]): Point2[] {
     return sum + x * ny - nx * y
   }, 0)
   return twice < 0 ? [...outline].reverse() : outline
+}
+
+interface Patch { x: [number, number]; y: [number, number] }
+
+/** Holes in one slope, in metres from its left edge and up from the eave. */
+function openings(roof: GableRoof, side: 'back' | 'front', long: number, across: (x: number) => number): Patch[] {
+  const eave = roof[side]
+  const sort = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a])
+  const windows = roof.windows.filter((w) => w.side === side).map((w): Patch => ({
+    x: sort(across(w.x - w.width / 2 + 0.03), across(w.x + w.width / 2 - 0.03)), y: [w.along - w.height / 2 + 0.03, w.along + w.height / 2 - 0.03],
+  }))
+  const dormers = roof.dormers.filter((d) => d.side === side).map((d): Patch => {
+    const byDepth = (y: number): number => ((y - eave[0]) / (roof.ridge[0] - eave[0])) * long
+    const byHeight = (z: number): number => ((z - eave[1]) / (roof.ridge[1] - eave[1])) * long
+    const [near, far] = sort(byDepth(d.y[0]), byDepth(d.y[1]))
+    return { x: sort(across(d.x[0] + CHEEK - APART), across(d.x[1] - CHEEK + APART)), y: [Math.max(near, byHeight(d.z[0])), Math.min(far, byHeight(d.z[1]))] }
+  })
+  return [...windows, ...dormers].filter((p) => p.y[1] - p.y[0] > 0.05 && p.x[1] - p.x[0] > 0.05)
+}
+
+/** What is left of a rectangle around its holes, as rectangles. */
+export function around(x: [number, number], y: [number, number], holes: Patch[]): Patch[] {
+  const inside = (v: number, [a, b]: [number, number]): boolean => v > a && v < b
+  const cuts = [...new Set([y[0], y[1], ...holes.flatMap((h) => h.y).filter((v) => inside(v, y))])].sort((a, b) => a - b)
+  return cuts.slice(1).flatMap((high, i) => {
+    const low = cuts[i] ?? y[0]
+    const middle = (low + high) / 2
+    const result: Patch[] = []
+    let from = x[0]
+    for (const h of holes.filter((q) => inside(middle, q.y)).sort((a, b) => a.x[0] - b.x[0])) {
+      if (h.x[0] > from) result.push({ x: [from, h.x[0]], y: [low, high] })
+      from = Math.max(from, h.x[1])
+    }
+    if (from < x[1]) result.push({ x: [from, x[1]], y: [low, high] })
+    return result
+  })
 }
 
 /** Height of the underside of the roof at a depth y. */

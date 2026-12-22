@@ -14,7 +14,7 @@ final readonly class HouseRefresh
 
     private const int KEEP_DAYS = 7;
 
-    public function __construct(private HomeAssistantClient $client, private HomeAssistantSocket $socket) {}
+    public function __construct(private HomeAssistantClient $client, private HomeAssistantSocket $socket, private HouseCommands $commands) {}
 
     /**
      * The devices as Home Assistant knows them now. When asking fails the last list stays in use; null when there never
@@ -53,6 +53,8 @@ final readonly class HouseRefresh
             ]);
         }
         HouseReading::store(HouseReading::STATES, $states);
+        // After the states are stored: the page must not hear "done" next to the old state.
+        $this->commands->confirm($states);
         $this->forecast($connection, $devices);
         $this->history($connection, $devices);
     }

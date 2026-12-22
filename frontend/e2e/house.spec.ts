@@ -2,6 +2,11 @@ import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 
+// CI draws WebGL in software: two houses at once starve each other, so the tests here run one after another.
+test.describe.configure({ mode: 'default' })
+/** Working out the soft light takes about 25 s in software; a graphics card needs a moment. */
+const DRAWN = { timeout: 60_000 }
+
 /** The live house page (ADR 0077): own entry, signing in on the page itself, for the owner only. */
 test('signs in on the page and then shows the live value, without the dashboard menu', async ({ page }) => {
   const state = await mockApi(page, 'guest')
@@ -24,12 +29,12 @@ test('signs in on the page and then shows the live value, without the dashboard 
 })
 
 test('opens a level, a room and a device in the example house', async ({ page }) => {
-  // CI draws WebGL in software: skip the camera flights and allow for slow frames.
-  test.slow()
+  // No camera flights, and time for slow frames.
+  test.setTimeout(150_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await mockApi(page)
   await page.goto('/huis/voorbeeld')
-  await expect(page.locator('.canvas.shown')).toBeVisible({ timeout: 25_000 })
+  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
   await page.getByRole('button', { name: 'Begane grond' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Begane grond')
   await page.locator('[data-mark="room:woonkamer"]').click()
@@ -39,6 +44,36 @@ test('opens a level, a room and a device in the example house', async ({ page })
   await expect(page.getByRole('region', { name: 'Leeslamp' })).toContainText('Helderheid')
   await page.getByRole('button', { name: 'Leeslamp sluiten' }).click()
   await expect(page.getByRole('region', { name: 'Leeslamp' })).toHaveCount(0)
+})
+
+test('switches, asks first where needed and moves a device in the example house', async ({ page }) => {
+  test.setTimeout(150_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
+  const open = async (name: string) => {
+    if ((await page.locator('.filters').count()) === 0) await page.getByRole('button', { name: 'Apparaten', exact: true }).click()
+    await page.locator('.row', { hasText: name }).first().click()
+    return page.getByRole('region', { name })
+  }
+  const lamp = await open('Leeslamp')
+  await lamp.getByRole('switch').click()
+  await expect(lamp.getByRole('switch')).not.toBeChecked({ timeout: 25_000 })
+  const fryer = await open('Frituurpan')
+  await fryer.getByRole('switch').click()
+  await expect(fryer).toContainText('Frituurpan aanzetten?')
+  await fryer.getByRole('button', { name: 'Ja, zet aan' }).click()
+  await expect(fryer.getByRole('switch')).toBeChecked({ timeout: 25_000 })
+
+  // On a phone the buttons at the bottom make room for the open sheet.
+  const close = page.getByRole('button', { name: / sluiten$/ })
+  while ((await close.count()) > 0) await close.first().click()
+  await page.getByRole('button', { name: 'Indelen' }).click()
+  await page.locator('.pick', { hasText: 'Leeslamp' }).click()
+  await page.getByRole('button', { name: 'Naar rechts' }).click()
+  await page.getByRole('button', { name: 'Ongedaan maken' }).click()
+  await expect(page.getByRole('button', { name: 'Ongedaan maken' })).toBeDisabled()
 })
 
 test('refuses an owner without 2FA', async ({ page }) => {

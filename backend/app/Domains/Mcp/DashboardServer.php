@@ -14,6 +14,8 @@ use App\Domains\Mcp\Tools\CreateProjectTool;
 use App\Domains\Mcp\Tools\GetProjectTool;
 use App\Domains\Mcp\Tools\GetRepoContextTool;
 use App\Domains\Mcp\Tools\GetSkillTool;
+use App\Domains\Mcp\Tools\House\GetHouseFileTool;
+use App\Domains\Mcp\Tools\House\UpdateHouseFileTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListMonitorsTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
@@ -60,7 +62,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.21.1')]
+#[Version('1.22.0')]
 #[Instructions(<<<'MD'
     Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven, recept-maken for recipes and wijn-toevoegen for wines). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
@@ -78,6 +80,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     Recipes and wines are private per account (ADR 0069): you only see and write the recipes and wines of the user you are connected as, never anyone else's; in these tools and skills "the owner" means that user. A recipes account has only the recipe and wine tools.
     Recipes: list-recipes, get-recipe, create-recipe, update-recipe. One recipe belongs to one cooking device (kamado, instant_pot_pro, le_creuset, stainless_pan) or is a sauce. Quantities are written for scale_amount (servings, or grams of the main ingredient) and the app scales them; give steps timers, heat levels, a done_when cue and an illustration_svg. Read the skill recept-maken (get-skill if your client does not load skills) before create-recipe or update-recipe; it says how to deliver a recipe. Write recipe text in the language of the user.
     Wine cellar: list-wines, get-wine, create-wine, update-wine, set-wine-verdict, suggest-wines (wines for a recipe), suggest-recipes (recipes for a wine), get-taste-profile. Give every recipe a "pairing" (update-recipe) and every wine a taste profile from sources on the internet; the owner only says liked, ok or disliked and does not know wine vocabulary, so talk in plain words. A photo of a label or a Vivino cellar.csv goes through create-wine. Read the skill wijn-toevoegen first (get-skill if your client does not load skills).
+    Live 3D house of the owner (/huis): get-house-file and update-house-file (owner only) change the house itself, such as a wall, window, piece of furniture or ceiling spot. It is private: never copy it into a repository, pull request or document.
     Before you plan, file or build a feature, check what already exists (owner and builders): get-repo-context for the index of features, then search-repo with the words of the idea and its synonyms, and again before you add a new class, component, table or helper. add-task and create-request also list possible_existing features that look like the title; if one fits, say so instead of building it twice.
 
     Filing a request (reporters): the builder must be able to build it in one go, without asking back. So ask everything
@@ -148,6 +151,8 @@ final class DashboardServer extends Server
         SetRequestStatusTool::class,
         LinkPrTool::class,
         AddAttachmentTool::class,
+        GetHouseFileTool::class,
+        UpdateHouseFileTool::class,
     ];
 
     /** @var array<int, class-string<Server\Resource>> */

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 
-import { filterNames, filterOf, type Device, type Filter } from '../model/devices'
+import { filterNames, filterOf, isLoose, isVirtual, type Device, type Filter } from '../model/devices'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel } from '../model/schema'
+import type { HouseControl } from '../useControl'
 import DeviceRow from './DeviceRow.vue'
 
 /** Every device and room by name, for searching and for a screen without 3D. */
-const props = defineProps<{ model: HouseModel; devices: Device[]; states: Map<string, DeviceNow> }>()
+const props = defineProps<{ model: HouseModel; devices: Device[]; states: Map<string, DeviceNow>; control: HouseControl }>()
 const emit = defineEmits<{ pick: [id: string]; room: [level: number, id: string] }>()
 const filter = defineModel<Filter | null>('filter', { default: null })
 const query = ref('')
@@ -25,12 +26,18 @@ const groups = computed(() => {
     devices: chosen.filter((d) => d.level === level.id && d.room === room.id && fits(d.name, room.name, filterNames[filterOf(d)])),
     matches: words.length > 0 && filter.value === null && fits(room.name),
   })))
-  const rest = [['Buiten en overig', true], ['Nog te plaatsen', false]] as const
-  const loose = rest.map(([name, placed]) => ({
+  const inRoom = (d: Device): boolean => props.model.levels.some((l) => l.id === d.level && l.rooms.some((r) => r.id === d.room))
+  const rest: [string, (d: Device) => boolean][] = [
+    ['Buiten en overig', (d) => d.placed && !inRoom(d)],
+    // Only what the owner picked in the edit mode.
+    ['Automatiseringen en scripts', (d) => isVirtual(d) && d.shown],
+    ['Nog te plaatsen', isLoose],
+  ]
+  const loose = rest.map(([name, belongs]) => ({
     level: -1,
     id: name,
     name,
-    devices: chosen.filter((d) => d.placed === placed && !props.model.levels.some((l) => l.id === d.level && l.rooms.some((r) => r.id === d.room)) && fits(d.name, name, d.area ?? '', filterNames[filterOf(d)])),
+    devices: chosen.filter((d) => belongs(d) && fits(d.name, name, d.area ?? '', filterNames[filterOf(d)])),
     matches: false,
   }))
   return [...rooms, ...loose].filter((g) => g.devices.length > 0 || g.matches)
@@ -90,6 +97,8 @@ const groups = computed(() => {
         :key="d.id"
         :device="d"
         :now="states.get(d.id)"
+        :control="control"
+        :place="d.hidden ? 'Verborgen in het beeld' : undefined"
         @pick="emit('pick', d.id)"
       />
     </section>

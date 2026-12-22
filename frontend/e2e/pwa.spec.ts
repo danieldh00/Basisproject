@@ -58,8 +58,9 @@ test('keeps the header and the tab bar in place while a long screen scrolls', as
 
   // Another screen starts at the top again.
   await tabs.getByRole('link', { name: 'Start' }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  expect(await page.locator('.app-scroll').evaluate((element) => element.scrollTop)).toBe(0)
+  // The list screen has a heading too, so wait for the new address before looking at the position.
+  await expect(page).toHaveURL(/\/pwa\/?$/)
+  await expect.poll(() => page.locator('.app-scroll').evaluate((element) => element.scrollTop)).toBe(0)
 })
 
 test('chooses per kind which notifications arrive', async ({ page }) => {

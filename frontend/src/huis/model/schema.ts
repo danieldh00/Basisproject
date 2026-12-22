@@ -86,6 +86,14 @@ const room = z.object({
   estimated: z.boolean().default(false),
 })
 
+/** Small lamps in a ceiling that go on and off together. */
+const spots = z.object({
+  /** The lamp or switch in Home Assistant that they follow; left out when nothing tells whether they are on. */
+  entity: z.string().regex(/^(light|switch)\.[a-z0-9_]{1,200}$/).optional(),
+  /** Underside of the ceiling there, above the floor of the level. */
+  at: z.array(point3).min(1).max(40),
+})
+
 const level = z.object({
   id,
   name,
@@ -99,6 +107,7 @@ const level = z.object({
   rooms: z.array(room).min(1).max(30),
   stairs: z.array(stairs).max(4).default([]),
   items: z.array(item).max(120).default([]),
+  spots: z.array(spots).max(20).default([]),
 })
 
 const onSlope = z.object({
@@ -150,6 +159,8 @@ export const houseModelSchema = z.object({
   places: z.array(place).max(150).default([]),
   /** Where the stream "Niet gemeten" ends. */
   unmeasured: z.object({ level: id, at: point3 }).optional(),
+  /** The corners of a power stream whose real course is known, by stream; the ends stay with what they belong to. */
+  routes: z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.array(point3).min(1).max(16)).default({}),
   roof: gableRoof.optional(),
   flatRoofs: z.array(flatRoof).max(10).default([]),
   outside: z.object({

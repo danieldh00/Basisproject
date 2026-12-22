@@ -1,35 +1,75 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import type { Device } from '../model/devices'
 import type { DeviceNow } from '../model/live'
+import type { HouseControl } from '../useControl'
+import PowerSwitch from './PowerSwitch.vue'
 
-/** One line in a list: name, state, and a dot that is filled when the device is on. */
-defineProps<{ device: Device; now: DeviceNow | undefined; place?: string }>()
+/** One line in a list: name, state, a dot that is filled when the device is on, and a switch when it may go at once. */
+const props = defineProps<{ device: Device; now: DeviceNow | undefined; place?: string; control: HouseControl }>()
 const emit = defineEmits<{ pick: [] }>()
+const ability = computed(() => {
+  const found = props.control.ability(props.device.id)
+  return found === null || found.confirm || found.on === null || !found.ready ? null : { on: found.on }
+})
+const problem = computed(() => props.control.problem(props.device.id))
 </script>
 
 <template>
-  <button
-    type="button"
-    class="row"
-    :class="now?.condition ?? 'unknown'"
-    @click="emit('pick')"
+  <div class="line">
+    <button
+      type="button"
+      class="row"
+      :class="now?.condition ?? 'unknown'"
+      @click="emit('pick')"
+    >
+      <span class="dot" />
+      <span class="name">{{ device.name }}<small v-if="place">{{ place }}</small></span>
+      <span
+        v-if="(now?.warnings.length ?? 0) > 0"
+        class="warning"
+      ><span class="visually-hidden">Let op: {{ now?.warnings.join(', ') }}</span><span aria-hidden="true">!</span></span>
+      <span class="state">{{ now?.text ?? 'Niet beschikbaar' }}</span>
+    </button>
+    <PowerSwitch
+      v-if="ability !== null"
+      :on="ability.on"
+      :name="`${device.name} aan of uit`"
+      :busy="control.busy(device.id)"
+      :disabled="!control.enabled.value"
+      @toggle="control.send({ device: device.id, action: 'power', value: !ability.on })"
+    />
+  </div>
+  <p
+    v-if="ability !== null && problem !== null"
+    class="problem"
+    role="alert"
   >
-    <span class="dot" />
-    <span class="name">{{ device.name }}<small v-if="place">{{ place }}</small></span>
-    <span
-      v-if="(now?.warnings.length ?? 0) > 0"
-      class="warning"
-    ><span class="visually-hidden">Let op: {{ now?.warnings.join(', ') }}</span><span aria-hidden="true">!</span></span>
-    <span class="state">{{ now?.text ?? 'Niet beschikbaar' }}</span>
-  </button>
+    {{ problem }}
+  </p>
 </template>
 
 <style scoped>
+.line {
+  display: flex;
+  align-items: center;
+}
+
+.problem {
+  margin: 0 8px 6px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fdeedb;
+  font-size: 0.8125rem;
+}
+
 .row {
   display: flex;
   align-items: center;
   gap: 10px;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: var(--target-min);
   padding: 4px 8px;
   border: 0;

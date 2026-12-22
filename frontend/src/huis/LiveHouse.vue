@@ -4,11 +4,20 @@ import HouseStage from './HouseStage.vue'
 import type { HouseDevices } from './model/devices'
 import type { HouseModel } from './model/schema'
 import type { HouseSource } from './source'
+import type { Arrange } from './useArrange'
 import { useHouse } from './useHouse'
 
-/** The house with its devices: starts the live values and hands them to the stage. Another list of devices makes a new one. */
-const props = defineProps<{ model: HouseModel; file: HouseDevices; source: HouseSource; example?: boolean }>()
-const context: HouseContext = { model: props.model, file: props.file, source: props.source, data: useHouse(props.file, props.source) }
+/** The house with its devices: starts the live values and hands them to the stage. Another list or another layout flows through. */
+const props = defineProps<{ model: HouseModel; file: HouseDevices; source: HouseSource; arrange: Arrange; example?: boolean }>()
+const context: HouseContext = {
+  model: props.model,
+  get file() {
+    return props.file
+  },
+  source: props.source,
+  arrange: props.arrange,
+  data: useHouse(() => props.file, props.source),
+}
 </script>
 
 <template>

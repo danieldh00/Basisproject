@@ -1,6 +1,8 @@
 import { z } from 'zod'
 
+import type { Wish } from '@/huis/model/control'
 import { foundDevicesSchema } from '@/huis/model/devices'
+import { layoutSchema, type Layout, type Placing } from '@/huis/model/layout'
 import { houseModelSchema, type HouseModel } from '@/huis/model/schema'
 
 import { api, type ApiClient } from './http'
@@ -45,6 +47,7 @@ const errorLabels: Record<string, string> = {
   unauthorized: 'Home Assistant weigert het token. Maak een nieuw token en sla het op.',
   entity_missing: 'Deze sensor bestaat niet in Home Assistant, of het token mag hem niet lezen.',
   invalid_response: 'Home Assistant gaf een onverwacht antwoord.',
+  refused: 'Home Assistant weigert deze opdracht.',
   blocked_url: 'Dit adres mag het dashboard niet gebruiken.',
 }
 
@@ -102,6 +105,7 @@ const oneDevices = z.object({ data: z.object({
   status: z.enum(['pending', 'ready', 'failed']),
   error: z.string().max(32).nullable(),
   devices: foundDevicesSchema.nullable(),
+  layout: layoutSchema,
 }).nullable() }).transform((answer) => answer.data)
 export type HouseDeviceList = z.infer<typeof oneDevices>
 
@@ -116,9 +120,16 @@ const attributes = z.preprocess(
     brightness: z.number(),
     rgb_color: z.tuple([z.number(), z.number(), z.number()]),
     color_temp_kelvin: z.number(),
+    min_color_temp_kelvin: z.number(),
+    max_color_temp_kelvin: z.number(),
+    supported_color_modes: z.array(z.string()),
     current_temperature: z.number(),
     temperature: z.number(),
     hvac_action: z.string(),
+    hvac_modes: z.array(z.string()),
+    min_temp: z.number(),
+    max_temp: z.number(),
+    target_temp_step: z.number(),
     humidity: z.number(),
     wind_speed: z.number(),
     wind_bearing: z.number(),
@@ -141,6 +152,28 @@ const forecastHour = z.object({
 })
 export type ForecastHour = z.infer<typeof forecastHour>
 
+/** A command on its way to Home Assistant (ADR 0081); `done` only when Home Assistant reports the new state. */
+const command = z.object({
+  id: z.string(),
+  device: z.string(),
+  action: z.string(),
+  status: z.enum(['waiting', 'sent', 'done', 'failed']),
+  error: z.string().max(32).nullable(),
+})
+export type HouseCommand = z.infer<typeof command>
+const oneCommand = z.object({ data: command }).transform((answer) => answer.data)
+
+export function sendHouseCommand(wish: Wish, client: ApiClient = api): Promise<HouseCommand> {
+  return client.request('/api/house/commands', { method: 'POST', body: wish, schema: oneCommand })
+}
+
+const oneLayout = z.object({ data: layoutSchema }).transform((answer) => answer.data)
+
+/** Saves where one device or stream belongs; an empty placing gives it back its own spot. */
+export function saveHousePlacing(item: string, placing: Placing, client: ApiClient = api): Promise<Layout> {
+  return client.request(`/api/house/layout/${item}`, { method: 'PUT', body: placing, schema: oneLayout })
+}
+
 export const houseStatesSchema = z.object({
   connected: z.boolean(),
   live: z.boolean(),
@@ -155,6 +188,8 @@ export const houseStatesSchema = z.object({
     reported_at: utcTimestamp,
     attributes,
   })),
+  /** Those of the last minute, oldest first. */
+  commands: z.array(command).default([]),
   forecast: z.object({ fetched_at: utcTimestamp, failed: z.boolean(), hours: z.array(forecastHour) }).nullable(),
 })
 export type HouseStates = z.infer<typeof houseStatesSchema>

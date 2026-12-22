@@ -3,6 +3,7 @@
 namespace App\Domains\House\Http;
 
 use App\Domains\House\HouseConnection;
+use App\Domains\House\HousePlacing;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
@@ -27,6 +28,7 @@ final class HouseDevicesController
                 },
                 'error' => $reading?->error,
                 'devices' => $reading?->content,
+                'layout' => (object) HousePlacing::layout(),
             ];
         }
 

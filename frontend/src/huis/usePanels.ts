@@ -1,6 +1,6 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 
-/** `weather`, `energy`, `list` and `info` have one place; `device:x`, `room:x` and `stream:x` stand next to their object. */
+/** `weather`, `energy`, `list`, `info` and `place` have one place; `device:x`, `room:x` and `stream:x` stand next to their object. */
 export type PanelId = string
 export interface Spot { x: number; y: number }
 interface Saved {
@@ -14,6 +14,8 @@ export type Screen = 'laptop' | 'tablet' | 'phone'
 
 const KEY = 'huis:panelen'
 const fixed = ['weather', 'energy', 'list', 'info']
+/** The edit mode is never open by itself after loading, so `place` is not in the list above. */
+const stands = (id: PanelId): boolean => fixed.includes(id) || id === 'place'
 const limits: Record<Screen, number> = { laptop: 3, tablet: 3, phone: 1 }
 const start: Record<Screen, PanelId[]> = { laptop: ['weather', 'energy'], tablet: ['weather', 'energy'], phone: [] }
 
@@ -66,7 +68,7 @@ export function usePanels(screen: Ref<Screen>, known: (id: PanelId) => boolean):
     let open = [...state.value.open.filter((q) => q !== id)]
     let { pinned } = state.value
     // One loose panel next to an object at a time; pinned ones stay.
-    if (!fixed.includes(id)) open = open.filter((q) => fixed.includes(q) || pinned.includes(q))
+    if (!stands(id)) open = open.filter((q) => stands(q) || pinned.includes(q))
     open.push(id)
     while (open.length > limits[screen.value]) {
       const oldest = open.find((q) => q !== id && !pinned.includes(q)) ?? open[0]
