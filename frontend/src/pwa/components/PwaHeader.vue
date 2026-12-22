@@ -124,7 +124,7 @@ async function signOut(): Promise<void> {
 
 <style scoped>
 .head {
-  position: fixed;
+  position: absolute;
   z-index: 30;
   top: 0;
   left: 0;

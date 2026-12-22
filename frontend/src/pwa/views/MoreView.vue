@@ -4,6 +4,7 @@ import { onMounted, ref } from 'vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { session } from '@/session'
 
+import PushTopics from '../components/PushTopics.vue'
 import { disablePush, enablePush, pushEnabled, pushSupport } from '../push'
 import { hasPart, offline } from '../state'
 
@@ -69,7 +70,7 @@ async function toggle(): Promise<void> {
       </p>
       <template v-else>
         <p class="hint">
-          Een melding op je telefoon bij een open vraag of een nieuwe melding.
+          Zet meldingen aan op dit toestel en kies daarna waarvoor je er een krijgt.
         </p>
         <button
           type="button"
@@ -93,6 +94,7 @@ async function toggle(): Promise<void> {
         >
           {{ error }}
         </p>
+        <PushTopics v-if="enabled" />
       </template>
     </section>
     <section class="card">

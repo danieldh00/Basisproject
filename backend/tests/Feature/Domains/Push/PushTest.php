@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\Push;
 use App\Domains\Push\Base64Url;
 use App\Domains\Push\PushNotifier;
 use App\Domains\Push\PushSubscription;
+use App\Domains\Push\PushTopic;
 use App\Domains\Push\SendPushJob;
 use App\Domains\Push\Vapid;
 use App\Domains\Push\WebPushEncryption;
@@ -131,12 +132,68 @@ final class PushTest extends TestCase
         Queue::fake();
         $notifier = app(PushNotifier::class);
 
-        $notifier->notify($this->owner, 'Titel', 'Tekst', '/meldingen/x', 'tag');
+        $notifier->notify($this->owner, PushTopic::Questions, 'Titel', 'Tekst', '/meldingen/x', 'tag');
         Queue::assertNothingPushed();
 
         $this->actingAs($this->owner)->postJson('/api/pwa/push/subscriptions', $this->subscription())->assertCreated();
-        $notifier->notify($this->owner, 'Titel', 'Tekst', '/meldingen/x', 'tag');
+        $notifier->notify($this->owner, PushTopic::Questions, 'Titel', 'Tekst', '/meldingen/x', 'tag');
         Queue::assertPushed(SendPushJob::class, fn (SendPushJob $job): bool => $job->message['url'] === '/pwa/meldingen/x');
+    }
+
+    public function test_a_kind_that_is_switched_off_is_not_sent_and_lists_are_off_by_default(): void
+    {
+        $this->actingAs($this->owner)->postJson('/api/pwa/push/subscriptions', $this->subscription())->assertCreated();
+        Queue::fake();
+        $notifier = app(PushNotifier::class);
+
+        $notifier->notify($this->owner, PushTopic::Lists, 'Boodschappen', '1 toegevoegd', '/lijstjes/x', 'list-x');
+        Queue::assertNothingPushed();
+
+        $this->actingAs($this->owner)->putJson('/api/pwa/push/topics', ['topic' => 'lists', 'enabled' => true])->assertOk();
+        $notifier->notify($this->owner, PushTopic::Lists, 'Boodschappen', '1 toegevoegd', '/lijstjes/x', 'list-x');
+        Queue::assertPushed(SendPushJob::class, 1);
+
+        $this->actingAs($this->owner)->putJson('/api/pwa/push/topics', ['topic' => 'questions', 'enabled' => false])->assertOk();
+        $notifier->notify($this->owner, PushTopic::Questions, 'Open vraag', 'TAK-0001', '/meldingen/x', 'question-x');
+        Queue::assertPushed(SendPushJob::class, 1);
+    }
+
+    public function test_switches_are_personal_and_follow_the_parts_of_the_user(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create(['email' => 'lid@example.com']);
+        $this->actingAs($this->owner)->putJson('/api/pwa/push/topics', ['topic' => 'monitors', 'enabled' => false])->assertOk();
+
+        $this->assertSame(
+            ['questions' => true, 'testing' => true, 'new_reports' => true, 'monitors' => false, 'cook_timers' => true, 'lists' => false],
+            $this->topics($this->owner),
+        );
+        // New reports go to the owner, and a member has no recipes by default.
+        $this->assertSame(['questions' => true, 'testing' => true, 'monitors' => true, 'lists' => false], $this->topics($member));
+        $this->actingAs($member)->putJson('/api/pwa/push/topics', ['topic' => 'new_reports', 'enabled' => true])->assertForbidden();
+    }
+
+    public function test_a_recipes_account_can_choose_too(): void
+    {
+        $cook = User::factory()->recipes()->withTwoFactor()->create(['email' => 'kok@example.com']);
+        $this->actingAs($cook)->putJson('/api/pwa/push/topics', ['topic' => 'lists', 'enabled' => true])->assertOk();
+        $this->assertSame(['cook_timers' => true, 'lists' => true], $this->topics($cook));
+    }
+
+    public function test_switch_input_is_validated_and_a_guest_or_builder_is_refused(): void
+    {
+        $this->putJson('/api/pwa/push/topics', ['topic' => 'lists', 'enabled' => true])->assertUnauthorized();
+        $this->actingAs($this->owner)->putJson('/api/pwa/push/topics', ['topic' => 'nope', 'enabled' => 'maybe'])->assertUnprocessable()->assertJsonValidationErrors(['topic', 'enabled']);
+        $builder = User::factory()->builder()->withTwoFactor()->create(['email' => 'bouwer@example.com']);
+        $this->actingAs($builder)->putJson('/api/pwa/push/topics', ['topic' => 'lists', 'enabled' => true])->assertForbidden();
+    }
+
+    /** @return array<mixed> */
+    private function topics(User $user): array
+    {
+        $topics = $this->actingAs($user)->getJson('/api/pwa/push')->assertOk()->json('data.topics');
+        $this->assertIsArray($topics);
+
+        return array_column($topics, 'enabled', 'topic');
     }
 
     public function test_job_sends_an_encrypted_vapid_signed_request(): void
