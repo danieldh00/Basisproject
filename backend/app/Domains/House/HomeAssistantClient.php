@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Reads one entity from Home Assistant's REST API (ADR 0077). Only runs in the scheduler container: the app container
+ * Reads Home Assistant's REST API (ADR 0077, 0079): one sensor, the states of the devices, or the forecast. Only runs in the scheduler container: the app container
  * has no egress. Redirects are not followed, because a redirect would carry the token to another host.
  */
 final class HomeAssistantClient
@@ -20,22 +20,151 @@ final class HomeAssistantClient
      */
     public function state(HouseConnection $connection): array
     {
-        $url = $connection->base_url.'/api/states/'.$connection->entity_id;
+        return self::parse(self::call($connection, 'GET', '/api/states/'.$connection->entity_id), $connection->entity_id);
+    }
+
+    /**
+     * All allowed entities in one call. An entity Home Assistant does not know is left out.
+     *
+     * @param  list<string>  $allowed
+     * @return array<string, array{name: string, state: string, unit: string|null, changed_at: string, reported_at: string, attributes: array<string, mixed>}>
+     *
+     * @throws HouseFailure
+     */
+    public function states(HouseConnection $connection, array $allowed): array
+    {
+        $json = self::call($connection, 'GET', '/api/states');
+        if (! is_array($json) || ! array_is_list($json)) {
+            throw new HouseFailure('invalid_response');
+        }
+        $allowed = array_fill_keys($allowed, true);
+        $states = [];
+        foreach ($json as $item) {
+            $id = is_array($item) ? ($item['entity_id'] ?? null) : null;
+            if (! is_array($item) || ! is_string($id) || ! isset($allowed[$id])) {
+                continue;
+            }
+            $value = self::parse($item, $id);
+            $reported = $item['last_reported'] ?? $item['last_updated'] ?? null;
+            $states[$id] = [
+                ...$value,
+                // Where someone is stays in Home Assistant: the page only knows home or away.
+                'state' => str_starts_with($id, 'person.') && ! in_array($value['state'], ['home', 'unknown', 'unavailable'], true) ? 'not_home' : $value['state'],
+                'changed_at' => $value['changed_at']->toIso8601ZuluString(),
+                'reported_at' => is_string($reported) ? self::time($reported)->toIso8601ZuluString() : $value['changed_at']->toIso8601ZuluString(),
+                'attributes' => self::attributes($id, is_array($item['attributes'] ?? null) ? $item['attributes'] : []),
+            ];
+        }
+
+        return $states;
+    }
+
+    /**
+     * The hourly forecast, only the fields the source gave.
+     *
+     * @return list<array<string, int|float|string>>
+     *
+     * @throws HouseFailure
+     */
+    public function forecast(HouseConnection $connection, string $entity): array
+    {
+        $json = self::call($connection, 'POST', '/api/services/weather/get_forecasts?return_response', ['entity_id' => $entity, 'type' => 'hourly']);
+        $hours = data_get($json, ['service_response', $entity, 'forecast']);
+        if (! is_array($hours)) {
+            throw new HouseFailure('invalid_response');
+        }
+        $clean = [];
+        foreach (array_slice($hours, 0, 48) as $hour) {
+            if (! is_array($hour) || ! is_string($hour['datetime'] ?? null)) {
+                throw new HouseFailure('invalid_response');
+            }
+            $clean[] = [
+                'time' => self::time($hour['datetime'])->toIso8601ZuluString(),
+                ...self::pick($hour, ['condition', 'temperature', 'precipitation', 'precipitation_probability', 'wind_speed', 'wind_bearing', 'cloud_coverage']),
+            ];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @param  array<string, string>  $body
+     *
+     * @throws HouseFailure
+     */
+    private static function call(HouseConnection $connection, string $method, string $path, array $body = []): mixed
+    {
+        $url = $connection->base_url.$path;
         if (! MonitorUrl::safeToCall($url)) {
             throw new HouseFailure('blocked_url');
         }
         try {
-            $response = Http::withToken($connection->token)->acceptJson()->connectTimeout(4)->timeout(8)->withoutRedirecting()->get($url);
+            $request = Http::withToken($connection->token)->acceptJson()->connectTimeout(4)->timeout(8)->withoutRedirecting();
+            $response = $method === 'POST' ? $request->post($url, $body) : $request->get($url);
         } catch (Throwable) {
             throw new HouseFailure('unreachable');
         }
 
         return match ($response->status()) {
-            200 => self::parse($response->json(), $connection->entity_id),
+            200 => $response->json(),
             401, 403 => throw new HouseFailure('unauthorized'),
             404 => throw new HouseFailure('entity_missing'),
             default => throw new HouseFailure('unreachable'),
         };
+    }
+
+    /**
+     * Only what the page draws; everything else Home Assistant tells about an entity is dropped here.
+     *
+     * @param  array<array-key, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private static function attributes(string $id, array $attributes): array
+    {
+        $kept = match (strstr($id, '.', true)) {
+            'light' => ['brightness', 'color_temp_kelvin'],
+            'climate' => ['current_temperature', 'temperature', 'hvac_action'],
+            'weather' => ['temperature', 'humidity', 'wind_speed', 'wind_bearing', 'cloud_coverage', 'pressure'],
+            'sun' => ['elevation', 'azimuth'],
+            'binary_sensor', 'sensor' => ['device_class'],
+            default => [],
+        };
+        $clean = self::pick($attributes, $kept);
+        $colour = $attributes['rgb_color'] ?? null;
+        if (str_starts_with($id, 'light.') && is_array($colour) && count($colour) === 3) {
+            $clean['rgb_color'] = array_map(static fn (mixed $part): int => is_numeric($part) ? max(0, min(255, (int) $part)) : 0, array_values($colour));
+        }
+
+        return $clean;
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $from
+     * @param  list<string>  $keys
+     * @return array<string, int|float|string>
+     */
+    private static function pick(array $from, array $keys): array
+    {
+        $clean = [];
+        foreach ($keys as $key) {
+            $value = $from[$key] ?? null;
+            if (is_int($value) || is_float($value)) {
+                $clean[$key] = $value;
+            } elseif (is_string($value)) {
+                $clean[$key] = mb_substr($value, 0, 40);
+            }
+        }
+
+        return $clean;
+    }
+
+    private static function time(string $value): CarbonImmutable
+    {
+        try {
+            return CarbonImmutable::parse($value)->utc();
+        } catch (Throwable) {
+            throw new HouseFailure('invalid_response');
+        }
     }
 
     /**
@@ -46,11 +175,6 @@ final class HomeAssistantClient
         if (! is_array($json) || ($json['entity_id'] ?? null) !== $entityId || ! is_string($json['state'] ?? null) || ! is_string($json['last_changed'] ?? null)) {
             throw new HouseFailure('invalid_response');
         }
-        try {
-            $changedAt = CarbonImmutable::parse($json['last_changed'])->utc();
-        } catch (Throwable) {
-            throw new HouseFailure('invalid_response');
-        }
         $attributes = is_array($json['attributes'] ?? null) ? $json['attributes'] : [];
         $name = $attributes['friendly_name'] ?? null;
         $unit = $attributes['unit_of_measurement'] ?? null;
@@ -59,7 +183,7 @@ final class HomeAssistantClient
             'name' => mb_substr(is_string($name) && $name !== '' ? $name : $entityId, 0, 120),
             'state' => mb_substr($json['state'], 0, 255),
             'unit' => is_string($unit) && $unit !== '' ? mb_substr($unit, 0, 20) : null,
-            'changed_at' => $changedAt,
+            'changed_at' => self::time($json['last_changed']),
         ];
     }
 }

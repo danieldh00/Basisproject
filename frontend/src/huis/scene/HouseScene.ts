@@ -47,7 +47,7 @@ const LOW_WALL = 0.28
 const INNER_WALL = 1.15
 const VIEW_ANGLE = 32
 const roughness: Partial<Record<MaterialName, number>> = {
-  brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, tiles: 0.4, pavers: 0.9, corrugated: 0.7,
+  brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, tiles: 0.4, pavers: 0.9, corrugated: 0.7,
   metal: 0.35, solar: 0.22, wood: 0.6, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
 }
 const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, corrugated: 0.15, solar: 0 }

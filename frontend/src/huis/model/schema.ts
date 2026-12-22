@@ -16,7 +16,7 @@ export const point3 = z.tuple([metre, metre, metre])
 const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.')
 
 export const materialNames = [
-  'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
+  'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
   'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'leaves', 'blossom',
 ] as const
 export const materialName = z.enum(materialNames)
