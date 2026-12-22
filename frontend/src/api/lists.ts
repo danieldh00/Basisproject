@@ -107,8 +107,19 @@ export function saveListMembers(list: string, userIds: string[], client: ApiClie
   return client.request(`/api/lists/${list}/members`, { method: 'PUT', body: { user_ids: userIds }, schema: dataSchema })
 }
 
-export function fetchListPeople(client: ApiClient = api): Promise<{ id: string; name: string }[]> {
-  return client.request('/api/lists/people', { schema: z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string() })) }).transform((answer) => answer.data) })
+/** Who gets every list of the owner, new ones included. */
+export function saveDefaultSharing(userIds: string[], client: ApiClient = api): Promise<ListSnapshot> {
+  return client.request('/api/lists/sharing', { method: 'PUT', body: { user_ids: userIds }, schema: dataSchema })
+}
+
+export interface ListPerson {
+  id: string
+  name: string
+  all_lists: boolean
+}
+
+export function fetchListPeople(client: ApiClient = api): Promise<ListPerson[]> {
+  return client.request('/api/lists/people', { schema: z.object({ data: z.array(z.object({ id: z.uuid(), name: z.string(), all_lists: z.boolean() })) }).transform((answer) => answer.data) })
 }
 
 const ingredientsSchema = z

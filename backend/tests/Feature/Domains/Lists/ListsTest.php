@@ -151,6 +151,36 @@ final class ListsTest extends TestCase
         $this->assertTrue(TodoList::query()->whereKey($list)->exists());
     }
 
+    public function test_the_owner_shares_all_lists_by_default_also_new_ones(): void
+    {
+        $partner = User::factory()->member()->withTwoFactor()->create();
+        $other = User::factory()->member()->withTwoFactor()->create();
+        $first = $this->createList($this->owner, 'Boodschappen');
+        $this->createList($other, 'Privé');
+
+        $this->actingAs($partner)->putJson('/api/lists/sharing', ['user_ids' => [$partner->id]])->assertForbidden();
+        $this->actingAs($this->owner)->putJson('/api/lists/sharing', ['user_ids' => 'x'])->assertUnprocessable();
+        $this->actingAs($this->owner)->putJson('/api/lists/sharing', ['user_ids' => [$partner->id]])->assertOk();
+        $people = $this->rows($this->actingAs($this->owner)->getJson('/api/lists/people')->assertOk(), 'data');
+        $this->assertSame([$partner->id], array_column(array_filter($people, static fn (array $row): bool => $row['all_lists'] === true), 'id'));
+
+        $second = $this->createList($this->owner, 'Klussen');
+        $this->createList($other, 'Ook privé');
+        $seen = array_column($this->rows($this->actingAs($partner)->getJson('/api/lists/content')->assertOk(), 'data.lists'), 'id');
+        $this->assertEqualsCanonicalizing([$first, $second], $seen, 'all lists of the owner, none of another account');
+        $item = (string) Str::uuid();
+        $this->sync($partner, [
+            ['type' => 'add_item', 'item_id' => $item, 'list_id' => $second, 'name' => 'Verf'],
+            ['type' => 'update_item', 'item_id' => $item, 'status' => 'done'],
+        ])->assertJsonPath('results.0.status', 'ok')->assertJsonPath('results.1.status', 'ok');
+
+        // One list can still be taken back, and switching the default off only stops new lists.
+        $this->actingAs($this->owner)->putJson("/api/lists/{$first}/members", ['user_ids' => []])->assertOk();
+        $this->actingAs($this->owner)->putJson('/api/lists/sharing', ['user_ids' => []])->assertOk();
+        $this->createList($this->owner, 'Verrassing');
+        $this->actingAs($partner)->getJson('/api/lists/content')->assertOk()->assertJsonCount(1, 'data.lists')->assertJsonPath('data.lists.0.id', $second);
+    }
+
     public function test_a_member_cannot_touch_the_list_of_another_member(): void
     {
         $other = User::factory()->member()->withTwoFactor()->create();

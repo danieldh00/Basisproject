@@ -16,6 +16,7 @@ Route::middleware(['auth:sanctum'])->prefix('lists')->name('lists.')->group(func
         Route::post('/import', ListImportController::class)->middleware('throttle:10,1,lists-import')->name('import');
         Route::post('/sync', ListSyncController::class)->name('sync');
         Route::put('/order', [ListsController::class, 'order'])->name('order');
+        Route::put('/sharing', [ListsController::class, 'sharing'])->name('sharing');
         Route::put('/{list}/settings', [ListsController::class, 'settings'])->whereUuid('list')->name('settings');
         Route::put('/{list}/members', [ListsController::class, 'members'])->whereUuid('list')->name('members');
         Route::post('/{list}/stores', [ListStoresController::class, 'storeShop'])->whereUuid('list')->name('stores.store');

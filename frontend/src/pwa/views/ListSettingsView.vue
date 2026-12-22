@@ -3,8 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
-import { addListStore, fetchListPeople, removeListStore, removeListTemplate, saveListMembers, saveListSettings } from '@/api/lists'
-import type { ListSnapshot } from '@/api/lists'
+import { addListStore, fetchListPeople, removeListStore, removeListTemplate, saveDefaultSharing, saveListMembers, saveListSettings } from '@/api/lists'
+import type { ListPerson, ListSnapshot } from '@/api/lists'
 import { session } from '@/session'
 
 import { clientFor } from '../client'
@@ -26,7 +26,7 @@ const templates = computed(() => view.value?.templates[props.id] ?? [])
 const name = ref(list.value?.name ?? '')
 const newShop = ref('')
 const error = ref<string | null>(null)
-const people = ref<{ id: string; name: string }[]>([])
+const people = ref<ListPerson[]>([])
 const isOwner = computed(() => session.user?.role === 'owner')
 
 onMounted(async () => {
@@ -71,6 +71,14 @@ function share(userId: string, on: boolean): Promise<void> {
   if (on) current.add(userId)
   else current.delete(userId)
   return online(() => saveListMembers(props.id, [...current], client))
+}
+
+/** All my lists, new ones included. The box moves at once and goes back when saving fails. */
+async function shareAll(userId: string, on: boolean): Promise<void> {
+  const before = people.value
+  people.value = before.map((person) => (person.id === userId ? { ...person, all_lists: on } : person))
+  await online(() => saveDefaultSharing(people.value.filter((person) => person.all_lists).map((person) => person.id), client))
+  if (error.value !== null) people.value = before
 }
 
 function removeList(): void {
@@ -220,6 +228,25 @@ function removeList(): void {
           >
           {{ person.name }}
         </label>
+        <h2 class="all">
+          Al mijn lijstjes delen met
+        </h2>
+        <label
+          v-for="person in people"
+          :key="`all-${person.id}`"
+          class="switch"
+        >
+          <input
+            type="checkbox"
+            :checked="person.all_lists"
+            :disabled="offline"
+            @change="shareAll(person.id, ($event.target as HTMLInputElement).checked)"
+          >
+          {{ person.name }}
+        </label>
+        <p class="hint">
+          Geldt ook voor nieuwe lijstjes. Zet je dit uit, dan blijven de lijstjes die al gedeeld zijn gedeeld.
+        </p>
       </section>
 
       <button
@@ -240,4 +267,5 @@ function removeList(): void {
 .add .input { flex: 1; min-width: 0; }
 .small { min-width: var(--target-min); }
 h2 { margin: 0 0 4px; font-size: 0.95rem; }
+h2.all { margin-top: 12px; }
 </style>

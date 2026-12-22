@@ -32,7 +32,7 @@ final class RestrictMembers
 
     /**
      * The lists module (Lijstjes, ADR 0073) for members and recipes accounts. What a person sees is decided per list in
-     * ListAccess. Sharing a list (`lists.members`, `lists.people`) stays the owner's.
+     * ListAccess. Sharing a list (`lists.members`, `lists.sharing`, `lists.people`) stays the owner's.
      */
     public const array LISTS = [
         'lists.content',

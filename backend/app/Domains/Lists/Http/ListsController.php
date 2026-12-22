@@ -3,6 +3,7 @@
 namespace App\Domains\Lists\Http;
 
 use App\Domains\Lists\Cast;
+use App\Domains\Lists\DefaultSharing;
 use App\Domains\Lists\ListAccess;
 use App\Domains\Lists\ListSnapshot;
 use App\Domains\Lists\TodoList;
@@ -58,12 +59,12 @@ final class ListsController
         $found = $this->access->find($user, $list) ?? abort(404);
         /** @var list<string> $ids */
         $ids = $request->validated('user_ids');
-        $allowed = User::query()->whereIn('id', $ids)->whereNull('blocked_at')->where('role', '!=', UserRole::Builder->value)->where('id', '!=', $found->owner_id)->pluck('id')->all();
+        $allowed = $this->shareable($ids, $found->owner_id);
         DB::transaction(function () use ($found, $allowed): void {
             DB::table('list_members')->where('list_id', $found->id)->delete();
             $rows = [];
             foreach ($allowed as $id) {
-                $rows[] = ['list_id' => $found->id, 'user_id' => Cast::string($id), 'created_at' => now()];
+                $rows[] = ['list_id' => $found->id, 'user_id' => $id, 'created_at' => now()];
             }
             DB::table('list_members')->insert($rows);
         });
@@ -71,14 +72,41 @@ final class ListsController
         return new JsonResponse(['data' => $this->snapshot->build($user)]);
     }
 
-    /** Accounts a list can be shared with: name only, no builders and no blocked accounts. */
-    public function people(Request $request): JsonResponse
+    /** Who sees all lists of the owner, new ones included (`DefaultSharing`); the answer is the full snapshot. */
+    public function sharing(ListMembersRequest $request, DefaultSharing $sharing): JsonResponse
+    {
+        $user = $this->user($request);
+        abort_unless($user->isOwner(), 403);
+        /** @var list<string> $ids */
+        $ids = $request->validated('user_ids');
+        $sharing->save($user, $this->shareable($ids, $user->id));
+
+        return new JsonResponse(['data' => $this->snapshot->build($user)]);
+    }
+
+    /** Accounts a list can be shared with: name and whether they get all lists; no builders and no blocked accounts. */
+    public function people(Request $request, DefaultSharing $sharing): JsonResponse
     {
         $user = $this->user($request);
         abort_unless($user->isOwner(), 403);
         $people = User::query()->select(['id', 'name'])->whereNull('blocked_at')->where('role', '!=', UserRole::Builder->value)->whereKeyNot($user->id)->orderBy('name')->get();
 
-        return new JsonResponse(['data' => $people->map(static fn (User $u): array => ['id' => $u->id, 'name' => $u->name])->all()]);
+        $all = $sharing->userIds();
+
+        return new JsonResponse(['data' => $people->map(static fn (User $u): array => ['id' => $u->id, 'name' => $u->name, 'all_lists' => in_array($u->id, $all, true)])->all()]);
+    }
+
+    /**
+     * The ids a list may be shared with: no builders, no blocked accounts, not the owner of the list.
+     *
+     * @param  list<string>  $ids
+     * @return list<string>
+     */
+    private function shareable(array $ids, string $ownerId): array
+    {
+        $found = User::query()->whereIn('id', $ids)->whereNull('blocked_at')->where('role', '!=', UserRole::Builder->value)->where('id', '!=', $ownerId)->pluck('id')->all();
+
+        return array_values(array_map(Cast::string(...), $found));
     }
 
     private function user(Request $request): User

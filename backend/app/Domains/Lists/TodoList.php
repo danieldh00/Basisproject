@@ -30,6 +30,11 @@ final class TodoList extends Model
     /** @var list<string> */
     protected $fillable = ['id', 'owner_id', 'name', 'position', 'templates_enabled', 'stores_enabled', 'ha_entity_id'];
 
+    protected static function booted(): void
+    {
+        self::created(static fn (TodoList $list) => app(DefaultSharing::class)->applyTo($list));
+    }
+
     /**
      * @return array<string, string>
      */
