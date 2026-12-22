@@ -3,7 +3,6 @@
 namespace Tests\Feature\Domains\Lists;
 
 use App\Domains\Lists\Cast;
-use App\Domains\Lists\ListImporter;
 use App\Domains\Lists\ListItem;
 use App\Domains\Lists\TodoList;
 use App\Domains\Pwa\PwaSettings;
@@ -273,65 +272,6 @@ final class ListsTest extends TestCase
         $before = ListItem::query()->count();
         $this->actingAs($this->owner)->postJson("/api/lists/{$list}/ingredients", ['items' => [['name' => 'Zout'], ['name' => 'Peper', 'product_id' => (string) Str::uuid()]]])->assertUnprocessable();
         $this->assertSame($before, ListItem::query()->count());
-    }
-
-    public function test_the_import_merges_shops_and_keeps_notes_and_dates(): void
-    {
-        $export = [
-            'meta' => ['soort' => 'lijstjes-export'],
-            'ha' => [
-                'lists' => [['entity_id' => 'todo.klussen', 'name' => 'Klussen'], ['entity_id' => 'todo.boodschappen', 'name' => 'Boodschappen']],
-                'items' => [
-                    'todo.boodschappen' => [
-                        ['uid' => 'u1', 'summary' => 'Gehakt (500 g)', 'status' => 'needs_action', 'description' => "🏪 slager\nvers graag"],
-                        ['uid' => 'u2', 'summary' => 'Melk', 'status' => 'completed', 'description' => '🏪 Slager', 'completed' => '2026-12-20T10:00:00+00:00'],
-                        ['uid' => 'u3', 'summary' => 'Kaarsen', 'status' => 'needs_action', 'due' => '2026-12-24T18:00:00'],
-                    ],
-                    'todo.klussen' => [],
-                ],
-            ],
-            'data' => [
-                'stores' => [['entity_id' => 'todo.boodschappen', 'name' => 'slager'], ['entity_id' => 'todo.boodschappen', 'name' => 'Slager']],
-                'templates' => [['entity_id' => 'todo.boodschappen', 'name' => 'Pasta-avond', 'items' => ['Spaghetti', 'Gehakt']]],
-                'listSettings' => ['todo.klussen' => ['templatesEnabled' => false, 'storesEnabled' => false]],
-                'listOrder' => ['todo.boodschappen', 'todo.klussen'],
-                'itemStoreMemory' => [['entity_id' => 'todo.boodschappen', 'itemKey' => 'gehakt', 'store' => 'slager']],
-                'itemHistory' => [['entity_id' => 'todo.boodschappen', 'itemKey' => 'melk', 'summary' => 'Melk', 'count' => 12, 'lastUsed' => 1766300000000]],
-            ],
-        ];
-        $report = app(ListImporter::class)->import($export, $this->owner);
-        $this->assertCount(2, $report);
-
-        $list = TodoList::query()->where('ha_entity_id', 'todo.boodschappen')->firstOrFail();
-        $this->assertSame([0, true, true], [$list->position, $list->stores_enabled, $list->templates_enabled], 'order from listOrder, switches auto-detected');
-        $this->assertSame(['Slager'], DB::table('list_stores')->where('list_id', $list->id)->pluck('name')->all());
-        $items = ListItem::query()->where('list_id', $list->id)->orderBy('position')->get();
-        $this->assertSame(['Slager', 'vers graag', 'open'], [$items[0]->store_name, $items[0]->note, $items[0]->status]);
-        $this->assertSame(['Slager', 'done'], [$items[1]->store_name, $items[1]->status]);
-        $this->assertSame('2026-12-24', $items[2]->due_date?->format('Y-m-d'), 'only the date is kept');
-        $this->assertSame('Slager', DB::table('list_products')->where('list_id', $list->id)->value('store_name'));
-        $this->assertSame(12, Cast::int(DB::table('list_item_history')->where('list_id', $list->id)->value('use_count')));
-        $this->assertFalse(TodoList::query()->where('ha_entity_id', 'todo.klussen')->firstOrFail()->stores_enabled);
-
-        // Again: nothing replaced without the flag; with it the list is rebuilt, not doubled.
-        $this->assertStringContainsString('bestaat al', app(ListImporter::class)->import($export, $this->owner)[0]);
-        app(ListImporter::class)->import($export, $this->owner, true);
-        $this->assertSame(2, TodoList::query()->count());
-        $this->assertSame(3, ListItem::query()->count());
-    }
-
-    public function test_the_owner_imports_an_export_from_the_app_and_a_member_cannot(): void
-    {
-        $export = ['meta' => ['soort' => 'lijstjes-export'], 'ha' => ['lists' => [['entity_id' => 'todo.boodschappen', 'name' => 'Boodschappen']], 'items' => ['todo.boodschappen' => [['uid' => 'u1', 'summary' => 'Melk', 'status' => 'needs_action']]]], 'data' => []];
-
-        $member = User::factory()->member()->withTwoFactor()->create();
-        $this->actingAs($member)->postJson('/api/lists/import', ['export' => $export])->assertForbidden();
-        $this->actingAs($this->owner)->postJson('/api/lists/import', ['export' => ['meta' => ['soort' => 'iets-anders'], 'ha' => ['lists' => []]]])->assertUnprocessable();
-
-        $this->actingAs($this->owner)->postJson('/api/lists/import', ['export' => $export])->assertOk()->assertJsonCount(1, 'data.report');
-        $this->assertSame(1, ListItem::query()->count());
-        $this->actingAs($this->owner)->postJson('/api/lists/import', ['export' => $export])->assertOk();
-        $this->assertSame(1, ListItem::query()->count(), 'a second run does not double anything');
     }
 
     public function test_the_module_follows_the_pwa_part_switch(): void

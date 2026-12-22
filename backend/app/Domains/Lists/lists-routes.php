@@ -1,7 +1,6 @@
 <?php
 
 use App\Domains\Lists\Http\AddIngredientsController;
-use App\Domains\Lists\Http\ListImportController;
 use App\Domains\Lists\Http\ListsController;
 use App\Domains\Lists\Http\ListStoresController;
 use App\Domains\Lists\Http\ListSyncController;
@@ -13,7 +12,6 @@ Route::middleware(['auth:sanctum'])->prefix('lists')->name('lists.')->group(func
     Route::get('/content', [ListsController::class, 'content'])->middleware('throttle:120,1,lists-read')->name('content');
     Route::get('/people', [ListsController::class, 'people'])->middleware('throttle:60,1,lists-read')->name('people');
     Route::middleware('throttle:120,1,lists-write')->group(function (): void {
-        Route::post('/import', ListImportController::class)->middleware('throttle:10,1,lists-import')->name('import');
         Route::post('/sync', ListSyncController::class)->name('sync');
         Route::put('/order', [ListsController::class, 'order'])->name('order');
         Route::put('/sharing', [ListsController::class, 'sharing'])->name('sharing');
