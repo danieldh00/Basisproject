@@ -47,6 +47,7 @@ pariteitschecklist). De add-on blijft draaien tot de omschakeling.
 ## Gevolgen
 
 - De add-on, de tunnelroute en `/api/shopping-list` kunnen na de omschakeling weg (aparte opruimstap, niet in deze PR).
+  Bijgewerkt 2026-12-22: `/api/shopping-list` en de import (ook `lists:import`) zijn verwijderd.
 - Een tweede telefoon van dezelfde persoon krijgt geen push van de eigen wijziging (uitsluiten gaat per account, niet per toestel);
   hij ververst bij hervatten.
 - Hoeveelheden staan als tekst in de naam ("Gehakt (500 g)"), zoals in de add-on: vrije invoer laat zich niet betrouwbaar parsen.

@@ -140,12 +140,3 @@ export type IngredientsResult = z.infer<typeof ingredientsSchema>
 export function sendIngredients(list: string, items: { name: string; quantity: number | null; unit: string | null }[], source: string | null, client: ApiClient = api): Promise<IngredientsResult> {
   return client.request(`/api/lists/${list}/ingredients`, { method: 'POST', body: { source, items }, schema: ingredientsSchema })
 }
-
-/** Imports the JSON of the add-on's export-lijstjes.js (owner only); answers one line per list. */
-export function importLists(exported: unknown, replace: boolean, client: ApiClient = api): Promise<string[]> {
-  return client.request('/api/lists/import', {
-    method: 'POST',
-    body: { export: exported, replace },
-    schema: z.object({ data: z.object({ report: z.array(z.string()) }) }).transform((answer) => answer.data.report),
-  })
-}
