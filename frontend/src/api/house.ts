@@ -106,6 +106,8 @@ const oneDevices = z.object({ data: z.object({
   error: z.string().max(32).nullable(),
   devices: foundDevicesSchema.nullable(),
   layout: layoutSchema,
+  /** When the house file was saved last; missing while the server is older than this page. */
+  house_at: utcTimestamp.nullish(),
 }).nullable() }).transform((answer) => answer.data)
 export type HouseDeviceList = z.infer<typeof oneDevices>
 

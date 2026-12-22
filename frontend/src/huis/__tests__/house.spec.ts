@@ -11,7 +11,7 @@ import { pack } from '../scene/surfaces'
 
 describe('rooms', () => {
   it('opens a floor at the rooms under the next one, and at all of them without', () => {
-    const room = (id: string, y: number): Room => ({ id, name: id, floor: 'wood', outline: [[0, y], [4, y], [4, y + 4], [0, y + 4]] })
+    const room = (id: string, y: number): Room => ({ id, name: id, floor: 'wood', estimated: false, outline: [[0, y], [4, y], [4, y + 4], [0, y + 4]] })
     const ground = { rooms: [room('living', 0), room('shed', -12)] }
     expect(mainRooms(ground, { rooms: [room('bed', 0)] }).map((r) => r.id)).toEqual(['living'])
     expect(mainRooms(ground, undefined)).toHaveLength(2)

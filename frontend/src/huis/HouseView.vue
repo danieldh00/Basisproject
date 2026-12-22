@@ -14,11 +14,12 @@ import { placeDevices } from './model/place'
 import type { HouseModel } from './model/schema'
 import { dashboardSource, type HouseSource } from './source'
 import { useArrange } from './useArrange'
+import { useFresh } from './useFresh'
 
 /** The live house (ADR 0077 to 0080): loads the private house file and the devices of Home Assistant, or the invented example. */
 const props = defineProps<{ example?: boolean }>()
 
-type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel; source: HouseSource }
+type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel; source: HouseSource; at: string }
 const state = shallowRef<State>({ kind: 'loading' })
 const house = computed(() => (state.value.kind === 'house' ? state.value : null))
 /** The list as text: the same list again changes nothing. */
@@ -30,6 +31,28 @@ let timer: ReturnType<typeof setTimeout> | null = null
 let gone = false
 const SOON_MS = 2000
 const LATER_MS = 60_000
+const VERSION_MS = 300_000
+const fresh = useFresh()
+let checked = performance.now()
+
+/** A page that stays open takes a new house file and a new version by itself, once nobody is using it. */
+async function renew(at: string | null | undefined): Promise<void> {
+  const shown = house.value
+  if (shown === null || !fresh.idle()) return
+  let stuck = false
+  if (typeof at === 'string' && at !== shown.at) {
+    try {
+      const stored = await fetchHouseModel()
+      if (stored !== null && !gone && fresh.idle()) state.value = { ...shown, model: stored.model, at: stored.uploaded_at }
+    } catch {
+      // The new file can hold things that only a newer version of this page can draw. The house in view stays.
+      stuck = true
+    }
+  }
+  if (!stuck && performance.now() - checked < VERSION_MS) return
+  checked = performance.now()
+  if ((await fresh.outdated()) && !gone && fresh.idle()) window.location.reload()
+}
 
 /** Asks for the devices again and again: a new device or another room in Home Assistant shows up by itself. */
 async function list(): Promise<void> {
@@ -39,6 +62,7 @@ async function list(): Promise<void> {
       const answer = await fetchHouseDevices()
       if (answer?.devices != null) known.value = JSON.stringify(answer.devices)
       if (answer !== null) arrange.receive(answer.layout)
+      await renew(answer?.house_at)
     }
   } catch {
     // The house itself still shows; the live values tell what is wrong.
@@ -53,11 +77,11 @@ async function load(): Promise<void> {
     if (props.example) {
       const { exampleHouse, exampleList, exampleSource } = await import('./demo/example')
       known.value = JSON.stringify(exampleList())
-      state.value = { kind: 'house', model: exampleHouse(), source: exampleSource() }
+      state.value = { kind: 'house', model: exampleHouse(), source: exampleSource(), at: '' }
       return
     }
     const [stored] = await Promise.all([fetchHouseModel(), list()])
-    state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model, source: dashboardSource }
+    state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model, source: dashboardSource, at: stored.uploaded_at }
   } catch (e) {
     state.value = { kind: 'failed', message: e instanceof ApiError ? e.userMessage : 'Laden mislukt.' }
   }
@@ -75,6 +99,7 @@ onBeforeUnmount(() => {
 <template>
   <LiveHouse
     v-if="house !== null && file !== null"
+    :key="house.at"
     :model="house.model"
     :file="file"
     :arrange="arrange"
