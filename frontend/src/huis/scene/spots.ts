@@ -38,7 +38,7 @@ export class Spots {
           entity,
           group: new Group(),
           face: new MeshBasicMaterial({ color: OFF }),
-          pool: new MeshBasicMaterial({ map: this.soft, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0 }),
+          pool: new MeshBasicMaterial({ map: this.soft, transparent: true, depthWrite: false, blending: AdditiveBlending, opacity: 0, fog: false }),
           light: null,
         }
         for (const [x, y, z] of at) {

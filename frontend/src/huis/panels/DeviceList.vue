@@ -112,7 +112,7 @@ input {
   padding: 0 14px;
   border: 1px solid var(--color-border-strong);
   border-radius: 22px;
-  background: #fff;
+  background: var(--raised);
   color: var(--color-text);
   font: inherit;
 }
@@ -158,7 +158,7 @@ h3 button {
   font: inherit;
   cursor: pointer;
   text-decoration: underline;
-  text-decoration-color: rgb(41 37 36 / 25%);
+  text-decoration-color: rgb(var(--ink) / 25%);
   text-underline-offset: 3px;
 }
 

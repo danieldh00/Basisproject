@@ -7,6 +7,8 @@ import type { MaterialName, Point3 } from '../model/schema'
  * material. Every surface also gets its own rectangle in a shared light map (`uv1`), filled by `bake.ts`.
  */
 export const OUTSIDE = 99
+/** Beyond the plot: outdoors too, but never in the light map. */
+export const AROUND = 100
 /** Never throws a shadow in the baked light: glass. */
 export const NO_OCCLUDER = 1000
 
@@ -52,6 +54,9 @@ export interface Built {
 
 export class SurfaceBuilder {
   private readonly groups = new Map<MaterialName, Group>()
+  /** Without a light map there are no rectangles to pack. */
+  constructor(private readonly baked = true) {}
+
   private readonly rects: Rect[] = [{ width: 0.1, height: 0.1, x: 0, y: 0, w: 0, h: 0 }]
 
   /** A flat polygon, counter-clockwise when you look at its visible side. */
@@ -74,7 +79,7 @@ export class SurfaceBuilder {
     const minV = Math.min(...uv.map((q) => q.y))
     const width = Math.max(...uv.map((q) => q.x)) - minU
     const height = Math.max(...uv.map((q) => q.y)) - minV
-    const rect = this.rects.push({ width, height, x: 0, y: 0, w: 0, h: 0 }) - 1
+    const rect = this.baked ? this.rects.push({ width, height, x: 0, y: 0, w: 0, h: 0 }) - 1 : 0
     const group = this.group(material)
     const faces = p.length === 4 && !flat ? [[0, 1, 2], [0, 2, 3]] : ShapeUtils.triangulateShape(uv, [])
     for (const face of faces) {
@@ -143,8 +148,8 @@ export class SurfaceBuilder {
         if (rect === undefined) continue
         uv1[i * 2] = (rect.x + (g.local[i * 2] ?? 0) * rect.w) / atlas
         uv1[i * 2 + 1] = (rect.y + (g.local[i * 2 + 1] ?? 0) * rect.h) / atlas
-        const baked = (g.rect[i] ?? 0) > 0 && (g.part[i * 3 + 1] ?? 0) <= NO_LID[0]
-        if (baked || material === 'leaves') {
+        const baked = (g.rect[i] ?? 0) > 0 && (g.part[i * 4 + 1] ?? 0) <= NO_LID[0]
+        if (this.baked && (baked || material === 'leaves')) {
           for (let k = 0; k < 3; k++) {
             all.position.push(g.position[i * 3 + k] ?? 0)
             all.normal.push(g.normal[i * 3 + k] ?? 0)
@@ -158,7 +163,7 @@ export class SurfaceBuilder {
       geometry.setAttribute('normal', new BufferAttribute(new Float32Array(g.normal), 3))
       geometry.setAttribute('uv', new BufferAttribute(new Float32Array(g.uv), 2))
       geometry.setAttribute('uv1', new BufferAttribute(uv1, 2))
-      geometry.setAttribute('aPart', new BufferAttribute(new Float32Array(g.part), 3))
+      geometry.setAttribute('aPart', new BufferAttribute(new Float32Array(g.part), 4))
       geometries.set(material, geometry)
     }
     const bake = new BufferGeometry()
@@ -186,7 +191,7 @@ export class SurfaceBuilder {
     g.rect.push(rect)
     g.local.push(local[0], local[1])
     const lid = o.lid ?? NO_LID
-    g.part.push(o.part, lid[0], lid[1])
+    g.part.push(o.part, lid[0], lid[1], o.receives === AROUND ? 2 : o.receives === OUTSIDE ? 1 : 0)
     g.level.push(o.level)
     g.receives.push(o.receives)
   }

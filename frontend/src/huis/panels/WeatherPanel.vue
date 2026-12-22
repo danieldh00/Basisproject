@@ -1,10 +1,24 @@
 <script setup lang="ts">
+import { computed, nextTick, useTemplateRef, watch } from 'vue'
+
 import { degrees, time } from '../model/live'
 import type { WeatherNow } from '../model/weather'
 import WeatherIcon from './WeatherIcon.vue'
 
 /** The weather around the house. Met.no only forecasts, so nothing here is called measured. */
-defineProps<{ weather: WeatherNow | null }>()
+const props = defineProps<{ weather: WeatherNow | null; at?: number }>()
+const list = useTemplateRef<HTMLOListElement>('list')
+/** The hour that the house shows; live that is always the first one. */
+const chosen = computed(() => {
+  if (props.at === undefined || props.weather === null || props.weather.label === 'live') return null
+  const { at } = props
+  return props.weather.hours.find((h) => Date.parse(h.time) <= at && at < Date.parse(h.time) + 3_600_000)?.time ?? null
+})
+watch(chosen, async () => {
+  await nextTick()
+  const [ol, li] = [list.value, list.value?.querySelector<HTMLElement>('[aria-current]')]
+  if (ol !== null && li != null) ol.scrollLeft = li.offsetLeft - ol.offsetLeft - ol.clientWidth / 2 + li.offsetWidth / 2
+}, { immediate: true, flush: 'post' })
 const round = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 0 })
 const rain = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
 </script>
@@ -14,34 +28,49 @@ const rain = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
     Het weer is nu niet beschikbaar.
   </p>
   <div
+    v-else-if="!weather.known"
+    class="weather"
+  >
+    <p>
+      {{ weather.label === 'forecast' ? 'Voor dit moment is er nog geen verwachting.' : 'Van dit moment zijn geen weergegevens bewaard.' }}
+    </p>
+    <p
+      v-if="weather.label === 'measured'"
+      class="note"
+    >
+      Home Assistant onthoudt het weer tien dagen. Vanaf nu bewaart het dashboard elke dag.
+    </p>
+  </div>
+  <div
     v-else
     class="weather"
   >
     <div class="top">
-      <strong>{{ weather.temperature === null ? '–' : degrees(weather.temperature) }}</strong>
+      <strong>{{ weather.temperature !== null ? degrees(weather.temperature) : weather.whole && weather.high !== null ? `${round.format(weather.high)}°` : '–' }}</strong>
       <WeatherIcon
         :icon="weather.icon"
         :size="56"
       />
     </div>
-    <p>{{ weather.condition }}</p>
+    <p>{{ weather.condition }}{{ weather.whole ? ', de hele dag' : '' }}</p>
     <dl>
       <template v-if="weather.wind !== null">
         <dt>Wind</dt>
         <dd>{{ weather.wind }} Bft</dd>
       </template>
       <template v-if="weather.rain !== null">
-        <dt>Regen komend uur</dt>
+        <dt>{{ weather.label === 'live' ? 'Regen komend uur' : weather.whole ? 'Regen die dag' : 'Regen dat uur' }}</dt>
         <dd>{{ weather.rain }}</dd>
       </template>
       <template v-if="weather.high !== null && weather.low !== null">
-        <dt>Rest van vandaag</dt>
+        <dt>{{ weather.label === 'live' ? 'Rest van vandaag' : 'Hoogste en laagste' }}</dt>
         <dd>{{ round.format(weather.high) }}° / {{ round.format(weather.low) }}°</dd>
       </template>
     </dl>
     <template v-if="weather.hours.length > 0">
-      <h3>Verwachting vandaag</h3>
+      <h3>{{ weather.label === 'live' ? 'Verwachting vandaag' : 'Die dag per uur' }}</h3>
       <ol
+        ref="list"
         data-layout-scroll-x
         tabindex="0"
         aria-label="Verwachting per uur"
@@ -49,6 +78,7 @@ const rain = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
         <li
           v-for="h in weather.hours"
           :key="h.time"
+          :aria-current="h.time === chosen ? 'time' : undefined"
         >
           <span>{{ h.hour }}</span>
           <WeatherIcon
@@ -62,8 +92,11 @@ const rain = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
           >{{ h.rain === null ? '' : h.rain === 0 ? '0' : rain.format(h.rain) }}<span class="visually-hidden"> millimeter regen</span></span>
         </li>
       </ol>
-      <p class="note">
-        Onderste regel: regen in mm per uur.
+      <p
+        v-if="weather.hours.some((h) => h.rain !== null)"
+        class="note"
+      >
+        Onderste regel: regen in mm per uur{{ weather.label === 'live' ? '' : ', alleen voor uren die nog komen' }}.
       </p>
     </template>
     <p
@@ -73,7 +106,7 @@ const rain = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
       Verwachting van {{ time(weather.staleSince) }}. Vernieuwen lukt nu niet.
     </p>
     <p class="note">
-      Verwachting van Met.no, niet aan huis gemeten.
+      {{ weather.label === 'measured' ? 'Vastgelegd door Home Assistant, bron Met.no. Niet aan huis gemeten.' : weather.whole ? 'Voor deze dag geeft Met.no alleen een verwachting voor de hele dag.' : 'Van Met.no, niet aan huis gemeten.' }}
     </p>
   </div>
 </template>
@@ -102,7 +135,7 @@ dl {
   gap: 6px 16px;
   margin: 12px 0 0;
   padding-top: 12px;
-  border-top: 1px solid rgb(41 37 36 / 12%);
+  border-top: 1px solid rgb(var(--ink) / 12%);
   font-size: 0.875rem;
 }
 
@@ -140,12 +173,17 @@ li {
   font-size: 0.8125rem;
 }
 
+li[aria-current] {
+  border-radius: 12px;
+  background: rgb(var(--ink) / 10%);
+}
+
 li > span:first-child {
   color: var(--color-text-muted);
 }
 
 .rain {
-  color: #1f63b5;
+  color: var(--rain);
   font-weight: 600;
 }
 

@@ -10,7 +10,7 @@ import DeviceControls from './DeviceControls.vue'
 import DayLine from './DayLine.vue'
 
 /** One device: what it does now, its controls, what it used today and its last 24 hours. */
-const props = defineProps<{ device: Device; now: DeviceNow; load: LoadHistory; control: HouseControl }>()
+const props = defineProps<{ device: Device; now: DeviceNow; load: LoadHistory; control: HouseControl; live: boolean }>()
 const chart = computed(() => props.device.entities.power ?? props.device.entities.temperature)
 const { data, status } = useHistory(() => (chart.value === undefined ? null : { device: props.device.id }), props.load)
 const rows = computed(() => (chart.value === undefined ? [] : (data.value?.series[chart.value] ?? [])))
@@ -24,7 +24,7 @@ const measures = computed(() => props.device.entities.power !== undefined)
   <div>
     <strong :class="{ off: now.condition !== 'on' }">{{ now.text }}</strong>
     <p v-if="now.condition === 'unknown'">
-      Home Assistant heeft nu geen waarde van dit apparaat.
+      {{ live ? 'Home Assistant heeft nu geen waarde van dit apparaat.' : 'Van dit moment is niets bekend over dit apparaat.' }}
     </p>
     <p
       v-for="warning in now.warnings"
@@ -50,7 +50,13 @@ const measures = computed(() => props.device.entities.power !== undefined)
         <dd>{{ fact.value }}</dd>
       </template>
     </dl>
-    <template v-if="chart !== undefined">
+    <p
+      v-if="!live"
+      class="note"
+    >
+      {{ measures && now.power !== null ? 'Gemiddelde van dat uur. ' : '' }}Bedienen kan weer als je terug bent bij live.
+    </p>
+    <template v-else-if="chart !== undefined">
       <DayLine
         v-if="data !== null"
         :rows="rows"
@@ -99,7 +105,7 @@ p {
   margin-top: 8px;
   padding: 8px 12px;
   border-radius: 12px;
-  background: #fdeedb;
+  background: var(--warm);
 }
 
 dl {

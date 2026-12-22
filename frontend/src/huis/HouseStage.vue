@@ -5,9 +5,12 @@ import type { HouseContext } from './context'
 import { marks } from './marks'
 import { filterNames, isOutdoors, type Filter } from './model/devices'
 import { flows, type FlowView } from './model/flow'
+import { periodName } from './model/history'
 import { degrees, time, watts } from './model/live'
+import { labelNames } from './model/moment'
 import type { Box, Free } from './model/placing'
 import type { HouseModel } from './model/schema'
+import DaySlider from './panels/DaySlider.vue'
 import PanelBody from './panels/PanelBody.vue'
 import PanelLayer from './panels/PanelLayer.vue'
 import PlacePanel from './panels/PlacePanel.vue'
@@ -72,11 +75,32 @@ const persons = computed(() => (data.value?.persons.value ?? []).filter((p) => p
 const connection = computed(() => {
   const live = data.value
   if (live === null) return null
+  const { moment } = live
+  if (!moment.live.value) return { live: false, text: `${labelNames[moment.label.value]} · ${periodName(moment.date.value, 'day', moment.today.value)} ${time(new Date(moment.at.value).toISOString())}` }
   if (live.live.value) return { live: true, text: 'Live' }
   if (!live.loaded.value) return { live: false, text: 'Verbinden…' }
   const last = live.seenAt.value === null ? '' : ` Laatste stand van ${time(live.seenAt.value)}.`
   return { live: false, text: `${live.problem.value ?? 'Niet live: Home Assistant geeft nu geen nieuwe waarden.'}${last}` }
 })
+
+const moment = computed(() => data.value?.moment ?? null)
+/** On a phone the time slider waits behind a button. */
+const timing = ref(false)
+const sliding = computed(() => moment.value !== null && !edit.on.value && (screen.value !== 'phone' || ((timing.value || !moment.value.live.value) && panels.open.value.length === 0)))
+/** Closing the slider on a phone goes back to the present, so an old moment never stays unnoticed. */
+function toggleTime(): void {
+  timing.value = !sliding.value
+  if (!timing.value) moment.value?.back()
+}
+const note = computed(() => {
+  const live = data.value
+  if (live === null || live.moment.live.value) return null
+  if (live.moment.label.value === 'forecast') return live.weather.value?.known === true ? 'Verwachting. Stroom en lampen zijn nog niet bekend.' : 'Voor dit moment is er nog geen verwachting.'
+  if (live.record.value !== 'ready') return live.record.value === 'loading' ? 'Gegevens ophalen…' : 'Deze dag is nu niet op te halen.'
+  return live.weather.value?.known === true ? null : 'Geen weer en lampen bewaard van dit moment.'
+})
+/** After sunset the whole page turns dark, like the sky behind it. */
+const dark = computed(() => (now.value?.sky.sun.elevation ?? 20) < -2)
 
 /** Panels next to an object of another view only stay when they are pinned. */
 function leave(keep: string | null = null): void {
@@ -181,7 +205,7 @@ watch(edit.scene, (next) => {
 const toward = (x: number, y: number): [number, number] => scene.value?.toward(x, y) ?? [x, y]
 const now = computed<HouseNow | null>(() => {
   if (data.value === null) return null
-  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, tint: tint.value, ghost: energyView.value }
+  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, tint: tint.value, ghost: energyView.value, sky: data.value.sky.value }
 })
 watch(now, (next) => {
   if (next !== null) scene.value?.update(next)
@@ -235,8 +259,10 @@ function fit(): void {
   const { top, bottom } = area()
   const wide = w > h * 1.1
   // On a wide screen the house stands between the panels, on a tall one below them.
+  // A long panel on the right keeps its side; the house takes the rest.
+  const long = screen.value === 'phone' ? 0 : docked.top - top > h * 0.36 ? docked.right : 0
   const tall = screen.value === 'phone' ? 0 : Math.min(h * 0.36, Math.max(0, docked.top - top))
-  scene.value?.resize(w, h, wide ? { top: top - 12, bottom: bottom - 4, left: 16 + docked.left, right: 16 + docked.right + docked.object } : { top: top + tall, bottom: bottom + docked.bottom, left: 8, right: 8 })
+  scene.value?.resize(w, h, wide ? { top: top - 12, bottom: bottom - 4, left: 16 + docked.left, right: 16 + docked.right + docked.object } : { top: top + tall, bottom: bottom + docked.bottom, left: 8, right: 8 + long })
 }
 function onDocked(sides: typeof docked): void {
   if (Object.entries(sides).every(([k, v]) => Math.abs(docked[k as keyof typeof docked] - v) < 2)) return
@@ -281,6 +307,7 @@ onMounted(async () => {
       canvas.value,
       props.model,
       {
+        haze: (colour) => stage.value?.style.setProperty('--haze', colour),
         ready: () => (status.value = 'ready'),
         labels: place,
         tap,
@@ -346,7 +373,7 @@ onBeforeUnmount(() => {
     v-else
     ref="stage"
     class="stage"
-    :class="screen"
+    :class="[screen, { night: dark }]"
     @keydown.esc="back"
   >
     <canvas
@@ -491,6 +518,7 @@ onBeforeUnmount(() => {
       <div
         v-show="screen !== 'phone' || panels.open.value.length === 0"
         class="extra"
+        :class="{ only: sliding && screen === 'phone' }"
       >
         <button
           v-if="context?.file.energy !== undefined"
@@ -499,7 +527,16 @@ onBeforeUnmount(() => {
           :aria-pressed="energyView"
           @click="energyView = !energyView"
         >
-          Stroom volgen
+          <span class="long">Stroom volgen</span><span class="short">Stroom</span>
+        </button>
+        <button
+          v-if="moment !== null && screen === 'phone'"
+          type="button"
+          class="glass chip clock"
+          :aria-pressed="sliding"
+          @click="toggleTime"
+        >
+          Tijd
         </button>
         <button
           v-if="filter !== null"
@@ -536,6 +573,14 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
+      <DaySlider
+        v-if="moment !== null && sliding"
+        class="glass time"
+        :moment="moment"
+        :place="model.outside.location"
+        :note="note"
+      />
+
       <nav
         class="glass levels"
         aria-label="Verdieping"
@@ -568,7 +613,8 @@ onBeforeUnmount(() => {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 38%, #f1ece3, #d9cfc0);
+  background: var(--haze);
+  color: var(--color-text);
   overscroll-behavior: none;
   user-select: none;
   -webkit-user-select: none;
@@ -645,8 +691,8 @@ onBeforeUnmount(() => {
 }
 
 .label:not(.room) span {
-  border: 1px solid rgb(255 255 255 / 75%);
-  background: rgb(255 253 250 / 94%);
+  border: 1px solid var(--edge);
+  background: var(--glass);
   box-shadow: 0 3px 12px rgb(60 45 30 / 18%);
   color: var(--color-text);
 }
@@ -661,7 +707,7 @@ onBeforeUnmount(() => {
 
 .label.warning span {
   border-color: #d58a1e;
-  background: #fdeedb;
+  background: var(--warm);
 }
 
 .label.off span {
@@ -720,11 +766,17 @@ h1 {
 }
 
 .glass {
-  border: 1px solid rgb(255 255 255 / 70%);
-  background: rgb(255 253 250 / 93%);
+  border: 1px solid var(--edge);
+  background: var(--glass);
   box-shadow: 0 6px 24px rgb(60 45 30 / 14%);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+}
+
+.time {
+  flex: 0 100 430px;
+  min-width: 320px;
+  order: 1;
 }
 
 .levels {
@@ -763,16 +815,22 @@ h1 {
 }
 
 .extra {
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
+.extra.only > :not(.clock) {
+  display: none;
+}
+
 .head::before {
   position: absolute;
   z-index: -1;
-  inset: 0 0 -28px;
-  background: linear-gradient(rgb(236 229 218 / 88%) 45%, rgb(236 229 218 / 0%));
+  inset: 0 0 -40px;
+  background: linear-gradient(var(--haze) 55%, transparent);
+  opacity: 0.88;
   content: '';
 }
 
@@ -786,7 +844,6 @@ h1 {
 
 .state {
   max-width: 46ch;
-  color: var(--color-text-muted);
   font-size: 0.875rem;
 }
 
@@ -818,6 +875,16 @@ h1 {
   color: var(--color-inverse-text);
 }
 
+@media (width < 1500px) {
+  .levels .long {
+    display: none;
+  }
+
+  .levels .short {
+    display: inline;
+  }
+}
+
 @media (width < 700px), (orientation: portrait) {
   .foot {
     flex-direction: column;
@@ -827,6 +894,14 @@ h1 {
 
   .head {
     padding-inline: 16px;
+  }
+
+  .time {
+    flex: none;
+    min-width: 0;
+    width: 100%;
+    max-width: 520px;
+    margin-inline: auto;
   }
 
   .extra {
@@ -851,7 +926,7 @@ h1 {
   }
 
   .long,
-  .tools .wide {
+  .wide {
     display: none;
   }
 

@@ -3,6 +3,7 @@
 namespace App\Domains\House;
 
 use App\Domains\Monitor\MonitorUrl;
+use Carbon\CarbonImmutable;
 use Closure;
 use ErrorException;
 use JsonException;
@@ -89,6 +90,40 @@ final class HomeAssistantSocket
         }
 
         return [$series, $readings];
+    }
+
+    /**
+     * The weather and the lamps of one day, as Home Assistant recorded them. Empty where it remembers nothing.
+     *
+     * @param  list<string>  $lamps
+     * @return array{weather: list<array<string, int|float|string>>, lamps: array<string, list<array{int, bool, int|null, int|null, list<int>|null}>>}
+     *
+     * @throws HouseFailure
+     */
+    public function day(HouseConnection $connection, ?string $weather, array $lamps, HouseDay $day): array
+    {
+        $entities = [...($weather === null ? [] : [$weather]), ...$lamps];
+        if ($entities === []) {
+            return ['weather' => [], 'lamps' => []];
+        }
+        [$answer] = self::ask($connection, [[
+            'type' => 'history/history_during_period',
+            'start_time' => $day->start->toIso8601String(),
+            'end_time' => $day->end->min(CarbonImmutable::now())->toIso8601String(),
+            'entity_ids' => $entities,
+            'include_start_time_state' => true,
+            'significant_changes_only' => false,
+            'minimal_response' => false,
+            'no_attributes' => false,
+        ]]);
+        if ($answer === null) {
+            throw new HouseFailure('invalid_response');
+        }
+
+        return [
+            'weather' => $weather === null ? [] : HouseDayLog::weather($answer[$weather] ?? null, $day),
+            'lamps' => array_filter(array_combine($lamps, array_map(static fn (string $lamp): array => HouseDayLog::lamp($answer[$lamp] ?? null, $day), $lamps))),
+        ];
     }
 
     /**

@@ -60,7 +60,7 @@ const problem = computed(() => props.control.problem(props.device.id))
   margin: 0 8px 6px;
   padding: 8px 12px;
   border-radius: 12px;
-  background: #fdeedb;
+  background: var(--warm);
   font-size: 0.8125rem;
 }
 
@@ -83,7 +83,7 @@ const problem = computed(() => props.control.problem(props.device.id))
 }
 
 .row:hover {
-  background: rgb(41 37 36 / 6%);
+  background: rgb(var(--ink) / 6%);
 }
 
 .dot {

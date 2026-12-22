@@ -90,7 +90,7 @@ export class Devices {
         group.add(mesh)
       }
       if (item.shine !== null) {
-        item.halo = new Sprite(new SpriteMaterial({ map: this.haloMap, transparent: true, depthWrite: false, opacity: 0 }))
+        item.halo = new Sprite(new SpriteMaterial({ map: this.haloMap, transparent: true, depthWrite: false, opacity: 0, fog: false }))
         const at = device.kind === 'ceiling-lamp' ? -0.5 : device.kind === 'lamp' ? 0.27 : 0.12
         item.halo.position.y = at
         item.halo.scale.setScalar(1.7)

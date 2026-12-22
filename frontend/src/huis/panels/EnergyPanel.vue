@@ -6,30 +6,40 @@ import type { HistoryPeriod } from '@/api/house'
 import type { HouseDevices } from '../model/devices'
 import { energyHistory, periodName, reachesToday, stepDate, withThisHour } from '../model/history'
 import { cubic, degrees, kwh, money, time, watts, type EnergyNow } from '../model/live'
+import type { WeatherNow } from '../model/weather'
 import type { LoadHistory } from '../useHistory'
 import { useHistory } from '../useHistory'
+import type { Moment } from '../useMoment'
 import EnergyBars from './EnergyBars.vue'
+import WeatherIcon from './WeatherIcon.vue'
 
-/** The house: what it uses now, and any day, week, month or year since measuring began. */
-const props = defineProps<{ file: HouseDevices; energy: EnergyNow; value: (id: string | undefined) => number | null; load: LoadHistory; today: string; at: number }>()
+/**
+ * The house: what it uses now, and any day, week, month or year since measuring began. The day is shared with the whole
+ * page: another day here shows its weather, lamps and power in the house too. A longer period leaves the house live.
+ */
+const props = defineProps<{ file: HouseDevices; energy: EnergyNow; value: (id: string | undefined) => number | null; load: LoadHistory; at: number; moment: Moment; weather: WeatherNow | null }>()
 
 const periods: { id: HistoryPeriod; name: string }[] = [{ id: 'day', name: 'Dag' }, { id: 'week', name: 'Week' }, { id: 'month', name: 'Maand' }, { id: 'year', name: 'Jaar' }]
+const { today, live } = props.moment
 const period = ref<HistoryPeriod>('day')
-const date = ref(props.today)
-const { data, status } = useHistory(() => ({ period: period.value, date: date.value }), props.load)
+/** For a week, month or year. */
+const anchor = ref(today.value)
+const date = computed(() => (period.value === 'day' ? props.moment.date.value : anchor.value))
+const coming = computed(() => date.value > today.value)
+const { data, status } = useHistory(() => (coming.value ? null : { period: period.value, date: date.value }), props.load)
 /** The answer belongs to the period on the screen; during loading the previous one stays, dimmed. */
 const shownPeriod = computed<HistoryPeriod>(() => {
   if (data.value === null) return period.value
   const days = (Date.parse(data.value.end) - Date.parse(data.value.start)) / 86_400_000
   return days < 2 ? 'day' : days < 8 ? 'week' : days < 40 ? 'month' : 'year'
 })
-const current = computed(() => period.value === 'day' && date.value === props.today)
+const current = computed(() => period.value === 'day' && date.value === today.value)
 const past = computed(() => {
   const history = data.value
   if (history === null) return null
   return energyHistory(props.file, current.value && shownPeriod.value === 'day' ? withThisHour(history, props.value, props.at) : history, shownPeriod.value)
 })
-const last = computed(() => reachesToday(date.value, period.value, props.today))
+const last = computed(() => (period.value === 'day' ? date.value >= props.moment.last.value : reachesToday(date.value, period.value, today.value)))
 const cost = computed(() => (past.value?.powerCost == null ? null : { power: past.value.powerCost, gas: past.value.gasCost }))
 const totals = past
 const share = computed(() => {
@@ -37,25 +47,37 @@ const share = computed(() => {
   return use === null || solarToHouse === null || use < 1 ? null : Math.round((solarToHouse / use) * 100)
 })
 const most = computed(() => past.value?.devices.slice(0, 5) ?? [])
+const uses = computed(() => (live.value ? 'verbruikt je huis nu' : 'verbruikte je huis gemiddeld in dat uur'))
 
 function choose(next: HistoryPeriod): void {
+  if (next !== 'day' && period.value === 'day') {
+    anchor.value = date.value > today.value ? today.value : date.value
+    props.moment.back()
+  }
   period.value = next
 }
 function step(by: number): void {
   const next = stepDate(date.value, period.value, by)
-  date.value = next > props.today ? props.today : next
+  if (period.value === 'day') props.moment.goDay(next)
+  else anchor.value = next > today.value ? today.value : next
 }
 </script>
 
 <template>
   <div class="energy">
-    <div class="now">
+    <p v-if="moment.label.value === 'forecast'">
+      Dit moment moet nog komen. Er is alleen een weersverwachting, geen stroom.
+    </p>
+    <div
+      v-else
+      class="now"
+    >
       <strong>{{ energy.use === null ? '–' : watts(energy.use) }}</strong>
       <p v-if="energy.use === null">
-        Het verbruik is nu niet te berekenen.
+        {{ live ? 'Het verbruik is nu niet te berekenen.' : 'Van dit uur is geen meting.' }}
       </p>
       <p v-else>
-        {{ share !== null && energy.solar !== null && energy.solar > 0 ? `verbruikt je huis nu, ${share}% eigen zon` : 'verbruikt je huis nu' }}
+        {{ share !== null && energy.solar !== null && energy.solar > 0 ? `${uses}, ${share}% eigen zon` : uses }}
       </p>
       <div
         v-if="share !== null"
@@ -74,13 +96,19 @@ function step(by: number): void {
       <dl>
         <dt><i class="sun" />Zonnepanelen</dt>
         <dd>{{ energy.solar === null ? 'onbekend' : watts(energy.solar) }}</dd>
-        <dt><i class="grid" />{{ energy.grid !== null && energy.grid < 0 ? 'Naar het net' : 'Van het net' }}</dt>
-        <dd>{{ energy.grid === null ? 'onbekend' : watts(Math.abs(energy.grid)) }}</dd>
+        <template v-if="energy.fromGrid === null || energy.fromGrid > 0 || !energy.toGrid">
+          <dt><i class="grid" />Van het net</dt>
+          <dd>{{ energy.fromGrid === null ? 'onbekend' : watts(energy.fromGrid) }}</dd>
+        </template>
+        <template v-if="energy.toGrid">
+          <dt><i class="back" />Naar het net</dt>
+          <dd>{{ watts(energy.toGrid) }}</dd>
+        </template>
         <dt><i class="rest" />Niet gemeten</dt>
         <dd>{{ energy.unmeasured === null ? 'onbekend' : watts(energy.unmeasured) }}</dd>
       </dl>
       <p
-        v-if="energy.solarAt !== null"
+        v-if="live && energy.solarAt !== null"
         class="note"
       >
         Zon gemeten om {{ time(energy.solarAt) }}, de rest elke paar seconden.
@@ -122,7 +150,18 @@ function step(by: number): void {
     </div>
 
     <p
-      v-if="status === 'failed' && past === null"
+      v-if="period === 'day' && weather !== null && weather.known"
+      class="weather"
+    >
+      <WeatherIcon
+        :icon="weather.icon"
+        :size="28"
+      />
+      <span>{{ weather.condition }}<template v-if="weather.high !== null && weather.low !== null">, {{ degrees(weather.low) }} tot {{ degrees(weather.high) }}</template></span>
+    </p>
+    <template v-if="coming" />
+    <p
+      v-else-if="status === 'failed' && past === null"
       role="alert"
     >
       De geschiedenis is nu niet op te halen. Er wordt vanzelf opnieuw geprobeerd.
@@ -220,7 +259,7 @@ function step(by: number): void {
           </div>
         </details>
         <p class="note">
-          Gemeten door Home Assistant{{ current && data?.fetched_at != null ? `, bijgewerkt om ${time(data.fetched_at)}` : '' }}. Buitentemperatuur is van Met.no.{{ current ? '' : ' Regen en wind van voorbije dagen zijn niet bewaard.' }}
+          Gemeten door Home Assistant{{ current && data?.fetched_at != null ? `, bijgewerkt om ${time(data.fetched_at)}` : '' }}. Buitentemperatuur is van Met.no.
         </p>
       </template>
     </template>
@@ -265,6 +304,9 @@ p {
   background: #2a78d6;
 }
 
+.back {
+  background: #e6bf73;
+}
 .rest {
   background: #948b80;
 }
@@ -301,12 +343,19 @@ i {
   border-radius: 50%;
 }
 
+.weather {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+
 .tabs {
   display: flex;
   margin-top: 16px;
   padding: 3px;
   border-radius: 22px;
-  background: rgb(41 37 36 / 7%);
+  background: rgb(var(--ink) / 7%);
 }
 
 .tabs button {
@@ -323,7 +372,7 @@ i {
 }
 
 .tabs button[aria-pressed='true'] {
-  background: #fff;
+  background: var(--raised);
   box-shadow: 0 1px 4px rgb(60 45 30 / 18%);
 }
 
@@ -375,7 +424,7 @@ table {
 th,
 td {
   padding: 4px 6px 4px 0;
-  border-bottom: 1px solid rgb(41 37 36 / 10%);
+  border-bottom: 1px solid rgb(var(--ink) / 10%);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }

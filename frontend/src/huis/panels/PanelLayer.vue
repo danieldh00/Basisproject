@@ -4,6 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, useTemplateRe
 import type { HouseContext } from '../context'
 import type { Filter } from '../model/devices'
 import { streamFacts } from '../model/flow'
+import { labelNames } from '../model/moment'
 import { beside, edgePoint, inside, settle, type Box, type Free } from '../model/placing'
 import type { Label } from '../scene/HouseScene'
 import type { PanelId, Panels, Screen } from '../usePanels'
@@ -55,8 +56,8 @@ function title(id: PanelId): string {
 }
 function badge(id: PanelId): string | null {
   if (id === 'list' || id === 'info' || id === 'place' || props.context === null) return null
-  if (!props.context.data.live.value) return 'Niet live'
-  return id === 'weather' ? 'Verwachting' : 'Live'
+  if (props.context.data.moment.live.value && !props.context.data.live.value) return 'Niet live'
+  return labelNames[props.context.data.moment.label.value]
 }
 
 function place(next: Label[] = labels): Box[] {
@@ -200,7 +201,7 @@ defineExpose({ place, report })
         <HousePanel
           :title="title(id)"
           :badge="badge(id)"
-          :live="context?.data.live.value === true && id !== 'weather'"
+          :live="context?.data.live.value === true && context.data.moment.live.value"
           :pinned="panels.pinned(id)"
           :pinnable="!sheet && id !== 'place'"
           :movable="!sheet"

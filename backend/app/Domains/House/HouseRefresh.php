@@ -67,15 +67,60 @@ final readonly class HouseRefresh
             return;
         }
         try {
-            HouseReading::store(HouseReading::FORECAST, ['hours' => $this->client->forecast($connection, $entity)]);
+            $hours = $this->client->forecast($connection, $entity);
+            try {
+                $days = $this->client->forecast($connection, $entity, 'daily');
+            } catch (HouseFailure) {
+                // Not every weather source has a forecast per day; the hours are what matters.
+                $days = [];
+            }
+            HouseReading::store(HouseReading::FORECAST, ['hours' => $hours, 'days' => $days]);
         } catch (HouseFailure $e) {
             HouseReading::failed(HouseReading::FORECAST, $e->reason);
         }
     }
 
+    /**
+     * Keeps a finished day before Home Assistant forgets it, also when nobody has the page open.
+     *
+     * @throws HouseFailure when Home Assistant refuses the token
+     */
+    public function archive(HouseConnection $connection): void
+    {
+        $devices = HouseDevices::current();
+        $day = $devices === null ? null : HouseDay::missing();
+        if ($devices !== null && $day !== null) {
+            $this->day($connection, $devices, $day);
+        }
+    }
+
+    /**
+     * @throws HouseFailure when Home Assistant refuses the token
+     */
+    private function day(HouseConnection $connection, HouseDevices $devices, HouseDay $day): void
+    {
+        try {
+            HouseReading::store($day->key, $this->socket->day($connection, $devices->weather(), $devices->lamps(), $day));
+        } catch (HouseFailure $e) {
+            HouseReading::failed($day->key, $e->reason);
+            if ($e->reason === 'unauthorized') {
+                throw $e;
+            }
+        }
+    }
+
+    /**
+     * @throws HouseFailure when Home Assistant refuses the token
+     */
     private function history(HouseConnection $connection, HouseDevices $devices): void
     {
         $wanted = HouseReading::query()->whereNotNull('wanted_at')->oldest('wanted_at')->value('key');
+        $day = is_string($wanted) ? HouseDay::fromKey($wanted) : null;
+        if ($day !== null) {
+            $this->day($connection, $devices, $day);
+
+            return;
+        }
         $history = is_string($wanted) ? HouseHistory::fromKey($wanted) : null;
         if ($history === null) {
             return;
@@ -88,6 +133,6 @@ final readonly class HouseRefresh
         } catch (HouseFailure $e) {
             HouseReading::failed($history->key, $e->reason);
         }
-        HouseReading::query()->whereNotIn('key', [HouseReading::DEVICES, HouseReading::STATES, HouseReading::FORECAST])->where('fetched_at', '<', now()->subDays(self::KEEP_DAYS))->delete();
+        HouseReading::query()->whereNotIn('key', [HouseReading::DEVICES, HouseReading::STATES, HouseReading::FORECAST])->whereNot('key', 'like', HouseDay::PREFIX.'%')->where('fetched_at', '<', now()->subDays(self::KEEP_DAYS))->delete();
     }
 }

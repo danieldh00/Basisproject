@@ -97,9 +97,9 @@ function key(e: KeyboardEvent): void {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 75%);
+  border: 1px solid var(--edge);
   border-radius: 20px;
-  background: rgb(255 253 250 / 90%);
+  background: var(--glass);
   box-shadow: 0 10px 34px rgb(60 45 30 / 16%);
   backdrop-filter: blur(16px) saturate(1.2);
   -webkit-backdrop-filter: blur(16px) saturate(1.2);

@@ -174,20 +174,21 @@ export interface EnergyNow {
   solarAt: string | null
 }
 
-export function energyNow(file: HouseDevices, states: States, now: number): EnergyNow {
+/** Over a whole hour power can go both ways; `returned` is then what went back, which the balance alone hides. */
+export function energyNow(file: HouseDevices, states: States, now: number, returned: number | null = null): EnergyNow {
   const roles = file.energy
   const nothing: EnergyNow = { grid: null, solar: null, use: null, unmeasured: null, solarToHouse: null, fromGrid: null, toGrid: null, solarAt: null }
   if (roles === undefined) return nothing
   const grid = readNumber(states, roles.power)
   const solarAt = roles.solarPower === undefined ? null : (states[roles.solarPower]?.reported_at ?? null)
   const solar = roles.solarPower === undefined ? 0 : solarNow(file, states, now)
-  const fromGrid = grid === null ? null : Math.max(0, grid)
-  const toGrid = grid === null ? null : Math.max(0, -grid)
+  const toGrid = grid === null ? null : Math.max(0, -grid, returned ?? 0)
+  const fromGrid = grid === null || toGrid === null ? null : grid + toGrid
   if (grid === null || solar === null) return { ...nothing, grid, solar, fromGrid, toGrid, solarAt }
   // The solar value lags behind the meter, so the sum can dip below zero for a moment.
   const use = Math.max(0, grid + solar)
   const measured = file.devices.filter(counts).reduce((sum, d) => sum + Math.max(0, readNumber(states, d.entities.power) ?? 0), 0)
-  return { grid, solar, use, unmeasured: Math.max(0, use - measured), solarToHouse: Math.min(solar, use), fromGrid, toGrid, solarAt }
+  return { grid, solar, use, unmeasured: Math.max(0, use - measured), solarToHouse: Math.min(Math.max(0, returned === null ? solar : solar - returned), use), fromGrid, toGrid, solarAt }
 }
 
 function solarNow(file: HouseDevices, states: States, now: number): number | null {

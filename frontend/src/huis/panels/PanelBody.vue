@@ -2,7 +2,6 @@
 import { computed } from 'vue'
 
 import type { HouseContext } from '../context'
-import { isoDate } from '../model/history'
 import type { Filter } from '../model/devices'
 import { streamFacts } from '../model/flow'
 import DeviceList from './DeviceList.vue'
@@ -17,13 +16,14 @@ const props = defineProps<{ id: string; context: HouseContext }>()
 const emit = defineEmits<{ device: [id: string]; room: [level: number, id: string] }>()
 const filter = defineModel<Filter | null>('filter', { default: null })
 
+const moment = props.context.data.moment
 const kind = computed(() => props.id.split(':')[0])
 const object = computed(() => props.id.split(':')[1] ?? '')
 const file = computed(() => props.context.file)
 const at = (seen: string | null): number => (seen === null ? Date.now() : Date.parse(seen))
 const values = computed(() => {
   const { devices, rooms, energy, weather, seenAt } = props.context.data
-  return { devices: devices.value, rooms: rooms.value, energy: energy.value, weather: weather.value, at: at(seenAt.value), today: isoDate(new Date(at(seenAt.value))) }
+  return { devices: devices.value, rooms: rooms.value, energy: energy.value, weather: weather.value, at: at(seenAt.value) }
 })
 const device = computed(() => file.value.devices.find((d) => d.id === object.value))
 const deviceState = computed(() => values.value.devices.get(object.value))
@@ -34,6 +34,7 @@ const room = computed(() => props.context.model.levels.flatMap((l) => l.rooms.ma
   <WeatherPanel
     v-if="kind === 'weather'"
     :weather="values.weather"
+    :at="moment.at.value"
   />
   <EnergyPanel
     v-else-if="kind === 'energy'"
@@ -41,8 +42,9 @@ const room = computed(() => props.context.model.levels.flatMap((l) => l.rooms.ma
     :energy="values.energy"
     :value="context.data.value"
     :load="context.source.history"
-    :today="values.today"
     :at="values.at"
+    :moment="moment"
+    :weather="values.weather"
   />
   <DeviceList
     v-else-if="kind === 'list'"
@@ -61,10 +63,11 @@ const room = computed(() => props.context.model.levels.flatMap((l) => l.rooms.ma
     :now="deviceState"
     :load="context.source.history"
     :control="context.data.control"
+    :live="moment.live.value"
   />
   <StreamPanel
     v-else-if="kind === 'stream'"
-    :facts="streamFacts(object, file, values.energy, values.devices, context.data.today)"
+    :facts="streamFacts(object, file, values.energy, values.devices, moment.live.value ? context.data.today : null)"
   />
   <RoomPanel
     v-else-if="kind === 'room' && room !== undefined"

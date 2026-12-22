@@ -37,6 +37,7 @@ final class HouseStatesController
                 'fetched_at' => $forecast->fetched_at?->utc()->toIso8601ZuluString(),
                 'failed' => $forecast->error !== null,
                 'hours' => $forecast->content['hours'] ?? [],
+                'days' => $forecast->content['days'] ?? [],
             ],
         ]], headers: ['Cache-Control' => 'no-store, private']);
     }
