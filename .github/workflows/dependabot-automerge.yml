@@ -2,11 +2,12 @@
 # otherwise only minor/patch. The ruleset still decides: the PR merges only when every required check is
 # green (and review threads are resolved). Version-update majors (groups `*-major`) and the actions group
 # (touches workflows, so the Claude review checks cannot pass) are left for a human.
-# No checkout and no PR code is run here, so pull_request_target is safe.
+# Trigger is `pull_request`: GitHub blocks `pull_request_target` in public repositories by default since
+# December 2026 (startup_failure). No checkout and no PR code is run here.
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
     branches: [master]
 
