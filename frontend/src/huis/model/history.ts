@@ -76,13 +76,38 @@ export interface EnergyHistory {
   devices: { id: string; name: string; use: number }[]
 }
 
+/**
+ * Home Assistant adds up per whole hour. This adds the running hour: what the meters say now minus their reading at the
+ * end of the last whole hour. A meter that started again in between gets no guess.
+ */
+export function withThisHour(history: HouseHistory, value: (id: string) => number | null, now: number): HouseHistory {
+  const start = Math.floor(now / 3_600_000) * 3600
+  if (start * 1000 < Date.parse(history.start) || start * 1000 >= Date.parse(history.end)) return history
+  const series = { ...history.series }
+  for (const [id, before] of Object.entries(history.readings)) {
+    const live = value(id)
+    // Money can go down, a meter cannot.
+    if (live === null || (live < before && before - live > 1)) continue
+    const rows = series[id] ?? []
+    const change = live - before
+    const running = rows.find((r) => r.start === start)
+    series[id] = running === undefined
+      ? [...rows, { start, change, mean: null, min: null, max: null }]
+      : rows.map((r) => (r === running ? { ...r, change: (r.change ?? 0) + change } : r))
+  }
+  return { ...history, series }
+}
+
+/** Everything a meter counted in this history, or null when it has nothing. */
+export function counted(history: HouseHistory, id: string | undefined): number | null {
+  const known = (id === undefined ? [] : (history.series[id] ?? [])).flatMap((r) => (r.change === null ? [] : [r.change]))
+  return known.length === 0 ? null : known.reduce((a, b) => a + b, 0)
+}
+
 export function energyHistory(file: HouseDevices, history: HouseHistory, period: HistoryPeriod): EnergyHistory {
   const roles = file.energy
   const rows = (id: string | undefined): HouseHistory['series'][string] => (id === undefined ? [] : (history.series[id] ?? []))
-  const total = (id: string | undefined): number | null => {
-    const known = rows(id).flatMap((r) => (r.change === null ? [] : [r.change]))
-    return known.length === 0 ? null : known.reduce((a, b) => a + b, 0)
-  }
+  const total = (id: string | undefined): number | null => counted(history, id)
   const at = (id: string | undefined, start: number): number | null => rows(id).find((r) => r.start === start)?.change ?? null
 
   const starts = steps(history, period)

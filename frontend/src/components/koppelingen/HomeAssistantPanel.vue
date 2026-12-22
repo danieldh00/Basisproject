@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import { fetchHouseConnection, houseErrorLabel, removeHouseConnection, saveHouseConnection, type HouseConnection } from '@/api/house'
-import HouseFileForm from '@/components/koppelingen/HouseFileForm.vue'
+import HouseModelForm from '@/components/koppelingen/HouseModelForm.vue'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
@@ -335,8 +335,7 @@ async function remove(): Promise<void> {
           Koppeling verwijderen
         </button>
       </template>
-      <HouseFileForm kind="model" />
-      <HouseFileForm kind="devices" />
+      <HouseModelForm />
     </template>
   </aside>
 </template>

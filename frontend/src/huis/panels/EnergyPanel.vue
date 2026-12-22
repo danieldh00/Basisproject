@@ -4,14 +4,14 @@ import { computed, ref } from 'vue'
 import type { HistoryPeriod } from '@/api/house'
 
 import type { HouseDevices } from '../model/devices'
-import { energyHistory, periodName, reachesToday, stepDate } from '../model/history'
+import { energyHistory, periodName, reachesToday, stepDate, withThisHour } from '../model/history'
 import { cubic, degrees, kwh, money, time, watts, type EnergyNow } from '../model/live'
 import type { LoadHistory } from '../useHistory'
 import { useHistory } from '../useHistory'
 import EnergyBars from './EnergyBars.vue'
 
 /** The house: what it uses now, and any day, week, month or year since measuring began. */
-const props = defineProps<{ file: HouseDevices; energy: EnergyNow; value: (id: string | undefined) => number | null; load: LoadHistory; today: string }>()
+const props = defineProps<{ file: HouseDevices; energy: EnergyNow; value: (id: string | undefined) => number | null; load: LoadHistory; today: string; at: number }>()
 
 const periods: { id: HistoryPeriod; name: string }[] = [{ id: 'day', name: 'Dag' }, { id: 'week', name: 'Week' }, { id: 'month', name: 'Maand' }, { id: 'year', name: 'Jaar' }]
 const period = ref<HistoryPeriod>('day')
@@ -23,27 +23,15 @@ const shownPeriod = computed<HistoryPeriod>(() => {
   const days = (Date.parse(data.value.end) - Date.parse(data.value.start)) / 86_400_000
   return days < 2 ? 'day' : days < 8 ? 'week' : days < 40 ? 'month' : 'year'
 })
-const past = computed(() => (data.value === null ? null : energyHistory(props.file, data.value, shownPeriod.value)))
 const current = computed(() => period.value === 'day' && date.value === props.today)
+const past = computed(() => {
+  const history = data.value
+  if (history === null) return null
+  return energyHistory(props.file, current.value && shownPeriod.value === 'day' ? withThisHour(history, props.value, props.at) : history, shownPeriod.value)
+})
 const last = computed(() => reachesToday(date.value, period.value, props.today))
-const roles = computed(() => props.file.energy)
-const cost = computed(() => {
-  if (current.value) {
-    const paid = props.value(roles.value?.costToday)
-    return paid === null ? null : { power: paid - (props.value(roles.value?.earnedToday) ?? 0), gas: props.value(roles.value?.gasCostToday) }
-  }
-  return past.value?.powerCost == null ? null : { power: past.value.powerCost, gas: past.value.gasCost }
-})
-/** Totals of today come from the live counters: the history of the running hour is only complete an hour later. */
-const totals = computed(() => {
-  const old = past.value
-  if (old === null) return null
-  const live = (id: string | undefined, other: number | null): number | null => (current.value ? (props.value(id) ?? other) : other)
-  const taken = live(roles.value?.importedToday, old.fromGrid)
-  const toGrid = live(roles.value?.exportedToday, old.toGrid)
-  const solar = live(roles.value?.solarToday, old.solar)
-  return { use: taken === null ? null : taken + Math.max(0, (solar ?? 0) - (toGrid ?? 0)), solar, toGrid, gas: live(roles.value?.gasToday, old.gas) }
-})
+const cost = computed(() => (past.value?.powerCost == null ? null : { power: past.value.powerCost, gas: past.value.gasCost }))
+const totals = past
 const share = computed(() => {
   const { use, solarToHouse } = props.energy
   return use === null || solarToHouse === null || use < 1 ? null : Math.round((solarToHouse / use) * 100)

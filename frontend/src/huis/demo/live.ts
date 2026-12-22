@@ -18,7 +18,7 @@ const weathers = [
   { state: 'lightning-rainy', temperature: 18.3, rain: 4.2, wind: 48 },
 ]
 const WEATHER_MS = 30_000
-const units: Record<string, string> = { power: 'W', energy: 'kWh', today: 'kWh', temperature: '°C', illuminance: 'lx', battery: '%', progress: '%', value: 'm³' }
+const units: Record<string, string> = { power: 'W', energy: 'kWh', temperature: '°C', illuminance: 'lx', battery: '%', progress: '%', value: 'm³' }
 
 /** The same number for the same input, so a day looks the same every time it is opened. */
 function chance(text: string): number {
@@ -32,6 +32,10 @@ const sunAt = (hour: number): number => Math.max(0, Math.sin(((hour - 7) / 12) *
 
 export function demoSource(file: HouseDevices, clock: () => number = Date.now): HouseSource {
   const started = clock()
+  const { imported, exported, solarEnergy, gas, importCost, exportCost, gasCost } = file.energy ?? {}
+  const meters = [imported, exported, solarEnergy, gas, importCost, exportCost, gasCost].filter((id) => id !== undefined)
+  /** A meter that counts on slowly within the hour. */
+  const reading = (id: string, at: number): number => 1000 + (chance(id) * 0.3 * (at % 3_600_000)) / 3_600_000
 
   function states(): HouseStates {
     const now = clock()
@@ -53,7 +57,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
         measured += power
         put(e.power, power, 'W')
       }
-      put(e.today, 0.2 + chance(d.id) * 1.4, 'kWh')
+      if (e.energy !== undefined) put(e.energy, reading(e.energy, now), 'kWh')
       put(e.temperature, 19 + chance(d.id) * 3, units.temperature)
       put(e.illuminance, 140 + 40 * wave(now, 21), units.illuminance)
       put(e.battery, d.id === 'afstandsbediening' ? 9 : 82, units.battery)
@@ -74,8 +78,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
     const roles = file.energy
     put(roles?.solarPower, solar, 'W')
     put(roles?.power, measured + 230 - solar, 'W')
-    const day = { importedToday: 4.31, exportedToday: 2.08, solarToday: 7.64, costToday: 1.21, earnedToday: 0.19, gasToday: 1.9, gasCostToday: 2.55 }
-    for (const [role, value] of Object.entries(day)) put(roles?.[role as keyof typeof day], value, 'kWh')
+    for (const id of meters) put(id, reading(id, now), 'kWh')
     file.persons.forEach((p, i) => {
       put(p.entity, i === 0 ? 'home' : 'not_home')
     })
@@ -103,7 +106,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
 
   function history(question: HistoryQuestion): HouseHistory {
     const now = clock()
-    const answer: HouseHistory = { status: 'ready', fetched_at: new Date(now).toISOString(), start: '', end: '', series: {} }
+    const answer: HouseHistory = { status: 'ready', fetched_at: new Date(now).toISOString(), start: '', end: '', readings: {}, series: {} }
     const row = (start: number, change: number | null, mean: number | null = null, spread = 0): HouseHistory['series'][string][number] => ({ start, change, mean, min: mean === null ? null : mean - spread, max: mean === null ? null : mean + spread })
     if ('device' in question) {
       const device = file.devices.find((d) => d.id === question.device)
@@ -137,7 +140,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
     const size = period === 'day' ? 1 : period === 'year' ? 30 * 24 : 24
     const roles = file.energy
     const add = (id: string | undefined, amount: (start: number, i: number) => number): void => {
-      if (id !== undefined) answer.series[id] = starts.filter((s) => s * 1000 < now).map((s, i) => row(s, amount(s, i)))
+      if (id !== undefined) answer.series[id] = starts.filter((s) => (s + (period === 'day' ? 3600 : 0)) * 1000 <= now).map((s, i) => row(s, amount(s, i)))
     }
     const share = (i: number): number => (period === 'day' ? sunAt(i) : 0.32)
     const luck = (s: number, key: string): number => 0.6 + 0.8 * chance(`${key}${String(s)}`)
@@ -151,8 +154,9 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
     add(roles?.gas, (s) => 0.09 * size * luck(s, 'gas'))
     add(roles?.gasCost, (s) => 0.12 * size * luck(s, 'gas'))
     for (const d of file.devices) if (d.kind !== 'inverter' && d.kind !== 'grid-meter') add(d.entities.energy, (s) => 0.03 * size * luck(s, d.id))
+    if (period === 'day') for (const id of Object.keys(answer.series)) answer.readings[id] = 1000
     const outdoor = file.weather?.outdoor
-    if (outdoor !== undefined) answer.series[outdoor] = starts.filter((s) => s * 1000 < now).map((s) => row(s, null, 9 + 4 * luck(s, 'weer'), 2))
+    if (outdoor !== undefined) answer.series[outdoor] = starts.filter((s) => (s + (period === 'day' ? 3600 : 0)) * 1000 <= now).map((s) => row(s, null, 9 + 4 * luck(s, 'weer'), 2))
     return answer
   }
 

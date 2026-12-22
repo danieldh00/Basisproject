@@ -25,8 +25,15 @@ const groups = computed(() => {
     devices: chosen.filter((d) => d.level === level.id && d.room === room.id && fits(d.name, room.name, filterNames[filterOf(d)])),
     matches: words.length > 0 && filter.value === null && fits(room.name),
   })))
-  const loose = chosen.filter((d) => !props.model.levels.some((l) => l.id === d.level && l.rooms.some((r) => r.id === d.room)) && fits(d.name, 'Buiten', filterNames[filterOf(d)]))
-  return [...rooms.filter((r) => r.devices.length > 0 || r.matches), ...(loose.length > 0 ? [{ level: -1, id: '', name: 'Buiten en overig', devices: loose, matches: false }] : [])]
+  const rest = [['Buiten en overig', true], ['Nog te plaatsen', false]] as const
+  const loose = rest.map(([name, placed]) => ({
+    level: -1,
+    id: name,
+    name,
+    devices: chosen.filter((d) => d.placed === placed && !props.model.levels.some((l) => l.id === d.level && l.rooms.some((r) => r.id === d.room)) && fits(d.name, name, d.area ?? '', filterNames[filterOf(d)])),
+    matches: false,
+  }))
+  return [...rooms, ...loose].filter((g) => g.devices.length > 0 || g.matches)
 })
 </script>
 

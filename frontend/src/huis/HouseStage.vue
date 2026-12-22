@@ -94,7 +94,7 @@ function openDevice(id: string): void {
   const at = props.model.levels.findIndex((l) => l.id === device.level)
   const inside = props.model.levels[at]?.rooms.some((r) => r.id === device.room) ?? false
   // In the energy view of the whole house the picture stays: the stream is what was tapped.
-  if (!(energyView.value && level.value === null)) {
+  if (device.placed && !(energyView.value && level.value === null)) {
     level.value = isOutdoors(device) || at < 0 ? null : at
     room.value = inside ? (device.room ?? null) : null
   }
@@ -159,7 +159,9 @@ function place(next: Label[]): void {
     // A device keeps its own picture free: its text hangs above it.
     const up = id.startsWith('room:') ? 0 : 26
     const box = label === undefined ? null : { l: label.x - w / 2, t: label.y - up - h / 2, w, h }
-    const free = box !== null && label?.visible === true && !taken.some((q) => box.l < q.l + q.w && box.l + w > q.l && box.t < q.t + q.h && box.t + h > q.t)
+    // Half outside the picture is not readable.
+    const inside = box !== null && box.l >= 0 && box.t >= 4 && box.l + w <= root.clientWidth && box.t + h <= root.clientHeight
+    const free = inside && label?.visible === true && !taken.some((q) => box.l < q.l + q.w && box.l + w > q.l && box.t < q.t + q.h && box.t + h > q.t)
     if (free) taken.push(box)
     if (label !== undefined) el.style.transform = `translate(${label.x.toFixed(1)}px, ${(label.y - up).toFixed(1)}px) translate(-50%, -50%)`
     el.classList.toggle('shown', free)
@@ -498,7 +500,9 @@ onBeforeUnmount(() => {
 }
 
 .labels {
+  /* Above the lines to the panels, below the panels themselves. */
   position: absolute;
+  z-index: 1;
   inset: 0;
   pointer-events: none;
 }
@@ -606,6 +610,7 @@ h1 {
 
 .foot {
   position: absolute;
+  z-index: 2;
   inset: auto 0 0;
   display: flex;
   align-items: flex-end;

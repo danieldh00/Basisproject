@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { houseDevicesSchema, type HouseDevices } from '@/huis/model/devices'
+import { foundDevicesSchema } from '@/huis/model/devices'
 import { houseModelSchema, type HouseModel } from '@/huis/model/schema'
 
 import { api, type ApiClient } from './http'
@@ -96,22 +96,17 @@ export function removeHouseModel(client: ApiClient = api): Promise<StoredHouse> 
   return client.request(modelPath, { method: 'DELETE', schema: oneModel })
 }
 
-const devicesPath = '/api/house/devices'
+/** The devices as Home Assistant lists them (ADR 0079); null without a connection. */
+const oneDevices = z.object({ data: z.object({
+  /** `pending`: the server is still asking Home Assistant, ask again shortly. */
+  status: z.enum(['pending', 'ready', 'failed']),
+  error: z.string().max(32).nullable(),
+  devices: foundDevicesSchema.nullable(),
+}).nullable() }).transform((answer) => answer.data)
+export type HouseDeviceList = z.infer<typeof oneDevices>
 
-/** The private device file (ADR 0079), or null when none is uploaded yet. */
-const oneDevices = z.object({ data: z.object({ uploaded_at: utcTimestamp, devices: houseDevicesSchema }).nullable() }).transform((answer) => answer.data)
-export type StoredDevices = z.infer<typeof oneDevices>
-
-export function fetchHouseDevices(client: ApiClient = api): Promise<StoredDevices> {
-  return client.request(devicesPath, { schema: oneDevices })
-}
-
-export function saveHouseDevices(devices: HouseDevices, client: ApiClient = api): Promise<StoredDevices> {
-  return client.request(devicesPath, { method: 'PUT', body: { devices }, schema: oneDevices })
-}
-
-export function removeHouseDevices(client: ApiClient = api): Promise<StoredDevices> {
-  return client.request(devicesPath, { method: 'DELETE', schema: oneDevices })
+export function fetchHouseDevices(client: ApiClient = api): Promise<HouseDeviceList> {
+  return client.request('/api/house/devices', { schema: oneDevices })
 }
 
 /** An empty PHP array arrives as [] where an object is meant. */
@@ -175,6 +170,8 @@ export const houseHistorySchema = z.object({
   fetched_at: utcTimestamp.nullable(),
   start: utcTimestamp,
   end: utcTimestamp,
+  /** For one day: every meter at the end of the last whole hour. */
+  readings: z.record(z.string(), z.number()).default({}),
   series: z.record(z.string(), z.array(z.object({
     /** Seconds since 1970. */
     start: z.number(),

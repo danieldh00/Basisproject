@@ -7,7 +7,8 @@ import type { HouseContext } from '../context'
 const props = defineProps<{ model: HouseContext['model']; file: HouseContext['file'] | null }>()
 const streams = defineModel<boolean>('streams', { required: true })
 const tint = defineModel<boolean>('tint', { required: true })
-const guessed = computed(() => props.file?.devices.filter((d) => d.estimated).length ?? 0)
+const guessed = computed(() => props.file?.devices.filter((d) => d.placed && d.estimated).length ?? 0)
+const loose = computed(() => props.file?.devices.filter((d) => !d.placed) ?? [])
 </script>
 
 <template>
@@ -29,6 +30,18 @@ const guessed = computed(() => props.file?.devices.filter((d) => d.estimated).le
         <li><i style="background: #948b80" />Niet gemeten</li>
       </ul>
       <p>Hoe dikker en sneller, hoe meer stroom. Geen lijn betekent geen stroom. De route is een illustratie: de echte leidingen lopen anders.</p>
+    </template>
+    <template v-if="loose.length > 0">
+      <h3>Nog te plaatsen</h3>
+      <p>Deze apparaten staan in Home Assistant in een ruimte die dit huis niet heeft:</p>
+      <ul>
+        <li
+          v-for="d in loose"
+          :key="d.id"
+        >
+          {{ d.name }} ({{ d.area ?? 'geen ruimte' }})
+        </li>
+      </ul>
     </template>
     <template v-if="model.estimates.length > 0 || guessed > 0">
       <h3>Geschat, nog niet gemeten</h3>

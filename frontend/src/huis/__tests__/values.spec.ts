@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 
 import type { HouseHistory, HouseStates } from '@/api/house'
 
-import { exampleDevices, exampleHouse } from '../demo/example'
+import { exampleDevices, exampleHouse, exampleList } from '../demo/example'
 import { flows, streamFacts } from '../model/flow'
-import { energyHistory, periodName, reachesToday, stepDate } from '../model/history'
+import { counted, energyHistory, periodName, reachesToday, stepDate, withThisHour } from '../model/history'
 import { deviceNow, energyNow, roomNow, type DeviceNow } from '../model/live'
 import { beside, overlap, settle } from '../model/placing'
+import { placeDevices } from '../model/place'
+import { contains } from '../model/rooms'
 import { routes, smoothPath, strength } from '../model/routes'
 import { weatherNow, windText } from '../model/weather'
 
@@ -108,7 +110,7 @@ describe('history', () => {
 
   it('adds up a day and leaves missing hours missing', () => {
     const history: HouseHistory = {
-      status: 'ready', fetched_at: null, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z',
+      status: 'ready', fetched_at: null, readings: {}, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z',
       series: { [s('net_totaal')]: [row(start, 1), row(start + 3600, 0.5)], [s('terug_totaal')]: [row(start, 0), row(start + 3600, 0.2)], [s('zon_totaal')]: [row(start, 0), row(start + 3600, 0.9)] },
     }
     const day = energyHistory(file, history, 'day')
@@ -121,8 +123,19 @@ describe('history', () => {
     expect(day.temperature).toBeNull()
   })
 
+  it('adds the running hour from the live meters, and never a guess after a reset', () => {
+    const day: HouseHistory = { status: 'ready', fetched_at: null, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z', readings: { a: 100, b: 100, gone: 5 }, series: { a: [row(start, 1)] } }
+    const live = withThisHour(day, (id) => ({ a: 100.4, b: 2 })[id] ?? null, (start + 3600 + 1800) * 1000)
+    expect(counted(live, 'a')).toBeCloseTo(1.4)
+    expect(live.series.a?.[1]?.start).toBe(start + 3600)
+    expect(counted(live, 'b')).toBeNull()
+    expect(counted(live, 'gone')).toBeNull()
+    // A finished day stays as it was.
+    expect(withThisHour(day, () => 200, now + 86_400_000)).toBe(day)
+  })
+
   it('has every day of the week in which the clock changes', () => {
-    const week = energyHistory(file, { status: 'ready', fetched_at: null, start: '2026-10-18T22:00:00Z', end: '2026-10-25T23:00:00Z', series: {} }, 'week')
+    const week = energyHistory(file, { status: 'ready', fetched_at: null, readings: {}, start: '2026-10-18T22:00:00Z', end: '2026-10-25T23:00:00Z', series: {} }, 'week')
     expect(week.bars.map((b) => b.tick)).toEqual(['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'])
     expect(week.bars[6]?.start).toBe(Date.parse('2026-10-24T22:00:00Z') / 1000)
   })
@@ -164,5 +177,32 @@ describe('placing panels', () => {
     expect(overlap(box, left)).toBe(0)
     expect(overlap(box, { l: 300, t: 280, w: 40, h: 40 })).toBe(0)
     expect(overlap(settle({ l: 0, t: 0, w: 320, h: 600 }, [left], free), left)).toBe(0)
+  })
+})
+
+describe('placing devices', () => {
+  const lamp = (id: string, area: string | null, kind: 'lamp' | 'smoke-alarm' | 'wall-switch' = 'lamp'): ReturnType<typeof exampleList>['devices'][number] => ({ id, name: id, kind, area, entities: { state: `light.${id}` } })
+
+  it('takes the spot from the house file, else finds one in the room with the same name', () => {
+    const fridge = device('koelkast')
+    expect(fridge).toMatchObject({ level: 'begane-grond', room: 'keuken', at: [4.1, -0.55, 0], placed: true })
+    const placed = placeDevices({ ...exampleList(), devices: [lamp('a', ' woonkamer '), lamp('b', 'Woonkamer'), lamp('c', 'WOONKAMER', 'smoke-alarm')] }, house).devices
+    const room = house.levels[0]?.rooms.find((r) => r.id === 'woonkamer')
+    for (const d of placed) expect(contains(room?.outline ?? [], [d.at[0], d.at[1]])).toBe(true)
+    expect(Math.hypot((placed[0]?.at[0] ?? 0) - (placed[1]?.at[0] ?? 0), (placed[0]?.at[1] ?? 0) - (placed[1]?.at[1] ?? 0))).toBeGreaterThan(1)
+    expect(placed[2]?.at[2]).toBe(house.levels[0]?.ceiling)
+  })
+
+  it('keeps a device in an unknown area apart, and still counts its power', () => {
+    const list = exampleList()
+    const cellar = placeDevices({ ...list, devices: list.devices.map((d) => (d.id === 'server' ? { ...d, area: 'Kelder' } : d)) }, { ...house, places: [] })
+    expect(cellar.devices.find((d) => d.id === 'server')).toMatchObject({ placed: false, level: '' })
+    expect(routes(house, cellar).some((r) => r.id === 'server')).toBe(false)
+    expect(energyNow(cellar, { [s('net_power')]: state(400), [s('zon_power')]: state(0), [s('server_power')]: state(300) }, now).unmeasured).toBe(100)
+  })
+
+  it('does not count a device twice when its group is measured too', () => {
+    const inside = { ...file, devices: file.devices.map((d) => (d.id === 'oven' ? { ...d, within: 'koelkast' } : d)) }
+    expect(energyNow(inside, { [s('net_power')]: state(1000), [s('zon_power')]: state(0), [s('koelkast_power')]: state(600), [s('oven_power')]: state(500) }, now).unmeasured).toBe(400)
   })
 })

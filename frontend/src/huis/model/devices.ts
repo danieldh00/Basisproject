@@ -1,10 +1,10 @@
 import { z } from 'zod'
 
-import { point3 } from './schema'
+import type { Point3 } from './schema'
 
 /**
- * The device file (ADR 0079): which device stands where, and which entities of Home Assistant belong to it. Separate
- * from the house file, so a device can move without touching the house. A real file is private, like the house file.
+ * The devices of the house (ADR 0079). Home Assistant tells which there are, in which area, and which entities belong to
+ * them; `placeDevices` gives each a spot in the house.
  */
 const id = z.string().regex(/^[a-z0-9-]{1,40}$/)
 const name = z.string().min(1).max(60)
@@ -20,13 +20,10 @@ const device = z.object({
   id,
   name,
   kind: z.enum(deviceKinds),
-  level: id,
-  room: id.optional(),
-  /** Middle of the underside; height above the floor of the level. */
-  at: point3,
-  turn: z.number().min(-360).max(360).default(0),
-  /** False once the place is measured or confirmed. */
-  estimated: z.boolean().default(true),
+  /** Name of the area in Home Assistant. */
+  area: z.string().max(255).nullable(),
+  /** Measured by the meter of this other device too. */
+  within: id.optional(),
   entities: z
     .object({
       /** On or off, a climate entity, or the one state that says what it is doing. */
@@ -34,7 +31,6 @@ const device = z.object({
       power: entity,
       /** Meter that only counts up, for the history. */
       energy: entity,
-      today: entity,
       temperature: entity,
       illuminance: entity,
       battery: entity,
@@ -49,7 +45,19 @@ const device = z.object({
     })
     .partial(),
 })
-export type Device = z.infer<typeof device>
+export type FoundDevice = z.infer<typeof device>
+export interface Device extends FoundDevice {
+  /** Empty when the device is not placed. */
+  level: string
+  room: string | undefined
+  /** Middle of the underside; height above the floor of the level. */
+  at: Point3
+  turn: number
+  /** False once the place is measured or confirmed. */
+  estimated: boolean
+  /** False when Home Assistant names an area this house does not have. */
+  placed: boolean
+}
 
 const energy = z.object({
   /** Devices where the streams start, meet and turn. */
@@ -57,17 +65,9 @@ const energy = z.object({
   inverter: id.optional(),
   panels: id.optional(),
   /** Where "Niet gemeten" ends, in the house. */
-  unmeasured: z.object({ level: id, at: point3 }).optional(),
   /** Watts, negative when feeding back. */
   power: entity,
   solarPower: entity.optional(),
-  importedToday: entity.optional(),
-  exportedToday: entity.optional(),
-  solarToday: entity.optional(),
-  gasToday: entity.optional(),
-  costToday: entity.optional(),
-  earnedToday: entity.optional(),
-  gasCostToday: entity.optional(),
   imported: entity.optional(),
   exported: entity.optional(),
   importCost: entity.optional(),
@@ -77,16 +77,18 @@ const energy = z.object({
   gasCost: entity.optional(),
   water: entity.optional(),
 })
-export type EnergyRoles = z.infer<typeof energy>
+/** `unmeasured`: where "Niet gemeten" ends, in the house. */
+export type EnergyRoles = z.infer<typeof energy> & { unmeasured?: { level: string; at: Point3 } | undefined }
 
-export const houseDevicesSchema = z.object({
+export const foundDevicesSchema = z.object({
   version: z.literal(1),
   energy: energy.optional(),
   weather: z.object({ entity, outdoor: entity.optional(), sun: entity.optional() }).optional(),
   persons: z.array(z.object({ name, entity })).max(10).default([]),
   devices: z.array(device).max(150),
 })
-export type HouseDevices = z.infer<typeof houseDevicesSchema>
+export type FoundDevices = z.infer<typeof foundDevicesSchema>
+export type HouseDevices = Omit<FoundDevices, 'devices' | 'energy'> & { devices: Device[]; energy?: EnergyRoles | undefined }
 
 export type Filter = 'light' | 'climate' | 'security' | 'energy'
 const filters: Record<DeviceKind, Filter> = {
@@ -96,6 +98,7 @@ const filters: Record<DeviceKind, Filter> = {
   'grid-meter': 'energy', 'gas-meter': 'energy', 'water-meter': 'energy', inverter: 'energy', 'solar-panels': 'energy',
 }
 export const filterOf = (d: Device): Filter => filters[d.kind]
+export const isCeiling = (kind: DeviceKind): boolean => kind === 'ceiling-lamp' || kind === 'smoke-alarm'
 /** Hangs outside: seen with the closed house, not with an open floor. */
 export const isOutdoors = (d: Device): boolean => d.kind === 'outdoor-lamp'
 export const filterNames: Record<Filter, string> = { light: 'Licht', climate: 'Klimaat', security: 'Veiligheid', energy: 'Energie' }

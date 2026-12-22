@@ -9,73 +9,117 @@ use JsonException;
 use Throwable;
 
 /**
- * Asks Home Assistant for long-term statistics (ADR 0079). Those are only offered to a user without admin rights over
- * the WebSocket API, so this speaks the small part of RFC 6455 that one question and one answer need: connect, log in,
- * ask, read, close. TLS is verified as usual and the address passes the same check as every other call.
+ * Asks Home Assistant what only its WebSocket API offers a user without admin rights (ADR 0079): which devices and rooms
+ * there are, the energy settings, and long-term statistics. This speaks the small part of RFC 6455 that takes: connect,
+ * log in, ask, read, close. TLS is verified as usual and the address passes the same check as every other call.
  */
 final class HomeAssistantSocket
 {
     private const int SECONDS = 15;
 
-    private const int MAX_BYTES = 4 * 1024 * 1024;
+    private const int MAX_BYTES = 8 * 1024 * 1024;
 
-    /** @var (Closure(): resource)|null Replaces the connection in tests. */
+    /** @var (Closure(): (resource|false))|null Replaces the connection in tests. */
     public static ?Closure $opener = null;
 
     /** Fixed handshake key in tests; random otherwise. */
     public static ?string $key = null;
 
     /**
+     * Rooms, devices, entities and energy settings, as Home Assistant keeps them. The energy parts are empty when the
+     * Energy dashboard was never set up.
+     *
+     * @return array{areas: list<array<array-key, mixed>>, devices: list<array<array-key, mixed>>, entities: list<array<array-key, mixed>>, energy: array<array-key, mixed>, costs: array<array-key, mixed>}
+     *
+     * @throws HouseFailure
+     */
+    public function registry(HouseConnection $connection): array
+    {
+        [$areas, $devices, $entities, $energy, $info] = self::ask($connection, [
+            ['type' => 'config/area_registry/list'],
+            ['type' => 'config/device_registry/list'],
+            ['type' => 'config/entity_registry/list'],
+            ['type' => 'energy/get_prefs'],
+            ['type' => 'energy/info'],
+        ]);
+        if ($areas === null || $devices === null || $entities === null) {
+            throw new HouseFailure('invalid_response');
+        }
+        $rows = static fn (array $list): array => array_values(array_filter($list, is_array(...)));
+
+        return [
+            'areas' => $rows($areas), 'devices' => $rows($devices), 'entities' => $rows($entities), 'energy' => $energy ?? [],
+            'costs' => is_array($info['cost_sensors'] ?? null) ? $info['cost_sensors'] : [],
+        ];
+    }
+
+    /**
+     * The rows per sensor and, for a single day, every meter reading at the end of the last whole hour.
+     *
      * @param  non-empty-list<string>  $sensors
-     * @return array<string, list<array{start: int, change: float|null, mean: float|null, min: float|null, max: float|null}>>
+     * @return array{array<string, list<array{start: int, change: float|null, mean: float|null, min: float|null, max: float|null}>>, array<string, float>}
      *
      * @throws HouseFailure
      */
     public function statistics(HouseConnection $connection, array $sensors, HouseHistory $history): array
     {
+        $day = $history->device === null && $history->step === 'hour';
+        [$answer] = self::ask($connection, [[
+            'type' => 'recorder/statistics_during_period',
+            // An hour earlier for a day: just after midnight the reading comes from yesterday.
+            'start_time' => ($day ? $history->start->subHour() : $history->start)->toIso8601String(),
+            // Home Assistant also returns the step that starts exactly at the end.
+            'end_time' => $history->end->subSecond()->toIso8601String(),
+            'statistic_ids' => $sensors,
+            'period' => $history->step,
+            'types' => [...['change', 'mean', 'min', 'max'], ...($day ? ['state'] : [])],
+        ]]);
+        if ($answer === null) {
+            throw new HouseFailure('invalid_response');
+        }
+        $series = [];
+        $readings = [];
+        foreach ($sensors as $sensor) {
+            $rows = is_array($answer[$sensor] ?? null) ? $answer[$sensor] : [];
+            $series[$sensor] = array_values(array_filter(self::rows($rows), static fn (array $row): bool => $row['start'] >= $history->start->getTimestamp() || ! $day));
+            $last = end($rows);
+            if ($day && is_array($last) && is_numeric($last['state'] ?? null)) {
+                $readings[$sensor] = (float) $last['state'];
+            }
+        }
+
+        return [$series, $readings];
+    }
+
+    /**
+     * Asks the questions one by one over one connection.
+     *
+     * @param  non-empty-list<array<string, mixed>>  $questions
+     * @return non-empty-list<array<array-key, mixed>|null> null where Home Assistant answered with an error
+     */
+    private static function ask(HouseConnection $connection, array $questions): array
+    {
         try {
-            return self::ask($connection, $sensors, $history);
+            $stream = self::open($connection->base_url);
+            try {
+                self::expect($stream, 'auth_required');
+                self::send($stream, ['type' => 'auth', 'access_token' => $connection->token]);
+                self::expect($stream, 'auth_ok');
+                $answers = [];
+                foreach ($questions as $i => $question) {
+                    self::send($stream, ['id' => $i + 1, ...$question]);
+                    $answer = self::expect($stream, 'result');
+                    $answers[] = ($answer['success'] ?? null) === true && is_array($answer['result'] ?? null) ? $answer['result'] : null;
+                }
+
+                return $answers;
+            } finally {
+                fclose($stream);
+            }
         } catch (ErrorException) {
             // PHP warns when the other side hangs up halfway; Laravel turns that warning into this exception.
             throw new HouseFailure('unreachable');
         }
-    }
-
-    /**
-     * @param  non-empty-list<string>  $sensors
-     * @return array<string, list<array{start: int, change: float|null, mean: float|null, min: float|null, max: float|null}>>
-     */
-    private static function ask(HouseConnection $connection, array $sensors, HouseHistory $history): array
-    {
-        $stream = self::open($connection->base_url);
-        try {
-            self::expect($stream, 'auth_required');
-            self::send($stream, ['type' => 'auth', 'access_token' => $connection->token]);
-            self::expect($stream, 'auth_ok');
-            self::send($stream, [
-                'id' => 1,
-                'type' => 'recorder/statistics_during_period',
-                'start_time' => $history->start->toIso8601String(),
-                // Home Assistant also returns the step that starts exactly at the end.
-                'end_time' => $history->end->subSecond()->toIso8601String(),
-                'statistic_ids' => $sensors,
-                'period' => $history->step,
-                'types' => ['change', 'mean', 'min', 'max'],
-            ]);
-            $answer = self::expect($stream, 'result');
-        } finally {
-            fclose($stream);
-        }
-        if (($answer['success'] ?? null) !== true || ! is_array($answer['result'] ?? null)) {
-            throw new HouseFailure('invalid_response');
-        }
-        $series = [];
-        foreach ($sensors as $sensor) {
-            $rows = $answer['result'][$sensor] ?? [];
-            $series[$sensor] = self::rows(is_array($rows) ? $rows : []);
-        }
-
-        return $series;
     }
 
     /**
@@ -205,7 +249,7 @@ final class HomeAssistantSocket
                 $size = unpack($length === 126 ? 'n' : 'J', self::read($stream, $length === 126 ? 2 : 8));
                 $length = is_array($size) && is_int($size[1] ?? null) ? $size[1] : -1;
             }
-            // A server never masks; a longer answer than any chart needs is refused.
+            // A server never masks; an answer longer than any house needs is refused.
             if ((ord($head[1]) & 0x80) !== 0 || $length < 0 || strlen($text) + $length > self::MAX_BYTES) {
                 throw new HouseFailure('invalid_response');
             }

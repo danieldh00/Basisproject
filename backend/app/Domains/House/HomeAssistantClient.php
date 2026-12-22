@@ -24,6 +24,34 @@ final class HomeAssistantClient
     }
 
     /**
+     * What kind of thing every entity is, for recognising devices. No states: those are only read for the entities that
+     * end up in the list.
+     *
+     * @return array<string, array{name: string, class: string, unit: string, tracked: bool}>
+     *
+     * @throws HouseFailure
+     */
+    public function traits(HouseConnection $connection): array
+    {
+        $json = self::call($connection, 'GET', '/api/states');
+        if (! is_array($json) || ! array_is_list($json)) {
+            throw new HouseFailure('invalid_response');
+        }
+        $traits = [];
+        foreach ($json as $item) {
+            $id = is_array($item) ? ($item['entity_id'] ?? null) : null;
+            if (! is_array($item) || ! is_string($id)) {
+                continue;
+            }
+            $attributes = is_array($item['attributes'] ?? null) ? $item['attributes'] : [];
+            $text = static fn (string $key): string => is_string($attributes[$key] ?? null) ? $attributes[$key] : '';
+            $traits[$id] = ['name' => $text('friendly_name'), 'class' => $text('device_class'), 'unit' => $text('unit_of_measurement'), 'tracked' => ($attributes['device_trackers'] ?? []) !== []];
+        }
+
+        return $traits;
+    }
+
+    /**
      * All allowed entities in one call. An entity Home Assistant does not know is left out.
      *
      * @param  list<string>  $allowed

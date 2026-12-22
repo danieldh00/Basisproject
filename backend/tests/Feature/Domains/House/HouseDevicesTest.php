@@ -4,7 +4,6 @@ namespace Tests\Feature\Domains\House;
 
 use App\Domains\House\HomeAssistantSocket;
 use App\Domains\House\HouseConnection;
-use App\Domains\House\HouseDevices;
 use App\Domains\House\HouseListener;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
@@ -19,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Devices, power and weather of the live house (ADR 0079): only entities in the device file leave the server, history
+ * Devices, power and weather of the live house (ADR 0079): the list of devices comes from Home Assistant, no other entity leaves the server, history
  * is fetched by the listener on request, and an old value is never called live.
  */
 final class HouseDevicesTest extends TestCase
@@ -51,58 +50,73 @@ final class HouseDevicesTest extends TestCase
         foreach (['devices', 'states', 'history?device=lamp'] as $path) {
             $this->getJson('/api/house/'.$path)->assertForbidden();
         }
-        $this->putJson('/api/house/devices', ['devices' => self::file()])->assertForbidden();
     }
 
-    public function test_a_device_file_is_stored_encrypted_replaced_and_removed(): void
+    public function test_the_devices_come_from_home_assistant_and_follow_it(): void
     {
-        $this->actingAs(User::factory()->withTwoFactor()->create());
-        $this->putJson('/api/house/devices', ['devices' => self::file()])->assertStatus(423);
-        $this->withSession(['auth.password_confirmed_at' => time()]);
-        $this->getJson('/api/house/devices')->assertOk()->assertExactJson(['data' => null]);
-
-        $this->putJson('/api/house/devices', ['devices' => self::file()])->assertOk();
-        HouseReading::store(HouseReading::STATES, []);
-        $this->putJson('/api/house/devices', ['devices' => self::file()])->assertOk()->assertJsonPath('data.devices.devices.0.id', 'lamp');
-        // Readings of the old list are gone with it.
-        $this->assertDatabaseCount('house_readings', 0);
-        $this->assertDatabaseCount('house_devices', 1);
-        $stored = DB::table('house_devices')->value('content');
-        $this->assertIsString($stored);
-        $this->assertStringNotContainsString('light.example', $stored);
-        $this->assertDatabaseHas('audit_log', ['event' => 'house.devices_saved']);
-
-        $this->deleteJson('/api/house/devices')->assertOk()->assertExactJson(['data' => null]);
-        $this->assertDatabaseCount('house_devices', 0);
-    }
-
-    /**
-     * @param  array<string, mixed>  $change
-     */
-    #[DataProvider('badFiles')]
-    public function test_a_broken_device_file_is_refused(array $change): void
-    {
-        $this->actingAs(User::factory()->withTwoFactor()->create());
-        $this->withSession(['auth.password_confirmed_at' => time()]);
-        $this->putJson('/api/house/devices', ['devices' => [...self::file(), ...$change]])->assertUnprocessable();
-        $this->assertDatabaseCount('house_devices', 0);
-    }
-
-    /**
-     * @return array<string, array{array<string, mixed>}>
-     */
-    public static function badFiles(): array
-    {
-        return [
-            'other version' => [['version' => 2]],
-            'unknown part' => [['token' => 'x']],
-            'entity of another kind' => [['devices' => [['id' => 'door', 'entities' => ['state' => 'lock.front']]]]],
-            'path instead of an entity' => [['devices' => [['id' => 'x', 'entities' => ['state' => 'sensor.a/../b']]]]],
-            'same id twice' => [['devices' => [['id' => 'x', 'entities' => ['state' => 'sensor.a']], ['id' => 'x', 'entities' => ['state' => 'sensor.b']]]]],
+        $this->travelTo('2026-12-22T12:00:00Z');
+        $this->connect(listed: false);
+        $traits = [
+            self::state('sensor.grid_power', '100', ['device_class' => 'power', 'unit_of_measurement' => 'W']),
+            self::state('light.lamp', 'on', ['friendly_name' => 'Leeslamp']),
+            self::state('switch.fridge', 'on'),
+            self::state('sensor.fridge_energy', '10', ['device_class' => 'energy']),
+            self::state('person.sam', 'home', ['friendly_name' => 'Sam Example', 'device_trackers' => ['device_tracker.phone']]),
+            self::state('person.tablet', 'unknown', ['friendly_name' => 'Tablet', 'device_trackers' => []]),
+            self::state('sensor.secret', '1'),
         ];
+        Http::fake(['*/api/states' => Http::response($traits), '*/api/services/*' => Http::response('', 500)]);
+        $this->getJson('/api/house/devices')->assertOk()->assertExactJson(['data' => ['status' => 'pending', 'error' => null, 'devices' => null]]);
+
+        $registry = [
+            ['type' => 'auth_required'],
+            ['type' => 'auth_ok'],
+            self::answer([['area_id' => 'living', 'name' => 'Woonkamer']]),
+            self::answer([
+                ['id' => 'aa11', 'name' => 'P1', 'area_id' => 'living'],
+                ['id' => 'bb22', 'name' => 'WiZ 1234', 'name_by_user' => 'Leeslamp', 'area_id' => 'living'],
+                ['id' => 'cc33', 'name' => 'Koelkast', 'area_id' => null],
+            ]),
+            self::answer([
+                ['entity_id' => 'sensor.grid_in', 'device_id' => 'aa11'],
+                ['entity_id' => 'light.lamp', 'device_id' => 'bb22'],
+                ['entity_id' => 'switch.fridge', 'device_id' => 'cc33'],
+                ['entity_id' => 'sensor.fridge_energy', 'device_id' => 'cc33', 'original_name' => 'Energy'],
+            ]),
+            self::answer(['energy_sources' => [['type' => 'grid', 'stat_energy_from' => 'sensor.grid_in', 'stat_rate' => 'sensor.grid_power']], 'device_consumption' => []]),
+            self::answer(['cost_sensors' => ['sensor.grid_in' => 'sensor.grid_in_cost']]),
+        ];
+        $asked = $this->homeAssistant($registry);
+        $listener = $this->app->make(HouseListener::class);
+        $listener->round();
+        $this->getJson('/api/house/devices')->assertOk()->assertJsonPath('data.status', 'ready')
+            ->assertJsonPath('data.devices.energy', ['meter' => 'aa11', 'power' => 'sensor.grid_power', 'imported' => 'sensor.grid_in', 'importCost' => 'sensor.grid_in_cost'])
+            ->assertJsonPath('data.devices.persons', [['name' => 'Sam', 'entity' => 'person.sam']])
+            ->assertJsonPath('data.devices.devices.1', ['id' => 'bb22', 'name' => 'Leeslamp', 'kind' => 'lamp', 'area' => 'Woonkamer', 'entities' => ['state' => 'light.lamp']])
+            ->assertJsonPath('data.devices.devices.2.area', null);
+        $this->assertStringContainsString('config/device_registry/list', $asked());
+        $states = $this->getJson('/api/house/states')->assertOk()->assertJsonPath('data.live', true)->json('data.states');
+        $this->assertIsArray($states);
+        $this->assertArrayHasKey('light.lamp', $states);
+        $this->assertArrayNotHasKey('sensor.secret', $states);
+        $this->assertStringNotContainsString('light.lamp', implode('', DB::table('house_readings')->pluck('content')->map(static fn (mixed $c): string => is_string($c) ? $c : '')->all()));
+
+        // A lamp that moves to another room in Home Assistant follows within a minute; a failed look keeps the last list.
+        HomeAssistantSocket::$opener = static fn (): bool => false;
+        $this->travel(61)->seconds();
+        HouseWatch::touch();
+        $listener->round();
+        $this->getJson('/api/house/devices')->assertOk()->assertJsonPath('data.status', 'ready')->assertJsonPath('data.error', 'unreachable');
+        $registry[2] = self::answer([['area_id' => 'living', 'name' => 'Studeerkamer']]);
+        $asked = $this->homeAssistant($registry);
+        $this->travel(61)->seconds();
+        HouseWatch::touch();
+        $listener->round();
+        $this->getJson('/api/house/devices')->assertOk()->assertJsonPath('data.error', null)->assertJsonPath('data.devices.devices.1.area', 'Studeerkamer');
+        $this->assertStringContainsString('energy/info', $asked());
     }
 
-    public function test_only_entities_and_fields_of_the_file_are_kept(): void
+    public function test_only_entities_and_fields_of_the_list_are_kept(): void
     {
         $this->connect();
         Http::fake([
@@ -164,7 +178,7 @@ final class HouseDevicesTest extends TestCase
         $asked = $this->homeAssistant([
             ['type' => 'auth_required'],
             ['type' => 'auth_ok'],
-            ['id' => 1, 'type' => 'result', 'success' => true, 'result' => ['sensor.example_energy' => [['start' => 1797807600000, 'end' => 1797811200000, 'change' => 0.25, 'mean' => null]]]],
+            self::answer(['sensor.example_energy' => [['start' => 1797804000000, 'change' => 0.5, 'state' => 9], ['start' => 1797807600000, 'end' => 1797811200000, 'change' => 0.25, 'mean' => null, 'state' => 9.25]]]),
         ]);
 
         $url = '/api/house/history?period=day&date=2026-12-21';
@@ -173,12 +187,13 @@ final class HouseDevicesTest extends TestCase
         $listener->round();
         $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready')
             ->assertJsonPath('data.series', ['sensor.grid_in' => [], 'sensor.outdoor' => [], 'sensor.example_energy' => [['start' => 1797807600, 'change' => 0.25, 'mean' => null, 'min' => null, 'max' => null]]]);
+        $this->getJson($url)->assertJsonPath('data.readings', ['sensor.example_energy' => 9.25]);
         $this->assertDatabaseMissing('house_readings', ['key' => 'day:2026-12-21', 'fetched_at' => null]);
         $this->assertSame(0, HouseReading::query()->whereNotNull('wanted_at')->count());
 
         $question = $asked();
         $this->assertStringContainsString('"access_token":"test-token"', $question);
-        $this->assertStringContainsString('"start_time":"2026-12-21T00:00:00+01:00","end_time":"2026-12-21T23:59:59+01:00"', $question);
+        $this->assertStringContainsString('"start_time":"2026-12-20T23:00:00+01:00","end_time":"2026-12-21T23:59:59+01:00"', $question);
         $this->assertStringContainsString('"period":"hour"', $question);
     }
 
@@ -213,7 +228,7 @@ final class HouseDevicesTest extends TestCase
         $this->travelTo('2026-12-22T12:00:00Z');
         $this->connect();
         $this->getJson('/api/house/history?'.$query)->assertStatus($status);
-        $this->assertDatabaseCount('house_readings', 0);
+        $this->assertDatabaseCount('house_readings', 1);
     }
 
     /**
@@ -232,11 +247,14 @@ final class HouseDevicesTest extends TestCase
         ];
     }
 
-    private function connect(): void
+    private function connect(bool $listed = true): void
     {
         $this->actingAs(User::factory()->withTwoFactor()->create());
         HouseConnection::query()->create(['base_url' => 'https://home.example.com', 'entity_id' => 'sensor.example_power', 'token' => 'test-token', 'token_hint' => 'oken']);
-        HouseDevices::query()->create(['content' => self::file()]);
+        HomeAssistantSocket::$opener = static fn (): bool => false;
+        if ($listed) {
+            HouseReading::store(HouseReading::DEVICES, self::devices());
+        }
     }
 
     /**
@@ -301,16 +319,25 @@ final class HouseDevicesTest extends TestCase
     }
 
     /**
+     * @param  array<array-key, mixed>  $result
      * @return array<string, mixed>
      */
-    private static function file(): array
+    private static function answer(array $result): array
+    {
+        return ['id' => 1, 'type' => 'result', 'success' => true, 'result' => $result];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function devices(): array
     {
         return [
             'version' => 1,
             'energy' => ['power' => 'sensor.grid_power', 'imported' => 'sensor.grid_in'],
             'weather' => ['entity' => 'weather.example', 'outdoor' => 'sensor.outdoor'],
             'persons' => [['name' => 'Someone', 'entity' => 'person.someone']],
-            'devices' => [['id' => 'lamp', 'at' => [1.5, 2, 0.8], 'entities' => ['state' => 'light.example', 'power' => 'sensor.example_power', 'energy' => 'sensor.example_energy']]],
+            'devices' => [['id' => 'lamp', 'name' => 'Lamp', 'kind' => 'lamp', 'area' => null, 'entities' => ['state' => 'light.example', 'power' => 'sensor.example_power', 'energy' => 'sensor.example_energy']]],
         ];
     }
 }

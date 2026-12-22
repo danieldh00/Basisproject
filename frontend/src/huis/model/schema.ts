@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { deviceKinds } from './devices'
+
 /**
  * The house file (ADR 0078): geometry of one house as plain numbers, separate from the code that draws it and from the
  * place of the devices (`devices.ts`). Metres, seen from the back garden: x to the right, y from the back to the front, z up.
@@ -125,6 +127,19 @@ const gableRoof = z.object({
 
 const flatRoof = z.object({ level: id, x: range, y: range, z: metre, thickness: size, edge: materialName.default('white'), top: materialName.default('roofing') })
 
+/** Where a device stands, named by one of its entities. What is not in this list gets a spot by itself (`placeDevices`). */
+const place = z.object({
+  entity: z.string().regex(/^[a-z_]{1,40}\.[a-z0-9_]{1,200}$/),
+  /** When the page cannot tell from Home Assistant what it is. */
+  kind: z.enum(deviceKinds).optional(),
+  level: id,
+  room: id.optional(),
+  /** Middle of the underside; height above the floor of the level. */
+  at: point3,
+  turn: z.number().min(-360).max(360).default(0),
+  estimated: z.boolean().default(true),
+})
+
 export const houseModelSchema = z.object({
   version: z.literal(1),
   name,
@@ -132,6 +147,9 @@ export const houseModelSchema = z.object({
   estimates: z.array(z.string().min(1).max(200)).max(30).default([]),
   colours: z.partialRecord(materialName, colour).default({}),
   levels: z.array(level).min(1).max(6),
+  places: z.array(place).max(150).default([]),
+  /** Where the stream "Niet gemeten" ends. */
+  unmeasured: z.object({ level: id, at: point3 }).optional(),
   roof: gableRoof.optional(),
   flatRoofs: z.array(flatRoof).max(10).default([]),
   outside: z.object({

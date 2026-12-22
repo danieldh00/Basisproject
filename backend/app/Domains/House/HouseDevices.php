@@ -2,53 +2,39 @@
 
 namespace App\Domains\House;
 
-use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
-use Illuminate\Database\Eloquent\Model;
-
 /**
- * The device file of the live house (ADR 0079), at most one: which device stands where and which entities of Home
- * Assistant belong to it. It is also the allow-list: the dashboard keeps and shows no other entity.
- *
- * @property string $id
- * @property array<string, mixed> $content
- * @property CarbonImmutable|null $created_at
+ * The devices of the live house as Home Assistant last listed them (ADR 0079). It is also the allow-list: the dashboard
+ * keeps and shows no other entity.
  */
-final class HouseDevices extends Model
+final readonly class HouseDevices
 {
-    use HasUuids;
-
     /** Kinds of entity this read-only page can use. */
     public const string ENTITY = '/\A(sensor|binary_sensor|switch|light|climate|person|weather|sun)\.[a-z0-9_]{1,200}\z/';
 
-    /** Meters in the energy part of the file that have statistics in Home Assistant. */
+    /** Meters in the energy part that have statistics in Home Assistant. */
     private const array METERS = ['imported', 'exported', 'importCost', 'exportCost', 'solarEnergy', 'gas', 'gasCost', 'water'];
 
-    protected $table = 'house_devices';
-
-    /** @var list<string> */
-    protected $fillable = ['content'];
-
-    /** @var list<string> */
-    protected $hidden = ['content'];
-
     /**
-     * @return array<string, string>
+     * @param  array<string, mixed>  $content  made by HouseDiscovery
      */
-    protected function casts(): array
+    public function __construct(public array $content) {}
+
+    public static function current(): ?self
     {
-        return ['content' => 'encrypted:array', 'created_at' => 'immutable_datetime'];
+        $content = HouseReading::named(HouseReading::DEVICES)?->content;
+
+        return $content === null ? null : new self($content);
     }
 
     /**
-     * @return list<string> every entity the file names
+     * @return list<string> every entity in the list
      */
     public function entities(): array
     {
         $found = [];
         $content = $this->content;
-        array_walk_recursive($content, static function (mixed $value) use (&$found): void {
-            if (is_string($value) && preg_match(self::ENTITY, $value) === 1) {
+        array_walk_recursive($content, static function (mixed $value, string|int $key) use (&$found): void {
+            if ($key !== 'name' && is_string($value) && preg_match(self::ENTITY, $value) === 1) {
                 $found[$value] = true;
             }
         });

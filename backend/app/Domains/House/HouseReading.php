@@ -22,6 +22,8 @@ final class HouseReading extends Model
 {
     use HasUuids;
 
+    public const string DEVICES = 'devices';
+
     public const string STATES = 'states';
 
     public const string FORECAST = 'forecast';

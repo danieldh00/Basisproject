@@ -20,7 +20,7 @@ final class HouseHistoryController
     public function __invoke(HouseHistoryRequest $request): JsonResponse
     {
         abort_unless(HouseConnection::query()->exists(), 404);
-        $devices = HouseDevices::query()->select(['id', 'content'])->first();
+        $devices = HouseDevices::current();
         $history = $request->history();
         abort_if($devices === null || ($history->device !== null && $devices->chart($history->device) === null), 404);
         HouseWatch::touch();
@@ -39,6 +39,8 @@ final class HouseHistoryController
             'fetched_at' => $reading?->fetched_at?->utc()->toIso8601ZuluString(),
             'start' => $history->start->utc()->toIso8601ZuluString(),
             'end' => $history->end->utc()->toIso8601ZuluString(),
+            // Meter readings at the end of the last whole hour: with the live reading they give the total of today.
+            'readings' => (object) ($reading->content['readings'] ?? []),
             'series' => (object) ($reading->content['series'] ?? []),
         ]], headers: ['Cache-Control' => 'no-store, private']);
     }

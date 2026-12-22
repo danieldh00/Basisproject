@@ -69,7 +69,7 @@ export class Devices {
   constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
     this.haloMap = halo()
     let lights = 0
-    for (const device of file.devices) {
+    for (const device of file.devices.filter((d) => d.placed)) {
       const level = Math.max(0, house.levels.findIndex((l) => l.id === device.level))
       const floor = house.levels[level]?.floor ?? 0
       const { pieces, height } = deviceModel(device.kind)

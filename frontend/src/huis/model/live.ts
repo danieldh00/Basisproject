@@ -44,6 +44,7 @@ export interface DeviceNow {
   /** The one line that belongs on a small label. */
   text: string
   power: number | null
+  /** Use today, from the meter and its history; filled in by `useHouse`. */
   today: number | null
   temperature: number | null
   /** Small, calm warnings in plain Dutch. */
@@ -68,13 +69,12 @@ export function deviceNow(device: Device, states: States, now: number): DeviceNo
   const e = device.entities
   const main = read(states, e.state)
   const power = readNumber(states, e.power)
-  const today = readNumber(states, e.today)
   const battery = readNumber(states, e.battery)
   const domain = e.state?.split('.')[0] ?? ''
   const on = main?.state === 'on'
   const thermostat = domain === 'climate' ? main : null
   const temperature = numberOf(thermostat?.attributes.current_temperature) ?? readNumber(states, e.temperature)
-  const result: DeviceNow = { condition: 'unknown', text: 'Niet beschikbaar', power, today, temperature, warnings: [], facts: [], glow: null }
+  const result: DeviceNow = { condition: 'unknown', text: 'Niet beschikbaar', power, today: null, temperature, warnings: [], facts: [], glow: null }
   const fact = (name: string, value: string | null): void => {
     if (value !== null) result.facts.push({ name, value })
   }
@@ -184,7 +184,7 @@ export function energyNow(file: HouseDevices, states: States, now: number): Ener
   if (grid === null || solar === null) return { ...nothing, grid, solar, fromGrid, toGrid, solarAt }
   // The solar value lags behind the meter, so the sum can dip below zero for a moment.
   const use = Math.max(0, grid + solar)
-  const measured = file.devices.filter(consumes).reduce((sum, d) => sum + Math.max(0, readNumber(states, d.entities.power) ?? 0), 0)
+  const measured = file.devices.filter(counts).reduce((sum, d) => sum + Math.max(0, readNumber(states, d.entities.power) ?? 0), 0)
   return { grid, solar, use, unmeasured: Math.max(0, use - measured), solarToHouse: Math.min(solar, use), fromGrid, toGrid, solarAt }
 }
 
@@ -203,6 +203,9 @@ export function consumes(d: Device): boolean {
   return d.entities.power !== undefined && !['grid-meter', 'gas-meter', 'water-meter', 'inverter', 'solar-panels'].includes(d.kind)
 }
 
+/** Counts in a sum: not when another meter in the list measures it too. */
+export const counts = (d: Device): boolean => consumes(d) && d.within === undefined
+
 export interface RoomNow {
   temperature: number | null
   power: number | null
@@ -217,7 +220,7 @@ export function roomNow(devices: Device[], now: Map<string, DeviceNow>): RoomNow
     const state = now.get(d.id)
     return state === undefined ? [] : [{ d, state }]
   })
-  const powers = known.filter(({ d }) => consumes(d)).flatMap(({ state }) => (state.power === null ? [] : [state.power]))
+  const powers = known.filter(({ d }) => counts(d)).flatMap(({ state }) => (state.power === null ? [] : [state.power]))
   const temperatures = known.filter(({ d }) => d.kind === 'thermostat' || d.kind === 'motion').sort((a) => (a.d.kind === 'thermostat' ? -1 : 1))
   return {
     temperature: temperatures.find(({ state }) => state.temperature !== null)?.state.temperature ?? null,

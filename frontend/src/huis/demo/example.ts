@@ -1,4 +1,5 @@
-import { houseDevicesSchema, type HouseDevices } from '../model/devices'
+import { foundDevicesSchema, type FoundDevices, type HouseDevices } from '../model/devices'
+import { placeDevices } from '../model/place'
 import { houseModelSchema, type HouseModel } from '../model/schema'
 import type { HouseSource } from '../source'
 
@@ -10,8 +11,12 @@ import { demoSource } from './live'
 export function exampleHouse(): HouseModel {
   return houseModelSchema.parse(house)
 }
+/** As Home Assistant would list them. */
+export function exampleList(): FoundDevices {
+  return foundDevicesSchema.parse(devices)
+}
 export function exampleDevices(): HouseDevices {
-  return houseDevicesSchema.parse(devices)
+  return placeDevices(exampleList(), exampleHouse())
 }
 export function exampleSource(): HouseSource {
   return demoSource(exampleDevices())

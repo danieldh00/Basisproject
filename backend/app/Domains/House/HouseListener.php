@@ -3,9 +3,8 @@
 namespace App\Domains\House;
 
 /**
- * One round of the listener (ADR 0077): reads the sensor, or everything in the device file
- * (ADR 0079), when someone is watching. After a failure
- * it waits before the next call, and longest after a refused token, because Home Assistant can ban an address that
+ * One round of the listener (ADR 0077): reads the devices (ADR 0079) when someone is watching, or
+ * only the chosen sensor as long as Home Assistant has not listed them. After a failure it waits before the next call, and longest after a refused token, because Home Assistant can ban an address that
  * keeps trying. Saving the connection again clears that wait.
  */
 final class HouseListener
@@ -31,7 +30,7 @@ final class HouseListener
         }
         $error = null;
         try {
-            $devices = HouseDevices::query()->select(['id', 'content'])->first();
+            $devices = $this->refresh->devices($connection);
             if ($devices === null) {
                 $value = $this->client->state($connection);
                 HouseState::query()->updateOrCreate(['entity_id' => $connection->entity_id], [...$value, 'seen_at' => now()]);

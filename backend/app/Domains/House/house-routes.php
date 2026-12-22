@@ -14,7 +14,7 @@ Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(func
     Route::get('/live', HouseLiveController::class)->middleware('throttle:300,1,house-live')->name('live');
     Route::get('/connection', [HouseConnectionController::class, 'show'])->middleware('throttle:120,1,house-read')->name('connection.show');
     Route::get('/model', [HouseModelController::class, 'show'])->middleware('throttle:60,1,house-model')->name('model.show');
-    Route::get('/devices', [HouseDevicesController::class, 'show'])->middleware('throttle:60,1,house-devices')->name('devices.show');
+    Route::get('/devices', HouseDevicesController::class)->middleware('throttle:120,1,house-devices')->name('devices');
     Route::get('/states', HouseStatesController::class)->middleware('throttle:300,1,house-states')->name('states');
     Route::get('/history', HouseHistoryController::class)->middleware('throttle:180,1,house-history')->name('history');
 
@@ -23,8 +23,6 @@ Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(func
         Route::delete('/connection', [HouseConnectionController::class, 'destroy'])->name('connection.destroy');
         Route::put('/model', [HouseModelController::class, 'store'])->name('model.store');
         Route::delete('/model', [HouseModelController::class, 'destroy'])->name('model.destroy');
-        Route::put('/devices', [HouseDevicesController::class, 'store'])->name('devices.store');
-        Route::delete('/devices', [HouseDevicesController::class, 'destroy'])->name('devices.destroy');
     });
 });
 

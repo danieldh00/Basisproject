@@ -3,16 +3,42 @@
 namespace App\Domains\House;
 
 /**
- * What the listener reads for the device file (ADR 0079): the states every round, the forecast every quarter of an hour,
- * and at most one piece of history per round, so the live values never wait long.
+ * What the listener reads for the page (ADR 0079): the states every round, the list of devices every minute, the forecast
+ * every quarter of an hour, and at most one piece of history per round, so the live values never wait long.
  */
 final readonly class HouseRefresh
 {
+    private const int DEVICES_SECONDS = 60;
+
     private const int FORECAST_MINUTES = 15;
 
     private const int KEEP_DAYS = 7;
 
     public function __construct(private HomeAssistantClient $client, private HomeAssistantSocket $socket) {}
+
+    /**
+     * The devices as Home Assistant knows them now. When asking fails the last list stays in use; null when there never
+     * was one.
+     *
+     * @throws HouseFailure when Home Assistant refuses the token: more calls could get the address banned
+     */
+    public function devices(HouseConnection $connection): ?HouseDevices
+    {
+        $tried = HouseReading::query()->where('key', HouseReading::DEVICES)->value('tried_at');
+        if (! $tried instanceof \DateTimeInterface || now()->subSeconds(self::DEVICES_SECONDS)->greaterThanOrEqualTo($tried)) {
+            try {
+                $registry = $this->socket->registry($connection);
+                HouseReading::store(HouseReading::DEVICES, HouseDiscovery::devices($registry, $this->client->traits($connection)));
+            } catch (HouseFailure $e) {
+                HouseReading::failed(HouseReading::DEVICES, $e->reason);
+                if ($e->reason === 'unauthorized') {
+                    throw $e;
+                }
+            }
+        }
+
+        return HouseDevices::current();
+    }
 
     /**
      * @throws HouseFailure when the states cannot be read; the rest fails on its own
@@ -55,11 +81,11 @@ final readonly class HouseRefresh
         $chart = $history->device === null ? null : $devices->chart($history->device);
         $sensors = $history->device === null ? $devices->meters() : ($chart === null ? [] : [$chart]);
         try {
-            $series = $sensors === [] ? [] : $this->socket->statistics($connection, $sensors, $history);
-            HouseReading::store($history->key, ['start' => $history->start->getTimestamp(), 'end' => $history->end->getTimestamp(), 'series' => $series]);
+            [$series, $readings] = $sensors === [] ? [[], []] : $this->socket->statistics($connection, $sensors, $history);
+            HouseReading::store($history->key, ['start' => $history->start->getTimestamp(), 'end' => $history->end->getTimestamp(), 'series' => $series, 'readings' => $readings]);
         } catch (HouseFailure $e) {
             HouseReading::failed($history->key, $e->reason);
         }
-        HouseReading::query()->whereNotIn('key', [HouseReading::STATES, HouseReading::FORECAST])->where('fetched_at', '<', now()->subDays(self::KEEP_DAYS))->delete();
+        HouseReading::query()->whereNotIn('key', [HouseReading::DEVICES, HouseReading::STATES, HouseReading::FORECAST])->where('fetched_at', '<', now()->subDays(self::KEEP_DAYS))->delete();
     }
 }

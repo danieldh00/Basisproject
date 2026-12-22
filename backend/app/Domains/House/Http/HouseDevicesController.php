@@ -2,64 +2,34 @@
 
 namespace App\Domains\House\Http;
 
-use App\Domains\Audit\AuditLog;
-use App\Domains\House\HouseDevices;
+use App\Domains\House\HouseConnection;
 use App\Domains\House\HouseReading;
+use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
- * The device file of the live house (ADR 0079): read by the page, replaced or removed from Instellingen → Koppelingen →
- * Home Assistant. Owner only and never cached.
+ * The devices of the live house with their rooms, as Home Assistant lists them (ADR 0079). Only the listener can reach
+ * Home Assistant, so the first answer is `pending`. Null without a connection.
  */
 final class HouseDevicesController
 {
-    public function show(): JsonResponse
+    public function __invoke(): JsonResponse
     {
-        $devices = HouseDevices::query()->select(['id', 'content', 'created_at'])->first();
+        $data = null;
+        if (HouseConnection::query()->exists()) {
+            HouseWatch::touch();
+            $reading = HouseReading::named(HouseReading::DEVICES);
+            $data = [
+                'status' => match (true) {
+                    $reading?->content !== null => 'ready',
+                    $reading?->error !== null => 'failed',
+                    default => 'pending',
+                },
+                'error' => $reading?->error,
+                'devices' => $reading?->content,
+            ];
+        }
 
-        return self::answer($devices === null ? null : [
-            'uploaded_at' => $devices->created_at?->utc()->toIso8601ZuluString(),
-            'devices' => $devices->content,
-        ]);
-    }
-
-    public function store(StoreHouseDevicesRequest $request, AuditLog $audit): JsonResponse
-    {
-        $devices = DB::transaction(function () use ($request): HouseDevices {
-            HouseDevices::query()->delete();
-            // What was read belongs to the old list of entities.
-            HouseReading::query()->delete();
-
-            return HouseDevices::query()->create(['content' => $request->devices()]);
-        });
-        $audit->record('house.devices_saved', self::userId($request), []);
-
-        return self::answer(['uploaded_at' => $devices->created_at?->utc()->toIso8601ZuluString(), 'devices' => $devices->content]);
-    }
-
-    public function destroy(Request $request, AuditLog $audit): JsonResponse
-    {
-        HouseDevices::query()->delete();
-        HouseReading::query()->delete();
-        $audit->record('house.devices_removed', self::userId($request), []);
-
-        return self::answer(null);
-    }
-
-    /**
-     * @param  array<string, mixed>|null  $data
-     */
-    private static function answer(?array $data): JsonResponse
-    {
         return new JsonResponse(['data' => $data], headers: ['Cache-Control' => 'no-store, private']);
-    }
-
-    private static function userId(Request $request): ?string
-    {
-        $id = $request->user()?->getAuthIdentifier();
-
-        return is_string($id) ? $id : null;
     }
 }

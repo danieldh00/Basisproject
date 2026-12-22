@@ -252,6 +252,7 @@ defineExpose({ place, report })
 
 .spot {
   position: absolute;
+  z-index: 2;
   top: 0;
   left: 0;
   visibility: hidden;
@@ -275,12 +276,12 @@ defineExpose({ place, report })
 
 @media (orientation: landscape) {
   .sheet .spot {
-    inset: 60px max(12px, env(safe-area-inset-right)) auto auto;
+    inset: 72px max(12px, env(safe-area-inset-right)) auto auto;
     width: 320px;
   }
 
   .sheet .spot > * {
-    max-height: calc(100dvh - 76px);
+    max-height: calc(100dvh - 84px);
   }
 }
 </style>

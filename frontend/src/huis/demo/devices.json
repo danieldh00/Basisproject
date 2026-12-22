@@ -1,1 +1,54 @@
-{"version":1,"energy":{"meter":"meterkast","inverter":"omvormer","unmeasured":{"level":"begane-grond","at":[-3.0,-0.6,0]},"power":"sensor.voorbeeld_net_power","solarPower":"sensor.voorbeeld_zon_power","importedToday":"sensor.voorbeeld_net_vandaag","exportedToday":"sensor.voorbeeld_terug_vandaag","solarToday":"sensor.voorbeeld_zon_vandaag","gasToday":"sensor.voorbeeld_gas_vandaag","costToday":"sensor.voorbeeld_kosten_vandaag","earnedToday":"sensor.voorbeeld_opbrengst_vandaag","gasCostToday":"sensor.voorbeeld_gaskosten_vandaag","imported":"sensor.voorbeeld_net_totaal","exported":"sensor.voorbeeld_terug_totaal","importCost":"sensor.voorbeeld_net_kosten","exportCost":"sensor.voorbeeld_terug_opbrengst","solarEnergy":"sensor.voorbeeld_zon_totaal","gas":"sensor.voorbeeld_gas","gasCost":"sensor.voorbeeld_gas_kosten"},"weather":{"entity":"weather.voorbeeld","outdoor":"sensor.voorbeeld_buiten","sun":"sun.sun"},"persons":[{"name":"Sam","entity":"person.sam"},{"name":"Robin","entity":"person.robin"}],"devices":[{"id":"meterkast","name":"Slimme meter","kind":"grid-meter","level":"begane-grond","at":[0.0,3.36,1.1],"turn":0,"entities":{"power":"sensor.voorbeeld_net_power"},"room":"hal"},{"id":"gasmeter","name":"Gasmeter","kind":"gas-meter","level":"begane-grond","at":[0.3,3.36,0.5],"turn":0,"entities":{"value":"sensor.voorbeeld_gas"},"room":"hal"},{"id":"omvormer","name":"Omvormer","kind":"inverter","level":"verdieping","at":[-0.15,3.3,1.3],"turn":0,"entities":{"power":"sensor.voorbeeld_zon_power","today":"sensor.voorbeeld_zon_vandaag"},"room":"badkamer"},{"id":"koelkast","name":"Koelkast","kind":"fridge","level":"begane-grond","at":[4.1,-0.55,0],"turn":-90,"entities":{"state":"switch.voorbeeld_koelkast","power":"sensor.voorbeeld_koelkast_power","energy":"sensor.voorbeeld_koelkast_energy","today":"sensor.voorbeeld_koelkast_today"},"room":"keuken"},{"id":"oven","name":"Oven","kind":"oven","level":"begane-grond","at":[3.86,-2.6,0.15],"turn":-90,"entities":{"state":"switch.voorbeeld_oven","power":"sensor.voorbeeld_oven_power","energy":"sensor.voorbeeld_oven_energy","today":"sensor.voorbeeld_oven_today"},"room":"keuken"},{"id":"vaatwasser","name":"Vaatwasser","kind":"dishwasher","level":"begane-grond","at":[3.86,-1.4,0.05],"turn":-90,"entities":{"state":"switch.voorbeeld_vaatwasser","power":"sensor.voorbeeld_vaatwasser_power","energy":"sensor.voorbeeld_vaatwasser_energy","today":"sensor.voorbeeld_vaatwasser_today"},"room":"keuken"},{"id":"wasmachine","name":"Wasmachine","kind":"washer","level":"verdieping","at":[0.5,3.05,0],"turn":0,"entities":{"state":"switch.voorbeeld_wasmachine","power":"sensor.voorbeeld_wasmachine_power","energy":"sensor.voorbeeld_wasmachine_energy","today":"sensor.voorbeeld_wasmachine_today","progress":"sensor.voorbeeld_was_voortgang","finish":"sensor.voorbeeld_was_klaar"},"room":"badkamer"},{"id":"server","name":"Server","kind":"server","level":"begane-grond","at":[4.1,3.1,0],"turn":-90,"entities":{"state":"switch.voorbeeld_server","power":"sensor.voorbeeld_server_power","energy":"sensor.voorbeeld_server_energy","today":"sensor.voorbeeld_server_today"},"room":"werkkamer"},{"id":"leeslamp","name":"Leeslamp","kind":"lamp","level":"begane-grond","at":[-4.1,3.1,0.55],"turn":0,"entities":{"state":"light.voorbeeld_leeslamp"},"room":"woonkamer"},{"id":"eetkamerlamp","name":"Eetkamerlamp","kind":"ceiling-lamp","level":"begane-grond","at":[-0.2,-1.9,2.5],"turn":0,"entities":{"state":"light.voorbeeld_eetkamer"},"room":"woonkamer"},{"id":"werklamp","name":"Bureaulamp","kind":"lamp","level":"begane-grond","at":[1.5,3.15,0.75],"turn":0,"entities":{"state":"light.voorbeeld_bureau"},"room":"werkkamer"},{"id":"slaapkamerlamp","name":"Slaapkamerlamp","kind":"ceiling-lamp","level":"verdieping","at":[-2.8,0,2.4],"turn":0,"entities":{"state":"light.voorbeeld_slaapkamer"},"room":"slaapkamer"},{"id":"logeerlamp","name":"Logeerlamp","kind":"lamp","level":"verdieping","at":[4.1,2.9,0.5],"turn":0,"entities":{"state":"light.voorbeeld_logeerkamer"},"room":"logeerkamer"},{"id":"buitenlamp","name":"Buitenlamp","kind":"outdoor-lamp","level":"begane-grond","at":[0.4,-3.8,2.0],"turn":0,"entities":{"state":"light.voorbeeld_buiten"}},{"id":"thermostaat","name":"Thermostaat","kind":"thermostat","level":"begane-grond","at":[-1.27,1.0,1.5],"turn":-90,"entities":{"state":"climate.voorbeeld_woonkamer","temperature":"sensor.voorbeeld_woonkamer_temperatuur"},"room":"woonkamer"},{"id":"beweging","name":"Bewegingssensor hal","kind":"motion","level":"begane-grond","at":[0.8,0.6,1.9],"turn":-90,"entities":{"state":"binary_sensor.voorbeeld_beweging","temperature":"sensor.voorbeeld_hal_temperatuur","illuminance":"sensor.voorbeeld_hal_licht","battery":"sensor.voorbeeld_hal_batterij"},"room":"hal"},{"id":"afstandsbediening","name":"Afstandsbediening","kind":"remote","level":"verdieping","at":[-4.15,-1.2,0.5],"turn":20,"entities":{"battery":"sensor.voorbeeld_afstandsbediening_batterij"},"room":"slaapkamer"},{"id":"schakelaar","name":"Lichtschakelaar hal","kind":"wall-switch","level":"begane-grond","at":[-1.1,0.4,1.05],"turn":90,"entities":{"state":"switch.voorbeeld_hal"},"room":"hal"},{"id":"rookmelder-keuken","name":"Rookmelder keuken","kind":"smoke-alarm","level":"begane-grond","at":[2.9,-1.8,2.5],"turn":0,"entities":{"alarm":"binary_sensor.voorbeeld_rook_keuken","batteryLow":"binary_sensor.voorbeeld_rook_keuken_batterij"},"room":"keuken"},{"id":"rookmelder-overloop","name":"Rookmelder overloop","kind":"smoke-alarm","level":"verdieping","at":[-0.1,-0.8,2.4],"turn":0,"entities":{"alarm":"binary_sensor.voorbeeld_rook_overloop","batteryLow":"binary_sensor.voorbeeld_rook_overloop_batterij"},"room":"overloop"}]}
+{
+  "version": 1,
+  "energy": {
+    "meter": "meterkast",
+    "inverter": "omvormer",
+    "power": "sensor.voorbeeld_net_power",
+    "solarPower": "sensor.voorbeeld_zon_power",
+    "imported": "sensor.voorbeeld_net_totaal",
+    "exported": "sensor.voorbeeld_terug_totaal",
+    "importCost": "sensor.voorbeeld_net_kosten",
+    "exportCost": "sensor.voorbeeld_terug_opbrengst",
+    "solarEnergy": "sensor.voorbeeld_zon_totaal",
+    "gas": "sensor.voorbeeld_gas",
+    "gasCost": "sensor.voorbeeld_gas_kosten"
+  },
+  "weather": {
+    "entity": "weather.voorbeeld",
+    "outdoor": "sensor.voorbeeld_buiten",
+    "sun": "sun.sun"
+  },
+  "persons": [
+    {
+      "name": "Sam",
+      "entity": "person.sam"
+    },
+    {
+      "name": "Robin",
+      "entity": "person.robin"
+    }
+  ],
+  "devices": [
+    {"id": "meterkast", "name": "Slimme meter", "kind": "grid-meter", "entities": {"power": "sensor.voorbeeld_net_power"}, "area": "Hal"},
+    {"id": "gasmeter", "name": "Gasmeter", "kind": "gas-meter", "entities": {"value": "sensor.voorbeeld_gas"}, "area": "Hal"},
+    {"id": "omvormer", "name": "Omvormer", "kind": "inverter", "entities": {"power": "sensor.voorbeeld_zon_power", "energy": "sensor.voorbeeld_zon_totaal"}, "area": "Badkamer"},
+    {"id": "koelkast", "name": "Koelkast", "kind": "fridge", "entities": {"state": "switch.voorbeeld_koelkast", "power": "sensor.voorbeeld_koelkast_power", "energy": "sensor.voorbeeld_koelkast_energy"}, "area": "Keuken"},
+    {"id": "oven", "name": "Oven", "kind": "oven", "entities": {"state": "switch.voorbeeld_oven", "power": "sensor.voorbeeld_oven_power", "energy": "sensor.voorbeeld_oven_energy"}, "area": "Keuken"},
+    {"id": "vaatwasser", "name": "Vaatwasser", "kind": "dishwasher", "entities": {"state": "switch.voorbeeld_vaatwasser", "power": "sensor.voorbeeld_vaatwasser_power", "energy": "sensor.voorbeeld_vaatwasser_energy"}, "area": "Keuken"},
+    {"id": "wasmachine", "name": "Wasmachine", "kind": "washer", "entities": {"state": "switch.voorbeeld_wasmachine", "power": "sensor.voorbeeld_wasmachine_power", "energy": "sensor.voorbeeld_wasmachine_energy", "progress": "sensor.voorbeeld_was_voortgang", "finish": "sensor.voorbeeld_was_klaar"}, "area": "Badkamer"},
+    {"id": "server", "name": "Server", "kind": "server", "entities": {"state": "switch.voorbeeld_server", "power": "sensor.voorbeeld_server_power", "energy": "sensor.voorbeeld_server_energy"}, "area": "Werkkamer"},
+    {"id": "leeslamp", "name": "Leeslamp", "kind": "lamp", "entities": {"state": "light.voorbeeld_leeslamp"}, "area": "Woonkamer"},
+    {"id": "eetkamerlamp", "name": "Eetkamerlamp", "kind": "ceiling-lamp", "entities": {"state": "light.voorbeeld_eetkamer"}, "area": "Woonkamer"},
+    {"id": "werklamp", "name": "Bureaulamp", "kind": "lamp", "entities": {"state": "light.voorbeeld_bureau"}, "area": "Werkkamer"},
+    {"id": "slaapkamerlamp", "name": "Slaapkamerlamp", "kind": "ceiling-lamp", "entities": {"state": "light.voorbeeld_slaapkamer"}, "area": "Slaapkamer"},
+    {"id": "logeerlamp", "name": "Logeerlamp", "kind": "lamp", "entities": {"state": "light.voorbeeld_logeerkamer"}, "area": "Logeerkamer"},
+    {"id": "buitenlamp", "name": "Buitenlamp", "kind": "outdoor-lamp", "entities": {"state": "light.voorbeeld_buiten"}, "area": "Tuin"},
+    {"id": "thermostaat", "name": "Thermostaat", "kind": "thermostat", "entities": {"state": "climate.voorbeeld_woonkamer", "temperature": "sensor.voorbeeld_woonkamer_temperatuur"}, "area": "Woonkamer"},
+    {"id": "beweging", "name": "Bewegingssensor hal", "kind": "motion", "entities": {"state": "binary_sensor.voorbeeld_beweging", "temperature": "sensor.voorbeeld_hal_temperatuur", "illuminance": "sensor.voorbeeld_hal_licht", "battery": "sensor.voorbeeld_hal_batterij"}, "area": "Hal"},
+    {"id": "afstandsbediening", "name": "Afstandsbediening", "kind": "remote", "entities": {"battery": "sensor.voorbeeld_afstandsbediening_batterij"}, "area": "Slaapkamer"},
+    {"id": "schakelaar", "name": "Lichtschakelaar hal", "kind": "wall-switch", "entities": {"state": "switch.voorbeeld_hal"}, "area": "Hal"},
+    {"id": "rookmelder-keuken", "name": "Rookmelder keuken", "kind": "smoke-alarm", "entities": {"alarm": "binary_sensor.voorbeeld_rook_keuken", "batteryLow": "binary_sensor.voorbeeld_rook_keuken_batterij"}, "area": "Keuken"},
+    {"id": "rookmelder-overloop", "name": "Rookmelder overloop", "kind": "smoke-alarm", "entities": {"alarm": "binary_sensor.voorbeeld_rook_overloop", "batteryLow": "binary_sensor.voorbeeld_rook_overloop_batterij"}, "area": "Overloop"},
+    {"id": "kerstverlichting", "name": "Kerstverlichting", "kind": "plug", "area": "Kelder", "entities": {"state": "switch.voorbeeld_kerst"}}
+  ]
+}

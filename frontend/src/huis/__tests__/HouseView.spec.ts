@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
 
-import { exampleDevices, exampleHouse, exampleSource } from '../demo/example'
+import { exampleHouse, exampleList, exampleSource } from '../demo/example'
 import HouseView from '../HouseView.vue'
 import type { HouseSceneEvents } from '../scene/HouseScene'
 
@@ -103,13 +103,13 @@ describe('HouseView', () => {
     broken.wrapper.unmount()
   })
 
-  describe('with a device file', () => {
+  describe('with the devices of Home Assistant', () => {
     const routes = async (change: (states: Awaited<ReturnType<ReturnType<typeof exampleSource>['states']>>) => void = () => undefined): Promise<Routes> => {
       const states = await exampleSource().states()
       change(states)
       return {
         'GET /api/house/model': [200, { data: stored }],
-        'GET /api/house/devices': [200, { data: { uploaded_at: '2026-12-22T10:00:00Z', devices: exampleDevices() } }],
+        'GET /api/house/devices': [200, { data: { status: 'ready', error: null, devices: exampleList() } }],
         'GET /api/house/states': [200, { data: states }],
         'GET /api/house/history': [200, { data: { status: 'pending', fetched_at: null, start: '2026-12-21T23:00:00Z', end: '2026-12-22T23:00:00Z', series: {} } }],
       }

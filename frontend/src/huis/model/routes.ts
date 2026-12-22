@@ -21,7 +21,8 @@ const LANE = 0.075
 const ABOVE_FLOOR = 0.045
 
 export function routes(house: HouseModel, file: HouseDevices): Route[] {
-  const { energy, devices } = file
+  const { energy } = file
+  const devices = file.devices.filter((d) => d.placed)
   const meter = devices.find((d) => d.id === energy?.meter)
   if (energy === undefined || meter === undefined) return []
   const floorOf = (level: string): number => house.levels.find((l) => l.id === level)?.floor ?? 0
