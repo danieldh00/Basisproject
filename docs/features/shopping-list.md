@@ -10,3 +10,5 @@ The app container has no egress: `POST /api/shopping-list/lists|items` queue a `
 Small amounts are sent as something you buy (`frontend/src/pwa/recipes/purchase.ts`): spoon units become 1 bottle (liquids) or 1 jar, fractions of whole pieces round up. Shop per product is chosen by the list app, not the dashboard.
 
 The items answer may carry `stores` (item text => shop); the sheet shows a count per shop after sending. Missing field = nothing shown.
+
+Let op (ADR 0073): "Naar lijstje" in de app gebruikt sinds de omschakeling de eigen lijsten (`docs/features/lists.md`); deze koppeling met de oude lijstenapp dient alleen nog voor de import.
