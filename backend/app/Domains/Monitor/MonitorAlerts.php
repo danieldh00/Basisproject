@@ -4,6 +4,7 @@ namespace App\Domains\Monitor;
 
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Push\PushNotifier;
+use App\Domains\Push\PushTopic;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
@@ -50,7 +51,7 @@ final class MonitorAlerts
             ->get();
         foreach ($users as $user) {
             try {
-                $this->push->notify($user, $pushTitle, $heading, '/status', 'monitor-'.$monitor->id.'-'.$event);
+                $this->push->notify($user, PushTopic::Monitors, $pushTitle, $heading, '/status', 'monitor-'.$monitor->id.'-'.$event);
             } catch (Throwable $e) {
                 Log::warning('Monitor push failed', ['monitor' => $monitor->name, 'error' => $e::class]);
             }

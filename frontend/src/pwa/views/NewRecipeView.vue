@@ -8,6 +8,7 @@ import { useSubmit } from '@/composables/useSubmit'
 import { clientFor } from '../client'
 import { emptyDraft, emptyIngredient, emptyStep, problems, toPayload, wizardSteps } from '../recipes/draft'
 import { shrinkPhoto } from '../recipes/photo'
+import { scrollToTop } from '../scroll'
 import { offline, useDirty } from '../state'
 
 /**
@@ -34,13 +35,13 @@ function next(): void {
   if ((issues.value[step.value]?.length ?? 0) > 0) return
   tried.value = false
   step.value = Math.min(last, step.value + 1)
-  window.scrollTo(0, 0)
+  scrollToTop()
 }
 
 function previous(): void {
   tried.value = false
   step.value = Math.max(0, step.value - 1)
-  window.scrollTo(0, 0)
+  scrollToTop()
 }
 
 async function choosePhoto(event: Event): Promise<void> {

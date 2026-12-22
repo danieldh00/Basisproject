@@ -3,6 +3,7 @@
 namespace App\Domains\Recipe;
 
 use App\Domains\Push\PushNotifier;
+use App\Domains\Push\PushTopic;
 use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -39,6 +40,6 @@ final class SendCookTimerJob implements ShouldQueue
         if ($user === null) {
             return;
         }
-        $notifier->notify($user, 'Timer klaar: '.$this->title, 'Stap '.$this->position.': '.$this->stepBody, $this->path, "cook-{$this->recipeId}-{$this->position}");
+        $notifier->notify($user, PushTopic::CookTimers, 'Timer klaar: '.$this->title, 'Stap '.$this->position.': '.$this->stepBody, $this->path, "cook-{$this->recipeId}-{$this->position}");
     }
 }

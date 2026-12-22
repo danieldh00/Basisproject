@@ -3,11 +3,12 @@
 namespace App\Domains\Lists;
 
 use App\Domains\Push\PushNotifier;
+use App\Domains\Push\PushTopic;
 use App\Models\User;
 
 /**
  * Push for what changed on a list (ADR 0073): to the owner and the people it is shared with, never to the person who
- * made the change. One notification per list: the tag replaces an earlier one, so a shopping trip with ten ticks is one
+ * made the change, and only to who switched list notifications on (off by default, ADR 0079). One notification per list: the tag replaces an earlier one, so a shopping trip with ten ticks is one
  * message on the phone that ends with the final count.
  */
 final class ListNotifier
@@ -25,7 +26,7 @@ final class ListNotifier
             }
             $others = User::query()->select(['id', 'role', 'blocked_at'])->whereIn('id', $this->access->peopleOf($list->id, $list->owner_id))->whereKeyNot($actor->id)->get();
             foreach ($others as $user) {
-                $this->push->notify($user, $list->name, $body, '/lijstjes/'.$list->id, 'list-'.$list->id);
+                $this->push->notify($user, PushTopic::Lists, $list->name, $body, '/lijstjes/'.$list->id, 'list-'.$list->id);
             }
         }
     }

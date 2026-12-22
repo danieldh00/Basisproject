@@ -4,6 +4,7 @@ import PwaApp from './PwaApp.vue'
 import { setAuthFailure } from './client'
 import './pwa.css'
 import router from './router'
+import { resetPageAfterKeyboard } from './scroll'
 import { resetConfig } from './state'
 import { registerServiceWorker } from './updates'
 import { forgetUser } from '@/session'
@@ -21,4 +22,5 @@ setAuthFailure((reason) => {
 })
 
 createApp(PwaApp).use(router).mount('#app')
+resetPageAfterKeyboard()
 registerServiceWorker().catch(() => undefined)
