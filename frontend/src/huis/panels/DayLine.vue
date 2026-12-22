@@ -64,6 +64,7 @@ const stamp = (t: number): string => time(new Date(t * 1000).toISOString())
       </template>
     </figcaption>
     <svg
+      data-layout-ignore
       :viewBox="`0 0 ${W} ${H + 14}`"
       role="group"
       :aria-label="`${name}, laatste 24 uur. Loop met de pijltjestoetsen door de metingen.`"

@@ -42,6 +42,7 @@ const rain = new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 1 })
     <template v-if="weather.hours.length > 0">
       <h3>Verwachting vandaag</h3>
       <ol
+        data-layout-scroll-x
         tabindex="0"
         aria-label="Verwachting per uur"
       >

@@ -9,6 +9,7 @@ const cloudy: WeatherIcon[] = ['partly', 'cloud', 'fog', 'rain', 'storm', 'snow'
 <template>
   <svg
     aria-hidden="true"
+    data-layout-ignore
     viewBox="0 0 48 48"
     :width="size"
     :height="size"

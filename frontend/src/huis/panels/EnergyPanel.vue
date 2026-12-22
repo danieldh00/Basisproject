@@ -238,6 +238,7 @@ p {
 }
 
 .now strong {
+  display: block;
   font-size: 2.75rem;
   font-weight: 400;
   line-height: 1.1;

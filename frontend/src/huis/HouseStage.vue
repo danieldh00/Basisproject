@@ -290,6 +290,7 @@ onBeforeUnmount(() => {
     <div
       ref="labelLayer"
       class="labels"
+      data-layout-ignore
     >
       <button
         v-for="m in labels"
@@ -357,6 +358,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="glass chip"
+          aria-label="Apparaten"
           :aria-pressed="isOpen('list')"
           @click="panels.toggle('list')"
         >
@@ -504,6 +506,7 @@ onBeforeUnmount(() => {
   position: absolute;
   z-index: 1;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
 }
 
@@ -762,7 +765,7 @@ h1 {
 
   .head {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     gap: 0 8px;
   }
 
@@ -779,7 +782,9 @@ h1 {
   }
 
   .head h1 {
+    overflow-wrap: anywhere;
     font-size: 1.25rem;
+    hyphens: auto;
   }
 
   .tools {
@@ -794,6 +799,20 @@ h1 {
 
   .short {
     display: inline;
+  }
+}
+
+@media (width < 400px) {
+  .head h1 {
+    font-size: 1rem;
+  }
+
+  .tools {
+    gap: 4px;
+  }
+
+  .chip {
+    padding: 0 10px;
   }
 }
 

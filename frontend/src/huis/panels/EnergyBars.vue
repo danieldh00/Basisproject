@@ -48,6 +48,7 @@ function column(x: number, y: number, w: number, h: number, end: 'up' | 'down' |
 <template>
   <figure :class="{ busy }">
     <svg
+      data-layout-ignore
       :viewBox="`0 0 ${W} ${TOP + PLOT + 16}`"
       role="group"
       aria-label="Stroom per stap. Loop met de pijltjestoetsen door de staven."
