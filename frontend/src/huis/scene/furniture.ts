@@ -1,0 +1,54 @@
+import type { Item, MaterialName } from '../model/schema'
+
+/** One block of a piece of furniture: from-to in metres around the middle of its underside. */
+export interface Block {
+  x: [number, number]
+  y: [number, number]
+  z: [number, number]
+  material: MaterialName
+}
+
+type Furniture = Extract<Item['shape'], 'sofa' | 'table' | 'chair' | 'bed'>
+
+/** Plain, calm furniture from a few blocks. The back or head end is at y+. */
+export function furniture(shape: Furniture, w: number, d: number, h: number, material: MaterialName): Block[] {
+  const blocks: Block[] = []
+  const add = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: MaterialName = material): void => {
+    blocks.push({ x: [x0, x1], y: [y0, y1], z: [z0, z1], material: m })
+  }
+  const [l, r, f, b] = [-w / 2, w / 2, -d / 2, d / 2]
+  const legs = (inset: number, size: number, top: number, m: MaterialName): void => {
+    for (const x of [l + inset, r - inset - size]) for (const y of [f + inset, b - inset - size]) add(x, x + size, y, y + size, 0, top, m)
+  }
+  if (shape === 'table') {
+    add(l, r, f, b, h - 0.04, h)
+    legs(0.06, 0.055, h - 0.04, material)
+  } else if (shape === 'chair') {
+    const seat = h * 0.53
+    add(l, r, f, b, seat - 0.05, seat)
+    add(l + 0.02, r - 0.02, b - 0.05, b, seat + 0.06, h)
+    legs(0.02, 0.035, seat - 0.05, 'wood')
+  } else if (shape === 'bed') {
+    add(l, r, f, b, 0.08, 0.3, 'wood')
+    add(l - 0.02, r + 0.02, b, b + 0.05, 0, h, 'wood')
+    add(l + 0.02, r - 0.02, f + 0.02, b - 0.02, 0.3, 0.48, 'white')
+    add(l - 0.01, r + 0.01, f, b - d * 0.32, 0.42, 0.53)
+    const pillows = w > 1.2 ? 2 : 1
+    const width = (w - 0.16) / pillows
+    for (let i = 0; i < pillows; i++) add(l + 0.08 + i * width + 0.03, l + 0.08 + (i + 1) * width - 0.03, b - 0.46, b - 0.08, 0.48, 0.6, 'white')
+  } else {
+    const arm = Math.min(0.2, w * 0.16)
+    add(l + 0.04, r - 0.04, f + 0.04, b - 0.04, 0.06, 0.24)
+    add(l, l + arm, f, b, 0.1, h * 0.74)
+    add(r - arm, r, f, b, 0.1, h * 0.74)
+    add(l + arm, r - arm, b - 0.22, b, 0.1, h)
+    const seats = Math.max(1, Math.round((w - 2 * arm) / 0.85))
+    const width = (w - 2 * arm) / seats
+    for (let i = 0; i < seats; i++) {
+      const x = l + arm + i * width
+      add(x + 0.01, x + width - 0.01, f, b - 0.22, 0.24, 0.43)
+      add(x + 0.04, x + width - 0.04, b - 0.38, b - 0.22, 0.43, h + 0.03)
+    }
+  }
+  return blocks
+}

@@ -1,6 +1,7 @@
 import { CylinderGeometry, Matrix4, SphereGeometry, Vector3 } from 'three'
 
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
+import { furniture } from './furniture'
 import { Parts } from './parts'
 import { seeded } from './random'
 import { winder } from './stairs'
@@ -248,6 +249,12 @@ export class HouseBuilder {
       box(-w / 2, w / 2, -d / 2, d / 2, h * 0.2, h, item.material)
       round(0, 0, h, w * 0.7, d * 0.62, 0.006, 'frosted', false)
       box(-0.012, 0.012, d * 0.3, d * 0.42, h, h + 0.13, 'metal')
+    } else if (item.shape === 'plant') {
+      const pot = Math.min(w, 0.42) * 0.62
+      round(0, 0, 0, pot, pot, h * 0.26, 'clay', false)
+      this.plant({ kind: 'shrub', at: [base[0], base[1]], radius: w / 2, height: h * 0.86, blossom: false }, options, base[2] + h * 0.14)
+    } else if (item.shape !== 'toilet') {
+      for (const b of furniture(item.shape, w, d, h, item.material)) box(...b.x, ...b.y, ...b.z, b.material)
     } else {
       // Toilet: the back (y+) stands against the wall.
       box(-w / 2, w / 2, d * 0.3, d / 2, h * 0.45, h, item.material)
@@ -373,12 +380,12 @@ export class HouseBuilder {
     }
   }
 
-  private plant(p: HouseModel['outside']['plants'][number], o: SurfaceOptions): void {
+  private plant(p: HouseModel['outside']['plants'][number], o: SurfaceOptions, floor = 0): void {
     const rnd = this.random
     const [x, y] = p.at
     const tree = p.kind === 'tree'
     if (tree) this.item({ shape: 'cylinder', at: [x, y, 0], size: [0.12, 0.12, p.height - p.radius], turn: 0, material: 'wood' }, 0, o)
-    const middle = tree ? p.height - p.radius : p.height * 0.42
+    const middle = floor + (tree ? p.height - p.radius : p.height * 0.42)
     const tall = tree ? p.radius : p.height * 0.58
     const count = Math.round((tree ? 3400 : 1500) * Math.min(1.6, p.radius * p.radius * 2 + 0.35) * this.detail)
     // Several overlapping balls instead of one, for an uneven outline.

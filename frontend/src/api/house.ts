@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { foundDevicesSchema } from '@/huis/model/devices'
 import { houseModelSchema, type HouseModel } from '@/huis/model/schema'
 
 import { api, type ApiClient } from './http'
@@ -93,4 +94,98 @@ export function saveHouseModel(model: HouseModel, client: ApiClient = api): Prom
 
 export function removeHouseModel(client: ApiClient = api): Promise<StoredHouse> {
   return client.request(modelPath, { method: 'DELETE', schema: oneModel })
+}
+
+/** The devices as Home Assistant lists them (ADR 0080); null without a connection. */
+const oneDevices = z.object({ data: z.object({
+  /** `pending`: the server is still asking Home Assistant, ask again shortly. */
+  status: z.enum(['pending', 'ready', 'failed']),
+  error: z.string().max(32).nullable(),
+  devices: foundDevicesSchema.nullable(),
+}).nullable() }).transform((answer) => answer.data)
+export type HouseDeviceList = z.infer<typeof oneDevices>
+
+export function fetchHouseDevices(client: ApiClient = api): Promise<HouseDeviceList> {
+  return client.request('/api/house/devices', { schema: oneDevices })
+}
+
+/** An empty PHP array arrives as [] where an object is meant. */
+const attributes = z.preprocess(
+  (value) => (Array.isArray(value) ? {} : value),
+  z.object({
+    brightness: z.number(),
+    rgb_color: z.tuple([z.number(), z.number(), z.number()]),
+    color_temp_kelvin: z.number(),
+    current_temperature: z.number(),
+    temperature: z.number(),
+    hvac_action: z.string(),
+    humidity: z.number(),
+    wind_speed: z.number(),
+    wind_bearing: z.number(),
+    cloud_coverage: z.number(),
+    pressure: z.number(),
+    elevation: z.number(),
+    azimuth: z.number(),
+    device_class: z.string(),
+  }).partial(),
+)
+const forecastHour = z.object({
+  time: utcTimestamp,
+  condition: z.string().optional(),
+  temperature: z.number().optional(),
+  precipitation: z.number().optional(),
+  precipitation_probability: z.number().optional(),
+  wind_speed: z.number().optional(),
+  wind_bearing: z.number().optional(),
+  cloud_coverage: z.number().optional(),
+})
+export type ForecastHour = z.infer<typeof forecastHour>
+
+export const houseStatesSchema = z.object({
+  connected: z.boolean(),
+  live: z.boolean(),
+  error: z.string().max(32).nullable(),
+  seen_at: utcTimestamp.nullable(),
+  states: z.record(z.string(), z.object({
+    name: z.string(),
+    state: z.string(),
+    unit: z.string().nullable(),
+    changed_at: utcTimestamp,
+    /** Last time Home Assistant heard from the device, also when the value stayed the same. */
+    reported_at: utcTimestamp,
+    attributes,
+  })),
+  forecast: z.object({ fetched_at: utcTimestamp, failed: z.boolean(), hours: z.array(forecastHour) }).nullable(),
+})
+export type HouseStates = z.infer<typeof houseStatesSchema>
+const oneStates = z.object({ data: houseStatesSchema }).transform((answer) => answer.data)
+
+export function fetchHouseStates(client: ApiClient = api): Promise<HouseStates> {
+  return client.request('/api/house/states', { schema: oneStates })
+}
+
+export const houseHistorySchema = z.object({
+  /** `pending`: the server is fetching it from Home Assistant, ask again shortly. */
+  status: z.enum(['pending', 'ready', 'failed']),
+  fetched_at: utcTimestamp.nullable(),
+  start: utcTimestamp,
+  end: utcTimestamp,
+  /** For one day: every meter at the end of the last whole hour. */
+  readings: z.record(z.string(), z.number()).default({}),
+  series: z.record(z.string(), z.array(z.object({
+    /** Seconds since 1970. */
+    start: z.number(),
+    change: z.number().nullable(),
+    mean: z.number().nullable(),
+    min: z.number().nullable(),
+    max: z.number().nullable(),
+  }))),
+})
+export type HouseHistory = z.infer<typeof houseHistorySchema>
+export type HistoryPeriod = 'day' | 'week' | 'month' | 'year'
+export type HistoryQuestion = { period: HistoryPeriod; date: string } | { device: string }
+const oneHistory = z.object({ data: houseHistorySchema }).transform((answer) => answer.data)
+
+export function fetchHouseHistory(question: HistoryQuestion, client: ApiClient = api): Promise<HouseHistory> {
+  return client.request(`/api/house/history?${new URLSearchParams(question).toString()}`, { schema: oneHistory })
 }

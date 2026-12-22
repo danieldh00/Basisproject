@@ -23,7 +23,7 @@ test('signs in on the page and then shows the live value, without the dashboard 
   await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toHaveCount(0)
 })
 
-test('opens a level and a room in the example house', async ({ page }) => {
+test('opens a level, a room and a device in the example house', async ({ page }) => {
   // CI draws WebGL in software: skip the camera flights and allow for slow frames.
   test.slow()
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -32,10 +32,13 @@ test('opens a level and a room in the example house', async ({ page }) => {
   await expect(page.locator('.canvas.shown')).toBeVisible({ timeout: 25_000 })
   await page.getByRole('button', { name: 'Begane grond' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Begane grond')
-  await page.getByRole('button', { name: 'Woonkamer' }).click()
-  await expect(page.locator('.info')).toContainText('m²', { timeout: 25_000 })
-  await page.getByRole('button', { name: 'Terug naar de verdieping' }).click()
-  await expect(page.locator('.info')).toHaveCount(0)
+  await page.locator('[data-mark="room:woonkamer"]').click()
+  const room = page.getByRole('region', { name: 'Woonkamer' })
+  await expect(room).toContainText('m²', { timeout: 25_000 })
+  await room.getByRole('button', { name: /Leeslamp/ }).click()
+  await expect(page.getByRole('region', { name: 'Leeslamp' })).toContainText('Helderheid')
+  await page.getByRole('button', { name: 'Leeslamp sluiten' }).click()
+  await expect(page.getByRole('region', { name: 'Leeslamp' })).toHaveCount(0)
 })
 
 test('refuses an owner without 2FA', async ({ page }) => {

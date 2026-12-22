@@ -4,6 +4,7 @@ namespace App\Domains\House\Http;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\House\HouseConnection;
+use App\Domains\House\HouseReading;
 use App\Domains\House\HouseState;
 use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
@@ -33,6 +34,7 @@ final class HouseConnectionController
             // A new row instead of an update: a read that is still running must not write its outcome on the new settings.
             $old?->delete();
             HouseState::query()->delete();
+            HouseReading::query()->delete();
             HouseConnection::query()->create([
                 'base_url' => $request->string('base_url')->toString(),
                 'entity_id' => $request->string('entity_id')->toString(),
@@ -51,6 +53,7 @@ final class HouseConnectionController
         DB::transaction(function (): void {
             HouseConnection::query()->delete();
             HouseState::query()->delete();
+            HouseReading::query()->delete();
         });
         $audit->record('house.connection_removed', self::userId($request), []);
 

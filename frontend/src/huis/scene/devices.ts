@@ -1,0 +1,248 @@
+import {
+  CanvasTexture, Color, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, PointLight, RingGeometry, Shape, ShapeGeometry, Sprite, SpriteMaterial, Vector3,
+  type BufferGeometry, type Material,
+} from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+
+import { isOutdoors, type Device, type HouseDevices } from '../model/devices'
+import type { DeviceNow } from '../model/live'
+import type { HouseModel, Point3 } from '../model/schema'
+import { deviceModel, type Finish } from './models'
+
+/** More lamps than this share the light of the nearest one; every light costs time on every pixel. */
+const MAX_LIGHTS = 6
+const finishes: Record<Exclude<Finish, 'shine' | 'sign'>, { color: string; roughness: number; metalness: number }> = {
+  white: { color: '#f1efea', roughness: 0.42, metalness: 0 },
+  dark: { color: '#24272a', roughness: 0.4, metalness: 0.1 },
+  steel: { color: '#a9adae', roughness: 0.34, metalness: 0.65 },
+  glass: { color: '#11161a', roughness: 0.08, metalness: 0.1 },
+  brass: { color: '#b08d50', roughness: 0.35, metalness: 0.7 },
+  grey: { color: '#c3c4c1', roughness: 0.6, metalness: 0 },
+}
+
+interface Shown {
+  device: Device
+  level: number
+  group: Group
+  meshes: { mesh: Mesh<BufferGeometry, Material>; own: Material }[]
+  shine: MeshStandardMaterial | null
+  sign: MeshBasicMaterial | null
+  halo: Sprite | null
+  light: PointLight | null
+  /** Middle of the device, for its label and for a tap. */
+  middle: Point3
+}
+interface RoomPulse {
+  level: number
+  room: string
+  ring: Mesh<RingGeometry, MeshBasicMaterial>
+}
+interface Tint {
+  level: number
+  room: string
+  mesh: Mesh<ShapeGeometry, MeshBasicMaterial>
+}
+
+/** From cool to warm through a calm middle; the colours stay soft because the whole floor gets them. */
+export function warmth(degrees: number): string {
+  const stops: [number, string][] = [[14, '#4f86c6'], [18, '#8fb0b8'], [20.5, '#d9b877'], [23, '#dd8a4c'], [27, '#c9503a']]
+  const last = stops.length - 1
+  for (let i = 0; i < last; i++) {
+    const [a, from] = stops[i] ?? [0, '#ffffff']
+    const [b, to] = stops[i + 1] ?? [0, '#ffffff']
+    if (degrees <= b) return `#${new Color(from).lerp(new Color(to), Math.max(0, (degrees - a) / (b - a))).getHexString()}`
+  }
+  return stops[last]?.[1] ?? '#ffffff'
+}
+
+/** The devices as objects in the house, with their light, and the tint and pulse of a room. */
+export class Devices {
+  readonly group = new Group()
+  private readonly shown: Shown[] = []
+  private readonly pulses: RoomPulse[] = []
+  private readonly tints: Tint[] = []
+  private readonly shared = new Map<Finish, MeshStandardMaterial>()
+  private readonly gone = new MeshStandardMaterial({ color: '#a7a39c', roughness: 1, transparent: true, opacity: 0.5 })
+  private readonly haloMap: CanvasTexture
+  private level: number | null = null
+
+  constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
+    this.haloMap = halo()
+    let lights = 0
+    for (const device of file.devices.filter((d) => d.placed)) {
+      const level = Math.max(0, house.levels.findIndex((l) => l.id === device.level))
+      const floor = house.levels[level]?.floor ?? 0
+      const { pieces, height } = deviceModel(device.kind)
+      const group = new Group()
+      group.position.set(device.at[0], floor + device.at[2], -device.at[1])
+      group.rotation.y = (device.turn * Math.PI) / 180
+      const item: Shown = { device, level, group, meshes: [], shine: null, sign: null, halo: null, light: null, middle: [device.at[0], device.at[1], floor + device.at[2] + (height > 0 ? height * 0.6 : -0.1)] }
+      for (const finish of new Set(pieces.map((p) => p.finish))) {
+        const parts = pieces.filter((p) => p.finish === finish).map((p) => p.geometry)
+        const geometry = mergeGeometries(parts)
+        parts.forEach((g) => { g.dispose() })
+        const own = this.material(finish, item)
+        const mesh = new Mesh<BufferGeometry, Material>(geometry, own)
+        mesh.castShadow = finish !== 'shine' && finish !== 'sign'
+        mesh.receiveShadow = true
+        item.meshes.push({ mesh, own })
+        group.add(mesh)
+      }
+      if (item.shine !== null) {
+        item.halo = new Sprite(new SpriteMaterial({ map: this.haloMap, transparent: true, depthWrite: false, opacity: 0 }))
+        const at = device.kind === 'ceiling-lamp' ? -0.5 : device.kind === 'lamp' ? 0.27 : 0.12
+        item.halo.position.y = at
+        item.halo.scale.setScalar(1.7)
+        item.halo.visible = false
+        group.add(item.halo)
+        if (lights < MAX_LIGHTS) {
+          lights++
+          item.light = new PointLight('#ffd9a0', 0, 5, 1.6)
+          item.light.position.set(0, at, device.kind === 'outdoor-lamp' ? 0.2 : 0)
+          group.add(item.light)
+        }
+      }
+      this.shown.push(item)
+      this.group.add(group)
+    }
+    house.levels.forEach((level, i) => {
+      for (const room of level.rooms) {
+        const inside = file.devices.filter((d) => d.room === room.id && d.level === level.id)
+        const sensor = inside.find((d) => d.kind === 'motion')
+        if (sensor !== undefined) {
+          const ring = new Mesh(new RingGeometry(0.86, 1, 64), new MeshBasicMaterial({ color: '#c2410c', transparent: true, opacity: 0, depthWrite: false }))
+          ring.rotation.x = -Math.PI / 2
+          ring.position.set(sensor.at[0], level.floor + 0.03, -sensor.at[1])
+          ring.visible = false
+          this.pulses.push({ level: i, room: room.id, ring })
+          this.group.add(ring)
+        }
+        if (inside.some((d) => d.kind === 'thermostat' || d.kind === 'motion')) {
+          const shape = new Shape()
+          room.outline.forEach(([x, y], k) => (k === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)))
+          const mesh = new Mesh(new ShapeGeometry(shape), new MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }))
+          mesh.rotation.x = -Math.PI / 2
+          mesh.position.y = level.floor + 0.014
+          mesh.visible = false
+          this.tints.push({ level: i, room: room.id, mesh })
+          this.group.add(mesh)
+        }
+      }
+    })
+  }
+
+  /** Which level is open. From outside only the lamps on the walls can be seen. */
+  open(level: number | null): void {
+    this.level = level
+    for (const s of this.shown) s.group.visible = isOutdoors(s.device) ? level === null : level === s.level
+    this.rooms()
+  }
+
+  update(now: Map<string, DeviceNow>, rooms: Map<string, { temperature: number | null; motion: boolean }>, tint: boolean): void {
+    for (const s of this.shown) {
+      const state = now.get(s.device.id)
+      const missing = state === undefined || state.condition === 'unknown'
+      for (const { mesh, own } of s.meshes) mesh.material = missing ? this.gone : own
+      const glow = missing ? null : state.glow
+      if (s.shine !== null) {
+        const colour = glow === null ? new Color('#e8e0d2') : rgb(glow.colour)
+        s.shine.color.copy(glow === null ? colour : colour.clone().lerp(new Color('#ffffff'), 0.4))
+        s.shine.emissive.copy(colour)
+        s.shine.emissiveIntensity = glow === null ? 0 : 0.35 + 1.1 * glow.level
+        if (s.halo !== null) {
+          s.halo.visible = glow !== null
+          s.halo.material.color.copy(colour)
+          s.halo.material.opacity = glow === null ? 0 : 0.3 + 0.5 * glow.level
+        }
+        if (s.light !== null) {
+          s.light.color.copy(colour)
+          s.light.intensity = glow === null ? 0 : 1.2 + 6.5 * glow.level
+        }
+      }
+      if (s.sign !== null) {
+        const warning = (state?.warnings.length ?? 0) > 0
+        s.sign.color.set(warning ? '#d9822b' : state?.condition === 'on' ? '#7fd3f2' : '#4b5054')
+      }
+    }
+    for (const p of this.pulses) p.ring.userData.on = rooms.get(p.room)?.motion ?? false
+    for (const t of this.tints) {
+      const temperature = rooms.get(t.room)?.temperature ?? null
+      t.mesh.userData.on = tint && temperature !== null
+      if (temperature !== null) t.mesh.material.color.set(warmth(temperature))
+      t.mesh.material.opacity = 0.42
+    }
+    this.rooms()
+  }
+
+  /** Soft rings on the floor where someone moves; false when there is nothing to animate. */
+  advance(seconds: number): boolean {
+    let moving = false
+    for (const p of this.pulses) {
+      if (!p.ring.visible) continue
+      const t = this.calm ? 0.55 : (seconds / 2.8) % 1
+      p.ring.scale.setScalar(0.15 + 0.95 * t)
+      p.ring.material.opacity = 0.5 * (1 - t)
+      moving ||= !this.calm
+    }
+    return moving
+  }
+
+  /** Middle of every visible device, for labels and taps. */
+  visible(): { id: string; at: Point3 }[] {
+    return this.shown.filter((s) => s.group.visible && s.device.kind !== 'solar-panels').map((s) => ({ id: s.device.id, at: s.middle }))
+  }
+
+  dispose(): void {
+    for (const s of this.shown) {
+      for (const { mesh } of s.meshes) mesh.geometry.dispose()
+      s.shine?.dispose()
+      s.sign?.dispose()
+      s.halo?.material.dispose()
+      s.light?.dispose()
+    }
+    for (const mesh of [...this.tints.map((t) => t.mesh), ...this.pulses.map((p) => p.ring)]) {
+      mesh.geometry.dispose()
+      mesh.material.dispose()
+    }
+    for (const m of this.shared.values()) m.dispose()
+    this.gone.dispose()
+    this.haloMap.dispose()
+  }
+
+  private rooms(): void {
+    for (const p of this.pulses) p.ring.visible = p.level === this.level && p.ring.userData.on === true
+    for (const t of this.tints) t.mesh.visible = t.level === this.level && t.mesh.userData.on === true
+  }
+
+  private material(finish: Finish, item: Shown): Material {
+    if (finish === 'shine') return (item.shine ??= new MeshStandardMaterial({ color: '#e8e0d2', roughness: 0.6 }))
+    if (finish === 'sign') return (item.sign ??= new MeshBasicMaterial({ color: '#4b5054' }))
+    let material = this.shared.get(finish)
+    if (material === undefined) {
+      material = new MeshStandardMaterial(finishes[finish])
+      this.shared.set(finish, material)
+    }
+    return material
+  }
+}
+
+const rgb = ([r, g, b]: [number, number, number]): Color => new Color().setRGB(r / 255, g / 255, b / 255, 'srgb')
+
+/** A soft round glow, drawn once. */
+function halo(): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const context = canvas.getContext('2d')
+  if (context !== null) {
+    const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64)
+    gradient.addColorStop(0, 'rgb(255 255 255 / 85%)')
+    gradient.addColorStop(0.25, 'rgb(255 255 255 / 34%)')
+    gradient.addColorStop(0.6, 'rgb(255 255 255 / 8%)')
+    gradient.addColorStop(1, 'rgb(255 255 255 / 0%)')
+    context.fillStyle = gradient
+    context.fillRect(0, 0, 128, 128)
+  }
+  return new CanvasTexture(canvas)
+}
+
+export const toScene = ([x, y, z]: Point3): Vector3 => new Vector3(x, z, -y)

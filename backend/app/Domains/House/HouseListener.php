@@ -3,8 +3,8 @@
 namespace App\Domains\House;
 
 /**
- * One round of the listener (ADR 0077): reads the sensor when someone is watching and stores the value. After a failure
- * it waits before the next call, and longest after a refused token, because Home Assistant can ban an address that
+ * One round of the listener (ADR 0077): reads the devices (ADR 0080) when someone is watching, or
+ * only the chosen sensor as long as Home Assistant has not listed them. After a failure it waits before the next call, and longest after a refused token, because Home Assistant can ban an address that
  * keeps trying. Saving the connection again clears that wait.
  */
 final class HouseListener
@@ -16,7 +16,7 @@ final class HouseListener
 
     private const int WAIT_AFTER_REFUSAL = 300;
 
-    public function __construct(private readonly HomeAssistantClient $client) {}
+    public function __construct(private readonly HomeAssistantClient $client, private readonly HouseRefresh $refresh) {}
 
     /** @return int seconds to wait before the next round */
     public function round(): int
@@ -30,8 +30,13 @@ final class HouseListener
         }
         $error = null;
         try {
-            $value = $this->client->state($connection);
-            HouseState::query()->updateOrCreate(['entity_id' => $connection->entity_id], [...$value, 'seen_at' => now()]);
+            $devices = $this->refresh->devices($connection);
+            if ($devices === null) {
+                $value = $this->client->state($connection);
+                HouseState::query()->updateOrCreate(['entity_id' => $connection->entity_id], [...$value, 'seen_at' => now()]);
+            } else {
+                $this->refresh->run($connection, $devices);
+            }
         } catch (HouseFailure $e) {
             $error = $e->reason;
         }

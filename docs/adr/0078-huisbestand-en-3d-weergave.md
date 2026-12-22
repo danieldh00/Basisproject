@@ -1,6 +1,6 @@
 # ADR 0078: Huisbestand en 3D-weergave van de huispagina
 
-- Status: voorgesteld (stap 3 van 6; geaccepteerd zodra Daniël deze stap goedkeurt)
+- Status: geaccepteerd (Daniël, 2026-12-22)
 - Datum: 2026-12-22
 - Bouwt voort op: ADR 0077 (huispagina in Home Assistant)
 

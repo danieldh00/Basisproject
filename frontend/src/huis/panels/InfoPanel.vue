@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+
+import type { HouseContext } from '../context'
+
+/** How the picture looks, what the lines mean, and what about the house is still an estimate. */
+const props = defineProps<{ model: HouseContext['model']; file: HouseContext['file'] | null }>()
+const streams = defineModel<boolean>('streams', { required: true })
+const tint = defineModel<boolean>('tint', { required: true })
+const guessed = computed(() => props.file?.devices.filter((d) => d.placed && d.estimated).length ?? 0)
+const loose = computed(() => props.file?.devices.filter((d) => !d.placed) ?? [])
+</script>
+
+<template>
+  <div>
+    <template v-if="file !== null">
+      <label><input
+        v-model="streams"
+        type="checkbox"
+      >Stroom laten zien</label>
+      <label><input
+        v-model="tint"
+        type="checkbox"
+      >Kamers kleuren naar temperatuur</label>
+      <h3>De lijnen</h3>
+      <ul class="legend">
+        <li><i style="background: #f0a010" />Eigen zon</li>
+        <li><i style="background: #2f86ee" />Het stroomnet</li>
+        <li><i style="background: #54483c" />Gemeten apparaat</li>
+        <li><i style="background: #948b80" />Niet gemeten</li>
+      </ul>
+      <p>Hoe dikker en sneller, hoe meer stroom. Geen lijn betekent geen stroom. De route is een illustratie: de echte leidingen lopen anders.</p>
+    </template>
+    <template v-if="loose.length > 0">
+      <h3>Nog te plaatsen</h3>
+      <p>Deze apparaten staan in Home Assistant in een ruimte die dit huis niet heeft:</p>
+      <ul>
+        <li
+          v-for="d in loose"
+          :key="d.id"
+        >
+          {{ d.name }} ({{ d.area ?? 'geen ruimte' }})
+        </li>
+      </ul>
+    </template>
+    <template v-if="model.estimates.length > 0 || guessed > 0">
+      <h3>Geschat, nog niet gemeten</h3>
+      <ul>
+        <li v-if="guessed > 0">
+          De plek van {{ guessed }} apparaten in hun kamer.
+        </li>
+        <li
+          v-for="line in model.estimates"
+          :key="line"
+        >
+          {{ line }}
+        </li>
+      </ul>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--target-min);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--color-accent);
+}
+
+h3 {
+  margin: 12px 0 4px;
+  font-size: 0.875rem;
+}
+
+ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+i {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+p {
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+</style>

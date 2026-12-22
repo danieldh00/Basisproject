@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\House;
 
+use App\Domains\House\HomeAssistantSocket;
 use App\Domains\House\HouseConnection;
 use App\Domains\House\HouseListener;
 use App\Domains\House\HouseState;
@@ -34,11 +35,14 @@ final class HouseTest extends TestCase
         MonitorUrl::$resolver = static fn (string $host): array => ['203.0.113.10'];
         $this->withHeaders(['Referer' => 'http://localhost/', 'Origin' => 'http://localhost']);
         Http::preventStrayRequests();
+        // Without a list of devices the listener reads only the chosen sensor.
+        HomeAssistantSocket::$opener = static fn (): bool => false;
     }
 
     protected function tearDown(): void
     {
         MonitorUrl::$resolver = null;
+        HomeAssistantSocket::$opener = null;
         parent::tearDown();
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Domains\House\Http;
 
+use App\Domains\House\PlainData;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -11,12 +12,6 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 final class StoreHouseModelRequest extends FormRequest
 {
-    private const int MAX_BYTES = 512 * 1024;
-
-    private const int MAX_DEPTH = 10;
-
-    private const int MAX_ITEMS = 200;
-
     /**
      * @return array<string, array<int, mixed>>
      */
@@ -24,7 +19,7 @@ final class StoreHouseModelRequest extends FormRequest
     {
         return [
             'model' => ['bail', 'required', 'array:version,name,estimates,colours,levels,roof,flatRoofs,outside', function (string $attribute, mixed $value, Closure $fail): void {
-                if (strlen((string) $this->getContent()) > self::MAX_BYTES || ! self::plain($value, 0)) {
+                if (strlen((string) $this->getContent()) > PlainData::MAX_BYTES || ! PlainData::check($value)) {
                     $fail(__('house.model'));
                 }
             }],
@@ -47,27 +42,5 @@ final class StoreHouseModelRequest extends FormRequest
         }
 
         return $model;
-    }
-
-    private static function plain(mixed $value, int $depth): bool
-    {
-        if (is_array($value)) {
-            if ($depth >= self::MAX_DEPTH || count($value) > self::MAX_ITEMS) {
-                return false;
-            }
-            foreach ($value as $key => $item) {
-                if ((is_string($key) && preg_match('/\A[A-Za-z0-9-]{1,40}\z/', $key) !== 1) || ! self::plain($item, $depth + 1)) {
-                    return false;
-                }
-            }
-
-            return true;
-        }
-
-        return match (true) {
-            is_string($value) => mb_strlen($value) <= 200,
-            is_int($value), is_float($value) => abs($value) <= 400,
-            default => is_bool($value),
-        };
     }
 }
