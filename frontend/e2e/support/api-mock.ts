@@ -303,10 +303,10 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     route.fulfill({
       json: {
         data: [
-          { ...owner, blocked_at: null, project_ids: [], created_at: '2026-12-01T10:00:00Z' },
-          { id: '0193a1c2-7d4e-7f00-8a00-000000000002', name: 'Compagnon', email: 'lid@example.com', role: 'member', two_factor_enabled: true, blocked_at: null, project_ids: [state.projects[0]?.id ?? '0193a1c2-7d4e-7f00-8b00-000000000001'], created_at: '2026-12-07T19:00:00Z' },
-          { id: '0193a1c2-7d4e-7f00-8a00-000000000003', name: 'Bouwer', email: 'bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: '2026-12-07T20:00:00Z', project_ids: [], created_at: '2026-12-07T19:30:00Z' },
-          { id: '0193a1c2-7d4e-7f00-8a00-000000000004', name: 'Webshop-bouwer', email: 'webshop-bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: null, project_ids: [], created_at: '2026-12-09T06:00:00Z' },
+          { ...owner, blocked_at: null, project_ids: [], tester_project_ids: [], created_at: '2026-12-01T10:00:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000002', name: 'Compagnon', email: 'lid@example.com', role: 'member', two_factor_enabled: true, blocked_at: null, project_ids: [state.projects[0]?.id ?? '0193a1c2-7d4e-7f00-8b00-000000000001'], tester_project_ids: [state.projects[0]?.id ?? '0193a1c2-7d4e-7f00-8b00-000000000001'], created_at: '2026-12-07T19:00:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000003', name: 'Bouwer', email: 'bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: '2026-12-07T20:00:00Z', project_ids: [], tester_project_ids: [], created_at: '2026-12-07T19:30:00Z' },
+          { id: '0193a1c2-7d4e-7f00-8a00-000000000004', name: 'Webshop-bouwer', email: 'webshop-bouwer@example.com', role: 'builder', two_factor_enabled: false, blocked_at: null, project_ids: [], tester_project_ids: [], created_at: '2026-12-09T06:00:00Z' },
         ],
       },
     }),

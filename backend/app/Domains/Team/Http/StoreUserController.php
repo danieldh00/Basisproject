@@ -23,8 +23,10 @@ final class StoreUserController
         $owner = $request->user();
         /** @var list<string> $projectIds */
         $projectIds = $request->validated('project_ids');
+        /** @var list<string> $testerIds */
+        $testerIds = $request->validated('tester_project_ids', []);
 
-        [$member, $link] = DB::transaction(function () use ($request, $members, $invitations, $audit, $owner, $projectIds): array {
+        [$member, $link] = DB::transaction(function () use ($request, $members, $invitations, $audit, $owner, $projectIds, $testerIds): array {
             $member = (new User)->forceFill([
                 'name' => trim($request->string('name')->value()),
                 'email' => $request->string('email')->value(),
@@ -33,10 +35,12 @@ final class StoreUserController
             ]);
             $member->save();
             $members->sync($member->id, $projectIds);
+            $testing = $member->role === UserRole::Member ? $members->syncTester($member->id, $testerIds)['added'] : [];
             $audit->record('team.user_created', $owner->id, [
                 'member' => $member->id,
                 'role' => $member->role->value,
                 'projects' => count($projectIds),
+                'tester' => implode(',', $testing),
             ]);
 
             return [$member, $invitations->link($member)];
@@ -45,7 +49,7 @@ final class StoreUserController
         $fresh = Members::find($member->id);
 
         return new JsonResponse([
-            'data' => UserResource::make($fresh, $members->projectIdsOf($fresh->id)),
+            'data' => UserResource::make($fresh, $members->projectIdsOf($fresh->id), $members->testerProjectIdsOf($fresh->id)),
             'invitation_url' => $link,
         ], 201);
     }

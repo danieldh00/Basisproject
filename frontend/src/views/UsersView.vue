@@ -35,7 +35,7 @@ function projectSummary(user: User): string {
   if (user.role === 'recipes') return 'Recepten: eigen recepten en wijnkelder in de app, los van de jouwe.'
   const prefix = user.role === 'builder' ? 'Bouwer: ' : ''
   if (user.project_ids.length === 0) return `${prefix}nog geen projecten.`
-  return prefix + user.project_ids.map((id) => projectNames.value.get(id) ?? 'onbekend project').join(', ')
+  return prefix + user.project_ids.map((id) => (projectNames.value.get(id) ?? 'onbekend project') + (user.tester_project_ids.includes(id) ? ' (tester)' : '')).join(', ')
 }
 
 function statusLabel(user: User): string {

@@ -40,7 +40,7 @@ return [
     'testing_after_build' => '"Te testen" kan alleen na "in bouw" of "PR open" (nu: :status).',
     'test_instructions_required' => 'Geef bij "te testen" mee wat er gecontroleerd moet worden (test_instructions).',
     'verdict_dashboard_only' => 'Akkoord geven kan alleen in het dashboard, niet via de AI-koppeling.',
-    'verdict_not_allowed' => 'Alleen de melder (of de eigenaar) geeft akkoord.',
+    'verdict_not_allowed' => 'Alleen de melder, een tester van het project of de eigenaar geeft akkoord.',
     'not_testing' => 'Deze melding staat niet op "te testen" (nu: :status).',
     'test_changed' => 'Er staat intussen een nieuwe versie klaar. Laad de melding opnieuw en test die.',
     'screenshots_too_large' => 'De schermafbeeldingen zijn samen te groot (hoogstens 5 MB). Verklein ze of stuur er minder.',

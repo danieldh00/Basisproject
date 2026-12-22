@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('set-request-status')]
-#[Description('Sets the status of a request: "question", "building" (from accepted or question; "already taken" = skip it), "pr_open" (after link-pr), "testing" (from building or pr_open, after the merge to the test environment; test_instructions required, test_url recommended; calling it again replaces them and drops an earlier approval), "done" (version required) or "rejected" (reason required). Only the reporter approves a test, in the dashboard: there is no tool for it. Back to "accepted" only from "building", "pr_open" or "testing" (for example PR closed without merge), with a reason; it goes into the conversation.')]
+#[Description('Sets the status of a request: "question", "building" (from accepted or question; "already taken" = skip it), "pr_open" (after link-pr), "testing" (from building or pr_open, after the merge to the test environment; test_instructions required, test_url recommended; calling it again replaces them and drops an earlier approval), "done" (version required) or "rejected" (reason required). Only the reporter, a tester of the project or the owner approves a test, in the dashboard: there is no tool for it. Back to "accepted" only from "building", "pr_open" or "testing" (for example PR closed without merge), with a reason; it goes into the conversation.')]
 final class SetRequestStatusTool extends Tool
 {
     use ReportToolSupport;

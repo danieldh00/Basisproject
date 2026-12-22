@@ -26,6 +26,7 @@ function roleOf(user: User | null): InvitableRole {
 const name = ref(props.user?.name ?? '')
 const email = ref(props.user?.email ?? '')
 const projectIds = ref<string[]>([...(props.user?.project_ids ?? [])])
+const testerIds = ref<string[]>([...(props.user?.tester_project_ids ?? [])])
 const role = ref<InvitableRole>(roleOf(props.user))
 const invitationUrl = ref<string | null>(null)
 /** "Really delete?" is open: deleting cannot be undone, so it asks first. */
@@ -46,6 +47,7 @@ watch(
     name.value = props.user?.name ?? ''
     email.value = props.user?.email ?? ''
     projectIds.value = [...(props.user?.project_ids ?? [])]
+    testerIds.value = [...(props.user?.tester_project_ids ?? [])]
     role.value = roleOf(props.user)
     pending.value = null
     confirmingDelete.value = false
@@ -80,17 +82,23 @@ function showLink(url: string): void {
   copied.value = false
 }
 
+/** The project fields to send: tester (ADR 0076) only counts for a member, in a ticked project. */
+function projectRights(): { project_ids: string[]; tester_project_ids: string[] } {
+  const visible = role.value === 'recipes' ? [] : projectIds.value
+  return { project_ids: visible, tester_project_ids: role.value === 'member' ? testerIds.value.filter((id) => visible.includes(id)) : [] }
+}
+
 async function save(): Promise<void> {
   await guarded(async () => {
     if (props.user === null) {
-      const created = await createUser({ name: name.value.trim(), email: email.value.trim(), role: role.value, project_ids: role.value === 'recipes' ? [] : projectIds.value })
+      const created = await createUser({ name: name.value.trim(), email: email.value.trim(), role: role.value, ...projectRights() })
       createdId = created.data.id
       emit('saved', created.data)
       showLink(created.invitation_url)
       await router.replace({ name: 'user', params: { userId: created.data.id } })
       return
     }
-    emit('saved', await updateUser(props.user.id, { name: name.value.trim(), role: role.value, project_ids: role.value === 'recipes' ? [] : projectIds.value }))
+    emit('saved', await updateUser(props.user.id, { name: name.value.trim(), role: role.value, ...projectRights() }))
   })
 }
 
@@ -298,18 +306,31 @@ async function copyLink(): Promise<void> {
           >
             Er zijn nog geen projecten.
           </p>
-          <label
+          <template
             v-for="project in projects"
             :key="project.id"
-            class="choice"
           >
-            <input
-              v-model="projectIds"
-              type="checkbox"
-              :value="project.id"
+            <label class="choice">
+              <input
+                v-model="projectIds"
+                type="checkbox"
+                :value="project.id"
+              >
+              {{ project.name }}
+            </label>
+            <label
+              v-if="role === 'member' && projectIds.includes(project.id)"
+              class="choice tester"
             >
-            {{ project.name }}
-          </label>
+              <input
+                v-model="testerIds"
+                type="checkbox"
+                :value="project.id"
+                :aria-label="`Tester van ${project.name}`"
+              >
+              Tester: mag elke melding op "te testen" goedkeuren of afkeuren
+            </label>
+          </template>
         </fieldset>
 
         <button
@@ -499,6 +520,11 @@ h2 {
   height: 24px;
   margin: 0;
   accent-color: var(--color-accent);
+}
+
+.tester {
+  padding-left: 32px;
+  color: var(--color-text-muted);
 }
 
 .hint,

@@ -8,7 +8,7 @@ use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
 /**
- * Asks the reporter to try a change out (ADR 0074): what to check, where, and a link to the card where "Akkoord" and
+ * Asks the reporter or a tester to try a change out (ADR 0074): what to check, where, and a link to the card where "Akkoord" and
  * "Niet goed" are. Sent from the queued NotifyReporterOfTesting job.
  */
 final class TestRequestMail extends Mailable

@@ -157,6 +157,103 @@ final class ReportTestingTest extends TestCase
         $this->assertNull($this->fresh($report)->approved_at);
     }
 
+    /** A member who filed nothing, marked as tester of the given project (ADR 0076). */
+    private function tester(Project $project): User
+    {
+        $tester = User::factory()->member()->withTwoFactor()->create(['name' => 'Tester', 'email' => 'tester@example.com']);
+        app(ProjectMembers::class)->sync($tester->id, [$this->project->id, $project->id]);
+        app(ProjectMembers::class)->syncTester($tester->id, [$project->id]);
+
+        return $tester;
+    }
+
+    private function filedByOwner(): Report
+    {
+        $reports = app(Reports::class);
+        $report = $reports->create($this->owner, $this->project->id, [
+            'type' => 'wish', 'priority' => 'normal', 'title' => 'Nieuwe kolom', 'body' => 'Graag een kolom erbij.', 'page' => null, 'device' => null,
+        ], []);
+
+        return $this->toTest($reports->setStatus($this->builder, $report, ReportStatus::Building, null, null));
+    }
+
+    public function test_a_tester_approves_a_request_of_the_owner_under_their_own_name(): void
+    {
+        $tester = $this->tester($this->project);
+        $report = $this->filedByOwner();
+
+        foreach ([$this->owner->id, $tester->id] as $recipient) {
+            Queue::assertPushed(NotifyReporterOfTesting::class, fn (NotifyReporterOfTesting $job): bool => $job->recipientId === $recipient);
+        }
+        Queue::assertPushed(NotifyReporterOfTesting::class, 2);
+        $this->actingAs($tester)->getJson('/api/reports/waiting')->assertExactJson(['data' => ['count' => 1]]);
+        $this->actingAs($tester)->getJson('/api/reports/'.$report->id)->assertOk()
+            ->assertJsonPath('data.may_judge', true)
+            ->assertJsonPath('data.waiting_on', 'you')
+            ->assertJsonPath('data.test.instructions', 'Sla op en kijk.');
+
+        $this->verdict($tester, $report)->assertOk()->assertJsonPath('data.approval.approved_by', 'Tester');
+
+        $this->assertSame($tester->id, $this->fresh($report)->approved_by);
+        $this->actingAs($tester)->getJson('/api/reports/waiting')->assertExactJson(['data' => ['count' => 0]]);
+        DashboardServer::actingAs($this->builder)->tool(GetRequestTool::class, ['request' => $report->code])
+            ->assertSee(['approved', 'Tester'])->assertDontSee('may_judge');
+    }
+
+    public function test_a_tester_refuses_a_request_of_the_owner(): void
+    {
+        $tester = $this->tester($this->project);
+        $report = $this->filedByOwner();
+
+        $this->verdict($tester, $report, 'reject', 'Kolom is leeg.')->assertOk()->assertJsonPath('data.status', 'akkoord');
+    }
+
+    public function test_a_member_who_is_tester_of_another_project_cannot_judge(): void
+    {
+        $elsewhere = $this->tester(Project::findForApi(Project::query()->create(['name' => 'Ander', 'status' => 'active'])->id));
+        $report = $this->filedByOwner();
+
+        $this->actingAs($elsewhere)->getJson('/api/reports/'.$report->id)->assertOk()
+            ->assertJsonPath('data.may_judge', false)->assertJsonPath('data.waiting_on', 'reporter');
+        $this->actingAs($elsewhere)->getJson('/api/reports/waiting')->assertExactJson(['data' => ['count' => 0]]);
+        $this->verdict($elsewhere, $report)->assertForbidden()->assertJsonPath('code', 'verdict_not_allowed');
+        $this->verdict($elsewhere, $report, 'reject', 'Nee.')->assertForbidden();
+        $this->assertNull($this->fresh($report)->approved_at);
+        Queue::assertNotPushed(NotifyReporterOfTesting::class, fn (NotifyReporterOfTesting $job): bool => $job->recipientId === $elsewhere->id);
+    }
+
+    public function test_a_tester_who_lost_the_project_cannot_judge_or_be_notified(): void
+    {
+        Mail::fake();
+        $tester = $this->tester($this->project);
+        $report = $this->filedByOwner();
+        app(ProjectMembers::class)->sync($tester->id, []);
+
+        $this->verdict($tester, $report)->assertNotFound();
+        (new NotifyReporterOfTesting($report->id, 1, $tester->id))->handle(app(Reports::class));
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_tester_mark_never_works_through_a_token_or_for_a_builder(): void
+    {
+        $tester = $this->tester($this->project);
+        $report = $this->filedByOwner();
+        $connector = $tester->withAccessToken(new BuilderAccessToken('00000000-0000-0000-0000-000000000000'));
+        // Even with the mark forced into the database a builder stays refused.
+        app(ProjectMembers::class)->syncTester($this->builder->id, [$this->project->id]);
+
+        foreach (['verdict_dashboard_only' => $connector, 'verdict_not_allowed' => $this->builder] as $key => $user) {
+            try {
+                app(Reports::class)->approve($user, $report, 1);
+                $this->fail('Must not approve.');
+            } catch (ReportException $exception) {
+                $this->assertSame($key, $exception->key);
+            }
+        }
+        $this->assertNull($this->fresh($report)->approved_at);
+    }
+
     public function test_not_good_needs_a_reason_and_returns_the_request_with_high_priority(): void
     {
         $report = $this->toTest();

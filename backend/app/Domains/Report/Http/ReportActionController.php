@@ -108,7 +108,7 @@ final class ReportActionController
         return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
     }
 
-    /** "Akkoord" or "Niet goed" of the reporter or the owner on a task to test (ADR 0074). */
+    /** "Akkoord" or "Niet goed" of the reporter, a tester or the owner on a task to test (ADR 0074, 0076). */
     public function verdict(ReportVerdictRequest $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
     {
         $user = $this->user($request);

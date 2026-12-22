@@ -25,7 +25,8 @@ final class ListUsersController
         /** @var list<string> $ids */
         $ids = $users->pluck('id')->all();
         $projects = $members->projectIdsByUser($ids);
+        $testing = $members->testerProjectIdsByUser($ids);
 
-        return new JsonResponse(['data' => $users->map(fn (User $user) => UserResource::make($user, $projects[$user->id] ?? []))->values()->all()]);
+        return new JsonResponse(['data' => $users->map(fn (User $user) => UserResource::make($user, $projects[$user->id] ?? [], $testing[$user->id] ?? []))->values()->all()]);
     }
 }

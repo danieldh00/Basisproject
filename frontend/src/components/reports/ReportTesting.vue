@@ -5,17 +5,16 @@ import { giveVerdict, type ReportDetail } from '@/api/reports'
 import type { ApiClient } from '@/api/http'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
-import { session } from '@/session'
 
 /**
- * A task to test (ADR 0074), on the desktop and in the app: what to check, the link, and for the reporter or the owner
- * "Akkoord" and "Niet goed" (with a reason). Once approved it shows who and when, until the release.
+ * A task to test (ADR 0074), on the desktop and in the app: what to check, the link, and for the reporter, a tester of the
+ * project (ADR 0076) or the owner "Akkoord" and "Niet goed" (with a reason). Once approved it shows who and when, until the release.
  */
 const props = defineProps<{ report: ReportDetail; client?: ApiClient; disabled?: boolean }>()
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
 
 const approved = computed(() => props.report.approval?.state === 'approved')
-const mayJudge = computed(() => props.report.mine || session.user?.role === 'owner')
+const mayJudge = computed(() => props.report.may_judge)
 /** Only web links become clickable. */
 const link = computed(() => {
   const url = props.report.test?.url ?? null

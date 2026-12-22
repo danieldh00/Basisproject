@@ -22,8 +22,8 @@ use Throwable;
  * Rules: a new report starts as accepted. Never back to accepted, except the owner reopening a final report and a
  * comment of the reporter on an open question. Building only from accepted, as one atomic update (two builders cannot both
  * pick it up). Done needs a version, rejected a reason; both are final. Each status change is also a comment.
- * Testing (ADR 0074) needs test instructions; only the signed-in reporter or the owner approves or refuses it, in the
- * dashboard. Any status change except to done drops the approval.
+ * Testing (ADR 0074) needs test instructions; only the signed-in reporter, a tester of the project (ADR 0076) or the
+ * owner approves or refuses it, in the dashboard. Any status change except to done drops the approval.
  */
 final class Reports
 {
@@ -82,16 +82,17 @@ final class Reports
 
     /**
      * How many open questions and tests wait for this user, in projects they still see (menu counter, ADR 0035, 0074).
-     * A task nobody filed is tested by the owner.
+     * A task nobody filed is tested by the owner; a tester gets every test of their projects (ADR 0076).
      */
     public function waitingCount(User $user): int
     {
-        $query = Report::query()->where(static function (Builder $any) use ($user): void {
+        $testerOf = $this->tasks->testerProjectIds($user);
+        $query = Report::query()->where(static function (Builder $any) use ($user, $testerOf): void {
             $any->where(static fn (Builder $asked) => $asked->where('status', ReportStatus::Question->value)->where('reporter_id', $user->id))
-                ->orWhere(static function (Builder $test) use ($user): void {
+                ->orWhere(static function (Builder $test) use ($user, $testerOf): void {
                     $test->where('status', ReportStatus::Testing->value)->whereNull('approved_at')
-                        ->where(static function (Builder $tester) use ($user): void {
-                            $tester->where('reporter_id', $user->id);
+                        ->where(static function (Builder $tester) use ($user, $testerOf): void {
+                            $tester->where('reporter_id', $user->id)->orWhereIn('project_id', $testerOf);
                             if ($user->isOwner()) {
                                 $tester->orWhereNull('reporter_id');
                             }
@@ -162,7 +163,9 @@ final class Reports
 
         $reporters = User::query()->whereIn('id', $reports->pluck('reporter_id')->merge($reports->pluck('approved_by'))->filter()->unique()->values())->pluck('name', 'id');
 
-        return array_values($reports->map(function (Report $report) use ($codes, $comments, $user, $reporters): array {
+        $testerOf = $this->tasks->testerProjectIds($user);
+
+        return array_values($reports->map(function (Report $report) use ($codes, $comments, $user, $reporters, $testerOf): array {
             $count = $comments[$report->id] ?? 0;
             $reporter = $report->reporter_id === null ? null : ($reporters[$report->reporter_id] ?? null);
 
@@ -174,7 +177,7 @@ final class Reports
                 'comments' => is_numeric($count) ? (int) $count : 0,
                 'mine' => $report->reporter_id === $user->id,
                 'reporter' => is_string($reporter) ? $reporter : null,
-                'waiting_on' => self::waitingOn($report, $user),
+                'waiting_on' => self::waitingOn($report, $user, $testerOf),
             ];
         })->all());
     }
@@ -207,7 +210,7 @@ final class Reports
             'approval' => self::approval($report, $name($report->approved_by)),
             'reporter' => $name($report->reporter_id),
             'mine' => $report->reporter_id === $viewer->id,
-            'waiting_on' => self::waitingOn($report, $viewer),
+            'waiting_on' => self::waitingOn($report, $viewer, $this->tasks->testerProjectIds($viewer)),
             'task_id' => $this->tasks->taskIdOf($report),
             'open_question' => $question === null ? null : [
                 'body' => $question['body'],
@@ -246,13 +249,18 @@ final class Reports
      * Who has to act on an open question: `you` when the viewer filed the report (they answer), `reporter` for everyone
      * else. Null when no question is open (ADR 0033) and for a task nobody filed: its "vraag open" is the owner's own
      * "wacht" column, not a question to someone (ADR 0057). A task to test (ADR 0074) waits for its reporter until it is
-     * approved; without reporter it waits for the owner.
+     * approved; without reporter it waits for the owner. For a tester of the project (ADR 0076) it is always `you`.
+     *
+     * @param  list<string>  $testerOf  ids of the projects the viewer is tester of (ReportTasks::testerProjectIds)
      */
-    public static function waitingOn(Report $report, User $viewer): ?string
+    public static function waitingOn(Report $report, User $viewer, array $testerOf): ?string
     {
         if ($report->status === ReportStatus::Testing) {
             if ($report->approved_at !== null) {
                 return null;
+            }
+            if (in_array($report->project_id, $testerOf, true)) {
+                return 'you';
             }
             if ($report->reporter_id === null) {
                 return $viewer->isOwner() ? 'you' : null;
@@ -776,7 +784,7 @@ final class Reports
     }
 
     /**
-     * "Akkoord" (ADR 0074): the reporter or the owner tried the change out in the dashboard and it is good. Stores who and
+     * "Akkoord" (ADR 0074): the reporter, a tester or the owner tried the change out in the dashboard and it is good. Stores who and
      * when; the task stays "te testen" (approved, waiting for release) until a builder sets it to done.
      *
      * @param  int  $round  the test round the person looked at; a newer build refuses the verdict
@@ -816,8 +824,22 @@ final class Reports
     }
 
     /**
+     * Who may approve or refuse this task: the owner, or a member who filed it or is tester of its project (ADR 0076);
+     * never a builder. Says nothing about the connection: lockForVerdict() refuses every token.
+     */
+    public function mayJudge(User $user, Report $report): bool
+    {
+        if ($user->isOwner()) {
+            return true;
+        }
+
+        return $user->role === UserRole::Member
+            && ($report->reporter_id === $user->id || $this->members->isTester($user->id, $report->project_id));
+    }
+
+    /**
      * The gate of every verdict. A token means the AI connection (MCP): never an approval, not even with the owner's own
-     * connector. Then only the owner, or the member who filed the task; never a builder.
+     * connector. Then only someone who may judge this task.
      */
     private function lockForVerdict(User $user, Report $report, int $round): Report
     {
@@ -825,8 +847,7 @@ final class Reports
             throw new ReportException('verdict_dashboard_only');
         }
         $locked = $this->lock($report);
-        $mayJudge = $user->isOwner() || ($user->role === UserRole::Member && $locked->reporter_id === $user->id);
-        if (! $mayJudge) {
+        if (! $this->mayJudge($user, $locked)) {
             throw new ReportException('verdict_not_allowed');
         }
         if ($locked->status !== ReportStatus::Testing) {
@@ -864,13 +885,18 @@ final class Reports
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->addComment($report, $user, 'status', $text, ! $to->isFinal());
         if ($to === ReportStatus::Testing) {
-            // The one who has to test (ADR 0074): the reporter, or the owner for a task nobody filed. Also when that is the
-            // account that set the status (the owner's own connector does the building then).
+            // Who has to test (ADR 0074): the reporter, or the owner for a task nobody filed, plus the testers of the
+            // project (ADR 0076). Also when that is the account that set the status (the owner's own connector does the
+            // building then).
             $reportId = $report->id;
             $round = $report->test_round;
             $recipient = $report->reporter_id ?? User::query()->where('role', UserRole::Owner->value)->value('id');
+            $recipients = $this->members->testerIdsOf($report->project_id);
             if (is_string($recipient)) {
-                DB::afterCommit(fn () => NotifyReporterOfTesting::dispatch($reportId, $round, $recipient));
+                $recipients[] = $recipient;
+            }
+            foreach (array_unique($recipients) as $recipientId) {
+                DB::afterCommit(fn () => NotifyReporterOfTesting::dispatch($reportId, $round, $recipientId));
             }
         }
         if ($to === ReportStatus::Question) {

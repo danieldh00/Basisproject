@@ -13,8 +13,8 @@ describe('ReportTesting', () => {
     vi.unstubAllGlobals()
   })
 
-  it('offers the reporter Akkoord and Niet goed, and requires a reason', async () => {
-    const report = makeReport({ status: 'te testen', test, approval: waiting, mine: true })
+  it('offers who may judge Akkoord and Niet goed, and requires a reason', async () => {
+    const report = makeReport({ status: 'te testen', test, approval: waiting, mine: false, may_judge: true })
     const wrapper = mount(ReportTesting, { props: { report } })
 
     expect(wrapper.text()).toContain('Sla op en kijk.')
@@ -25,7 +25,7 @@ describe('ReportTesting', () => {
   })
 
   it('sends the round the person looked at', async () => {
-    const report = makeReport({ status: 'te testen', test, approval: waiting, mine: true })
+    const report = makeReport({ status: 'te testen', test, approval: waiting, mine: false, may_judge: true })
     const approved = { ...report, approval: { state: 'approved' as const, approved_by: 'Compagnon', approved_at: '2026-12-22T09:00:00+00:00' } }
     const calls = stubFetch({ [`POST /api/reports/${report.id}/verdict`]: [200, { data: approved }] })
     const wrapper = mount(ReportTesting, { props: { report } })
@@ -40,8 +40,8 @@ describe('ReportTesting', () => {
     expect(wrapper.text()).toContain('Akkoord van Compagnon')
   })
 
-  it('shows no buttons to someone who did not file it', () => {
-    const report = makeReport({ status: 'te testen', test, approval: waiting, mine: false, reporter: 'Compagnon' })
+  it('shows no buttons to someone who may not judge', () => {
+    const report = makeReport({ status: 'te testen', test, approval: waiting, mine: true, may_judge: false, reporter: 'Compagnon' })
     const wrapper = mount(ReportTesting, { props: { report } })
 
     expect(wrapper.findAll('button')).toHaveLength(0)

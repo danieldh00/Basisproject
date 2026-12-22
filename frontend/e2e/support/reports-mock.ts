@@ -91,6 +91,7 @@ const testing = {
   status: 'te testen',
   title: 'Totaal klopt na korting',
   mine: true,
+  may_judge: true,
   waiting_on: 'you',
   test: { url: 'https://test.example.com/bestellingen/een-heel-lang-pad-zonder-spaties', instructions: '1. Open een bestelling.\n2. Geef 10% korting.\n3. Het totaal klopt op de cent.', round: 1 },
   approval: { state: 'waiting', approved_by: null, approved_at: null },

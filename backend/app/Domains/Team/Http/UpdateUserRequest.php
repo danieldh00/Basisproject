@@ -18,6 +18,9 @@ final class UpdateUserRequest extends FormRequest
             'role' => ['sometimes', 'string', Rule::in(UserRole::INVITABLE)],
             'project_ids' => ['sometimes', 'array', 'max:200'],
             'project_ids.*' => ['uuid', 'distinct', Rule::exists('projects', 'id')],
+            // Tester (ADR 0076): only counts for a member, within the projects shared with them.
+            'tester_project_ids' => ['sometimes', 'array', 'max:200'],
+            'tester_project_ids.*' => ['uuid', 'distinct', Rule::exists('projects', 'id')],
         ];
     }
 }

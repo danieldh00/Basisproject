@@ -16,6 +16,7 @@ const builder: User = {
   two_factor_enabled: false,
   blocked_at: null,
   project_ids: [],
+  tester_project_ids: [],
   created_at: '2026-12-09T06:00:00Z',
 }
 const member: User = { ...builder, id: '0193a1c2-7d4e-7f00-8a00-0000000000c2', name: 'Compagnon', role: 'member' }
