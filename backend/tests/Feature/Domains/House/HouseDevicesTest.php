@@ -269,7 +269,8 @@ final class HouseDevicesTest extends TestCase
         $this->assertIsArray($pair);
         [$client, $server] = $pair;
         HomeAssistantSocket::$opener = static fn () => $client;
-        HomeAssistantSocket::$key = 'dGhlIHNhbXBsZSBub25jZQ==';
+        // The public example of RFC 6455 section 1.3.
+        HomeAssistantSocket::$key = base64_encode('the sample nonce');
         fwrite($server, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=\r\n\r\n");
         // A ping in between, and the last answer in two pieces.
         fwrite($server, "\x89\x02hi");
