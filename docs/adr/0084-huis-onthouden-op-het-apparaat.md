@@ -1,6 +1,6 @@
 # ADR 0084: Het huis onthouden op het apparaat, en een doorsnede
 
-- Status: voorgesteld (stap 8; geaccepteerd zodra Daniël deze stap goedkeurt)
+- Status: geaccepteerd
 - Datum: 2026-12-22
 - Bouwt voort op: ADR 0078, ADR 0082 en ADR 0083
 
