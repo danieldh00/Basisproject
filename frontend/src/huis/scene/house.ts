@@ -12,6 +12,8 @@ import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceOptions } from './sur
 export interface WallPart {
   part: number
   level: number
+  from: Point2
+  to: Point2
   middle: Point2
   /** Direction to the outside; null for a wall between two rooms. */
   out: Point2 | null
@@ -88,7 +90,20 @@ export class HouseBuilder {
         this.surfaces.block([s.x[0] + 0.01, s.x[1] - 0.01], [riser, riser + 0.015], [z - rise, z - 0.045], 'white', inside)
       }
     }
-    for (const item of level.items) this.item(item, level.floor, inside)
+    for (const item of level.items) this.item(item, level.floor, item.hangs ? { ...inside, part: this.behind(item.at, index) ?? part } : inside)
+  }
+
+  /** The wall of this level that is nearest to a spot. */
+  private behind([x, y]: Point3, index: number): number | undefined {
+    let best: { part: number; far: number } | undefined
+    for (const { part, level, from, to } of this.result.walls) {
+      if (level !== index) continue
+      const [dx, dy] = [to[0] - from[0], to[1] - from[1]]
+      const t = Math.min(1, Math.max(0, ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy)))
+      const far = Math.hypot(from[0] + dx * t - x, from[1] + dy * t - y)
+      if (best === undefined || far < best.far) best = { part, far }
+    }
+    return best?.part
   }
 
   private winder(s: Level['stairs'][number], floor: number, options: SurfaceOptions): void {
@@ -137,7 +152,7 @@ export class HouseBuilder {
     const bottom = level.floor + wall.base
     const top = bottom + (wall.height ?? level.ceiling - wall.base)
     const half = wall.thickness / 2
-    this.result.walls.push({ part, level: index, middle: [(ax + bx) / 2, (ay + by) / 2], out: wall.outer ? [r[0], r[1]] : null, floor: level.floor, top })
+    this.result.walls.push({ part, level: index, from: wall.from, to: wall.to, middle: [(ax + bx) / 2, (ay + by) / 2], out: wall.outer ? [r[0], r[1]] : null, floor: level.floor, top })
 
     const at = (s: number, o: number, z: number): Point3 => [ax + t[0] * s + r[0] * o, ay + t[1] * s + r[1] * o, z]
     const inside: SurfaceOptions = { part, level: index, receives: index }
@@ -363,7 +378,7 @@ export class HouseBuilder {
       if (length < 0.01) continue
       const t: Point3 = [(f.to[0] - f.from[0]) / length, (f.to[1] - f.from[1]) / length, 0]
       const r: Point3 = [t[1], -t[0], 0]
-      this.result.fences.push({ part: own, level: 0, middle: [(f.from[0] + f.to[0]) / 2, (f.from[1] + f.to[1]) / 2], out: [r[0], r[1]], floor: 0, top: f.height })
+      this.result.fences.push({ part: own, level: 0, from: f.from, to: f.to, middle: [(f.from[0] + f.to[0]) / 2, (f.from[1] + f.to[1]) / 2], out: [r[0], r[1]], floor: 0, top: f.height })
       const options = { ...o, part: own }
       this.surfaces.box(add([f.from[0], f.from[1], 0.03], r, 0.02), times(t, length), times(r, -0.04), [0, 0, f.height - 0.03], f.material, options)
       const posts = Math.max(1, Math.round(length / 1.8))

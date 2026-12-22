@@ -11,7 +11,9 @@ export interface Aside {
   /** Circles on the ground that together cover it. */
   spots: { at: Point2; radius: number }[]
   top: number
-  /** Built against the house: gone as soon as a floor is open. */
+  /** Houses are never gone, only cut open: this is the highest place where that can be. Null for trees, which do fade. */
+  eave: number | null
+  /** Built against the house, so cut at the same height as an open floor. */
   attached: boolean
 }
 
@@ -65,10 +67,12 @@ export class Around3D {
       const part = this.own(still.part)
       for (const b of row) this.house(b, { ...still, part })
       if (part === still.part) continue
+      const top = Math.max(...row.map((b) => b.ridge ?? b.eave))
       this.asides.push({
         part,
         spots: row.map((b) => ({ at: b.at, radius: Math.hypot(b.size[0], b.size[1]) / 2 })),
-        top: Math.max(...row.map((b) => b.ridge ?? b.eave)),
+        top,
+        eave: Math.min(...row.map((b) => b.eave)) - 0.05,
         attached: row.some((b) => touch(corners(b), plot)),
       })
     }
@@ -82,7 +86,7 @@ export class Around3D {
       // What stands far away is seen small, so it needs fewer leaves.
       const fewer = detail * Math.min(1, Math.max(0.3, 22 / Math.max(1, far(t.at))))
       plant(this.surfaces, this.random, { ...t, blossom: false }, { ...still, part }, fewer)
-      if (part !== still.part) this.asides.push({ part, spots: [{ at: t.at, radius: t.radius }], top: t.height, attached: false })
+      if (part !== still.part) this.asides.push({ part, spots: [{ at: t.at, radius: t.radius }], top: t.height, eave: null, attached: false })
     }
   }
 
@@ -111,6 +115,8 @@ export class Around3D {
       this.surfaces.box(c, [p[0] - c[0], p[1] - c[1], 0], [q[0] - c[0], q[1] - c[1], 0], [0, 0, z[1] - z[0]], material, o, ['bottom'])
     }
     const { eave, ridge } = b
+    // The closed inside, seen when the house is cut open.
+    this.surfaces.polygon(corners(b, -0.01).map(([x, y]): Point3 => [x, y, GROUND]), 'concrete', { ...o, lid: [GROUND, eave - 0.02] })
     if (ridge === undefined) {
       block([-w, w], [-d, d], [GROUND, eave - 0.18], 'far-brick')
       block([-w - 0.06, w + 0.06], [-d - 0.06, d + 0.06], [eave - 0.18, eave], 'white')
@@ -129,6 +135,17 @@ export class Around3D {
       face([[-w * s, 0, ridge], [-w * s, y, low], [-w * s, y, low + 0.14], [-w * s, 0, ridge + 0.14]], 'white')
       block([-w, w], s > 0 ? [y - 0.1, y + 0.02] : [y - 0.02, y + 0.1], [low, low + 0.15], 'white')
       this.windows(w, d, s, eave, block)
+    }
+    for (const q of b.dormers) {
+      const s = q.side === 'back' ? -1 : 1
+      const steep = (ridge - eave) / d
+      const low = q.top - 1.35
+      const deep = (z: number): number => Math.max(0.05, Math.min(d - 0.1, (ridge - z) / steep))
+      const [inner, face] = [deep(q.top), deep(low)]
+      const span = (from: number, to: number): [number, number] => (s > 0 ? [from, to] : [-to, -from])
+      block(q.x, span(inner, face), [low, q.top], 'white')
+      block([q.x[0] - 0.08, q.x[1] + 0.08], span(inner, face + 0.12), [q.top, q.top + 0.1], 'roofing')
+      block([q.x[0] + 0.12, q.x[1] - 0.12], span(face - 0.05, face + 0.02), [low + 0.4, q.top - 0.12], 'far-glass')
     }
     const x = w - 0.8
     block([x - 0.28, x + 0.28], [-0.3, 0.3], [ridge - 0.5, ridge + 0.75], 'far-brick')
