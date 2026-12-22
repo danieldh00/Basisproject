@@ -1,10 +1,12 @@
 import { Vector2, Vector3, Vector4 } from 'three'
 import { describe, expect, it } from 'vitest'
 
+import type { HouseContext } from '../context'
 import { exampleDevices, exampleHouse } from '../demo/example'
 import { marks } from '../marks'
 import type { DeviceNow } from '../model/live'
 import { houseModelSchema } from '../model/schema'
+import { isBehind } from '../scene/devices'
 import { seasonOf } from '../scene/plants'
 import { MAX_SPOTS, Spots, type SpotUniforms } from '../scene/spots'
 
@@ -84,5 +86,31 @@ describe('cross-section', () => {
     const house = exampleHouse()
     const names = marks(house, null, { level: null, room: null, energy: false, shown: false }, null, [], false, true).map((m) => m.id)
     expect(names).toHaveLength(house.levels.flatMap((l) => l.rooms).length)
+  })
+})
+
+describe('names outside', () => {
+  const house = exampleHouse()
+  const data = { devices: { value: new Map<string, DeviceNow>() }, energy: { value: undefined }, rooms: { value: new Map() }, control: { busy: () => false } }
+  const context = { model: house, file: exampleDevices(), data } as unknown as HouseContext
+  const lamp = 'device:buitenlamp'
+  const names = (energy: boolean, level: number | null = null, cut = false): string[] =>
+    marks(house, context, { level, room: null, energy, shown: false }, null, [], false, cut).map((m) => m.id)
+
+  it('always names the lamp in the garden while the house is closed', () => {
+    expect(names(false)).toEqual([lamp])
+  })
+
+  it('leaves it out of the power view, an open floor and the cross-section', () => {
+    expect(names(true)).not.toContain(lamp)
+    expect(names(false, 0)).not.toContain(lamp)
+    expect(names(false, null, true)).not.toContain(lamp)
+  })
+
+  it('hides the name when the wall is in between', () => {
+    expect(isBehind({ at: [0, -4, 2], turn: 0 }, [3, -20, 12])).toBe(false)
+    expect(isBehind({ at: [0, -4, 2], turn: 0 }, [3, 20, 12])).toBe(true)
+    expect(isBehind({ at: [3, 0, 2], turn: 90 }, [15, 0, 12])).toBe(false)
+    expect(isBehind({ at: [3, 0, 2], turn: 90 }, [-15, 0, 12])).toBe(true)
   })
 })

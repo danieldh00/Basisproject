@@ -30,7 +30,9 @@ export function marks(model: HouseModel, context: HouseContext | null, view: Flo
     const here = level === undefined ? isOutdoors(d) : d.level === level.id && !isOutdoors(d)
     const picked = filter !== null && filterOf(d) === filter
     const inRoom = view.room !== null && d.room === view.room
-    if (!d.placed || !here || (d.hidden && !editing) || (!editing && !warned && !picked && !inRoom) || (view.room !== null && !inRoom)) continue
+    // No room leads to a lamp in the garden, so the closed house names it.
+    const garden = level === undefined && !cut && !view.energy
+    if (!d.placed || !here || (d.hidden && !editing) || (!editing && !warned && !picked && !inRoom && !garden) || (view.room !== null && !inRoom)) continue
     listed.add(d.id)
     if (editing) {
       result.push({ id: `device:${d.id}`, name: d.name, detail: d.hidden ? 'Verborgen' : null, tone: 'device', off: d.hidden })
