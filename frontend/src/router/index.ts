@@ -214,6 +214,12 @@ const router = createRouter({
               component: () => import('../components/koppelingen/MicrosoftPanel.vue'),
             },
             {
+              // Home Assistant (ADR 0077): address, token and sensor of the live house page under /huis.
+              path: 'home-assistant',
+              name: 'home-assistant-koppeling',
+              component: () => import('../components/koppelingen/HomeAssistantPanel.vue'),
+            },
+            {
               // Bouwtokens (ADR 0034): long-lived AI-koppeling tokens for builder accounts.
               path: 'bouwtokens',
               name: 'bouwtokens',

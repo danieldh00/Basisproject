@@ -56,7 +56,12 @@ case "${1:-app}" in
   app) exec php-fpm --nodaemonize ;;
   queue) exec php artisan queue:work --sleep=3 --tries=3 --max-time=3600 --memory=192 ;;
   # Fetch the Access keys right away, so the origin check does not wait for the first scheduled minute.
-  scheduler) php artisan access:refresh-certs || true; exec php artisan schedule:work ;;
+  # Next to it the listener of the house page (ADR 0077): it stops every hour and after an error, the loop starts it again.
+  scheduler)
+    php artisan access:refresh-certs || true
+    (while :; do php artisan house:listen || true; sleep 5; done) &
+    exec php artisan schedule:work
+    ;;
   migrate) exec php artisan migrate --force --no-interaction ;;
   *) exec "$@" ;;
 esac

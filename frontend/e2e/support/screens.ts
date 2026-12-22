@@ -56,6 +56,10 @@ export const screens: Screen[] = [
   { name: 'source-record-readonly', path: '/bronnen/0193a1c2-7d4e-7f00-8e00-000000000001/authors/r/a1', view: 'src/views/SourceCollectionView.vue' },
   { name: 'koppelingen', path: '/instellingen/koppelingen', view: 'src/views/KoppelingenView.vue' },
   { name: 'koppeling-github', path: '/instellingen/koppelingen/github', view: 'src/views/KoppelingenView.vue' },
+  { name: 'koppeling-home-assistant', path: '/instellingen/koppelingen/home-assistant', view: 'src/views/KoppelingenView.vue' },
+  // The live house page (ADR 0077): own entry, shown inside Home Assistant.
+  { name: 'house', path: '/huis/', view: 'src/huis/HouseView.vue' },
+  { name: 'house-login', path: '/huis/inloggen', view: 'src/views/LoginView.vue', visitor: 'guest' },
   { name: 'koppeling-bouwtokens', path: '/instellingen/koppelingen/bouwtokens', view: 'src/views/KoppelingenView.vue' },
   { name: 'mcp-clients', path: '/instellingen/ai-koppeling', view: 'src/views/McpClientsView.vue' },
   { name: 'login', path: '/inloggen', view: 'src/views/LoginView.vue', visitor: 'guest' },

@@ -290,6 +290,15 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
       },
     }),
   )
+  // Live house page (ADR 0077): an invented house and sensor, never the real one.
+  await page.route('**/api/house/connection', (route) =>
+    route.fulfill({ json: { data: { base_url: 'https://home.example.com', entity_id: 'sensor.voorbeeld_vermogen', token_hint: 'Ab12', error: null, checked_at: '2026-12-22T10:00:00Z' } } }),
+  )
+  await page.route('**/api/house/live', (route) =>
+    route.fulfill({
+      json: { data: { connected: true, live: true, error: null, value: { name: 'Voorbeeld vermogen', state: '412.5', unit: 'W', changed_at: '2026-12-22T10:00:00Z', seen_at: '2026-12-22T10:00:01Z' } } },
+    }),
+  )
   // AI-koppeling (ADR 0025): one connected client; revoking it succeeds.
   await page.route(/\/api\/mcp\/clients(\/[^/?]+)?$/, (route) =>
     route.request().method() === 'DELETE'

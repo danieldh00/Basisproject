@@ -24,6 +24,19 @@ function pwaEntry(): Plugin {
   return { name: 'pwa-entry', configureServer: rewrite, configurePreviewServer: rewrite }
 }
 
+/** The live house page (ADR 0077) is a third entry (huis.html) under /huis; in production Caddy does the same. */
+function houseEntry(): Plugin {
+  type Server = { middlewares: { use: (handler: (req: { url?: string }, res: unknown, next: () => void) => void) => void } }
+  const rewrite = (server: Server): void => {
+    server.middlewares.use((req, _res, next) => {
+      const path = (req.url ?? '').split('?')[0] ?? ''
+      if (path === '/huis' || path.startsWith('/huis/')) req.url = '/huis.html'
+      next()
+    })
+  }
+  return { name: 'house-entry', configureServer: rewrite, configurePreviewServer: rewrite }
+}
+
 /**
  * Writes /pwa/sw.js from pwa-sw.template.js with the list of every file the app needs offline (the entry, all its lazy
  * chunks, styles and fonts, found by walking the bundle from pwa.html). The version is a hash of that list; the file
@@ -77,12 +90,13 @@ function pwaServiceWorker(): Plugin {
 const backendUrl = process.env.VITE_BACKEND_URL ?? 'http://localhost:8000'
 
 export default defineConfig({
-  plugins: [vue(), pwaEntry(), pwaServiceWorker()],
+  plugins: [vue(), pwaEntry(), houseEntry(), pwaServiceWorker()],
   build: {
     rolldownOptions: {
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         pwa: fileURLToPath(new URL('./pwa.html', import.meta.url)),
+        house: fileURLToPath(new URL('./huis.html', import.meta.url)),
       },
     },
   },
