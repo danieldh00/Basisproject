@@ -10,7 +10,7 @@ use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
 
 /**
- * History for the energy panel and the device chart (ADR 0079). Only the listener can reach Home Assistant, so the first
+ * History for the energy panel and the device chart (ADR 0080). Only the listener can reach Home Assistant, so the first
  * request answers `pending` and the page asks again shortly after.
  */
 final class HouseHistoryController

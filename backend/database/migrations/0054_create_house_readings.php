@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Live house page (ADR 0079): what the listener last read from Home Assistant: its devices, their states, the forecast
+ * Live house page (ADR 0080): what the listener last read from Home Assistant: its devices, their states, the forecast
  * and history. That says a lot about the people who live there, so the contents are encrypted with APP_KEY.
  */
 return new class extends Migration

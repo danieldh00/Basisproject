@@ -13,7 +13,7 @@ import { placeDevices } from './model/place'
 import type { HouseModel } from './model/schema'
 import { dashboardSource, type HouseSource } from './source'
 
-/** The live house (ADR 0077 to 0079): loads the private house file and the devices of Home Assistant, or the invented example. */
+/** The live house (ADR 0077 to 0080): loads the private house file and the devices of Home Assistant, or the invented example. */
 const props = defineProps<{ example?: boolean }>()
 
 type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel; file: HouseDevices | null; source: HouseSource }

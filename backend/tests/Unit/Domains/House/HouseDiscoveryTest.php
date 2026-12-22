@@ -6,7 +6,7 @@ use App\Domains\House\HouseDiscovery;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
-/** Recognising devices from what Home Assistant tells about them (ADR 0079). All names here are invented. */
+/** Recognising devices from what Home Assistant tells about them (ADR 0080). All names here are invented. */
 final class HouseDiscoveryTest extends TestCase
 {
     /**

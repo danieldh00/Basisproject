@@ -18,7 +18,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * Devices, power and weather of the live house (ADR 0079): the list of devices comes from Home Assistant, no other entity leaves the server, history
+ * Devices, power and weather of the live house (ADR 0080): the list of devices comes from Home Assistant, no other entity leaves the server, history
  * is fetched by the listener on request, and an old value is never called live.
  */
 final class HouseDevicesTest extends TestCase

@@ -9,7 +9,7 @@ use JsonException;
 use Throwable;
 
 /**
- * Asks Home Assistant what only its WebSocket API offers a user without admin rights (ADR 0079): which devices and rooms
+ * Asks Home Assistant what only its WebSocket API offers a user without admin rights (ADR 0080): which devices and rooms
  * there are, the energy settings, and long-term statistics. This speaks the small part of RFC 6455 that takes: connect,
  * log in, ask, read, close. TLS is verified as usual and the address passes the same check as every other call.
  */
@@ -176,6 +176,8 @@ final class HomeAssistantSocket
             }
             $head .= $line;
         }
+        // RFC 6455 section 4.2.2 prescribes SHA-1 here. It only proves that the other end speaks WebSocket; TLS and the token do the security.
+        // nosemgrep: php.lang.security.weak-crypto
         $accept = base64_encode(sha1($key.'258EAFA5-E914-47DA-95CA-C5AB0DC85B11', true));
         if (preg_match('/\AHTTP\/1\.1 101 /', $head) !== 1 || preg_match('/^sec-websocket-accept:\s*'.preg_quote($accept, '/').'\s*$/im', $head) !== 1) {
             fclose($stream);

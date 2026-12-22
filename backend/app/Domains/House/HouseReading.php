@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * Something the listener read from Home Assistant for the page (ADR 0079). The app container has no egress, so the page
+ * Something the listener read from Home Assistant for the page (ADR 0080). The app container has no egress, so the page
  * asks for a reading, the listener fetches it, and the page finds it here.
  *
  * @property string $id

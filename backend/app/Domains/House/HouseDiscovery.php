@@ -3,7 +3,7 @@
 namespace App\Domains\House;
 
 /**
- * Turns what Home Assistant knows about its devices into the list the page shows (ADR 0079). Rooms, names and meters
+ * Turns what Home Assistant knows about its devices into the list the page shows (ADR 0080). Rooms, names and meters
  * come from Home Assistant itself; only what a device is (fridge, lamp, smoke alarm) is worked out here, from the kind
  * of its entities and from its name. A device this page has no use for is left out, and so are all its entities.
  *

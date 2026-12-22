@@ -96,7 +96,7 @@ export function removeHouseModel(client: ApiClient = api): Promise<StoredHouse> 
   return client.request(modelPath, { method: 'DELETE', schema: oneModel })
 }
 
-/** The devices as Home Assistant lists them (ADR 0079); null without a connection. */
+/** The devices as Home Assistant lists them (ADR 0080); null without a connection. */
 const oneDevices = z.object({ data: z.object({
   /** `pending`: the server is still asking Home Assistant, ask again shortly. */
   status: z.enum(['pending', 'ready', 'failed']),

@@ -3,7 +3,7 @@
 namespace App\Domains\House;
 
 /**
- * One round of the listener (ADR 0077): reads the devices (ADR 0079) when someone is watching, or
+ * One round of the listener (ADR 0077): reads the devices (ADR 0080) when someone is watching, or
  * only the chosen sensor as long as Home Assistant has not listed them. After a failure it waits before the next call, and longest after a refused token, because Home Assistant can ban an address that
  * keeps trying. Saving the connection again clears that wait.
  */

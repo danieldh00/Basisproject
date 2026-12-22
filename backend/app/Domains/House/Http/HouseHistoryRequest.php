@@ -6,7 +6,7 @@ use App\Domains\House\HouseHistory;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-/** Which history the page wants: a period with a date in it, or the last 24 hours of one device (ADR 0079). */
+/** Which history the page wants: a period with a date in it, or the last 24 hours of one device (ADR 0080). */
 final class HouseHistoryRequest extends FormRequest
 {
     /**

@@ -5,7 +5,7 @@ namespace App\Domains\House;
 use Carbon\CarbonImmutable;
 
 /**
- * One piece of history the page can ask for (ADR 0079): a day, week, month or year of all meters, or the last 24 hours
+ * One piece of history the page can ask for (ADR 0080): a day, week, month or year of all meters, or the last 24 hours
  * of one device. The key names it, so the listener can work out what to fetch from the key alone.
  */
 final readonly class HouseHistory

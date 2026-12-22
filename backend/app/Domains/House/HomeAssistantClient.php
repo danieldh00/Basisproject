@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Reads Home Assistant's REST API (ADR 0077, 0079): one sensor, the states of the devices, or the forecast. Only runs in the scheduler container: the app container
+ * Reads Home Assistant's REST API (ADR 0077, 0080): one sensor, the states of the devices, or the forecast. Only runs in the scheduler container: the app container
  * has no egress. Redirects are not followed, because a redirect would carry the token to another host.
  */
 final class HomeAssistantClient

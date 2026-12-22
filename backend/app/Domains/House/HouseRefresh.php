@@ -3,7 +3,7 @@
 namespace App\Domains\House;
 
 /**
- * What the listener reads for the page (ADR 0079): the states every round, the list of devices every minute, the forecast
+ * What the listener reads for the page (ADR 0080): the states every round, the list of devices every minute, the forecast
  * every quarter of an hour, and at most one piece of history per round, so the live values never wait long.
  */
 final readonly class HouseRefresh

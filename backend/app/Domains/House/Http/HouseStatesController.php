@@ -8,7 +8,7 @@ use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The state of every device in the device file, plus the forecast (ADR 0079). `live` is false when the last successful
+ * The state of every device in the device file, plus the forecast (ADR 0080). `live` is false when the last successful
  * read is too old; the page then greys everything out instead of showing old values as current.
  */
 final class HouseStatesController

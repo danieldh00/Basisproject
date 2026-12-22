@@ -8,7 +8,7 @@ use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The devices of the live house with their rooms, as Home Assistant lists them (ADR 0079). Only the listener can reach
+ * The devices of the live house with their rooms, as Home Assistant lists them (ADR 0080). Only the listener can reach
  * Home Assistant, so the first answer is `pending`. Null without a connection.
  */
 final class HouseDevicesController

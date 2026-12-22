@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { Point3 } from './schema'
 
 /**
- * The devices of the house (ADR 0079). Home Assistant tells which there are, in which area, and which entities belong to
+ * The devices of the house (ADR 0080). Home Assistant tells which there are, in which area, and which entities belong to
  * them; `placeDevices` gives each a spot in the house.
  */
 const id = z.string().regex(/^[a-z0-9-]{1,40}$/)

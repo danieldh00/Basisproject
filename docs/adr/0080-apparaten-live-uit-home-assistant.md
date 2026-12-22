@@ -1,4 +1,4 @@
-# ADR 0079: Apparaten, stroom en weer live uit Home Assistant
+# ADR 0080: Apparaten, stroom en weer live uit Home Assistant
 
 - Status: voorgesteld (stap 4 van 6; geaccepteerd zodra Daniël deze stap goedkeurt)
 - Datum: 2026-12-22
@@ -35,7 +35,7 @@ Assistant komt.
 
 ## Gevolgen
 
-- Migratie 0053: tabel `house_readings` met opgehaalde lijsten en historie.
+- Migratie 0054: tabel `house_readings` met opgehaalde lijsten en historie.
 - Een nieuw apparaat verschijnt binnen een minuut in een open huispagina, een andere naam of ruimte ook.
 - Alleen de eerste net-, zon-, gas- en waterbron uit het Energie-dashboard telt mee.
 - De neerslagkans ontbreekt als de weerdienst die niet levert; de pagina verzint niets.

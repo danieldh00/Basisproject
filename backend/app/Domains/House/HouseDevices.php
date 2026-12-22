@@ -3,7 +3,7 @@
 namespace App\Domains\House;
 
 /**
- * The devices of the live house as Home Assistant last listed them (ADR 0079). It is also the allow-list: the dashboard
+ * The devices of the live house as Home Assistant last listed them (ADR 0080). It is also the allow-list: the dashboard
  * keeps and shows no other entity.
  */
 final readonly class HouseDevices

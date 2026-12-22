@@ -3,7 +3,7 @@ import { roofPoint } from './roof'
 import type { HouseModel, Point3 } from './schema'
 
 /**
- * Where the power streams run (ADR 0079). An illustration, not the real cables: along the floor from the meter cupboard,
+ * Where the power streams run (ADR 0080). An illustration, not the real cables: along the floor from the meter cupboard,
  * up or down at the cupboard, straight to the device. Every device has its own lane, so lines lie next to each other.
  */
 export interface Route {

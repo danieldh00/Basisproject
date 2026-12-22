@@ -3,7 +3,7 @@ import { contains, roomSize } from './rooms'
 import type { HouseModel, Point2, Point3 } from './schema'
 
 /**
- * Gives every device of Home Assistant a spot in the house (ADR 0079). Its room is the area with the same name. The
+ * Gives every device of Home Assistant a spot in the house (ADR 0080). Its room is the area with the same name. The
  * exact spot comes from the house file when it names one, otherwise from what the device is: a smoke alarm on the
  * ceiling, a switch on the wall, a fridge against it. A device in an unknown area is "nog te plaatsen".
  */
