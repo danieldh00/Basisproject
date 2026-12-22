@@ -5,7 +5,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 import type { Sky } from '../model/air'
-import { contains, roomSize } from '../model/rooms'
+import { contains, mainRooms, roomSize } from '../model/rooms'
 import type { HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
 import { snap } from '../model/arrange'
@@ -44,6 +44,8 @@ export interface HouseView {
   room: string | null
   /** The whole house cut through and seen from the side: from the left (-1) or the right (1). */
   cut?: -1 | 1 | null
+  /** Device the camera is at, by id. */
+  device?: string | null
 }
 /** Everything live in the scene, worked out by the page. */
 export interface HouseNow {
@@ -94,6 +96,8 @@ export interface HouseSceneEvents {
 const LOW_WALL = 0.28
 const INNER_WALL = 1.15
 const VIEW_ANGLE = 32
+/** This much around a chosen device stays in the picture, in metres. */
+const NEAR = 1.5
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 /** A drawn frame that takes longer than this makes turning jerky. */
 const SLOW_MS = 24
@@ -160,6 +164,10 @@ export class HouseScene {
   /** Light worked out on an earlier visit. */
   private kept: DataTexture | null = null
   private view: HouseView = { level: null, room: null }
+  /** The camera comes no farther away than this while it goes to a device. */
+  private nearest = Infinity
+  /** The visitor turned or moved the camera since the last flight: it stays where they put it. */
+  private own = false
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
   private flight: { from: { target: Vector3; at: Spherical }; to: { target: Vector3; at: Spherical }; start: number; length: number } | null = null
   private frame = 0
@@ -250,6 +258,7 @@ export class HouseScene {
     }
     const taken = (): void => {
       this.flight = null
+      this.own = true
     }
     this.controls.addEventListener('change', changed)
     this.controls.addEventListener('start', taken)
@@ -437,7 +446,15 @@ export class HouseScene {
 
   /** Shows another level or room; the camera flies there. */
   show(view: HouseView, from?: 'front' | 'back'): void {
+    const before = this.view
     this.view = view
+    // Closing the panel of a device moves nothing.
+    if (before.device != null && view.device == null && before.level === view.level && before.room === view.room && (before.cut ?? null) === (view.cut ?? null) && from === undefined) {
+      this.own = true
+      return
+    }
+    this.nearest = view.device == null ? Infinity : this.spherical().at.radius
+    this.own = false
     this.slice(view.cut ?? null)
     this.devices?.open(this.shownLevel())
     this.between()
@@ -489,6 +506,7 @@ export class HouseScene {
   resize(width: number, height: number, insets: Insets): void {
     if (width < 1 || height < 1) return
     const first = this.width === 1
+    const turned = this.width < this.height !== width < height
     this.width = width
     this.height = height
     this.insets = insets
@@ -498,7 +516,13 @@ export class HouseScene {
     this.streams?.resize(width, height)
     // The house sits in the middle of the free space, not behind a panel.
     this.camera.setViewOffset(width, height, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, width, height)
-    if (first || this.flight === null) this.jump()
+    if (first || turned || (this.flight === null && !this.own)) this.jump()
+    // A panel that opens during a flight changes where it ends.
+    else if (this.flight !== null) {
+      const goal = this.goal()
+      goal.at.theta = turn(this.flight.from.at.theta, goal.at.theta)
+      this.flight.to = goal
+    }
     this.request()
   }
 
@@ -509,6 +533,7 @@ export class HouseScene {
     at.phi += tiltBy
     at.radius *= zoomBy
     this.flight = null
+    this.own = true
     this.place(target, at)
     this.request()
   }
@@ -647,7 +672,6 @@ export class HouseScene {
     if (this.isGone()) return
     this.ready = true
     this.request()
-    this.events.ready()
   }
 
   /** Puts the drawing on the cards, and its holes in their shadow. */
@@ -861,6 +885,12 @@ export class HouseScene {
     }
     const room = this.room()
     const open = level === null ? undefined : this.model.levels[level]
+    const device = this.view.device == null ? undefined : this.file?.devices.find((d) => d.id === this.view.device && d.placed)
+    if (device !== undefined && open !== undefined) {
+      const [x, y, z] = device.at
+      for (const dx of [-NEAR, NEAR]) for (const dy of [-NEAR, NEAR]) for (const dz of [-0.6, 0.6]) push(x + dx, y + dy, open.floor + z + dz)
+      return points
+    }
     if (room !== undefined && open !== undefined) {
       for (const [x, y] of room.outline) {
         push(x, y, open.floor - 0.2)
@@ -869,7 +899,7 @@ export class HouseScene {
       return points
     }
     if (open !== undefined) {
-      for (const [x, y] of open.rooms.flatMap((r) => r.outline)) {
+      for (const [x, y] of mainRooms(open, this.model.levels[(level ?? 0) + 1]).flatMap((r) => r.outline)) {
         push(x, y, open.floor)
         push(x, y, open.floor + open.ceiling * 0.6)
       }
@@ -895,7 +925,7 @@ export class HouseScene {
     const outside = this.view.level === null
     const cut = this.view.cut ?? null
     const portrait = this.width < this.height
-    const theta = cut !== null ? (cut * Math.PI) / 2 - cut * 0.12 : (front && outside ? Math.PI : 0) + (outside ? -0.46 : -0.42)
+    const theta = cut !== null ? (cut * Math.PI) / 2 - cut * 0.12 : (front && outside ? Math.PI : 0) + (outside ? -0.62 : -0.42)
     const phi = cut !== null ? 1.4 : outside ? 1.08 : this.view.room !== null ? 0.72 : portrait ? 0.5 : 0.62
     const target = low.clone().add(high).multiplyScalar(0.5)
     const toCamera = new Vector3().setFromSpherical(new Spherical(1, phi, theta))
@@ -924,7 +954,7 @@ export class HouseScene {
       }
       target.addScaledVector(right, ((box.l + box.r) / 2) * radius).addScaledVector(upward, ((box.b + box.t) / 2) * radius)
     }
-    return { target, at: new Spherical(radius * (this.view.room === null ? 1.05 : 1.3), phi, theta) }
+    return { target, at: new Spherical(Math.min(this.nearest, radius * (this.view.device != null ? 1 : this.view.room === null ? 1.05 : 1.15)), phi, theta) }
   }
 
   private spherical(): { target: Vector3; at: Spherical } {
@@ -950,6 +980,7 @@ export class HouseScene {
   /** Turns and tilts around the middle of the picture. */
   private steer(theta: number, phi: number): void {
     this.flight = null
+    this.own = true
     this.centre()
     const { target, at } = this.spherical()
     at.theta = Math.min(this.controls.maxAzimuthAngle, Math.max(this.controls.minAzimuthAngle, at.theta + theta))
@@ -964,6 +995,7 @@ export class HouseScene {
     const { held } = this
     if (held === null) return
     this.flight = null
+    this.own = true
     const { target } = this.spherical()
     const at = held.at.clone()
     at.radius = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, at.radius / zoom))
@@ -1189,8 +1221,15 @@ export class HouseScene {
       this.still.show(this.scene, this.camera)
     } else {
       this.stale = true
+      // The streams come once the house itself is drawn, never on their own.
+      if (this.streams !== null) this.streams.group.visible = this.shown
       this.renderer.render(this.scene, this.camera)
       this.labels()
+    }
+    if (!this.shown) {
+      if (this.streams !== null) this.streams.group.visible = true
+      this.request()
+      this.events.ready()
     }
     this.pace(now, busy || turned)
     this.moving = busy || turned
