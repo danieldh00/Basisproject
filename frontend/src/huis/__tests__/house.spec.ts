@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { exampleHouse } from '../demo/example'
-import { contains, roomSize } from '../model/rooms'
-import { houseModelSchema } from '../model/schema'
+import { contains, mainRooms, roomSize } from '../model/rooms'
+import { houseModelSchema, type Room } from '../model/schema'
 import { Around3D } from '../scene/around'
 import { HouseBuilder, underside } from '../scene/house'
 import { Parts } from '../scene/parts'
@@ -10,6 +10,14 @@ import { winder } from '../scene/stairs'
 import { pack } from '../scene/surfaces'
 
 describe('rooms', () => {
+  it('opens a floor at the rooms under the next one, and at all of them without', () => {
+    const room = (id: string, y: number): Room => ({ id, name: id, floor: 'wood', outline: [[0, y], [4, y], [4, y + 4], [0, y + 4]] })
+    const ground = { rooms: [room('living', 0), room('shed', -12)] }
+    expect(mainRooms(ground, { rooms: [room('bed', 0)] }).map((r) => r.id)).toEqual(['living'])
+    expect(mainRooms(ground, undefined)).toHaveLength(2)
+    expect(mainRooms({ rooms: [room('shed', -12)] }, { rooms: [room('bed', 0)] })).toHaveLength(1)
+  })
+
   const corner = { outline: [[0, 0], [4, 0], [4, 2], [2, 2], [2, 5], [0, 5]] as [number, number][] }
 
   it('measures an L-shaped room', () => {

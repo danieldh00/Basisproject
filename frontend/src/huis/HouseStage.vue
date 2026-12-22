@@ -37,6 +37,8 @@ const layer = useTemplateRef('layer')
 const status = ref<'loading' | 'ready' | 'lost' | 'none'>('loading')
 const level = ref<number | null>(null)
 const room = ref<string | null>(null)
+/** The device the camera went to, as long as its panel is open. */
+const near = ref<string | null>(null)
 const side = ref<'back' | 'front'>('back')
 /** The house cut through, seen from the left or the right. */
 const cut = ref<-1 | 1 | null>(null)
@@ -166,6 +168,7 @@ function openDevice(id: string): void {
   }
   makeRoom()
   panels.show(`device:${id}`)
+  near.value = device.placed && level.value !== null ? id : null
 }
 /** Shows where a device is, without its panel. */
 function look(id: string): void {
@@ -236,8 +239,9 @@ function back(): void {
   }
 }
 
-watch([level, room, side, cut], ([l, r, s, c], [, , before]) => {
-  scene.value?.show({ level: l, room: r, cut: c }, s === before ? undefined : s)
+const visited = computed(() => (near.value !== null && isOpen(`device:${near.value}`) ? near.value : null))
+watch([level, room, side, cut, visited], ([l, r, s, c, d], [, , before]) => {
+  scene.value?.show({ level: l, room: r, cut: c, device: d }, s === before ? undefined : s)
 })
 watch(() => context.value?.file, (file) => {
   if (file !== undefined) scene.value?.furnish(file)
