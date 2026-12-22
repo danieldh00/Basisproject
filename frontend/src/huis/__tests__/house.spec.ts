@@ -4,6 +4,7 @@ import { exampleHouse } from '../demo/example'
 import { contains, roomSize } from '../model/rooms'
 import { houseModelSchema } from '../model/schema'
 import { HouseBuilder, underside } from '../scene/house'
+import { winder } from '../scene/stairs'
 import { pack } from '../scene/surfaces'
 
 describe('rooms', () => {
@@ -54,6 +55,27 @@ describe('HouseBuilder', () => {
     const outer = points.filter((q) => Math.abs(q.x) > 4 && q.height > 3)
     expect(outer.length).toBeGreaterThan(10)
     expect(outer.filter((q) => q.height > underside(roof, q.y) + roof.thickness)).toEqual([])
+  })
+})
+
+describe('winder stairs', () => {
+  const stairs = { x: [1, 2] as [number, number], y: [0, 2] as [number, number], z: [0, 2.6] as [number, number], steps: 12, material: 'white' as const, shape: 'winder' as const }
+
+  it('steps on at the front and off at the back of the open side, turning along the wall', () => {
+    const { newel, treads, edge } = winder({ ...stairs, up: 'back', newel: 'left' })
+    expect(newel).toEqual([1, 1])
+    expect(treads).toHaveLength(12)
+    const path = edge.map((e) => e.at.map((v) => Math.round(v * 100) / 100))
+    expect(path[0]).toEqual([1, 2])
+    expect(path).toContainEqual([2, 2])
+    expect(path).toContainEqual([2, 0])
+    expect(path[path.length - 1]).toEqual([1, 0])
+  })
+
+  it('mirrors for a post on the right', () => {
+    const { newel, edge } = winder({ ...stairs, up: 'front', newel: 'right' })
+    expect(newel).toEqual([2, 1])
+    expect(edge[0]?.at.map(Math.round)).toEqual([2, 0])
   })
 })
 

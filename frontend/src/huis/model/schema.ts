@@ -62,7 +62,17 @@ const item = z.object({
   material: materialName.default('white'),
 })
 
-const stairs = z.object({ x: range, y: range, z: range, steps: z.number().int().min(2).max(30), up: z.enum(['front', 'back']), material: materialName.default('planks') })
+const stairs = z.object({
+  x: range,
+  y: range,
+  z: range,
+  steps: z.number().int().min(2).max(30),
+  up: z.enum(['front', 'back']),
+  /** A winder turns twice around a post in the middle of its open side (`newel`) and has open treads. */
+  shape: z.enum(['straight', 'winder']).default('straight'),
+  newel: z.enum(['left', 'right']).default('left'),
+  material: materialName.default('planks'),
+})
 
 const room = z.object({
   id,

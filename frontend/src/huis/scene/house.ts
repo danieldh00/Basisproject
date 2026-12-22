@@ -3,6 +3,7 @@ import { CylinderGeometry, Matrix4, SphereGeometry, Vector3 } from 'three'
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
 import { Parts } from './parts'
 import { seeded } from './random'
+import { winder } from './stairs'
 import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceOptions } from './surfaces'
 
 /** A wall that can sink: where it stands, which way is out, and its height range. */
@@ -66,6 +67,10 @@ export class HouseBuilder {
     for (const room of level.rooms) this.surfaces.polygon(ccw(room.outline).map(([x, y]) => [x, y, level.floor]), room.floor, inside)
     for (const wall of level.walls) this.wall(wall, level, index)
     for (const s of level.stairs) {
+      if (s.shape === 'winder') {
+        this.winder(s, level.floor, inside)
+        continue
+      }
       const depth = (s.y[1] - s.y[0]) / s.steps
       const rise = (s.z[1] - s.z[0]) / s.steps
       for (let i = 0; i < s.steps; i++) {
@@ -77,6 +82,41 @@ export class HouseBuilder {
       }
     }
     for (const item of level.items) this.item(item, level.floor, inside)
+  }
+
+  private winder(s: Level['stairs'][number], floor: number, options: SurfaceOptions): void {
+    const { newel, treads, edge } = winder(s)
+    const bottom = floor + s.z[0]
+    const climb = s.z[1] - s.z[0]
+    treads.forEach((outline, i) => {
+      const z = bottom + ((i + 1) * climb) / s.steps
+      this.slab(outline, z - 0.04, z, s.material, options)
+    })
+    // The boards on the outside carry the treads and rise with them.
+    const middle: Point2 = [(s.x[0] + s.x[1]) / 2, (s.y[0] + s.y[1]) / 2]
+    const inward = ([x, y]: Point2): Point2 => [x + Math.sign(middle[0] - x) * 0.03, y + Math.sign(middle[1] - y) * 0.03]
+    for (let i = 0; i + 1 < edge.length; i++) {
+      const [p, q] = [edge[i], edge[i + 1]]
+      if (p === undefined || q === undefined) continue
+      const ring = ccw([p.at, q.at, inward(q.at), inward(p.at)])
+      const along = ring.map((r) => ([p.at, inward(p.at)].some((e) => e[0] === r[0] && e[1] === r[1]) ? p.along : q.along))
+      const low = along.map((a) => Math.max(bottom, bottom + a * climb - 0.16))
+      const high = along.map((a) => bottom + a * climb + 0.24)
+      const at = (k: number, z: number[]): Point3 => [ring[k % 4]?.[0] ?? 0, ring[k % 4]?.[1] ?? 0, z[k % 4] ?? 0]
+      this.surfaces.polygon([0, 1, 2, 3].map((k) => at(k, high)), 'white', options)
+      for (let k = 0; k < 4; k++) this.surfaces.polygon([at(k, low), at(k + 1, low), at(k + 1, high), at(k, high)], 'white', options)
+    }
+    this.surfaces.block([newel[0] - 0.04, newel[0] + 0.04], [newel[1] - 0.04, newel[1] + 0.04], [bottom, bottom + climb], 'white', options)
+  }
+
+  private slab(outline: Point2[], low: number, high: number, material: MaterialName, options: SurfaceOptions): void {
+    const ring = ccw(outline)
+    this.surfaces.polygon(ring.map(([x, y]) => [x, y, high]), material, options)
+    this.surfaces.polygon([...ring].reverse().map(([x, y]) => [x, y, low]), material, options)
+    ring.forEach(([x, y], i) => {
+      const [nx, ny] = ring[(i + 1) % ring.length] ?? [x, y]
+      this.surfaces.polygon([[x, y, low], [nx, ny, low], [nx, ny, high], [x, y, high]], material, options)
+    })
   }
 
   private wall(wall: Wall, level: Level, index: number): void {
