@@ -3,6 +3,8 @@ import { BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, type Buff
 import type { DeviceKind } from '../model/devices'
 
 /** `shine` is the part of a lamp that lights up, `sign` the small light of an appliance that is working. */
+/** Width of one rocker of a double switch; two switches this far apart are one. */
+export const HALF_SWITCH = 0.045
 export type Finish = 'white' | 'dark' | 'steel' | 'glass' | 'brass' | 'grey' | 'shine' | 'sign'
 export interface Piece {
   geometry: BufferGeometry
@@ -11,9 +13,10 @@ export interface Piece {
 
 /**
  * Every kind of device as a few simple shapes at real size, in house directions: x right, y to the back (y+ stands
- * against the wall), z up, standing on or hanging from its own zero point.
+ * against the wall), z up, standing on or hanging from its own zero point. `half` is the left (-1) or right (1) rocker of a
+ * double switch, which share one frame.
  */
-export function deviceModel(kind: DeviceKind): { pieces: Piece[]; height: number } {
+export function deviceModel(kind: DeviceKind, half: -1 | 0 | 1 = 0): { pieces: Piece[]; height: number } {
   const pieces: Piece[] = []
   const put = (g: BufferGeometry, x: number, y: number, z: number, finish: Finish): void => {
     g.translate(x, z, -y)
@@ -53,8 +56,13 @@ export function deviceModel(kind: DeviceKind): { pieces: Piece[]; height: number
       box(0, -0.05, 0.05, 0.09, 0.1, 0.14, 'shine')
       return { pieces, height: 0.26 }
     case 'wall-switch':
-      box(0, 0, 0, 0.09, 0.02, 0.09, 'white')
-      box(0, -0.012, 0.012, 0.062, 0.015, 0.066, 'grey')
+      if (half === 0) {
+        box(0, 0, 0, 0.09, 0.02, 0.09, 'white')
+        box(0, -0.012, 0.012, 0.062, 0.015, 0.066, 'grey')
+      } else {
+        box(0, 0, 0, HALF_SWITCH, 0.02, 0.09, 'white')
+        box(-half * 0.005, -0.012, 0.012, HALF_SWITCH - 0.012, 0.015, 0.066, 'grey')
+      }
       return { pieces, height: 0.1 }
     case 'plug':
       box(0, 0, 0, 0.09, 0.02, 0.09, 'white')

@@ -63,6 +63,8 @@ export interface Device extends FoundDevice {
   hidden: boolean
   /** For an automation or script: picked for the page. */
   shown: boolean
+  /** Lamps of the house file go on and off with this device. */
+  lights?: boolean
 }
 
 const energy = z.object({

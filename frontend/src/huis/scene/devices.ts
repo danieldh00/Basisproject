@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { isOutdoors, type Device, type HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point3 } from '../model/schema'
-import { deviceModel, type Finish } from './models'
+import { deviceModel, HALF_SWITCH, type Finish } from './models'
 import { LIVE } from './still'
 
 /** More lamps than this share the light of the nearest one; every light costs time on every pixel. */
@@ -59,6 +59,19 @@ export function warmth(degrees: number): string {
 /** Hangs on the ceiling. */
 const overhead = new Set(['ceiling-lamp', 'smoke-alarm'])
 
+/** Which rocker of a double switch this is: the other one hangs right beside it. 0 = a switch by itself. */
+export function half(device: Device, all: Device[]): -1 | 0 | 1 {
+  if (device.kind !== 'wall-switch') return 0
+  const [x, y, z] = device.at
+  const angle = (device.turn * Math.PI) / 180
+  for (const other of all) {
+    if (other.id === device.id || !other.placed || other.kind !== 'wall-switch' || other.level !== device.level || other.turn !== device.turn || Math.abs(other.at[2] - z) > 0.01) continue
+    const across = (other.at[0] - x) * Math.cos(angle) + (other.at[1] - y) * Math.sin(angle)
+    if (Math.abs(across) > 0.01 && Math.hypot(other.at[0] - x, other.at[1] - y) < HALF_SWITCH * 1.4) return across > 0 ? -1 : 1
+  }
+  return 0
+}
+
 /** The devices as objects in the house, with their light, and the tint and pulse of a room. */
 export class Devices {
   readonly group = new Group()
@@ -77,7 +90,7 @@ export class Devices {
     for (const device of file.devices.filter((d) => d.placed)) {
       const level = Math.max(0, house.levels.findIndex((l) => l.id === device.level))
       const floor = house.levels[level]?.floor ?? 0
-      const { pieces, height } = deviceModel(device.kind)
+      const { pieces, height } = deviceModel(device.kind, half(device, file.devices))
       const group = new Group()
       group.position.set(device.at[0], floor + device.at[2], -device.at[1])
       group.rotation.y = (device.turn * Math.PI) / 180

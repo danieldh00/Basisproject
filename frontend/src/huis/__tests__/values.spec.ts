@@ -181,6 +181,18 @@ describe('placing panels', () => {
 })
 
 describe('placing devices', () => {
+  it('lets the lamps of the house file burn with the plug that feeds them, and no lamps with another plug', () => {
+    const plug: ReturnType<typeof exampleList>['devices'][number] = { id: 'stekker', name: 'Stekker', kind: 'plug', area: 'Woonkamer', entities: { state: 'switch.voorbeeld_stekker' } }
+    const glow = (spots: (typeof house)['levels'][number]['spots']) => {
+      const [ground, ...rest] = house.levels
+      if (ground === undefined) throw new Error('no level')
+      const placed = placeDevices({ ...exampleList(), devices: [plug] }, { ...house, levels: [{ ...ground, spots }, ...rest] }).devices[0]
+      return placed === undefined ? null : deviceNow(placed, { 'switch.voorbeeld_stekker': state('on') }, now).glow
+    }
+    expect(glow([{ entity: 'switch.voorbeeld_stekker', at: [[1, 1, 2]] }])).not.toBeNull()
+    expect(glow([])).toBeNull()
+  })
+
   const lamp = (id: string, area: string | null, kind: 'lamp' | 'smoke-alarm' | 'wall-switch' = 'lamp'): ReturnType<typeof exampleList>['devices'][number] => ({ id, name: id, kind, area, entities: { state: `light.${id}` } })
 
   it('takes the spot from the house file, else finds one in the room with the same name', () => {

@@ -19,7 +19,8 @@ import RoomList from './RoomList.vue'
 import type { HouseNow, HouseScene, Label } from './scene/HouseScene'
 import { useEditing } from './useEditing'
 import { keepPicture, lastPicture } from './picture'
-import { usePanels, type Screen } from './usePanels'
+import { summary } from './model/summary'
+import { hasSheet, usePanels, type Screen } from './usePanels'
 
 /**
  * The 3D house with its controls. Vue owns the buttons, texts and panels; the scene is plain Three.js and stays outside
@@ -46,6 +47,7 @@ const filter = ref<Filter | null>(null)
 /** The device shown in the list for a screen without 3D. */
 const listed = ref<string | null>(null)
 const screen = ref<Screen>(screenKind())
+const sheet = computed(() => hasSheet(screen.value))
 const scene = shallowRef<HouseScene | null>(null)
 let docked = { left: 0, right: 0, top: 0, bottom: 0, object: 0 }
 let observer: ResizeObserver | null = null
@@ -53,6 +55,7 @@ let gone = false
 
 function screenKind(): Screen {
   if (Math.min(window.innerWidth, window.innerHeight) < 600) return 'phone'
+  if (window.innerHeight >= window.innerWidth) return 'tall'
   return window.matchMedia('(pointer: coarse)').matches ? 'tablet' : 'laptop'
 }
 
@@ -89,7 +92,7 @@ const connection = computed(() => {
 const moment = computed(() => data.value?.moment ?? null)
 /** On a phone the time slider waits behind a button. */
 const timing = ref(false)
-const sliding = computed(() => moment.value !== null && !edit.on.value && (screen.value !== 'phone' || ((timing.value || !moment.value.live.value) && panels.open.value.length === 0)))
+const sliding = computed(() => moment.value !== null && !edit.on.value && (!sheet.value || ((screen.value === 'tall' || timing.value || !moment.value.live.value) && panels.open.value.length === 0)))
 /** Closing the slider on a phone goes back to the present, so an old moment never stays unnoticed. */
 function toggleTime(): void {
   timing.value = !sliding.value
@@ -105,6 +108,28 @@ const note = computed(() => {
 /** After sunset the whole page turns dark, like the sky behind it. */
 const dark = computed(() => (now.value?.sky.sun.elevation ?? 20) < -2)
 
+/** From outside: what asks for attention, what uses the most and what is on. */
+const facts = computed(() => (level.value !== null || cut.value !== null || edit.on.value || data.value === null || context.value === null ? [] : summary(context.value.file.devices, data.value.devices.value)))
+function openFact(id: string): void {
+  if (id !== 'lights') {
+    openDevice(id)
+    return
+  }
+  filter.value = 'light'
+  panels.show('list')
+}
+
+/** The panel of a room or device stands at the edge. When the house then keeps too little room, weather and energy go back to their buttons. */
+const ROOMY = 316 + 700
+function makeRoom(): void {
+  if (sheet.value) return
+  let free = (stage.value?.clientWidth ?? Infinity) - docked.left - docked.right
+  for (const [id, width] of [['weather', 288], ['energy', 336]] as const) {
+    if (free >= ROOMY || !isOpen(id) || panels.pinned(id)) continue
+    panels.hide(id)
+    free += width
+  }
+}
 /** Panels next to an object of another view only stay when they are pinned. */
 function leave(keep: string | null = null): void {
   for (const id of panels.open.value) if (id.includes(':') && id !== keep && !panels.pinned(id)) panels.hide(id)
@@ -125,6 +150,7 @@ function openRoom(at: number, id: string): void {
   cut.value = null
   level.value = at
   room.value = id
+  makeRoom()
   panels.show(`room:${id}`)
 }
 function openDevice(id: string): void {
@@ -138,6 +164,7 @@ function openDevice(id: string): void {
     level.value = isOutdoors(device) || at < 0 ? null : at
     room.value = inside ? (device.room ?? null) : null
   }
+  makeRoom()
   panels.show(`device:${id}`)
 }
 /** Shows where a device is, without its panel. */
@@ -238,7 +265,7 @@ function place(next: Label[]): void {
   const root = labelLayer.value
   if (root === null) return
   // The panels and bars come first: no label half behind them.
-  const taken: Box[] = [...(layer.value?.place(next) ?? []), ...[...(foot.value?.children ?? []), ...(head.value?.querySelectorAll('h1, p, .tools') ?? [])].map((el) => {
+  const taken: Box[] = [...(layer.value?.place(next) ?? []), ...[...(foot.value?.children ?? []), ...(head.value?.querySelectorAll('h1, p, .tools, .facts button') ?? [])].map((el) => {
     const q = el.getBoundingClientRect()
     return { l: q.left, t: q.top, w: q.width, h: q.height }
   })]
@@ -275,11 +302,11 @@ function fit(): void {
   screen.value = screenKind()
   const { clientWidth: w, clientHeight: h } = el
   const { top, bottom } = area()
-  const wide = w > h * 1.1
+  const wide = w > h
   // On a wide screen the house stands between the panels, on a tall one below them.
   // A long panel on the right keeps its side; the house takes the rest.
-  const long = screen.value === 'phone' ? 0 : docked.top - top > h * 0.36 ? docked.right : 0
-  const tall = screen.value === 'phone' ? 0 : Math.min(h * 0.36, Math.max(0, docked.top - top))
+  const long = sheet.value ? 0 : docked.top - top > h * 0.36 ? docked.right : 0
+  const tall = sheet.value ? 0 : Math.min(h * 0.36, Math.max(0, docked.top - top))
   scene.value?.resize(w, h, wide ? { top: top - 12, bottom: bottom - 4, left: 16 + docked.left, right: 16 + docked.right + docked.object } : { top: top + tall, bottom: bottom + docked.bottom, left: 8, right: 8 + long })
 }
 function onDocked(sides: typeof docked): void {
@@ -459,6 +486,23 @@ onBeforeUnmount(() => {
             · {{ persons }}
           </template>
         </p>
+        <div
+          v-if="facts.length > 0"
+          class="facts"
+          role="group"
+          aria-label="Nu in huis"
+          data-layout-scroll-x
+        >
+          <button
+            v-for="f in facts"
+            :key="f.id"
+            type="button"
+            :class="{ warning: f.warning }"
+            @click="openFact(f.id)"
+          >
+            {{ f.text }}
+          </button>
+        </div>
       </div>
       <slot />
       <div
@@ -528,6 +572,7 @@ onBeforeUnmount(() => {
       :model="model"
       :screen="screen"
       :area="area"
+      @arrange="startEditing"
       @device="openDevice"
       @room="openRoom"
       @close="close"
@@ -552,7 +597,7 @@ onBeforeUnmount(() => {
       class="foot"
     >
       <div
-        v-show="screen !== 'phone' || panels.open.value.length === 0"
+        v-show="!sheet || panels.open.value.length === 0"
         class="extra"
         :class="{ only: sliding && screen === 'phone' }"
       >
@@ -617,7 +662,7 @@ onBeforeUnmount(() => {
           Uitleg
         </button>
         <button
-          v-if="context !== null && !edit.on.value"
+          v-if="context !== null && !edit.on.value && screen !== 'phone'"
           type="button"
           class="glass chip"
           @click="startEditing"
@@ -916,6 +961,43 @@ h1 {
   content: '';
 }
 
+.facts {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  padding-right: 16px;
+  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
+  scrollbar-width: none;
+}
+
+.facts button {
+  flex: none;
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.facts .warning::before {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-right: 7px;
+  border-radius: 50%;
+  background: #d58a1e;
+  color: #1f1a14;
+  font-size: 0.75rem;
+  font-weight: 700;
+  content: '!' / '';
+}
+
 .tools {
   display: flex;
   flex: none;
@@ -941,6 +1023,38 @@ h1 {
 
   .levels .short {
     display: inline;
+  }
+}
+
+/* One row of buttons beside the time slider. */
+@media (700px <= width < 1500px) {
+  .extra .long {
+    display: none;
+  }
+
+  .extra .short {
+    display: inline;
+  }
+
+  .extra .chip {
+    padding: 0 13px;
+  }
+
+  .time {
+    flex-basis: 320px;
+  }
+}
+
+/* A phone on its side: still one row. */
+@media (width >= 700px) and (height < 500px) {
+  .extra {
+    gap: 6px;
+  }
+
+  .extra .chip,
+  .levels button {
+    padding: 0 9px;
+    font-size: 0.875rem;
   }
 }
 
@@ -999,8 +1113,12 @@ h1 {
     display: contents;
   }
 
-  .title p {
+  .title p,
+  /* A second line rather than something that is on but out of sight. */
+  .facts {
     grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 0 18px;
   }
 
   .tools {

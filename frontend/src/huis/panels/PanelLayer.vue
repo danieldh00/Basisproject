@@ -7,17 +7,17 @@ import { streamFacts } from '../model/flow'
 import { labelNames } from '../model/moment'
 import { beside, edgePoint, inside, settle, type Box, type Free } from '../model/placing'
 import type { Label } from '../scene/HouseScene'
-import type { PanelId, Panels, Screen } from '../usePanels'
+import { hasSheet, type PanelId, type Panels, type Screen } from '../usePanels'
 import HousePanel from './HousePanel.vue'
 import InfoPanel from './InfoPanel.vue'
 import PanelBody from './PanelBody.vue'
 
 /**
- * The floating panels. On a laptop or tablet each stands on a free spot, with a thin line to its object; on a phone one
- * panel is a sheet at the bottom. Positions go straight to the DOM, because they follow the camera.
+ * The floating panels. On a laptop or tablet each stands on a free spot, with a thin line to its object; on a phone
+ * and an upright tablet one panel is a sheet at the bottom. Positions go straight to the DOM, because they follow the camera.
  */
 const props = defineProps<{ panels: Panels; context: HouseContext | null; model: HouseContext['model']; screen: Screen; area: () => Free }>()
-const emit = defineEmits<{ device: [id: string]; room: [level: number, id: string]; close: [id: PanelId]; docked: [sides: { left: number; right: number; bottom: number; top: number; object: number }] }>()
+const emit = defineEmits<{ arrange: []; device: [id: string]; room: [level: number, id: string]; close: [id: PanelId]; docked: [sides: { left: number; right: number; bottom: number; top: number; object: number }] }>()
 const filter = defineModel<Filter | null>('filter', { required: true })
 const streams = defineModel<boolean>('streams', { required: true })
 const tint = defineModel<boolean>('tint', { required: true })
@@ -26,7 +26,7 @@ const layer = useTemplateRef<HTMLDivElement>('layer')
 const lines = useTemplateRef<SVGSVGElement>('lines')
 const widths: Record<string, number> = { weather: 272, energy: 320, list: 320, info: 330, place: 310, device: 296, room: 296, stream: 280 }
 const kindOf = (id: PanelId): string => id.split(':')[0] ?? ''
-const sheet = computed(() => props.screen === 'phone')
+const sheet = computed(() => hasSheet(props.screen))
 /** While dragging, before the place is saved. */
 const dragged = reactive(new Map<PanelId, { l: number; t: number }>())
 const boxes = new Map<PanelId, Box>()
@@ -67,6 +67,9 @@ function place(next: Label[] = labels): Box[] {
   const elements = new Map([...root.children].flatMap((el) => (el instanceof HTMLElement && el.dataset.panel !== undefined ? [[el.dataset.panel, el] as const] : [])))
   if (sheet.value) {
     return [...elements.values()].map((el) => {
+      // Left behind when a tablet is turned upright.
+      el.style.transform = ''
+      el.style.visibility = ''
       const q = el.getBoundingClientRect()
       return { l: q.left, t: q.top, w: q.width, h: q.height }
     })
@@ -125,7 +128,7 @@ function report(): void {
   const right = Math.max(0, ...standing.filter((b) => b.l + b.w / 2 >= width / 2).map((b) => width - b.l))
   // On a wide screen the panel of a room or device gets a strip of its own, so it does not cover what it is about.
   const loose = order.value.some((id) => id.includes(':') && props.panels.spot(id) === null)
-  const object = loose && width > height * 1.1 && width - left - right > STRIP + 340 ? STRIP : 0
+  const object = loose && width > height && width - left - right > STRIP + 240 ? STRIP : 0
   if (object > 0) {
     strip = width - right - STRIP + 4
     place()
@@ -217,6 +220,8 @@ defineExpose({ place, report })
             v-model:tint="tint"
             :model="model"
             :file="context?.file ?? null"
+            :arrange="screen === 'phone'"
+            @arrange="emit('arrange')"
           />
           <slot
             v-else-if="id === 'place'"
