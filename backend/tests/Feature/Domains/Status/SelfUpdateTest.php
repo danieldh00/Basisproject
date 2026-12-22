@@ -105,6 +105,19 @@ final class SelfUpdateTest extends TestCase
         $this->confirmed($owner)->postJson('/api/app/update')->assertStatus(409);
     }
 
+    public function test_a_few_tries_do_not_lock_the_button_for_minutes(): void
+    {
+        $owner = $this->owner();
+        for ($try = 1; $try <= 6; $try++) {
+            $this->confirmed($owner)->postJson('/api/app/update')->assertStatus(202);
+            unlink($this->root.'/request/request.json'); // the host picked it up
+        }
+        $this->confirmed($owner)->postJson('/api/app/update')->assertStatus(429);
+
+        $this->travel(61)->seconds();
+        $this->confirmed($owner)->postJson('/api/app/update')->assertStatus(202);
+    }
+
     public function test_nothing_to_install_is_refused(): void
     {
         config(['app.version' => '1.4.0']);

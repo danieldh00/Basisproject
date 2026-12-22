@@ -58,6 +58,19 @@ describe('UpdatePanel', () => {
     expect(button.attributes('disabled')).toBeUndefined()
   })
 
+  it('does not claim to be up to date while a newer version is listed', async () => {
+    const unchanged = { ...failedRun, state: 'ongewijzigd', step: 'klaar', trigger: 'aanvraag', message: 'Je draait al de nieuwste versie.' }
+    const routes: Record<string, [number, unknown?]> = { 'GET /api/app/update': [200, { data: { ...idle, run: unchanged } }] }
+
+    const { wrapper } = await show(routes, true)
+    expect(wrapper.text()).not.toContain('Je draait al de nieuwste versie')
+    expect(wrapper.text()).toContain('stond er nog geen nieuwe versie klaar')
+    expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
+
+    const { wrapper: upToDate } = await show(routes, false)
+    expect(upToDate.text()).toContain('Je draait al de nieuwste versie')
+  })
+
   it('follows a running update until it succeeds and then tells the page', async () => {
     vi.useFakeTimers()
     const running = { state: 'bezig', step: 'starten', trigger: 'aanvraag', started_at: '2026-12-10T10:00:00Z', finished_at: null, message: 'Nieuwe versie wordt gestart.' }

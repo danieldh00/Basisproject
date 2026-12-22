@@ -135,7 +135,13 @@ async function onConfirmed(): Promise<void> {
         v-else-if="run?.state === 'ongewijzigd'"
         class="hint"
       >
-        {{ run.message }}
+        <template v-if="updateAvailable">
+          Bij de laatste poging ({{ formatDateTime(run.finished_at ?? '') }}) stond er nog geen nieuwe versie klaar op de
+          server. Probeer het opnieuw.
+        </template>
+        <template v-else>
+          {{ run.message }}
+        </template>
       </p>
       <p class="hint">
         De server werkt zichzelf elk kwartier bij. Met deze knop begint het nu. Migraties lopen mee; lukt de start niet,

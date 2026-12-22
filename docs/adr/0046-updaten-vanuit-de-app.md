@@ -15,7 +15,7 @@ statusbestand dat de app alleen leest.
 
 Zelfde patroon, kleiner:
 
-- **De app doet niets zelf.** `POST /api/app/update` (alleen eigenaar, na bevestiging met wachtwoord, 5 per 10 minuten,
+- **De app doet niets zelf.** `POST /api/app/update` (alleen eigenaar, na bevestiging met wachtwoord, 6 per minuut,
   audit `app.update_requested`) zet `update/request/request.json` neer, met alleen een tijdstip en een ja/nee `force`.
   `GET /api/app/update` leest `update/status/run.json`.
 - **Twee mappen naast `secrets/`** in de stackmap, als bind mounts in het `app`-container: `update/request` (van uid 82,

@@ -1,5 +1,7 @@
 # Release on every push to master that brings new fragments in changes/ (ADR 0006).
 # The version is the last tag (vX.Y.Z) bumped by the largest fragment; notes come from the fragments.
+# The release starts as a pre-release: its images do not exist yet. images.yml makes it the latest release once they can
+# be pulled, so the dashboard never offers a version the server cannot install (ADR 0047).
 # Nothing is committed: the tag and the GitHub Release are the record. Never tag or release by hand.
 name: Release
 
@@ -40,5 +42,5 @@ jobs:
           VERSION: ${{ steps.next.outputs.version }}
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Secret RELEASE_TOKEN ontbreekt (docs/RELEASE.md)"; exit 1; }
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"
