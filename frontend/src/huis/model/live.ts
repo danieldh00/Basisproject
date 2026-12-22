@@ -128,6 +128,9 @@ export function deviceNow(device: Device, states: States, now: number): DeviceNo
     if (power === null || (age !== null && age > SOLAR_MINUTES)) return { ...result, power: null, condition: 'unknown', text: 'Geen recente meting' }
     return { ...result, condition: power > 0 ? 'on' : 'quiet', text: watts(power) }
   }
+  if (device.kind === 'grid-meter' && power !== null) {
+    return { ...result, condition: 'on', text: power < 0 ? `${watts(-power)} terug` : watts(power) }
+  }
   const value = read(states, e.value)
   if (value !== null) {
     const amount = Number(value.state)

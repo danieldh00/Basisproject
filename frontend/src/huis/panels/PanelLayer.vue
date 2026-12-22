@@ -16,7 +16,7 @@ import PanelBody from './PanelBody.vue'
  * panel is a sheet at the bottom. Positions go straight to the DOM, because they follow the camera.
  */
 const props = defineProps<{ panels: Panels; context: HouseContext | null; model: HouseContext['model']; screen: Screen; area: () => Free }>()
-const emit = defineEmits<{ device: [id: string]; room: [level: number, id: string]; close: [id: PanelId]; docked: [sides: { left: number; right: number; bottom: number; top: number }] }>()
+const emit = defineEmits<{ device: [id: string]; room: [level: number, id: string]; close: [id: PanelId]; docked: [sides: { left: number; right: number; bottom: number; top: number; object: number }] }>()
 const filter = defineModel<Filter | null>('filter', { required: true })
 const streams = defineModel<boolean>('streams', { required: true })
 const tint = defineModel<boolean>('tint', { required: true })
@@ -31,6 +31,9 @@ const dragged = reactive(new Map<PanelId, { l: number; t: number }>())
 const boxes = new Map<PanelId, Box>()
 const sides = new Map<PanelId, number>()
 let labels: Label[] = []
+const STRIP = 316
+/** Left side of the strip for the panel of an object, when there is one. */
+let strip: number | null = null
 
 /** Docked panels first, so the panel of an object goes around them. */
 const order = computed(() => {
@@ -80,6 +83,7 @@ function place(next: Label[] = labels): Box[] {
     let box: Box
     if (hand !== undefined) box = inside({ ...hand, ...size }, free)
     else if (saved !== null) box = settle({ l: saved.x * (free.width - size.w), t: free.top + saved.y * Math.max(0, free.height - free.top - free.bottom - size.h), ...size }, taken, free)
+    else if (strip !== null && id.includes(':')) box = settle({ l: strip, t: (at?.y ?? free.height / 2) - size.h * 0.4, ...size }, taken, free)
     else if (at !== undefined) {
       const chosen = beside(at, size, taken, free, sides.get(id) ?? -1, id.startsWith('room:') ? 120 : undefined)
       sides.set(id, chosen.side)
@@ -105,18 +109,26 @@ function place(next: Label[] = labels): Box[] {
 function report(): void {
   const root = layer.value
   if (root === null) return
+  strip = null
+  place()
   if (sheet.value) {
     const box = root.querySelector('[data-panel]')?.getBoundingClientRect()
     const landscape = window.innerWidth > window.innerHeight
-    emit('docked', { left: 0, top: 0, right: box !== undefined && landscape ? box.width : 0, bottom: box !== undefined && !landscape ? box.height : 0 })
+    emit('docked', { left: 0, top: 0, right: box !== undefined && landscape ? box.width : 0, bottom: box !== undefined && !landscape ? box.height : 0, object: 0 })
     return
   }
-  place()
   const standing = order.value.filter((id) => !id.includes(':')).flatMap((id) => boxes.get(id) ?? [])
-  const { width } = props.area()
+  const { width, height } = props.area()
   const left = Math.max(0, ...standing.filter((b) => b.l + b.w / 2 < width / 2).map((b) => b.l + b.w))
   const right = Math.max(0, ...standing.filter((b) => b.l + b.w / 2 >= width / 2).map((b) => width - b.l))
-  emit('docked', { left, right, bottom: 0, top: Math.max(0, ...standing.map((b) => b.t + b.h)) })
+  // On a wide screen the panel of a room or device gets a strip of its own, so it does not cover what it is about.
+  const loose = order.value.some((id) => id.includes(':') && props.panels.spot(id) === null)
+  const object = loose && width > height * 1.1 && width - left - right > STRIP + 340 ? STRIP : 0
+  if (object > 0) {
+    strip = width - right - STRIP + 4
+    place()
+  }
+  emit('docked', { left, right, object, bottom: 0, top: Math.max(0, ...standing.map((b) => b.t + b.h)) })
 }
 
 function drag(id: PanelId, dx: number, dy: number): void {

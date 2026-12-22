@@ -39,7 +39,7 @@ const filter = ref<Filter | null>(null)
 const listed = ref<string | null>(null)
 const screen = ref<Screen>(screenKind())
 const scene = shallowRef<HouseScene | null>(null)
-let docked = { left: 0, right: 0, top: 0, bottom: 0 }
+let docked = { left: 0, right: 0, top: 0, bottom: 0, object: 0 }
 let observer: ResizeObserver | null = null
 let gone = false
 
@@ -145,7 +145,7 @@ function place(next: Label[]): void {
   const root = labelLayer.value
   if (root === null) return
   // The panels and bars come first: no label half behind them.
-  const taken: Box[] = [...(layer.value?.place(next) ?? []), ...[...(foot.value?.children ?? []), ...(head.value?.children ?? [])].map((el) => {
+  const taken: Box[] = [...(layer.value?.place(next) ?? []), ...[...(foot.value?.children ?? []), ...(head.value?.querySelectorAll('h1, p, .tools') ?? [])].map((el) => {
     const q = el.getBoundingClientRect()
     return { l: q.left, t: q.top, w: q.width, h: q.height }
   })]
@@ -181,7 +181,7 @@ function fit(): void {
   const wide = w > h * 1.1
   // On a wide screen the house stands between the panels, on a tall one below them.
   const tall = screen.value === 'phone' ? 0 : Math.min(h * 0.36, Math.max(0, docked.top - top))
-  scene.value?.resize(w, h, wide ? { top: top - 12, bottom: bottom - 4, left: 16 + docked.left, right: 16 + docked.right } : { top: top + tall, bottom: bottom + docked.bottom, left: 8, right: 8 })
+  scene.value?.resize(w, h, wide ? { top: top - 12, bottom: bottom - 4, left: 16 + docked.left, right: 16 + docked.right + docked.object } : { top: top + tall, bottom: bottom + docked.bottom, left: 8, right: 8 })
 }
 function onDocked(sides: typeof docked): void {
   if (Object.entries(sides).every(([k, v]) => Math.abs(docked[k as keyof typeof docked] - v) < 2)) return
