@@ -58,6 +58,8 @@ export const reportCardSchema = z.object({
   code: z.string().regex(/^TAK-\d{4,}$/),
   status: reportStatusSchema,
   waiting_on: waitingOnSchema,
+  /** A test that was approved and waits for the release (ADR 0074). */
+  approved: z.boolean().default(false),
   reporter: z.string().nullable(),
   /** A reporter filed it: its status follows the conversation. */
   reported: z.boolean(),

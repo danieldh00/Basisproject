@@ -6,7 +6,7 @@ import { api, type ApiClient } from './http'
  * Client for the tasks, which are the meldingen too (ADR 0028, 0057; screen ADR 0029). The backend sends Dutch labels for status, type, priority and
  * device (the same words MCP uses); input goes back as the English keys. Times are ISO 8601 in UTC.
  */
-export const reportStatuses = ['akkoord', 'vraag open', 'in bouw', 'PR open', 'klaar', 'afgewezen'] as const
+export const reportStatuses = ['akkoord', 'vraag open', 'in bouw', 'PR open', 'te testen', 'klaar', 'afgewezen'] as const
 export const reportStatusSchema = z.enum(reportStatuses)
 
 const utcTimestamp = z.iso.datetime({ offset: true })
@@ -14,7 +14,17 @@ const utcTimestamp = z.iso.datetime({ offset: true })
 /** Who has to act on an open question (ADR 0033): `you` (you filed it) or `reporter` (someone else must answer). */
 export const waitingOnSchema = z.enum(['you', 'reporter']).nullable()
 
+/** Approval of a task to test (ADR 0074): null when it is not in testing and was never approved. */
+const approvalSchema = z
+  .object({ state: z.enum(['waiting', 'approved']), approved_by: z.string().nullable(), approved_at: utcTimestamp.nullable() })
+  .nullable()
+  .default(null)
+
+/** What to test (ADR 0074); `round` goes back with the verdict, so an old screen cannot approve a newer build. */
+const testSchema = z.object({ url: z.string().nullable(), instructions: z.string().nullable(), round: z.number().int() }).nullable().default(null)
+
 const summaryShape = {
+  approval: approvalSchema,
   id: z.uuid(),
   project_id: z.uuid(),
   code: z.string().regex(/^TAK-\d{4,}$/),
@@ -82,6 +92,7 @@ export const openQuestionSchema = z.object({
 export const reportDetailSchema = z.object({
   ...summaryShape,
   body: z.string().nullable(),
+  test: testSchema,
   task_id: z.uuid().nullable(),
   open_question: openQuestionSchema.nullable(),
   comments: z.array(reportCommentSchema),
@@ -144,6 +155,11 @@ export function chooseOption(id: string, attachment: string, client: ApiClient =
   return client.request(`/api/reports/${encodeURIComponent(id)}/choice`, { method: 'POST', body: { attachment }, schema: oneSchema })
 }
 
+/** "Akkoord" or "Niet goed" of the reporter or the owner on a task to test (ADR 0074). */
+export function giveVerdict(id: string, round: number, verdict: 'approve' | 'reject', reason: string | null, client: ApiClient = api): Promise<ReportDetail> {
+  return client.request(`/api/reports/${encodeURIComponent(id)}/verdict`, { method: 'POST', body: { round, verdict, reason }, schema: oneSchema })
+}
+
 /** Owner only: back to akkoord, or afgewezen with a reason. */
 export function setReportStatus(id: string, status: 'accepted' | 'rejected', reason: string | null, client: ApiClient = api): Promise<ReportDetail> {
   return client.request(`/api/reports/${encodeURIComponent(id)}/status`, { method: 'POST', body: { status, reason }, schema: oneSchema })
@@ -159,6 +175,11 @@ export function attachmentUrl(reportId: string, attachmentId: string): string {
  */
 export function waitsFor(report: Pick<ReportSummary, 'waiting_on'>): boolean {
   return report.waiting_on === 'you'
+}
+
+/** The status as a person reads it: an approved test waits for the release (ADR 0074). */
+export function statusLabel(status: ReportStatus, approved: boolean): string {
+  return status === 'te testen' && approved ? 'goedgekeurd · wacht op release' : status
 }
 
 /** Short text for whom an open question waits: "Wacht op jou" or "Wacht op <melder>"; null without open question. */

@@ -119,6 +119,7 @@ final class RestrictMembers
         'reports.comment',
         'reports.attach',
         'reports.choose',
+        'reports.verdict',
         'invitations.accept',
         ...self::LISTS,
         ...self::CONNECTOR,

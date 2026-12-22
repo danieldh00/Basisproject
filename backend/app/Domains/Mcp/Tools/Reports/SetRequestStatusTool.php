@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('set-request-status')]
-#[Description('Sets the status of a request: "question", "building" (from accepted or question; "already taken" = skip it), "pr_open" (after link-pr), "done" (version required) or "rejected" (reason required). Back to "accepted" only from "building" or "pr_open" (for example PR closed without merge), with a reason; it goes into the conversation.')]
+#[Description('Sets the status of a request: "question", "building" (from accepted or question; "already taken" = skip it), "pr_open" (after link-pr), "testing" (from building or pr_open, after the merge to the test environment; test_instructions required, test_url recommended; calling it again replaces them and drops an earlier approval), "done" (version required) or "rejected" (reason required). Only the reporter approves a test, in the dashboard: there is no tool for it. Back to "accepted" only from "building", "pr_open" or "testing" (for example PR closed without merge), with a reason; it goes into the conversation.')]
 final class SetRequestStatusTool extends Tool
 {
     use ReportToolSupport;
@@ -36,6 +36,8 @@ final class SetRequestStatusTool extends Tool
             'status' => ['required', 'string', 'max:20'],
             'version' => ['nullable', 'string', 'max:40'],
             'reason' => ['nullable', 'string', 'max:1000'],
+            'test_url' => ['nullable', 'string', 'max:500', 'url:https'],
+            'test_instructions' => ['nullable', 'string', 'max:2000'],
         ]);
         $report = $this->report($request, $reports, McpInput::string($input, 'request') ?? '');
         if ($report instanceof Response) {
@@ -50,7 +52,10 @@ final class SetRequestStatusTool extends Tool
         // the status lines in the conversation come from the locked row and are always exact.
         $from = $report->status;
         try {
-            $report = $reports->setStatus($this->actor($request), $report, $status, McpInput::string($input, 'version'), McpInput::string($input, 'reason'));
+            $report = $reports->setStatus($this->actor($request), $report, $status, McpInput::string($input, 'version'), McpInput::string($input, 'reason'), [
+                'instructions' => McpInput::string($input, 'test_instructions'),
+                'url' => McpInput::string($input, 'test_url'),
+            ]);
         } catch (ReportException $exception) {
             return $this->refused($exception);
         }
@@ -66,7 +71,9 @@ final class SetRequestStatusTool extends Tool
     {
         return [
             'request' => $schema->string()->description('Request code (TAK-0012)')->required(),
-            'status' => $schema->string()->description('New status: question, building, pr_open, done, rejected, or accepted (only reset from building or pr_open)')->required(),
+            'status' => $schema->string()->description('New status: question, building, pr_open, testing, done, rejected, or accepted (only reset from building, pr_open or testing)')->required(),
+            'test_instructions' => $schema->string()->max(2000)->description('Required for testing: what the reporter has to check, in the reader\'s language (Dutch by default), plain text'),
+            'test_url' => $schema->string()->max(500)->description('For testing: https link to the screen on the test environment'),
             'version' => $schema->string()->max(40)->description('Version number, required for done'),
             'reason' => $schema->string()->max(1000)->description('Reason, required for rejected and when resetting to accepted'),
         ];

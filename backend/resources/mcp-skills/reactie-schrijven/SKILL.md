@@ -16,6 +16,10 @@ The reader is a reporter or the owner, not a programmer. Write so they get it in
 - Builder to reporter or owner: write in the reader's language (Dutch by default).
 - Reporter or owner to builder (answers to a builder's question, extra info): write in English, translating what the person said. Keep UI labels and error messages verbatim.
 
+## Test instructions
+
+`test_instructions` (status `testing`) follow the same rules: the reader's language, plain words, numbered steps of what to do and what should happen. No headings, no promise that it works.
+
 ## Structure
 
 Use fixed headings in this order. Leave out a heading that does not fit.

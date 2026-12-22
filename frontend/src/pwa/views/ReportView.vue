@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 
-import { attachmentUrl, authorNote, commentOnReport, fetchReport } from '@/api/reports'
+import { attachmentUrl, authorNote, commentOnReport, fetchReport, statusLabel } from '@/api/reports'
+import ReportTesting from '@/components/reports/ReportTesting.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
@@ -44,10 +45,16 @@ async function send(): Promise<void> {
     <template v-if="report.data.value">
       <div>
         <p class="hint">
-          {{ report.data.value.code }} · {{ report.data.value.status }}
+          {{ report.data.value.code }} · {{ statusLabel(report.data.value.status, report.data.value.approval?.state === 'approved') }}
         </p>
         <h1>{{ report.data.value.title }}</h1>
       </div>
+      <ReportTesting
+        :report="report.data.value"
+        :client="client"
+        :disabled="offline"
+        @changed="report.reload()"
+      />
       <ClampText
         class="bubble"
         :lines="8"

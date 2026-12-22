@@ -29,6 +29,8 @@ export function makeReport(overrides: Partial<ReportDetail> = {}): ReportDetail 
     waiting_on: null,
     task_id: '0193a1c2-7d4e-7f00-8d00-000000000001',
     open_question: null,
+    approval: null,
+    test: null,
     comments: [],
     attachments: [],
     ...overrides,

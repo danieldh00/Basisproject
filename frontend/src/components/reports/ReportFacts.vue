@@ -20,7 +20,10 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
 <template>
   <div class="facts-block">
       <p class="meta">
-        <ReportStatusPill :status="props.report.status" />
+        <ReportStatusPill
+          :status="props.report.status"
+          :approved="props.report.approval?.state === 'approved'"
+        />
         <span v-if="props.report.type !== null">{{ props.report.type }}<template v-if="props.report.priority !== null"> · {{ props.report.priority }}</template></span>
         <span v-if="props.report.project">{{ props.report.project }}</span>
         <span v-if="props.report.page">pagina: {{ props.report.page }}</span>

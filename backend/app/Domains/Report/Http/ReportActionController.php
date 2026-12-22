@@ -9,7 +9,7 @@ use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use Illuminate\Http\JsonResponse;
 
-/** Writing in the dashboard: filing, replying, choosing an option and (owner) changing the status (ADR 0029). */
+/** Writing in the dashboard: filing, replying, choosing an option, approving a test and (owner) changing the status (ADR 0029). */
 final class ReportActionController
 {
     use ReportHttp;
@@ -104,6 +104,25 @@ final class ReportActionController
             return $this->refused($exception);
         }
         $audit->record('reports.option_chosen', $user->id, ['report' => $found->id, 'attachment' => $request->string('attachment')->toString()]);
+
+        return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
+    }
+
+    /** "Akkoord" or "Niet goed" of the reporter or the owner on a task to test (ADR 0074). */
+    public function verdict(ReportVerdictRequest $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
+    {
+        $user = $this->user($request);
+        $found = $this->visible($reports, $user, $report);
+        $approved = $request->validated('verdict') === 'approve';
+        $round = $request->integer('round');
+        try {
+            $updated = $approved
+                ? $reports->approve($user, $found, $round)
+                : $reports->refuseTest($user, $found, $round, $request->string('reason')->trim()->toString());
+        } catch (ReportException $exception) {
+            return $this->refused($exception);
+        }
+        $audit->record($approved ? 'reports.approved' : 'reports.test_refused', $user->id, ['report' => $found->id, 'round' => $round]);
 
         return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
     }

@@ -24,6 +24,11 @@ class ReportPush
         $this->push->notify($owner, 'Nieuwe melding', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'report-'.$report->id);
     }
 
+    public function testing(Report $report, User $recipient): void
+    {
+        $this->push->notify($recipient, 'Te testen', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'testing-'.$report->id);
+    }
+
     public function question(Report $report, User $recipient, ?string $question): void
     {
         $this->push->notify($recipient, 'Open vraag', $report->code.' · '.($question ?? $report->title), '/meldingen/'.$report->id, 'question-'.$report->id);
