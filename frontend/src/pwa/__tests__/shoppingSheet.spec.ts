@@ -3,14 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/api/errors'
 import type { Recipe } from '@/api/recipes'
-import { fetchShoppingListStatus, fetchShoppingLists, sendToShoppingList } from '@/api/shoppingList'
+import { fetchLists, sendIngredients } from '@/api/lists'
 
 import ShoppingSheet from '../components/ShoppingSheet.vue'
 
-vi.mock('@/api/shoppingList', () => ({
-  fetchShoppingListStatus: vi.fn(),
-  fetchShoppingLists: vi.fn(),
-  sendToShoppingList: vi.fn(),
+vi.mock('@/api/lists', () => ({
+  fetchLists: vi.fn(),
+  sendIngredients: vi.fn(),
 }))
 
 const recipe: Recipe = {
@@ -38,14 +37,18 @@ const recipe: Recipe = {
   ],
   steps: [],
 }
-const lists = [
-  { entity_id: 'todo.boodschappen', name: 'Boodschappen', open_count: 3 },
-  { entity_id: 'todo.bouw', name: 'Bouwmarkt', open_count: 0 },
-]
+const boodschappen = '0193a1c2-7d4e-7f00-8a00-0000000000a1'
+const bouw = '0193a1c2-7d4e-7f00-8a00-0000000000a2'
+const snapshot = (rows: { id: string; name: string; open_count: number }[]) => ({ lists: rows }) as Awaited<ReturnType<typeof fetchLists>>
+const lists = snapshot([
+  { id: boodschappen, name: 'Boodschappen', open_count: 3 },
+  { id: bouw, name: 'Bouwmarkt', open_count: 0 },
+])
+const sent = (added: string[], skipped: { name: string; existing: string }[], stores: Record<string, string>) =>
+  ({ list: boodschappen, added, reopened: [], skipped, stores, matches: {} }) as Awaited<ReturnType<typeof sendIngredients>>
 
 async function opened(scaleFactor = 2) {
-  vi.mocked(fetchShoppingListStatus).mockResolvedValue({ configured: true, url: 'http://x', token_hint: '1234' })
-  vi.mocked(fetchShoppingLists).mockResolvedValue(lists)
+  vi.mocked(fetchLists).mockResolvedValue(lists)
   const wrapper = mount(ShoppingSheet, { props: { recipe, scaleFactor } })
   await flushPromises()
   await wrapper.get('button').trigger('click')
@@ -58,13 +61,13 @@ describe('ShoppingSheet', () => {
     vi.clearAllMocks()
   })
 
-  it('shows nothing while the list app is not linked or the account may not use it', async () => {
-    vi.mocked(fetchShoppingListStatus).mockResolvedValue({ configured: false, url: null, token_hint: null })
+  it('shows nothing while there are no lists or the account may not use them', async () => {
+    vi.mocked(fetchLists).mockResolvedValue(snapshot([]))
     const unlinked = mount(ShoppingSheet, { props: { recipe, scaleFactor: 1 } })
     await flushPromises()
     expect(unlinked.find('button').exists()).toBe(false)
 
-    vi.mocked(fetchShoppingListStatus).mockRejectedValue(new ApiError('forbidden', 403, 'Geen toegang'))
+    vi.mocked(fetchLists).mockRejectedValue(new ApiError('forbidden', 403, 'Geen toegang'))
     const refused = mount(ShoppingSheet, { props: { recipe, scaleFactor: 1 } })
     await flushPromises()
     expect(refused.find('button').exists()).toBe(false)
@@ -83,7 +86,7 @@ describe('ShoppingSheet', () => {
   })
 
   it('sends the checked lines in the scaled amount to the chosen list', async () => {
-    vi.mocked(sendToShoppingList).mockResolvedValue({ added: 1, reopened: 0, skipped: ['Ui'], stores: { Nettorama: 3, Slager: 1 } })
+    vi.mocked(sendIngredients).mockResolvedValue(sent(['Varkensschouder (3,6 kg)'], [{ name: 'Ui', existing: 'Ui (2)' }], { 'Varkensschouder (3,6 kg)': 'Slager', Zout: 'Nettorama', Peper: 'Nettorama', Olie: 'Nettorama' }))
     const wrapper = await opened()
 
     await wrapper.findAll('[role="radio"]')[1]?.trigger('click')
@@ -91,26 +94,24 @@ describe('ShoppingSheet', () => {
     await wrapper.findAll('button').find((item) => item.text().endsWith('naar lijstje'))?.trigger('click')
     await flushPromises()
 
-    expect(sendToShoppingList).toHaveBeenCalledWith(
-      {
-        list: 'todo.bouw',
-        source: 'Pulled pork',
-        items: [
-          { name: 'Varkensschouder', quantity: 3600, unit: 'g' },
-          { name: 'Ui', quantity: 2, unit: null },
-          { name: 'Zout', quantity: 20, unit: 'g' },
-        ],
-      },
+    expect(sendIngredients).toHaveBeenCalledWith(
+      bouw,
+      [
+        { name: 'Varkensschouder', quantity: 3600, unit: 'g' },
+        { name: 'Ui', quantity: 2, unit: null },
+        { name: 'Zout', quantity: 20, unit: 'g' },
+      ],
+      'Pulled pork',
       expect.anything(),
     )
     expect(wrapper.get('[role="status"]').text()).toBe('1 toegevoegd, 1 stonden er al.')
-    expect(wrapper.get('.shops').text()).toBe('Nettorama 3 · Slager 1')
+    expect(wrapper.get('.shops').text()).toBe('Slager 1 · Nettorama 3')
     await wrapper.findAll('button').find((item) => item.text() === 'Klaar')?.trigger('click')
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 
   it('says why it failed and does not claim success', async () => {
-    vi.mocked(sendToShoppingList).mockRejectedValue(new ApiError('bad', 502, 'De boodschappenlijst is niet bereikbaar.'))
+    vi.mocked(sendIngredients).mockRejectedValue(new ApiError('bad', 502, 'De boodschappenlijst is niet bereikbaar.'))
     const wrapper = await opened(1)
 
     await wrapper.findAll('button').find((item) => item.text().endsWith('naar lijstje'))?.trigger('click')
@@ -120,21 +121,22 @@ describe('ShoppingSheet', () => {
   })
 
   it('reports a failed or empty list lookup and closes with the cross', async () => {
-    vi.mocked(fetchShoppingListStatus).mockResolvedValue({ configured: true, url: 'http://x', token_hint: '1234' })
-    vi.mocked(fetchShoppingLists).mockRejectedValueOnce(new ApiError('bad', 502, 'Niet bereikbaar.'))
+    vi.mocked(fetchLists).mockResolvedValueOnce(lists)
     const wrapper = mount(ShoppingSheet, { props: { recipe, scaleFactor: 1 } })
     await flushPromises()
+
+    vi.mocked(fetchLists).mockRejectedValueOnce(new ApiError('bad', 502, 'Niet bereikbaar.'))
     await wrapper.get('button').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('Niet bereikbaar.')
 
-    vi.mocked(fetchShoppingLists).mockRejectedValueOnce(new Error('boom'))
+    vi.mocked(fetchLists).mockRejectedValueOnce(new Error('boom'))
     await wrapper.get('[aria-label="Sluiten"]').trigger('click')
     await wrapper.get('button').trigger('click')
     await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('Lijsten ophalen mislukt.')
 
-    vi.mocked(fetchShoppingLists).mockResolvedValueOnce([])
+    vi.mocked(fetchLists).mockResolvedValueOnce(snapshot([]))
     await wrapper.get('[aria-label="Sluiten"]').trigger('click')
     await wrapper.get('button').trigger('click')
     await flushPromises()

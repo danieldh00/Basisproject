@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
 import type { Recipe } from '@/api/recipes'
-import { fetchShoppingListStatus, fetchShoppingLists, sendToShoppingList, type SendResult, type ShoppingListChoice } from '@/api/shoppingList'
+import { fetchLists, sendIngredients, type IngredientsResult } from '@/api/lists'
 
 import { clientFor } from '../client'
 import { purchaseAmount } from '../recipes/purchase'
@@ -11,28 +11,41 @@ import { ingredientAmount } from '../recipes/scale'
 import { offline } from '../state'
 
 /**
- * "Naar lijstje" (ADR 0063): a bottom sheet on the recipe page that sends the ingredients, in the chosen amount, to a
- * list of the shopping list app. Staples (salt, oil, ...) and "to taste" lines start unchecked. The button only shows
- * when the owner has linked the list app; a recipes account gets a refusal and sees nothing.
+ * "Naar lijstje" (ADR 0073): a bottom sheet on the recipe page that puts the ingredients, in the chosen amount, on one
+ * of the lists in this app. Staples (salt, oil, ...) and "to taste" lines start unchecked. The button only shows when
+ * the account can use the lists and has at least one.
  */
 const props = defineProps<{ recipe: Recipe; scaleFactor: number }>()
 
 const client = clientFor('recipes')
 const available = ref(false)
 const open = ref(false)
-const lists = ref<ShoppingListChoice[]>([])
+interface Choice {
+  id: string
+  name: string
+  open_count: number
+}
+
+const lists = ref<Choice[]>([])
 const list = ref<string | null>(null)
 const picked = ref<boolean[]>([])
 const loading = ref(false)
 const sending = ref(false)
 const error = ref<string | null>(null)
-const result = ref<SendResult | null>(null)
+const result = ref<IngredientsResult | null>(null)
 
 const STAPLES = /^(zout|peper|olie|olijfolie|zonnebloemolie|boter|suiker|water|bloem|zwarte peper|zeezout)\b/i
 
+async function load(): Promise<void> {
+  const snapshot = await fetchLists(client)
+  lists.value = snapshot.lists.map((item) => ({ id: item.id, name: item.name, open_count: item.open_count }))
+  if (list.value === null || !lists.value.some((item) => item.id === list.value)) list.value = lists.value[0]?.id ?? null
+}
+
 onMounted(async () => {
   try {
-    available.value = (await fetchShoppingListStatus(client)).configured
+    await load()
+    available.value = lists.value.length > 0
   } catch {
     available.value = false
   }
@@ -53,12 +66,10 @@ async function show(): Promise<void> {
   result.value = null
   error.value = null
   picked.value = lines.value.map((line) => line.quantity !== null && !STAPLES.test(line.name.trim()))
-  if (lists.value.length > 0) return
   loading.value = true
   try {
-    lists.value = await fetchShoppingLists(client)
-    list.value = lists.value[0]?.entity_id ?? null
-    if (lists.value.length === 0) error.value = 'De lijstenapp heeft nog geen lijsten.'
+    await load()
+    if (lists.value.length === 0) error.value = 'Er zijn nog geen lijsten.'
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.userMessage : 'Lijsten ophalen mislukt.'
   } finally {
@@ -74,7 +85,7 @@ async function send(): Promise<void> {
     const items = lines.value
       .filter((_, index) => picked.value[index])
       .map((line) => ({ name: line.name, ...purchaseAmount(line.name, line.quantity === null ? null : Math.round(line.quantity * 1000) / 1000, line.unit) }))
-    result.value = await sendToShoppingList({ list: list.value, source: props.recipe.title, items }, client)
+    result.value = await sendIngredients(list.value, items, props.recipe.title, client)
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.userMessage : 'Versturen mislukt.'
   } finally {
@@ -82,14 +93,15 @@ async function send(): Promise<void> {
   }
 }
 
-function skipped(done: SendResult): number {
+function skipped(done: IngredientsResult): number {
   return done.skipped.length
 }
 
-function shops(done: SendResult): string {
-  return Object.entries(done.stores)
-    .map(([shop, count]) => `${shop} ${String(count)}`)
-    .join(' · ')
+/** "Nettorama 3 · Slager 1": how many of the new lines went to each shop. */
+function shops(done: IngredientsResult): string {
+  const counts = new Map<string, number>()
+  for (const shop of Object.values(done.stores)) counts.set(shop, (counts.get(shop) ?? 0) + 1)
+  return [...counts].map(([shop, count]) => `${shop} ${String(count)}`).join(' · ')
 }
 </script>
 
@@ -144,13 +156,13 @@ function shops(done: SendResult): string {
           >
             <button
               v-for="choice in lists"
-              :key="choice.entity_id"
+              :key="choice.id"
               type="button"
               class="pill"
               role="radio"
-              :aria-checked="list === choice.entity_id"
-              :class="{ on: list === choice.entity_id }"
-              @click="list = choice.entity_id"
+              :aria-checked="list === choice.id"
+              :class="{ on: list === choice.id }"
+              @click="list = choice.id"
             >
               {{ choice.name }} · {{ choice.open_count }}
             </button>
@@ -181,7 +193,7 @@ function shops(done: SendResult): string {
           class="done"
           role="status"
         >
-          {{ result.added + result.reopened }} toegevoegd{{ skipped(result) > 0 ? `, ${skipped(result)} stonden er al` : '' }}.
+          {{ result.added.length + result.reopened.length }} toegevoegd{{ skipped(result) > 0 ? `, ${skipped(result)} stonden er al` : '' }}.
         </p>
         <p
           v-if="result !== null && shops(result) !== ''"
