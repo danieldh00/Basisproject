@@ -5,6 +5,7 @@ import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { listBuilderTokens } from '@/api/builderTokens'
 import { ApiError } from '@/api/errors'
 import { fetchGithubApp, githubFlowErrorLabel, type GithubAppStatus } from '@/api/github'
+import { fetchHouseConnection, houseErrorLabel, type HouseConnection } from '@/api/house'
 import { fetchMicrosoft, microsoftErrorLabel, type MicrosoftStatus } from '@/api/microsoft'
 import { formatDateTime } from '@/format'
 
@@ -22,13 +23,17 @@ let panelReported = false
 const githubOpen = computed(() => typeof route.name === 'string' && route.name.startsWith('github-koppeling'))
 const tokensOpen = computed(() => route.name === 'bouwtokens')
 const microsoftOpen = computed(() => route.name === 'microsoft-koppeling')
-const panelOpen = computed(() => githubOpen.value || tokensOpen.value || microsoftOpen.value)
+const houseOpen = computed(() => route.name === 'home-assistant-koppeling')
+const panelOpen = computed(() => githubOpen.value || tokensOpen.value || microsoftOpen.value || houseOpen.value)
+/** undefined: not loaded (yet); null: not connected. */
+const house = ref<HouseConnection | null | undefined>(undefined)
 const microsoft = ref<MicrosoftStatus | null>(null)
 /** Number of active bouwtokens; null while loading or when loading failed. */
 const activeTokens = ref<number | null>(null)
 
 onMounted(async () => {
-  const [status, tokens, microsoftStatus] = await Promise.allSettled([fetchGithubApp(), listBuilderTokens(), fetchMicrosoft()])
+  const [status, tokens, microsoftStatus, houseConnection] = await Promise.allSettled([fetchGithubApp(), listBuilderTokens(), fetchMicrosoft(), fetchHouseConnection()])
+  if (houseConnection.status === 'fulfilled' && house.value === undefined) house.value = houseConnection.value
   if (microsoftStatus.status === 'fulfilled' && microsoft.value === null) microsoft.value = microsoftStatus.value
   if (status.status === 'fulfilled') {
     if (!panelReported) github.value = status.value
@@ -55,6 +60,16 @@ const microsoftSummary = computed(() => {
   if (status.connection.stage === 'verified') return `Actief via ${status.connection.mailbox}.`
   return `Nog niet af (${status.connection.mailbox}).`
 })
+
+const houseSummary = computed(() => {
+  if (house.value === undefined) return null
+  if (house.value === null) return 'Niet gekoppeld.'
+  return houseErrorLabel(house.value.error) ?? 'Gekoppeld.'
+})
+
+function onHouseSaved(connection: HouseConnection | null): void {
+  house.value = connection
+}
 
 const githubSummary = computed(() => {
   const status = github.value
@@ -158,6 +173,31 @@ function onChanged(update: GithubAppStatus | MicrosoftStatus | number): void {
         </li>
         <li
           class="card-item"
+          :class="{ selected: houseOpen }"
+        >
+          <div class="card-head">
+            <h2>Home Assistant</h2>
+            <RouterLink
+              :to="{ name: 'home-assistant-koppeling' }"
+              class="btn-link"
+              aria-label="Home Assistant instellen"
+              :aria-current="houseOpen ? 'true' : undefined"
+            >
+              Instellen
+            </RouterLink>
+          </div>
+          <p class="hint">
+            Live waarden voor de huispagina, die je in Home Assistant als webpagina toont.
+          </p>
+          <p
+            v-if="houseSummary !== null"
+            :class="house?.error ? 'form-error' : 'status'"
+          >
+            {{ houseSummary }}
+          </p>
+        </li>
+        <li
+          class="card-item"
           :class="{ selected: tokensOpen }"
         >
           <div class="card-head">
@@ -190,6 +230,7 @@ function onChanged(update: GithubAppStatus | MicrosoftStatus | number): void {
         v-bind="githubOpen ? { status: github } : {}"
         class="panel-area"
         @changed="onChanged"
+        @saved="onHouseSaved"
       />
     </RouterView>
   </div>

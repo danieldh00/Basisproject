@@ -18,10 +18,14 @@
 :8080 {
 	encode zstd gzip
 
+	# The live house page (ADR 0077) is the only page another site may embed: Home Assistant, set in the app. It has its own
+	# frame-ancestors rule below; X-Frame-Options cannot name a site, so only that page goes without.
+	@notHouse not path /huis /huis/*
+	header @notHouse X-Frame-Options "DENY"
+
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
 		Cross-Origin-Opener-Policy "same-origin"
@@ -84,6 +88,36 @@
 		header Cache-Control "no-cache"
 		rewrite * /pwa.html
 		file_server
+	}
+
+	# The live house page (ADR 0077): own entry huis.html under /huis. The app says which address may embed it (nobody
+	# while Home Assistant is not connected); without an answer from the app the page is not served.
+	# `route` keeps this order; by default Caddy would set the header before it asks.
+	@houseApp path /huis /huis/*
+	handle @houseApp {
+		route {
+			forward_auth app:9000 {
+				uri /api/house/frame
+				copy_headers X-House-Frame-Ancestors
+				header_up X-Forwarded-For {client_ip}
+				header_up X-Forwarded-Host {host}
+				transport fastcgi {
+					root /var/www/html/public
+					env SCRIPT_FILENAME /var/www/html/public/index.php
+					env SCRIPT_NAME /index.php
+					# FastCGI passes the visitor's own address (/huis) by default; the app must see the question.
+					env REQUEST_URI /api/house/frame
+					env QUERY_STRING ""
+					dial_timeout 5s
+					read_timeout 10s
+				}
+			}
+			root * /srv
+			header Cache-Control "no-cache"
+			header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors {http.request.header.X-House-Frame-Ancestors}"
+			rewrite * /huis.html
+			file_server
+		}
 	}
 
 	handle {
