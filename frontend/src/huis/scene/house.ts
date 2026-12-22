@@ -225,27 +225,39 @@ export class HouseBuilder {
     const w = wall.outer ? 0.065 : 0.04
     const deep = wall.outer ? 0.08 : wall.thickness + 0.02
     const middle = wall.outer ? wall.thickness * 0.12 : 0
-    const bar = (s0: number, s1: number, z0: number, z1: number, material: MaterialName, thick: number, options = right): void => {
+    const bar = (s0: number, s1: number, z0: number, z1: number, material: MaterialName, thick: number, options = right, centre = middle): void => {
       if (s1 - s0 <= 0.002 || z1 - z0 <= 0.002) return
-      this.surfaces.box(at(s0, middle + thick / 2, z0), times(t, s1 - s0), times(r, -thick), [0, 0, z1 - z0], material, options)
-      const [o0, o1] = [middle + thick / 2 + 0.003, middle - thick / 2 - 0.003]
+      this.surfaces.box(at(s0, centre + thick / 2, z0), times(t, s1 - s0), times(r, -thick), [0, 0, z1 - z0], material, options)
+      const [o0, o1] = [centre + thick / 2 + 0.003, centre - thick / 2 - 0.003]
       this.surfaces.polygon([at(s0, o0, z0), at(s1, o0, z0), at(s1, o1, z0), at(s0, o1, z0)], material, { ...options, lid: [z0, z1] })
+    }
+    // An outer door has its colour on the outside; the inside is as white as the frame.
+    const leaf = (s0: number, s1: number, z0: number, z1: number, thick: number): void => {
+      if (!wall.outer || o.leaf === o.frame) {
+        bar(s0, s1, z0, z1, o.leaf, thick)
+        return
+      }
+      bar(s0, s1, z0, z1, o.leaf, thick / 2, right, middle + thick / 4)
+      bar(s0, s1, z0, z1, o.frame, thick / 2, inside, middle - thick / 4)
     }
     bar(from, from + w, sill, head, o.frame, deep)
     bar(to - w, to, sill, head, o.frame, deep)
     bar(from + w, to - w, head - w, head, o.frame, deep)
     if (o.kind === 'door') {
-      bar(from + w, to - w, sill + 0.01, head - w, o.leaf, 0.045)
+      leaf(from + w, to - w, sill + 0.01, head - w, 0.045)
       bar(to - w - 0.17, to - w - 0.05, sill + 1.02, sill + 1.045, 'metal', 0.13)
       return
     }
     bar(from + w, to - w, sill, sill + w, o.frame, deep)
     const apart = o.kind === 'glass-door' && o.leaf !== o.frame
-    const upright = apart ? o.leaf : o.frame
-    for (const m of o.mullions) bar(from + (to - from) * m - 0.03, from + (to - from) * m + 0.03, sill + w, head - w, upright, deep)
+    for (const m of o.mullions) {
+      const [m0, m1] = [from + (to - from) * m - 0.03, from + (to - from) * m + 0.03]
+      if (apart) leaf(m0, m1, sill + w, head - w, deep)
+      else bar(m0, m1, sill + w, head - w, o.frame, deep)
+    }
     if (apart) {
-      bar(from + w, to - w, sill + w, sill + w + 0.07, o.leaf, deep)
-      bar(from + w, to - w, head - w - 0.07, head - w, o.leaf, deep)
+      leaf(from + w, to - w, sill + w, sill + w + 0.07, deep)
+      leaf(from + w, to - w, head - w - 0.07, head - w, deep)
     }
     const glass: SurfaceOptions = { ...right, level: NO_OCCLUDER }
     this.surfaces.polygon([at(from + w, middle, sill + w), at(to - w, middle, sill + w), at(to - w, middle, head - w), at(from + w, middle, head - w)], 'glass', glass)
