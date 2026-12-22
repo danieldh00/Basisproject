@@ -75,6 +75,16 @@ final class HouseModelTest extends TestCase
         $this->getJson('/api/house/model')->assertOk()->assertJson(['data' => ['model' => $house]]);
     }
 
+    public function test_a_level_holds_as_much_furniture_as_the_page_accepts(): void
+    {
+        $chair = ['shape' => 'box', 'at' => [1, 2, 0], 'size' => [0.4, 0.4, 0.8]];
+        $level = ['id' => 'begane-grond', 'name' => 'Begane grond', 'floor' => 0.05];
+
+        $this->confirmedOwner();
+        $this->putJson('/api/house/model', ['model' => self::model(['levels' => [[...$level, 'items' => array_fill(0, 240, $chair)]]])])->assertOk();
+        $this->putJson('/api/house/model', ['model' => self::model(['levels' => [[...$level, 'items' => array_fill(0, 241, $chair)]]])])->assertStatus(422);
+    }
+
     /**
      * @param  array<string, mixed>  $change
      */

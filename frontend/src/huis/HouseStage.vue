@@ -1027,7 +1027,7 @@ h1 {
 }
 
 /* One row of buttons beside the time slider. */
-@media (700px <= width < 1400px) {
+@media (700px <= width < 1500px) {
   .extra .long {
     display: none;
   }
@@ -1114,8 +1114,11 @@ h1 {
   }
 
   .title p,
+  /* A second line rather than something that is on but out of sight. */
   .facts {
     grid-column: 1 / -1;
+    flex-wrap: wrap;
+    gap: 0 18px;
   }
 
   .tools {

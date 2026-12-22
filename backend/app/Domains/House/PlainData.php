@@ -9,7 +9,8 @@ final class PlainData
 
     private const int MAX_DEPTH = 10;
 
-    private const int MAX_ITEMS = 200;
+    /** The longest list is the furniture of one level; the page accepts as many (`items` in `schema.ts`). */
+    private const int MAX_ITEMS = 240;
 
     public static function check(mixed $value, int $depth = 0): bool
     {

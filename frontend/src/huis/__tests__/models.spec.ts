@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { exampleDevices } from '../demo/example'
 import type { Device } from '../model/devices'
 import { half } from '../scene/devices'
-import { chesterfield } from '../scene/furniture'
+import { antiqueTable, chesterfield } from '../scene/furniture'
 import { HALF_SWITCH } from '../scene/models'
 
 const [base] = exampleDevices().devices
@@ -37,5 +37,21 @@ describe('a chesterfield', () => {
     expect(rolls).toHaveLength(3)
     for (const r of rolls) expect(r.to[2] + r.radius).toBeCloseTo(h, 5)
     expect(buttons.length).toBeGreaterThan(20)
+  })
+})
+
+describe('an antique table', () => {
+  it('stays inside its size and stands on four turned legs that reach the top', () => {
+    const [w, d, h] = [0.6, 1.2, 0.45]
+    const { blocks, leg, feet } = antiqueTable(w, d, h, 'mahogany')
+    for (const b of blocks) {
+      expect(Math.max(-b.x[0], b.x[1])).toBeLessThanOrEqual(w / 2 + 1e-9)
+      expect(Math.max(-b.y[0], b.y[1])).toBeLessThanOrEqual(d / 2 + 1e-9)
+    }
+    expect(Math.max(...blocks.map((b) => b.z[1]))).toBe(h)
+    expect(feet).toHaveLength(4)
+    const top = leg[leg.length - 1]?.[1] ?? 0
+    expect(blocks.some((b) => Math.abs(b.z[0] - top) < 1e-9)).toBe(true)
+    expect(leg.every(([, z], i) => i === 0 || z > (leg[i - 1]?.[1] ?? 0))).toBe(true)
   })
 })

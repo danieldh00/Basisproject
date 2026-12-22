@@ -215,6 +215,7 @@ export const defaultColours: Record<MaterialName, string> = {
   'paint-low': '#9aa8bb',
   leather: '#6b3a2b',
   cognac: '#7d4526',
+  mahogany: '#54231a',
   rug: '#9c8568',
   asphalt: '#8b898a',
   'far-brick': '#c4b2a4',
@@ -245,6 +246,8 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
       return bond(c, [0.55, 0.53, 0.5], 0.6, 0.6, 2, 2, 0.004, 0.06, 0.0015, [512, 512])
     case 'planks':
       return boards(c, 0.17, 8, 1.6, 0.36, 0.0012)
+    case 'mahogany':
+      return boards(c, 0.3, 4, 2.4, 0.16, 0.0003)
     case 'wood':
       return boards(c, 0.12, 8, 2.4, 0.24, 0.0008)
     case 'cabinet':

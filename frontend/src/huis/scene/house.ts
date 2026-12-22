@@ -1,7 +1,7 @@
-import { CylinderGeometry, Matrix4, Quaternion, SphereGeometry, Vector3 } from 'three'
+import { CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three'
 
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
-import { chesterfield, furniture } from './furniture'
+import { antiqueTable, chesterfield, furniture } from './furniture'
 import { Parts } from './parts'
 import { plant } from './plants'
 import { seeded } from './random'
@@ -240,7 +240,13 @@ export class HouseBuilder {
       return
     }
     bar(from + w, to - w, sill, sill + w, o.frame, deep)
-    for (const m of o.mullions) bar(from + (to - from) * m - 0.03, from + (to - from) * m + 0.03, sill + w, head - w, o.frame, deep)
+    const apart = o.kind === 'glass-door' && o.leaf !== o.frame
+    const upright = apart ? o.leaf : o.frame
+    for (const m of o.mullions) bar(from + (to - from) * m - 0.03, from + (to - from) * m + 0.03, sill + w, head - w, upright, deep)
+    if (apart) {
+      bar(from + w, to - w, sill + w, sill + w + 0.07, o.leaf, deep)
+      bar(from + w, to - w, head - w - 0.07, head - w, o.leaf, deep)
+    }
     const glass: SurfaceOptions = { ...right, level: NO_OCCLUDER }
     this.surfaces.polygon([at(from + w, middle, sill + w), at(to - w, middle, sill + w), at(to - w, middle, head - w), at(from + w, middle, head - w)], 'glass', glass)
     this.surfaces.polygon([at(to - w, middle, sill + w), at(from + w, middle, sill + w), at(from + w, middle, head - w), at(to - w, middle, head - w)], 'glass', { ...inside, level: NO_OCCLUDER })
@@ -291,6 +297,16 @@ export class HouseBuilder {
         this.surfaces.shape(new CylinderGeometry(radius, radius, p.distanceTo(q), 24), place.clone().multiply(new Matrix4().compose(p.add(q).multiplyScalar(0.5), turn, new Vector3(1, 1, 1))), item.material, options)
       }
       for (const [bx, by, bz] of buttons) this.surfaces.shape(new SphereGeometry(0.014, 8, 6), place.clone().multiply(new Matrix4().makeTranslation(bx, by, bz)), 'cabinet', options)
+    } else if (item.shape === 'antique-table') {
+      const { blocks, leg, feet } = antiqueTable(w, d, h, item.material)
+      for (const b of blocks) box(...b.x, ...b.y, ...b.z, b.material)
+      const place = new Matrix4().makeRotationZ(a).setPosition(...base)
+      const upright = new Matrix4().makeRotationX(Math.PI / 2)
+      for (const [fx, fy] of feet) {
+        const foot = place.clone().multiply(new Matrix4().makeTranslation(fx, fy, 0)).multiply(upright)
+        this.surfaces.shape(new LatheGeometry(leg.map(([radius, z]) => new Vector2(radius, z)), 20), foot, item.material, options)
+        this.surfaces.shape(new CylinderGeometry(0.016, 0.013, 0.03, 16).translate(0, 0.015, 0), foot.clone(), 'metal', options)
+      }
     } else if (item.shape !== 'toilet') {
       for (const b of furniture(item.shape, w, d, h, item.material)) box(...b.x, ...b.y, ...b.z, b.material)
     } else {

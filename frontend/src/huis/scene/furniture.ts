@@ -50,6 +50,46 @@ export function chesterfield(w: number, d: number, h: number, material: Material
   return { blocks, rolls, buttons }
 }
 
+/** An antique table: a top with a stepped edge, an apron with a drawer and turned legs on brass feet. */
+export interface AntiqueTable {
+  blocks: Block[]
+  /** Outline of one leg: radius and height, from the bottom up. */
+  leg: [number, number][]
+  feet: [number, number][]
+}
+export function antiqueTable(w: number, d: number, h: number, material: MaterialName): AntiqueTable {
+  const blocks: Block[] = []
+  const slab = (inset: number, z0: number, z1: number): void => {
+    blocks.push({ x: [inset - w / 2, w / 2 - inset], y: [inset - d / 2, d / 2 - inset], z: [z0, z1], material })
+  }
+  const apron = Math.min(0.12, h * 0.24)
+  const under = h - 0.034 - apron
+  slab(0, h - 0.014, h)
+  slab(0.008, h - 0.024, h - 0.014)
+  slab(0.018, h - 0.034, h - 0.024)
+  slab(0.05, under, h - 0.034)
+  slab(0.044, under, under + 0.01)
+  // A drawer with two brass knobs in both long sides, and square blocks where the legs meet the apron.
+  const [inX, inY] = [w / 2 - 0.068, d / 2 - 0.068]
+  const feet: AntiqueTable['feet'] = [[-inX, -inY], [inX, -inY], [-inX, inY], [inX, inY]]
+  for (const [x, y] of feet) blocks.push({ x: [x - 0.026, x + 0.026], y: [y - 0.026, y + 0.026], z: [under - 0.03, h - 0.034], material })
+  const long = d >= w
+  const reach = (long ? d : w) / 2 - 0.16
+  for (const side of [-1, 1]) {
+    const face = side * ((long ? w : d) / 2 - 0.05)
+    const across = (from: number, to: number): [number, number] => (side < 0 ? [face - to, face - from] : [face + from, face + to])
+    const put = (along: [number, number], out: [number, number], z: [number, number], m: MaterialName): void => {
+      blocks.push(long ? { x: out, y: along, z, material: m } : { x: along, y: out, z, material: m })
+    }
+    put([-reach, reach], across(0, 0.005), [under + 0.02, h - 0.044], material)
+    const middle = under + apron * 0.52
+    for (const at of [-reach / 2, reach / 2]) put([at - 0.011, at + 0.011], across(0.005, 0.022), [middle - 0.011, middle + 0.011], 'metal')
+  }
+  const tall = under - 0.03
+  const leg = ([[0.013, 0.03], [0.018, 0.06], [0.014, 0.1], [0.02, 0.2], [0.024, 0.45], [0.026, 0.62], [0.018, 0.7], [0.017, 0.74], [0.028, 0.79], [0.028, 0.84], [0.017, 0.89], [0.024, 0.95], [0.024, 1]] as const).map(([radius, part]): [number, number] => [radius, part * tall])
+  return { blocks, leg, feet }
+}
+
 /** Plain, calm furniture from a few blocks. The back or head end is at y+. */
 export function furniture(shape: Furniture, w: number, d: number, h: number, material: MaterialName): Block[] {
   const blocks: Block[] = []
