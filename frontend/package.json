@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@fontsource/ibm-plex-sans": "5.3.1",
+    "three": "0.188.0",
     "vue": "^3.5.42",
     "vue-router": "^5.7.5",
     "zod": "^4.6.7"
@@ -29,6 +30,7 @@
     "@tsconfig/node24": "^24.0.5",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.27",

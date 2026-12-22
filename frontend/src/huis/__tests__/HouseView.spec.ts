@@ -2,78 +2,107 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
-import type { HouseLive } from '@/api/house'
 
+import { exampleHouse } from '../demo/example'
 import HouseView from '../HouseView.vue'
+import type { HouseSceneEvents } from '../scene/HouseScene'
 
-const value = { name: 'Voorbeeld vermogen', state: '1412.55', unit: 'W', changed_at: '2026-12-22T10:00:00Z', seen_at: '2026-12-22T10:00:01Z' }
-const live: HouseLive = { connected: true, live: true, error: null, value }
+/** jsdom has no WebGL: the scene is replaced by a record of what the page asks of it. */
+const fake = vi.hoisted(() => ({ show: vi.fn(), resize: vi.fn(), nudge: vi.fn(), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
+vi.mock('../scene/HouseScene', () => ({
+  HouseScene: class {
+    show = fake.show
+    resize = fake.resize
+    nudge = fake.nudge
+    dispose = fake.dispose
+    constructor(_canvas: unknown, _model: unknown, events: HouseSceneEvents) {
+      if (fake.broken) throw new Error('no WebGL')
+      fake.events = events
+    }
+  },
+}))
 
-async function mountView(routes: Routes) {
-  const calls = stubFetch(routes)
-  const wrapper = mount(HouseView)
+const stored = { uploaded_at: '2026-12-22T10:00:00Z', model: exampleHouse() }
+const quiet: Routes = { 'GET /api/house/live': [200, { data: { connected: false, live: false, error: null, value: null } }] }
+
+async function open(routes: Routes, props = {}) {
+  const calls = stubFetch({ ...quiet, ...routes })
+  const wrapper = mount(HouseView, { props, global: { stubs: { RouterLink: true } } })
+  await vi.waitFor(async () => {
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('Laden…')
+  })
   await flushPromises()
   return { calls, wrapper }
 }
 
 describe('HouseView', () => {
-  let visibility: DocumentVisibilityState = 'visible'
   beforeEach(() => {
-    vi.useFakeTimers()
-    visibility = 'visible'
-    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility)
+    vi.clearAllMocks()
+    fake.broken = false
+    vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn() })
+    vi.stubGlobal('matchMedia', () => ({ matches: false }))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
-    vi.restoreAllMocks()
-    vi.useRealTimers()
   })
 
-  it('shows the value in Dutch notation with its reading time in Amsterdam', async () => {
-    const { wrapper } = await mountView({ 'GET /api/house/live': [200, { data: live }] })
-    expect(wrapper.get('.value').text().replace(/\s/g, ' ')).toBe('1.412,6 W')
-    expect(wrapper.get('.pill').text()).toBe('Live')
-    expect(wrapper.text()).toContain('Gelezen om 11:00:01')
-    wrapper.unmount()
-  })
+  it('opens a level, then a room with its size, and goes back step by step', async () => {
+    const { wrapper } = await open({ 'GET /api/house/model': [200, { data: stored }] })
+    await vi.waitFor(() => {
+      expect(fake.events).not.toBeNull()
+    })
+    expect(wrapper.get('h1').text()).toBe('Voorbeeldhuis')
 
-  it('keeps the last value but not as live when the server is gone, and recovers', async () => {
-    const routes: Routes = { 'GET /api/house/live': [200, { data: live }] }
-    const { wrapper } = await mountView(routes)
-    routes['GET /api/house/live'] = [500, {}]
-    await vi.advanceTimersByTimeAsync(2000)
+    await wrapper.get('nav button[aria-label="Begane grond"]').trigger('click')
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null }, undefined)
+    expect(wrapper.get('h1').text()).toBe('Begane grond')
+
+    fake.events?.room('werkkamer')
     await flushPromises()
-    expect(wrapper.get('.pill').text()).toBe('Niet live')
-    expect(wrapper.find('[role=alert]').exists()).toBe(true)
+    expect(wrapper.get('.info').text()).toMatch(/Werkkamer.*3,6 × 3,7 m.*Maten geschat/)
 
-    routes['GET /api/house/live'] = [200, { data: live }]
-    await vi.advanceTimersByTimeAsync(2000)
-    await flushPromises()
-    expect(wrapper.get('.pill').text()).toBe('Live')
-    expect(wrapper.find('[role=alert]').exists()).toBe(false)
+    await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null }, undefined)
+    await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
+    expect(fake.show).toHaveBeenLastCalledWith({ level: null, room: null }, undefined)
+
+    wrapper.unmount()
+    expect(fake.dispose).toHaveBeenCalledOnce()
+  })
+
+  it('says what is estimated', async () => {
+    const { wrapper } = await open({ 'GET /api/house/model': [200, { data: stored }] })
+    await wrapper.get('button[aria-controls="huis-schattingen"]').trigger('click')
+    expect(wrapper.get('#huis-schattingen').text()).toContain('Maten van de werkkamer.')
     wrapper.unmount()
   })
 
-  it('never shows an unavailable sensor as a value', async () => {
-    const { wrapper } = await mountView({ 'GET /api/house/live': [200, { data: { ...live, value: { ...value, state: 'unavailable' } } }] })
-    expect(wrapper.get('.value').text()).toBe('Niet beschikbaar')
-    expect(wrapper.get('.pill').text()).toBe('Niet live')
+  it('shows the rooms as a list when 3D does not work', async () => {
+    fake.broken = true
+    const { wrapper } = await open({ 'GET /api/house/model': [200, { data: stored }] })
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('kan het 3D-huis niet tonen')
+    })
+    expect(wrapper.text()).toContain('Woonkamer')
     wrapper.unmount()
   })
 
-  it('asks nothing while hidden and stops after leaving', async () => {
-    const { calls, wrapper } = await mountView({ 'GET /api/house/live': [200, { data: live }] })
-    visibility = 'hidden'
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(calls).toHaveLength(1)
+  it('points to the settings without a house file, and refuses a broken one', async () => {
+    const none = await open({ 'GET /api/house/model': [200, { data: null }] })
+    expect(none.wrapper.get('a').attributes('href')).toBe('/instellingen/koppelingen/home-assistant')
+    none.wrapper.unmount()
+    const broken = await open({ 'GET /api/house/model': [200, { data: { ...stored, model: { version: 1 } } }] })
+    expect(broken.wrapper.find('[role=alert]').exists()).toBe(true)
+    broken.wrapper.unmount()
+  })
 
-    visibility = 'visible'
-    document.dispatchEvent(new Event('visibilitychange'))
-    await flushPromises()
-    expect(calls).toHaveLength(2)
-
+  it('shows the example without asking the server for the house', async () => {
+    const { calls, wrapper } = await open({}, { example: true })
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Verzonnen voorbeeldhuis')
+    })
+    expect(calls).toHaveLength(0)
     wrapper.unmount()
-    await vi.advanceTimersByTimeAsync(20_000)
-    expect(calls).toHaveLength(2)
   })
 })

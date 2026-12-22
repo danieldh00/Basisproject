@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
 import { fetchHouseConnection, houseErrorLabel, removeHouseConnection, saveHouseConnection, type HouseConnection } from '@/api/house'
+import HouseModelForm from '@/components/koppelingen/HouseModelForm.vue'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
@@ -267,7 +268,7 @@ async function remove(): Promise<void> {
           </template>
         </p>
 
-        <label for="ha-sensor">Sensor voor de testpagina</label>
+        <label for="ha-sensor">Sensor voor de huispagina</label>
         <input
           id="ha-sensor"
           v-model="entity"
@@ -334,6 +335,7 @@ async function remove(): Promise<void> {
           Koppeling verwijderen
         </button>
       </template>
+      <HouseModelForm />
     </template>
   </aside>
 </template>
