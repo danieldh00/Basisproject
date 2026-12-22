@@ -3,6 +3,7 @@
 namespace App\Domains\House\Http;
 
 use App\Domains\House\HouseConnection;
+use App\Domains\House\HouseModel;
 use App\Domains\House\HousePlacing;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
@@ -29,6 +30,8 @@ final class HouseDevicesController
                 'error' => $reading?->error,
                 'devices' => $reading?->content,
                 'layout' => (object) HousePlacing::layout(),
+                // An open page compares this with the house file it shows, and fetches the new one by itself.
+                'house_at' => HouseModel::query()->select(['id', 'created_at'])->first()?->created_at?->utc()->toIso8601ZuluString(),
             ];
         }
 

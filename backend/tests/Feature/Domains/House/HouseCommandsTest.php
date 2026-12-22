@@ -191,6 +191,7 @@ final class HouseCommandsTest extends TestCase
         $this->getJson('/api/house/devices')->assertOk()->assertExactJson(['data' => [
             'status' => 'ready', 'error' => null, 'devices' => HouseReading::named(HouseReading::DEVICES)?->content,
             'layout' => ['lamp' => ['spot' => $spot], 'fridge' => ['hidden' => true, 'route' => [[0, 1, 0.05]]]],
+            'house_at' => null,
         ]]);
         $this->assertStringNotContainsString('hal', implode('', DB::table('house_placings')->pluck('content')->map(static fn (mixed $c): string => is_string($c) ? $c : '')->all()).'x');
 

@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\House;
 use App\Domains\House\HomeAssistantSocket;
 use App\Domains\House\HouseConnection;
 use App\Domains\House\HouseListener;
+use App\Domains\House\HouseModel;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
 use App\Domains\Monitor\MonitorUrl;
@@ -66,7 +67,9 @@ final class HouseDevicesTest extends TestCase
             self::state('sensor.secret', '1'),
         ];
         Http::fake(['*/api/states' => Http::response($traits), '*/api/services/*' => Http::response('', 500)]);
-        $this->getJson('/api/house/devices')->assertOk()->assertExactJson(['data' => ['status' => 'pending', 'error' => null, 'devices' => null, 'layout' => []]]);
+        $this->getJson('/api/house/devices')->assertOk()->assertExactJson(['data' => ['status' => 'pending', 'error' => null, 'devices' => null, 'layout' => [], 'house_at' => null]]);
+        HouseModel::query()->create(['content' => ['version' => 1]]);
+        $this->getJson('/api/house/devices')->assertOk()->assertJsonPath('data.house_at', '2026-12-22T12:00:00Z');
 
         $registry = [
             ['type' => 'auth_required'],

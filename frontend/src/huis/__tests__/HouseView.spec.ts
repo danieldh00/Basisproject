@@ -63,19 +63,19 @@ describe('HouseView', () => {
     expect(wrapper.get('h1').text()).toBe('Voorbeeldhuis')
 
     await wrapper.get('nav button[aria-label="Begane grond"]').trigger('click')
-    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null, cut: null }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null, cut: null, device: null }, undefined)
     expect(wrapper.get('h1').text()).toBe('Begane grond')
 
     fake.events?.tap('room:werkkamer')
     await flushPromises()
-    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'werkkamer', cut: null }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'werkkamer', cut: null, device: null }, undefined)
 
     // Escape closes the panel first, then the room, then the level.
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
-    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null, cut: null }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: null, cut: null, device: null }, undefined)
     await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
-    expect(fake.show).toHaveBeenLastCalledWith({ level: null, room: null, cut: null }, undefined)
+    expect(fake.show).toHaveBeenLastCalledWith({ level: null, room: null, cut: null, device: null }, undefined)
 
     wrapper.unmount()
     expect(fake.dispose).toHaveBeenCalledOnce()
@@ -127,10 +127,26 @@ describe('HouseView', () => {
       expect(wrapper.get('.state').text()).toContain('Live · Sam thuis, Robin weg')
       fake.events?.tap('device:koelkast')
       await flushPromises()
-      expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'keuken', cut: null }, undefined)
+      expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'keuken', cut: null, device: 'koelkast' }, undefined)
       expect(wrapper.get('[data-panel="device:koelkast"]').text()).toMatch(/Koelkast.*W/)
       expect(wrapper.find('[data-line="device:koelkast"]').exists()).toBe(true)
       wrapper.unmount()
+    })
+
+    it('takes a new house file by itself, but not while someone uses the page', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+      const all = await routes()
+      const { wrapper } = await open(all)
+      const later = { uploaded_at: '2026-12-22T11:00:00Z', model: { ...exampleHouse(), name: 'Nieuw huis' } }
+      stubFetch({ ...quiet, ...all, 'GET /api/house/model': [200, { data: later }], 'GET /api/house/devices': [200, { data: { status: 'ready', error: null, devices: exampleList(), house_at: later.uploaded_at } }] })
+      await vi.advanceTimersByTimeAsync(50_000)
+      window.dispatchEvent(new Event('pointerdown'))
+      await vi.advanceTimersByTimeAsync(12_000)
+      expect(wrapper.get('h1').text()).toBe('Voorbeeldhuis')
+      await vi.advanceTimersByTimeAsync(61_000)
+      expect(wrapper.get('h1').text()).toBe('Nieuw huis')
+      wrapper.unmount()
+      vi.useRealTimers()
     })
 
     it('never shows an old value as live', async () => {

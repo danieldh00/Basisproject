@@ -1,4 +1,4 @@
-import type { Point2, Room } from './schema'
+import type { Level, Point2, Room } from './schema'
 
 export interface RoomSize {
   width: number
@@ -33,4 +33,15 @@ export function contains(outline: Point2[], [x, y]: Point2): boolean {
     if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) inside = !inside
   }
   return inside
+}
+
+/** The rooms a floor opens with: those under the next floor, so a long extension does not make the house small in the picture. */
+export function mainRooms(open: Pick<Level, 'rooms'>, above: Pick<Level, 'rooms'> | undefined): Room[] {
+  const over = above?.rooms.flatMap((r) => r.outline) ?? []
+  const [xs, ys] = [over.map((p) => p[0]), over.map((p) => p[1])]
+  const under = open.rooms.filter((room) => {
+    const [x, y] = roomSize(room).centre
+    return x > Math.min(...xs) && x < Math.max(...xs) && y > Math.min(...ys) && y < Math.max(...ys)
+  })
+  return under.length === 0 ? open.rooms : under
 }

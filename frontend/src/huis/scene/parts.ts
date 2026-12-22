@@ -70,6 +70,12 @@ export interface Part {
   shade: boolean
 }
 
+
+/** Soft light of its own on an open floor in the evening, as on a scale model, so a room without a lamp still can be read. */
+const MODEL_LIGHT = 0.5
+/** How much darker the surroundings get around an open floor in the evening. */
+const STEP_BACK = 0.3
+
 export class Parts {
   readonly uniform: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
   readonly weather: WeatherUniforms = { uTime: { value: 0 }, uWind: { value: new Vector2() }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 } }
@@ -159,7 +165,7 @@ export class Parts {
       if (surface === 'card') shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
       // No two leaves are the same green.
       const tint = surface === 'card' ? 'diffuseColor.rgb *= 0.78 + 0.44 * patches(vSpot.xz * 1.3 + vSpot.y);' : surface === 'leaf' ? 'diffuseColor.rgb *= 0.72 + 0.5 * speck(floor(vSpot.xz * 9.0) + floor(vSpot.y * 9.0) * 3.1);' : ''
-      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= 1.0 - 0.55 * uOpen * outdoors;\n#include <lights_physical_fragment>`)
+      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= 1.0 - ${STEP_BACK.toFixed(2)} * uOpen * outdoors;\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.94, 0.86) * ${MODEL_LIGHT.toFixed(2)} * uOpen * (1.0 - outdoors) * (0.55 + 0.25 * max(vUp, 0.0) + 0.2 * max(normal.z, 0.0));\n#include <lights_physical_fragment>`)
     }
     material.customProgramCacheKey = () => `house-parts-${surface}`
   }
