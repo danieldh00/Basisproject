@@ -94,6 +94,21 @@ test('looks at yesterday and comes back to the present', async ({ page }) => {
   await expect(time.getByRole('slider')).toHaveAttribute('aria-valuetext', /Live$/, { timeout: 25_000 })
 })
 
+test('keeps the house in the picture on a phone when nobody turns it', async ({ page }) => {
+  test.setTimeout(120_000)
+  // On a phone a house that stands still is drawn from a kept picture; a copy that fails only shows in the console.
+  await page.setViewportSize({ width: 390, height: 844 })
+  const failures: string[] = []
+  page.on('console', (message) => {
+    if (message.text().includes('GL_INVALID')) failures.push(message.text())
+  })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
+  await page.waitForTimeout(5_000)
+  expect(failures).toEqual([])
+})
+
 test('refuses an owner without 2FA', async ({ page }) => {
   await mockApi(page, 'owner-without-2fa')
   await page.goto('/huis/')

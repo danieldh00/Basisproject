@@ -19,6 +19,9 @@ export class Still {
 
   constructor(private readonly renderer: WebGLRenderer) {
     this.target = new WebGLRenderTarget(1, 1, { samples: 4, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: SRGBColorSpace })
+    // Three gives the smooth copy and the picture itself different formats for this kind of target, and copying between
+    // the two then fails: the house was gone as soon as it stood still. A named format is the same for both.
+    this.target.texture.internalFormat = 'RGBA8'
     this.target.depthTexture = new DepthTexture(1, 1, UnsignedIntType)
     // Drawn exactly as on the screen: the same tone mapping and colour space, so nothing shifts when the picture takes over.
     Object.assign(this.target, { isXRRenderTarget: true })
