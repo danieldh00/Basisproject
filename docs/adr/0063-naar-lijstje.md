@@ -1,6 +1,6 @@
 # ADR 0063: Recept-ingrediënten naar de boodschappenlijst
 
-- Status: geaccepteerd (Daniël 2026-12-19: optie A, een onderblad op de receptpagina)
+- Status: vervangen door ADR 0073 (2026-12-22: koppeling verwijderd, het onderblad gebruikt de eigen lijsten); was geaccepteerd (Daniël 2026-12-19: optie A, een onderblad op de receptpagina)
 - Datum: 2026-12-19
 - Bouwt voort op: ADR 0054 (receptentracker), ADR 0053 (PWA)
 

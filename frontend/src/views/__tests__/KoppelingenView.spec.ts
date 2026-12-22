@@ -47,7 +47,6 @@ async function mountAt(path: string, routes: Routes) {
           { path: 'github/aangemaakt', name: 'github-koppeling-aangemaakt', component: GithubPanel, props: { callback: 'created' } },
           { path: 'github/geinstalleerd', name: 'github-koppeling-geinstalleerd', component: GithubPanel, props: { callback: 'installed' } },
           { path: 'bouwtokens', name: 'bouwtokens', component: { template: '<aside>bouwtokens</aside>' } },
-          { path: 'boodschappenlijst', name: 'boodschappenlijst', component: { template: '<aside>boodschappenlijst</aside>' } },
         ],
       },
       { path: '/bronnen', name: 'external-sources', component: { template: '<p>bronnen</p>' } },
@@ -149,15 +148,5 @@ describe('KoppelingenView', () => {
   it('reports a failed step from the queue', async () => {
     const { wrapper } = await mountAt('/instellingen/koppelingen', { 'GET /api/github/app': [200, { data: { ...empty, error: 'unreachable' } }] })
     expect(wrapper.text()).toContain('GitHub was niet bereikbaar.')
-  })
-
-  it('shows whether the shopping list app is linked and opens its panel', async () => {
-    const { wrapper } = await mountAt('/instellingen/koppelingen/boodschappenlijst', {
-      'GET /api/github/app': [200, { data: empty }],
-      'GET /api/shopping-list': [200, { data: { configured: true, url: 'http://192.168.1.10:3100', token_hint: '6789' } }],
-    })
-    expect(wrapper.text()).toContain('Boodschappenlijst')
-    expect(wrapper.text()).toContain('Gekoppeld.')
-    expect(wrapper.text()).toContain('boodschappenlijst')
   })
 })

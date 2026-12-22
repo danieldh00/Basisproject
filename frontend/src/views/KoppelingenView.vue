@@ -6,7 +6,6 @@ import { listBuilderTokens } from '@/api/builderTokens'
 import { ApiError } from '@/api/errors'
 import { fetchGithubApp, githubFlowErrorLabel, type GithubAppStatus } from '@/api/github'
 import { fetchMicrosoft, microsoftErrorLabel, type MicrosoftStatus } from '@/api/microsoft'
-import { fetchShoppingListStatus } from '@/api/shoppingList'
 import { formatDateTime } from '@/format'
 
 /**
@@ -23,17 +22,13 @@ let panelReported = false
 const githubOpen = computed(() => typeof route.name === 'string' && route.name.startsWith('github-koppeling'))
 const tokensOpen = computed(() => route.name === 'bouwtokens')
 const microsoftOpen = computed(() => route.name === 'microsoft-koppeling')
-const shoppingOpen = computed(() => route.name === 'boodschappenlijst')
-const panelOpen = computed(() => githubOpen.value || tokensOpen.value || microsoftOpen.value || shoppingOpen.value)
-/** Whether the shopping list app is linked (ADR 0063); null while loading. */
-const shoppingConfigured = ref<boolean | null>(null)
+const panelOpen = computed(() => githubOpen.value || tokensOpen.value || microsoftOpen.value)
 const microsoft = ref<MicrosoftStatus | null>(null)
 /** Number of active bouwtokens; null while loading or when loading failed. */
 const activeTokens = ref<number | null>(null)
 
 onMounted(async () => {
-  const [status, tokens, microsoftStatus, shopping] = await Promise.allSettled([fetchGithubApp(), listBuilderTokens(), fetchMicrosoft(), fetchShoppingListStatus()])
-  if (shopping.status === 'fulfilled' && shoppingConfigured.value === null) shoppingConfigured.value = shopping.value.configured
+  const [status, tokens, microsoftStatus] = await Promise.allSettled([fetchGithubApp(), listBuilderTokens(), fetchMicrosoft()])
   if (microsoftStatus.status === 'fulfilled' && microsoft.value === null) microsoft.value = microsoftStatus.value
   if (status.status === 'fulfilled') {
     if (!panelReported) github.value = status.value
@@ -73,11 +68,7 @@ const githubSummary = computed(() => {
   return `Gekoppeld met ${status.installation.account ?? 'GitHub'}${since}.`
 })
 
-function onChanged(update: GithubAppStatus | MicrosoftStatus | number | boolean): void {
-  if (typeof update === 'boolean') {
-    shoppingConfigured.value = update
-    return
-  }
+function onChanged(update: GithubAppStatus | MicrosoftStatus | number): void {
   if (typeof update === 'number') {
     activeTokens.value = update
     return
@@ -188,31 +179,6 @@ function onChanged(update: GithubAppStatus | MicrosoftStatus | number | boolean)
             class="status"
           >
             {{ tokensSummary }}
-          </p>
-        </li>
-        <li
-          class="card-item"
-          :class="{ selected: shoppingOpen }"
-        >
-          <div class="card-head">
-            <h2>Boodschappenlijst</h2>
-            <RouterLink
-              :to="{ name: 'boodschappenlijst' }"
-              class="btn-link"
-              aria-label="Boodschappenlijst beheren"
-              :aria-current="shoppingOpen ? 'true' : undefined"
-            >
-              Beheren
-            </RouterLink>
-          </div>
-          <p class="hint">
-            Stuur de ingrediënten van een recept naar een lijst in de lijstenapp.
-          </p>
-          <p
-            v-if="shoppingConfigured !== null"
-            class="status"
-          >
-            {{ shoppingConfigured ? 'Gekoppeld.' : 'Niet gekoppeld.' }}
           </p>
         </li>
       </ul>
