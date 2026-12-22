@@ -20,7 +20,7 @@ vi.mock('../scene/HouseScene', () => ({
     edit = fake.edit
     toward = fake.toward
     dispose = fake.dispose
-    constructor(_canvas: unknown, _model: unknown, events: HouseSceneEvents) {
+    constructor(_canvas: unknown, _names: unknown, _model: unknown, events: HouseSceneEvents) {
       if (fake.broken) throw new Error('no WebGL')
       fake.events = events
     }

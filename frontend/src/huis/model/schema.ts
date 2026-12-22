@@ -20,12 +20,16 @@ const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loop
 export const materialNames = [
   'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
   'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
-  'paint', 'paint-low', 'leather', 'cognac', 'mahogany', 'rug',
+  'paint', 'paint-low', 'leather', 'cognac', 'mahogany', 'wenge', 'rug',
+  'cream', 'wallpaper', 'panelling', 'zebrano', 'rust', 'slate', 'marble', 'stone', 'pine', 'brass',
   // Only for what stands around the plot: quieter than the house itself.
   'asphalt', 'far-brick', 'far-roof', 'far-glass', 'far-wood',
 ] as const
 export const materialName = z.enum(materialNames)
 export type MaterialName = z.infer<typeof materialName>
+
+/** A part of a door leaf, as fractions of its width and height. */
+const part = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.')
 
 /** `from` and `to` are measured along the wall, `sill` and `head` from the floor of the level. */
 const opening = z.object({
@@ -39,6 +43,12 @@ const opening = z.object({
   frame: materialName.default('white'),
   /** The door itself; of a glass door the rails and stiles around the glass. */
   leaf: materialName.default('white'),
+  /** The end of the opening where the handle of a door is. */
+  handle: z.enum(['from', 'to']).default('to'),
+  /** Glass in a door leaf, divided in small panes. */
+  panes: z.object({ x: part, z: part, across: z.number().int().min(1).max(6).default(1), down: z.number().int().min(1).max(6).default(1) }).optional(),
+  /** Raised panels on a door leaf. */
+  panels: z.array(z.object({ x: part, z: part })).max(6).default([]),
 })
 
 const wall = z.object({
@@ -60,7 +70,7 @@ const wall = z.object({
 
 const item = z.object({
   /** Furniture has its back or head end at y+ before turning. */
-  shape: z.enum(['box', 'cylinder', 'toilet', 'basin', 'sofa', 'chesterfield', 'table', 'antique-table', 'chair', 'bed', 'plant']),
+  shape: z.enum(['box', 'cylinder', 'dome', 'bowl', 'toilet', 'basin', 'sofa', 'chesterfield', 'table', 'antique-table', 'steel-table', 'chair', 'steel-chair', 'folding-chair', 'blinds', 'bed', 'plant']),
   /** Middle of the underside. */
   at: point3,
   /** Width (x), depth (y) and height. */
@@ -112,7 +122,7 @@ const level = z.object({
   walls: z.array(wall).max(60),
   rooms: z.array(room).min(1).max(30),
   stairs: z.array(stairs).max(4).default([]),
-  items: z.array(item).max(240).default([]),
+  items: z.array(item).max(400).default([]),
   spots: z.array(spots).max(20).default([]),
 })
 
@@ -190,7 +200,7 @@ export const houseModelSchema = z.object({
     ground: z.object({ x: range, y: range }),
     patches: z.array(z.object({ x: range, y: range, z: metre.default(0), material: materialName })).max(40).default([]),
     fences: z.array(z.object({ from: point2, to: point2, height: size, material: materialName.default('wood') })).max(20).default([]),
-    items: z.array(item).max(60).default([]),
+    items: z.array(item).max(120).default([]),
     /** Attached houses, drawn as plain volumes. The profile is [y, z], going round. */
     neighbours: z.array(z.object({ x: range, profile: z.array(point2).min(3).max(12) })).max(6).default([]),
     plants: z.array(z.object({ kind: z.enum(['shrub', 'tree']), at: point2, radius: size, height: size, blossom: z.boolean().default(false) })).max(40).default([]),

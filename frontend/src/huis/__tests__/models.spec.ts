@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { exampleDevices } from '../demo/example'
 import type { Device } from '../model/devices'
 import { half } from '../scene/devices'
-import { antiqueTable, chesterfield } from '../scene/furniture'
+import { antiqueTable, blinds, chesterfield, foldingChair, steelChair, steelTable } from '../scene/furniture'
 import { HALF_SWITCH } from '../scene/models'
 
 const [base] = exampleDevices().devices
@@ -53,5 +53,24 @@ describe('an antique table', () => {
     const top = leg[leg.length - 1]?.[1] ?? 0
     expect(blocks.some((b) => Math.abs(b.z[0] - top) < 1e-9)).toBe(true)
     expect(leg.every(([, z], i) => i === 0 || z > (leg[i - 1]?.[1] ?? 0))).toBe(true)
+  })
+})
+
+describe('furniture on a frame', () => {
+  it.each([
+    ['a table on two steel V feet', steelTable, [1, 1.8, 0.75]],
+    ['a table the other way round', steelTable, [1.8, 1, 0.75]],
+    ['an armchair on a steel frame', steelChair, [0.55, 0.6, 0.87]],
+    ['a blind', blinds, [2.7, 0.06, 1.78]],
+    ['a folding chair', foldingChair, [0.56, 0.62, 1.08]],
+  ] as const)('%s stays inside its size and stands on the ground', (_, draw, [w, d, h]) => {
+    const { blocks, beams } = draw(w, d, h, 'wenge')
+    const points = [...blocks.flatMap((b) => [0, 1].map((i) => [b.x[i as 0 | 1], b.y[i as 0 | 1], b.z[i as 0 | 1]])), ...beams.flatMap((b) => [b.from, b.to])]
+    const reach = (axis: number): number => Math.max(...points.map((p) => Math.abs(p[axis] ?? 0)))
+    // A beam is measured along its middle, so half its thickness may stick out.
+    expect(reach(0)).toBeLessThanOrEqual(w / 2 + 0.005)
+    expect(reach(1)).toBeLessThanOrEqual(d / 2 + 0.005)
+    expect(reach(2)).toBeLessThanOrEqual(h + 0.005)
+    expect(Math.min(...points.map((p) => p[2] ?? 1))).toBeLessThan(0.01)
   })
 })
