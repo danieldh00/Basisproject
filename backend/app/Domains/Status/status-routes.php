@@ -19,10 +19,11 @@ Route::post('/app/version/check', [VersionController::class, 'check'])
     ->middleware(['auth:sanctum', 'throttle:6,1,app-version-check'])
     ->name('app.version.check');
 
-// "Nu updaten" (ADR 0046). Owner-only; starting needs a recent password confirmation.
+// "Nu updaten" (ADR 0046). Owner-only; starting needs a recent password confirmation. The limit only stops hammering; a second
+// request while one is waiting or running is already refused (SelfUpdate::busy).
 Route::get('/app/update', [UpdateController::class, 'show'])
     ->middleware(['auth:sanctum', 'throttle:120,1,app-update-read'])
     ->name('app.update.show');
 Route::post('/app/update', [UpdateController::class, 'store'])
-    ->middleware(['auth:sanctum', 'password.confirm', 'throttle:5,10,app-update-start'])
+    ->middleware(['auth:sanctum', 'password.confirm', 'throttle:6,1,app-update-start'])
     ->name('app.update.store');
