@@ -119,6 +119,46 @@ final class UserAdminTest extends TestCase
         $this->assertSame($second->id, $entry->context['added'] ?? null);
     }
 
+    public function test_owner_marks_a_member_as_tester_of_shared_projects_only(): void
+    {
+        $member = User::factory()->member()->create();
+        $other = Project::query()->create(['name' => 'Tweede', 'status' => 'active']);
+        app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
+
+        $this->patchJson("/api/users/{$member->id}", ['tester_project_ids' => [$this->project->id]])->assertStatus(423);
+        $this->confirmed()->patchJson("/api/users/{$member->id}", ['tester_project_ids' => [$this->project->id, $other->id]])->assertOk()
+            ->assertJsonPath('data.tester_project_ids', [$this->project->id]);
+        $entry = AuditEntry::query()->where('event', 'team.tester_changed')->firstOrFail();
+        $this->assertSame($this->project->id, $entry->context['added'] ?? null);
+
+        // A request without the field leaves the mark; taking the project away takes it along for good.
+        $this->confirmed()->patchJson("/api/users/{$member->id}", ['name' => 'Tester'])->assertJsonPath('data.tester_project_ids', [$this->project->id]);
+        $this->confirmed()->patchJson("/api/users/{$member->id}", ['project_ids' => []])->assertJsonPath('data.tester_project_ids', []);
+        $this->confirmed()->patchJson("/api/users/{$member->id}", ['project_ids' => [$this->project->id]])->assertJsonPath('data.tester_project_ids', []);
+    }
+
+    public function test_a_builder_is_never_tester(): void
+    {
+        $id = $this->confirmed()->postJson('/api/users', [
+            'name' => 'Lid', 'email' => 'lid@example.com', 'role' => 'member', 'project_ids' => [$this->project->id], 'tester_project_ids' => [$this->project->id],
+        ])->assertCreated()->assertJsonPath('data.tester_project_ids', [$this->project->id])->json('data.id');
+        $this->assertIsString($id);
+
+        $this->confirmed()->patchJson("/api/users/{$id}", ['role' => 'builder', 'tester_project_ids' => [$this->project->id]])->assertOk()->assertJsonPath('data.tester_project_ids', []);
+        $this->assertFalse(app(ProjectMembers::class)->isTester($id, $this->project->id));
+        $this->confirmed()->patchJson("/api/users/{$id}", ['role' => 'member'])->assertOk()->assertJsonPath('data.tester_project_ids', []);
+    }
+
+    public function test_a_member_cannot_mark_a_tester(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        app(ProjectMembers::class)->sync($member->id, [$this->project->id]);
+
+        $this->actingAs($member)->withSession(['auth.password_confirmed_at' => time()])
+            ->patchJson("/api/users/{$member->id}", ['tester_project_ids' => [$this->project->id]])->assertForbidden();
+        $this->assertFalse(app(ProjectMembers::class)->isTester($member->id, $this->project->id));
+    }
+
     public function test_removing_a_project_takes_effect_at_once(): void
     {
         $member = User::factory()->member()->withTwoFactor()->create();

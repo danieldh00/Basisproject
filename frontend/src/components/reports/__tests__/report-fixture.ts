@@ -31,6 +31,7 @@ export function makeReport(overrides: Partial<ReportDetail> = {}): ReportDetail 
     open_question: null,
     approval: null,
     test: null,
+    may_judge: false,
     comments: [],
     attachments: [],
     ...overrides,

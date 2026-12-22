@@ -67,12 +67,12 @@ final class MemberActionController
         $link = $invitations->link($member);
         $audit->record('team.invitation_created', $this->owner($request)->id, ['member' => $member->id]);
 
-        return new JsonResponse(['data' => UserResource::make($member, $this->members->projectIdsOf($member->id)), 'invitation_url' => $link]);
+        return new JsonResponse(['data' => UserResource::make($member, $this->members->projectIdsOf($member->id), $this->members->testerProjectIdsOf($member->id)), 'invitation_url' => $link]);
     }
 
     private function show(User $member): JsonResponse
     {
-        return new JsonResponse(['data' => UserResource::make($member, $this->members->projectIdsOf($member->id))]);
+        return new JsonResponse(['data' => UserResource::make($member, $this->members->projectIdsOf($member->id), $this->members->testerProjectIdsOf($member->id))]);
     }
 
     private function owner(Request $request): User

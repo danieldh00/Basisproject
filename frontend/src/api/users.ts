@@ -14,6 +14,8 @@ export const userSchema = z.object({
   two_factor_enabled: z.boolean(),
   blocked_at: z.iso.datetime().nullable(),
   project_ids: z.array(z.uuid()).max(200),
+  /** Projects where this member may approve or refuse every task to test (ADR 0076). */
+  tester_project_ids: z.array(z.uuid()).max(200),
   created_at: z.iso.datetime().nullable(),
 })
 export type User = z.infer<typeof userSchema>
@@ -28,6 +30,7 @@ export interface UserInput {
   email: string
   role: InvitableRole
   project_ids: string[]
+  tester_project_ids: string[]
 }
 
 /** Roles the owner can give: a member (person), a builder (an AI builder's own account, MCP only) or recipes (only recipes in the app). */
@@ -41,7 +44,7 @@ export function createUser(input: UserInput, client: ApiClient = api): Promise<U
   return client.request('/api/users', { method: 'POST', body: input, schema: withLinkSchema })
 }
 
-export function updateUser(id: string, input: { name?: string; role?: InvitableRole; project_ids?: string[] }, client: ApiClient = api): Promise<User> {
+export function updateUser(id: string, input: { name?: string; role?: InvitableRole; project_ids?: string[]; tester_project_ids?: string[] }, client: ApiClient = api): Promise<User> {
   return client.request(`/api/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: input, schema: oneSchema })
 }
 

@@ -20,6 +20,7 @@ const member: User = {
   two_factor_enabled: false,
   blocked_at: null,
   project_ids: [],
+  tester_project_ids: [],
   created_at: '2026-12-07T19:00:00Z',
 }
 
@@ -58,6 +59,31 @@ describe('UserPanel', () => {
     expect(wrapper.emitted('saved')?.[0]?.[0]).toMatchObject({ id: member.id })
     expect((wrapper.get('input[aria-label="Uitnodigingslink"]').element as HTMLInputElement).value).toContain('/uitnodiging#')
     expect(router.currentRoute.value.name).toBe('user')
+  })
+
+  it('offers tester only to a member in a ticked project and sends it', async () => {
+    const bodies: unknown[] = []
+    vi.stubGlobal('fetch', (_url: string, init?: RequestInit) => {
+      if (init?.method === 'PATCH' && typeof init.body === 'string') bodies.push(JSON.parse(init.body))
+      return Promise.resolve(new Response(JSON.stringify({ data: { ...member, project_ids: [project.id], tester_project_ids: [project.id] } }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    })
+    const router = makeRouter()
+    await router.push(`/instellingen/gebruikers/${member.id}`)
+    const wrapper = mount(UserPanel, { props: { user: member, projects: [project as never] }, global: { plugins: [router] } })
+    const tester = 'input[aria-label="Tester van Webshop"]'
+
+    expect(wrapper.find(tester).exists()).toBe(false)
+    await wrapper.get('input[type="checkbox"]').setValue(true)
+    await wrapper.get(tester).setValue(true)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodies).toEqual([{ name: 'Compagnon', role: 'member', project_ids: [project.id], tester_project_ids: [project.id] }])
+
+    await wrapper.get('input[value="builder"]').setValue()
+    expect(wrapper.find(tester).exists()).toBe(false)
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(bodies[1]).toMatchObject({ role: 'builder', tester_project_ids: [] })
   })
 
   it('asks for the password on 423 and offers the account actions', async () => {

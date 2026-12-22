@@ -43,12 +43,13 @@ trait ReportHttp
     }
 
     /**
-     * The conversation as the dashboard shows it, plus whether the user filed it.
+     * The conversation as the dashboard shows it, plus whether to offer "Akkoord" and "Niet goed" (ADR 0076). That flag is
+     * only for the screen: MCP does not return it and the service checks the right again.
      *
      * @return array<string, mixed>
      */
     private function detail(Reports $reports, User $user, Report $report): array
     {
-        return $reports->detail($report, $user);
+        return [...$reports->detail($report, $user), 'may_judge' => $reports->mayJudge($user, $report)];
     }
 }

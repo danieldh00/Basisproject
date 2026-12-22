@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Renames a member, changes their role (member or builder) or their projects. Taking a project away works at once: every request checks access.
+ * Renames a member, changes their role, their projects or the projects they are tester of (ADR 0076). Taking a project away works at once: every request checks access.
  */
 final class UpdateUserController
 {
@@ -47,8 +47,22 @@ final class UpdateUserController
                     ]);
                 }
             }
+            // Only a member can be tester (ADR 0076): another role loses the mark, also when it becomes a member again later.
+            $isMember = $member->role === UserRole::Member;
+            if (! $isMember || $request->has('tester_project_ids')) {
+                /** @var list<string> $testerIds */
+                $testerIds = $isMember ? $request->validated('tester_project_ids') : [];
+                $changes = $members->syncTester($member->id, $testerIds);
+                if ($changes['added'] !== [] || $changes['removed'] !== []) {
+                    $audit->record('team.tester_changed', $owner->id, [
+                        'member' => $member->id,
+                        'added' => implode(',', $changes['added']),
+                        'removed' => implode(',', $changes['removed']),
+                    ]);
+                }
+            }
         });
 
-        return new JsonResponse(['data' => UserResource::make($member, $members->projectIdsOf($member->id))]);
+        return new JsonResponse(['data' => UserResource::make($member, $members->projectIdsOf($member->id), $members->testerProjectIdsOf($member->id))]);
     }
 }

@@ -93,6 +93,8 @@ export const reportDetailSchema = z.object({
   ...summaryShape,
   body: z.string().nullable(),
   test: testSchema,
+  /** Whether to offer "Akkoord" and "Niet goed" (ADR 0076); the default keeps answers stored by an older version readable. */
+  may_judge: z.boolean().default(false),
   task_id: z.uuid().nullable(),
   open_question: openQuestionSchema.nullable(),
   comments: z.array(reportCommentSchema),

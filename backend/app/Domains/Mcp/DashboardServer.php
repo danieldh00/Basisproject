@@ -60,7 +60,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.21.0')]
+#[Version('1.21.1')]
 #[Instructions(<<<'MD'
     Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven, recept-maken for recipes and wijn-toevoegen for wines). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
@@ -72,7 +72,7 @@ use Laravel\Mcp\Server\Attributes\Version;
     Tasks with a GitHub issue number follow GitHub and are read-only here. Every request is a task (TAK-0001 · title) on its project's board; that task follows the request.
     Requests (bugs and wishes, code TAK-0001): list-open-requests, get-request and comment-request for everyone;
     create-request, update-request and add-request-attachment for reporters; set-request-status, link-pr and add-attachment for builders. You only see your own projects
-    and only the tools for your role. Statuses: accepted, question, building, pr_open, testing, done, rejected. In testing the reporter approves in the dashboard (never through this connection). A new request starts as accepted; building is only possible from accepted (or question).
+    and only the tools for your role. Statuses: accepted, question, building, pr_open, testing, done, rejected. In testing the reporter, a tester of the project or the owner approves in the dashboard (never through this connection). A new request starts as accepted; building is only possible from accepted (or question).
     A task and a request are one thing: every task has a code (TAK-0001), a status, a conversation and screenshots. The task tools list-tasks, get-task, set-task-status, comment-task and link-task-pr (for builders) work on the same items as the request tools; comment-task is comment-request and link-task-pr is link-pr.
     A task the owner puts on the board is approved work. If in doubt, ask via comment-task and set the task to waiting.
     Recipes and wines are private per account (ADR 0069): you only see and write the recipes and wines of the user you are connected as, never anyone else's; in these tools and skills "the owner" means that user. A recipes account has only the recipe and wine tools.

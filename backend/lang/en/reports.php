@@ -40,7 +40,7 @@ return [
     'testing_after_build' => '"testing" is only possible after "building" or "pr_open" (now: :status).',
     'test_instructions_required' => 'Give test_instructions with "testing": what the reporter has to check.',
     'verdict_dashboard_only' => 'An approval is only given in the dashboard, not through the AI connection.',
-    'verdict_not_allowed' => 'Only the reporter (or the owner) approves.',
+    'verdict_not_allowed' => 'Only the reporter, a tester of the project or the owner approves.',
     'not_testing' => 'This request is not in "testing" (now: :status).',
     'test_changed' => 'A newer build is waiting. Reload the request and test that one.',
     'screenshots_too_large' => 'The screenshots together are too large (at most 5 MB). Shrink them or send fewer.',

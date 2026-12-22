@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\Mail;
 use Throwable;
 
 /**
- * Tells the one who has to test that a change is ready (ADR 0074): push to the app and a mail, on the same switches as
- * the open question. Read at send time: nothing is sent when it was judged or offered again meanwhile.
+ * Tells one person who may test (the reporter, a tester of the project or the owner; ADR 0076) that a change is ready (ADR 0074): push to the app and a mail, on the same switches as
+ * the open question. Read at send time: nothing is sent when it was judged or offered again meanwhile,
+ * or when the person may no longer judge it.
  */
 final class NotifyReporterOfTesting implements ShouldBeUnique, ShouldQueue
 {
@@ -34,7 +35,7 @@ final class NotifyReporterOfTesting implements ShouldBeUnique, ShouldQueue
 
     public function uniqueId(): string
     {
-        return $this->reportId.':'.$this->round;
+        return $this->reportId.':'.$this->round.':'.$this->recipientId;
     }
 
     public function handle(Reports $reports, ?ReportPush $push = null): void
@@ -48,7 +49,7 @@ final class NotifyReporterOfTesting implements ShouldBeUnique, ShouldQueue
         if ($user === null || $user->blocked_at !== null || $user->deleted_at !== null || $user->role === UserRole::Builder) {
             return;
         }
-        if (! $reports->canSeeProject($user, $report->project_id)) {
+        if (! $reports->canSeeProject($user, $report->project_id) || ! $reports->mayJudge($user, $report)) {
             return;
         }
         try {

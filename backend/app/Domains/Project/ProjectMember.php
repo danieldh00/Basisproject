@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $id
  * @property string $project_id
  * @property string $user_id
+ * @property bool $is_tester may judge every "te testen" task of the project (ADR 0076)
  * @property CarbonImmutable $created_at
  */
 final class ProjectMember extends Model
@@ -26,6 +27,6 @@ final class ProjectMember extends Model
 
     protected function casts(): array
     {
-        return ['created_at' => 'immutable_datetime'];
+        return ['created_at' => 'immutable_datetime', 'is_tester' => 'boolean'];
     }
 }

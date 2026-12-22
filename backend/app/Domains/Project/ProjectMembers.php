@@ -63,6 +63,80 @@ final class ProjectMembers
     }
 
     /**
+     * Ids of the projects the user is tester of (ADR 0076), sorted. Only a member (UserRole) can use the mark; the
+     * caller checks the role.
+     *
+     * @return list<string>
+     */
+    public function testerProjectIdsOf(string $userId): array
+    {
+        return $this->testerProjectIdsByUser([$userId])[$userId] ?? [];
+    }
+
+    /**
+     * Tester project ids per user for a list of users, in one query.
+     *
+     * @param  list<string>  $userIds
+     * @return array<string, list<string>>
+     */
+    public function testerProjectIdsByUser(array $userIds): array
+    {
+        $result = array_fill_keys($userIds, []);
+        if ($userIds === []) {
+            return $result;
+        }
+        $rows = ProjectMember::query()->select(['user_id', 'project_id'])->whereIn('user_id', $userIds)
+            ->where('is_tester', true)->orderBy('project_id')->get();
+        foreach ($rows as $row) {
+            $result[$row->user_id][] = $row->project_id;
+        }
+
+        return $result;
+    }
+
+    /**
+     * Ids of the testers of a project, for the "te testen" notification.
+     *
+     * @return list<string>
+     */
+    public function testerIdsOf(string $projectId): array
+    {
+        /** @var list<string> $ids */
+        $ids = ProjectMember::query()->where('project_id', $projectId)->where('is_tester', true)->orderBy('user_id')->pluck('user_id')->all();
+
+        return $ids;
+    }
+
+    public function isTester(string $userId, string $projectId): bool
+    {
+        return ProjectMember::query()->where('user_id', $userId)->where('project_id', $projectId)->where('is_tester', true)->exists();
+    }
+
+    /**
+     * Makes the user tester of exactly $projectIds, within the projects shared with them; other ids are ignored.
+     *
+     * @param  list<string>  $projectIds
+     * @return array{added: list<string>, removed: list<string>}
+     */
+    public function syncTester(string $userId, array $projectIds): array
+    {
+        return DB::transaction(function () use ($userId, $projectIds): array {
+            $wanted = array_values(array_intersect($this->projectIdsOf($userId), $projectIds));
+            $current = $this->testerProjectIdsOf($userId);
+            $added = array_values(array_diff($wanted, $current));
+            $removed = array_values(array_diff($current, $wanted));
+            if ($removed !== []) {
+                ProjectMember::query()->where('user_id', $userId)->whereIn('project_id', $removed)->update(['is_tester' => false]);
+            }
+            if ($added !== []) {
+                ProjectMember::query()->where('user_id', $userId)->whereIn('project_id', $added)->update(['is_tester' => true]);
+            }
+
+            return ['added' => $added, 'removed' => $removed];
+        });
+    }
+
+    /**
      * Replaces the user's projects by exactly $projectIds. Unknown project ids are ignored (the caller validated them).
      *
      * @param  list<string>  $projectIds
