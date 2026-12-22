@@ -10,22 +10,10 @@ use Carbon\CarbonImmutable;
  */
 final class IdeaOverview
 {
-    /**
-     * The newest open ideas: not archived and not yet converted (a converted idea lives on as a project).
-     *
-     * @return list<array<string, mixed>>
-     */
-    public function recent(int $limit): array
+    /** Number of open ideas: not archived and not yet converted (a converted idea lives on as a project). */
+    public function openCount(): int
     {
-        $ideas = Idea::queryForApi()
-            ->whereNull('archived_at')
-            ->where('status', '!=', IdeaStatus::Converted)
-            ->orderByDesc('created_at')
-            ->orderByDesc('number')
-            ->limit($limit)
-            ->get();
-
-        return IdeaResource::collection($ideas);
+        return Idea::query()->whereNull('archived_at')->where('status', '!=', IdeaStatus::Converted)->count();
     }
 
     /**

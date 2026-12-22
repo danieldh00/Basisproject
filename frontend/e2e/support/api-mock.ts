@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 
 import { mockExternalSources } from './external-mock'
+import { mockLists } from './lists-mock'
 import { mockReports, reportCards, reportProjectId, reportTasks } from './reports-mock'
 
 export const owner = {
@@ -250,6 +251,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
   await mockIdeas(page, state)
   await mockTasks(page, state)
   await mockDashboard(page, state)
+  await mockLists(page)
   // Status monitor (ADR 0071): no monitors, so the screens show their empty state.
   await page.route('**/api/monitors', (route) => route.fulfill({ json: { data: [] } }))
   await mockExternalSources(page)
@@ -729,24 +731,23 @@ async function mockTasks(page: Page, state: MockState): Promise<void> {
   })
 }
 
-/** Mocked start screen API, derived from `state.projects` and `state.ideas` so it matches the other screens. */
+/** Mocked start screen API; projects and ideas are counted from the state, so they match the other screens. */
 async function mockDashboard(page: Page, state: MockState): Promise<void> {
-  await page.route('**/api/dashboard', (route) => {
-    const current = state.projects.filter((p) => p.archived_at === null)
-    const count = (status: MockProject['status']) => current.filter((p) => p.status === status).length
-    const rank = { high: 0, normal: 1, low: 2 } as const
-    const active = current.filter((p) => p.status === 'active').sort((a, b) => rank[a.priority] - rank[b.priority])
-    return route.fulfill({
+  await page.route('**/api/dashboard', (route) =>
+    route.fulfill({
       json: {
         data: {
-          project_counts: { planned: count('planned'), active: count('active'), on_hold: count('on_hold'), done: count('done') },
-          active_projects: active.slice(0, 8),
-          // state.ideas is kept newest first (a new idea is unshifted), like the API orders them.
-          recent_ideas: state.ideas.filter((i) => i.archived_at === null && i.status !== 'converted').slice(0, 5),
+          lists: { lists: 2, open_items: 4 },
+          tasks: { open: 6, waiting: 1 },
+          recipes: 23,
+          bottles: 31,
+          active_projects: state.projects.filter((p) => p.archived_at === null && p.status === 'active').length,
+          open_ideas: state.ideas.filter((i) => i.archived_at === null && i.status !== 'converted').length,
+          sources: 1,
         },
       },
-    })
-  })
+    }),
+  )
 }
 
 /** The tags with these names; an unknown name becomes a new grey tag, as the API does. */

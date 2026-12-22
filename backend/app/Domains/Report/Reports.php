@@ -68,6 +68,18 @@ final class Reports
         return $this->projects->choices($this->visibleProjectIds($user));
     }
 
+    /** How many tasks still need work, in projects the user sees: the same tasks the Taken screen shows by default. */
+    public function openCount(User $user): int
+    {
+        $query = Report::query()->whereIn('status', ReportStatus::OPEN);
+        $projects = $this->visibleProjectIds($user);
+        if ($projects !== null) {
+            $query->whereIn('project_id', $projects);
+        }
+
+        return $query->count();
+    }
+
     /**
      * How many open questions and tests wait for this user, in projects they still see (menu counter, ADR 0035, 0074).
      * A task nobody filed is tested by the owner.

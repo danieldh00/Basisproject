@@ -34,6 +34,12 @@ final class WineCatalog
         return Wine::queryForApi()->whereNotNull('verdict')->orderByDesc('rated_at')->limit(Wine::LIMIT)->get();
     }
 
+    /** Number of bottles in the cellar. */
+    public function bottleCount(): int
+    {
+        return (int) Wine::query()->whereNull('archived_at')->sum('bottles');
+    }
+
     /** One wine, or ModelNotFoundException (404). */
     public function find(string $id): Wine
     {

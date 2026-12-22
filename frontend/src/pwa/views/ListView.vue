@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import type { ListItem } from '@/api/lists'
 
 import ListStatus from '../components/ListStatus.vue'
+import { useEmbedded } from '../embed'
 import { listIcon } from '../lists/icon'
 import { groupByShop, subtitle } from '../lists/project'
 import { addItem, clearCompleted, loaded, moveItem, namesFor, setDone, shopFor, startSync, view } from '../lists/store'
@@ -14,6 +15,7 @@ import { addItem, clearCompleted, loaded, moveItem, namesFor, setDone, shopFor, 
  * here works without bereik. The new item field empties at once and keeps the focus, so you can type the next one.
  */
 const props = defineProps<{ id: string }>()
+const { embedded, root, title } = useEmbedded()
 
 const typed = ref('')
 const shop = ref('')
@@ -96,7 +98,10 @@ function clear(): void {
 </script>
 
 <template>
-  <main class="page">
+  <component
+    :is="root"
+    class="page"
+  >
     <ListStatus />
     <p
       v-if="!loaded"
@@ -114,14 +119,19 @@ function clear(): void {
     </p>
     <template v-else>
       <header class="head">
-        <h1>{{ listIcon(list.name) }} {{ list.name }}</h1>
+        <component
+          :is="title"
+          class="list-name"
+        >
+          {{ listIcon(list.name) }} {{ list.name }}
+        </component>
         <span class="meta">{{ subtitle(list) }}</span>
         <RouterLink
           :to="{ name: 'list-settings', params: { id } }"
           class="btn small"
           aria-label="Instellingen van dit lijstje"
         >
-          ⚙
+          {{ embedded ? 'Instellingen' : '⚙' }}
         </RouterLink>
       </header>
 
@@ -167,7 +177,7 @@ function clear(): void {
           class="btn primary"
           :disabled="typed.trim() === ''"
         >
-          +
+          {{ embedded ? 'Toevoegen' : '+' }}
         </button>
       </form>
       <ul
@@ -215,55 +225,57 @@ function clear(): void {
       >
         Nog niets op dit lijstje.
       </p>
-      <section
-        v-for="group in groups"
-        :key="group.store ?? ''"
-        :aria-label="group.store ?? 'Zonder winkel'"
-      >
-        <h2 v-if="groups.length > 1 || group.store !== null">
-          {{ group.store ?? 'Zonder winkel' }}
-        </h2>
-        <ul class="list">
-          <li
-            v-for="item in group.items"
-            :key="item.id"
-            class="row"
-          >
-            <button
-              type="button"
-              class="tick"
-              :aria-label="`${item.name} afvinken`"
-              @click="setDone(item.id, true)"
-            />
-            <RouterLink
-              :to="{ name: 'list-item', params: { id, item: item.id } }"
-              class="grow item-link"
+      <div class="groups">
+        <section
+          v-for="group in groups"
+          :key="group.store ?? ''"
+          :aria-label="group.store ?? 'Zonder winkel'"
+        >
+          <h2 v-if="groups.length > 1 || group.store !== null">
+            {{ group.store ?? 'Zonder winkel' }}
+          </h2>
+          <ul class="list">
+            <li
+              v-for="item in group.items"
+              :key="item.id"
+              class="row"
             >
-              <span class="title">{{ item.name }}</span>
-              <span
-                v-if="item.note || item.due_date"
-                class="meta"
-              >{{ [item.due_date, item.note].filter(Boolean).join(' · ') }}</span>
-            </RouterLink>
-            <button
-              type="button"
-              class="btn small"
-              :aria-label="`${item.name} omhoog`"
-              @click="move(item, -1)"
-            >
-              ↑
-            </button>
-            <button
-              type="button"
-              class="btn small"
-              :aria-label="`${item.name} omlaag`"
-              @click="move(item, 1)"
-            >
-              ↓
-            </button>
-          </li>
-        </ul>
-      </section>
+              <button
+                type="button"
+                class="tick"
+                :aria-label="`${item.name} afvinken`"
+                @click="setDone(item.id, true)"
+              />
+              <RouterLink
+                :to="{ name: 'list-item', params: { id, item: item.id } }"
+                class="grow item-link"
+              >
+                <span class="title">{{ item.name }}</span>
+                <span
+                  v-if="item.note || item.due_date"
+                  class="meta"
+                >{{ [item.due_date, item.note].filter(Boolean).join(' · ') }}</span>
+              </RouterLink>
+              <button
+                type="button"
+                class="btn small"
+                :aria-label="`${item.name} omhoog`"
+                @click="move(item, -1)"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                class="btn small"
+                :aria-label="`${item.name} omlaag`"
+                @click="move(item, 1)"
+              >
+                ↓
+              </button>
+            </li>
+          </ul>
+        </section>
+      </div>
 
       <section
         v-if="done.length > 0"
@@ -305,12 +317,12 @@ function clear(): void {
         </ul>
       </section>
     </template>
-  </main>
+  </component>
 </template>
 
 <style scoped>
 .head { display: flex; align-items: center; gap: 10px; }
-.head h1 { flex: 1; margin: 0; font-size: 1.3rem; }
+.head .list-name { flex: 1; margin: 0; font-size: 1.3rem; }
 .add { display: flex; gap: 8px; }
 .add .input { flex: 1; min-width: 0; }
 .add .shop { flex: 0 0 38%; }

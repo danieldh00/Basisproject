@@ -64,6 +64,8 @@ function persist(): void {
 }
 
 let flushing = false
+/** Bumped at sign-out: an answer that was still on its way must not bring the lists back. */
+let generation = 0
 let timer: ReturnType<typeof setTimeout> | null = null
 
 /** Sends the queue, or fetches the snapshot when the queue is empty. Safe to call at any time; one runs at once. */
@@ -71,15 +73,18 @@ export async function flush(): Promise<void> {
   // Offline only the copy the service worker kept (it is refreshed by every push) can be read, and only with an empty queue.
   if (flushing || (offline.value && state.queue.length > 0)) return
   flushing = true
+  const started = generation
   try {
     const sent = state.queue.slice(0, 200)
     if (sent.length > 0) {
       const answer = await syncLists(sent, client)
+      if (generation !== started) return
       const done = new Set(answer.results.map((result) => result.id))
       state.queue = state.queue.filter((mutation) => !done.has(mutation.id))
       state.base = answer.data
     } else {
       const fresh = await fetchLists(client)
+      if (generation !== started) return
       // A change made while the answer was on its way is in the queue now: the view re-applies it, nothing springs back.
       // An older answer (the cached copy while offline) never replaces a newer base.
       if (state.base === null || fresh.synced_at >= state.base.synced_at) state.base = fresh
@@ -87,10 +92,10 @@ export async function flush(): Promise<void> {
     state.failed = false
     state.loaded = true
   } catch {
-    state.failed = true
+    if (generation === started) state.failed = true
   } finally {
     flushing = false
-    persist()
+    if (generation === started) persist()
     if (state.queue.length > 0 && !state.failed) schedule()
   }
 }
@@ -117,25 +122,38 @@ export function adopt(snapshot: ListSnapshot): void {
   persist()
 }
 
-let started = false
+let stop: (() => void) | null = null
 
 /** Starts the background sync once: now, every 15 seconds, and whenever the app comes back or the connection returns. */
 export function startSync(): void {
-  if (started) return
-  started = true
+  if (stop !== null) return
   void flush()
   const kick = (): void => {
     if (document.visibilityState === 'visible') void flush()
   }
-  setInterval(kick, POLL_MS)
+  const poll = setInterval(kick, POLL_MS)
   document.addEventListener('visibilitychange', kick)
   window.addEventListener('online', kick)
   window.addEventListener('focus', kick)
   window.addEventListener('pageshow', kick)
+  stop = () => {
+    clearInterval(poll)
+    document.removeEventListener('visibilitychange', kick)
+    window.removeEventListener('online', kick)
+    window.removeEventListener('focus', kick)
+    window.removeEventListener('pageshow', kick)
+  }
+}
+
+/** Stops the background sync (the desktop leaves the Lijstjes screen); a flush that is already planned still goes out. */
+export function stopSync(): void {
+  stop?.()
+  stop = null
 }
 
 /** Sign-out: nothing of this person stays on the phone. */
 export function clearLists(): void {
+  generation += 1
   state.base = null
   state.queue = []
   state.failed = false

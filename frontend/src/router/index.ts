@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { api, type AuthFailure } from '@/api/http'
 import { authorizeTarget } from '@/api/oauth'
+import { setAuthFailure, withoutPartHeader } from '@/pwa/client'
 import { forgetUser, markTwoFactorMissing, resyncSession } from '@/session'
 
 import ProjectsView from '../views/ProjectsView.vue'
@@ -13,7 +14,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
-      // Start screen "Vandaag" (P3): after signing in the owner lands here.
+      // Start screen: a button per part of the dashboard; after signing in the owner lands here.
       path: '/',
       name: 'home',
       component: () => import('../views/HomeView.vue'),
@@ -73,6 +74,19 @@ const router = createRouter({
           component: () => import('../components/ideas/IdeaPanel.vue'),
           props: true,
         },
+      ],
+    },
+    {
+      // Lijstjes (ADR 0075): all lists with the opened one beside them. The panel shows the screens of the phone app, so
+      // the route names are the same as in `src/pwa/router.ts`.
+      path: '/lijstjes',
+      name: 'lists',
+      component: () => import('../views/ListsView.vue'),
+      children: [
+        { path: ':id([0-9a-f-]{36})', name: 'list', component: () => import('../pwa/views/ListView.vue'), props: true },
+        { path: ':id([0-9a-f-]{36})/item/:item([0-9a-f-]{36})', name: 'list-item', component: () => import('../pwa/views/ListItemView.vue'), props: true },
+        { path: ':id([0-9a-f-]{36})/instellingen', name: 'list-settings', component: () => import('../pwa/views/ListSettingsView.vue'), props: true },
+        { path: ':id([0-9a-f-]{36})/sjabloon', name: 'list-template-new', component: () => import('../pwa/views/ListTemplateNewView.vue'), props: true },
       ],
     },
     {
@@ -344,5 +358,8 @@ function handleAuthFailure(reason: AuthFailure): void {
   if (target !== null) void router.replace(target)
 }
 api.setAuthFailureHandler(handleAuthFailure)
+// The Lijstjes screens call the API through the phone app's client.
+setAuthFailure(handleAuthFailure)
+withoutPartHeader()
 
 export default router

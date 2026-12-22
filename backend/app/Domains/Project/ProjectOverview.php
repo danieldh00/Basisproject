@@ -32,20 +32,4 @@ final class ProjectOverview
 
         return $counts;
     }
-
-    /**
-     * Active projects in board order (high priority first, then most recently changed), at most $limit.
-     *
-     * @return list<array<string, mixed>> the ProjectResource shape, with task counts
-     */
-    public function active(int $limit): array
-    {
-        $projects = Project::inBoardOrder(Project::queryForApi())
-            ->whereNull('archived_at')
-            ->where('status', ProjectStatus::Active)
-            ->limit($limit)
-            ->get();
-
-        return ProjectResource::collection($projects);
-    }
 }
