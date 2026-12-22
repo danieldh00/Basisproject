@@ -187,6 +187,37 @@ final class BuilderTokenTest extends TestCase
         $this->assertSame('builder-token:'.$created['id'], $entry->context['client'] ?? null);
     }
 
+    /** The approval of a test is a release gate (ADR 0074): a working builder token has no way to record one. */
+    public function test_a_builder_token_cannot_record_an_approval(): void
+    {
+        DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, ReportArguments::filled([
+            'project' => 'Webshop', 'type' => 'bug', 'title' => 'Knop werkt niet',
+            'description' => 'Na opslaan gebeurt er niets.', 'priority' => 'hoog', 'device' => 'telefoon',
+        ]))->assertOk()->assertHasNoErrors();
+        $report = Report::query()->select(Report::COLUMNS)->sole();
+        $token = $this->createToken()['token'];
+        $call = fn (array $arguments): TestResponse => $this->rpc($token, 'tools/call', [
+            'name' => 'set-request-status', 'arguments' => ['request' => $report->code, ...$arguments],
+        ]);
+
+        $call(['status' => 'building'])->assertOk()->assertJsonPath('result.isError', false);
+        // Extra fields do not slip an approval in with the status.
+        $call(['status' => 'testing', 'test_instructions' => 'Sla op en kijk.', 'approved_by' => $this->owner->id, 'approved_at' => '2026-12-22T09:00:00Z', 'approval' => 'approved'])
+            ->assertOk()->assertJsonPath('result.isError', false);
+        $call(['status' => 'approved'])->assertOk()->assertJsonPath('result.isError', true);
+
+        // The route of the buttons does not take the token.
+        $this->app['auth']->forgetGuards();
+        $this->app['auth']->shouldUse('web');
+        $this->flushHeaders()->postJson("/api/reports/{$report->id}/verdict", ['verdict' => 'approve', 'round' => 1], ['Authorization' => 'Bearer '.$token])
+            ->assertUnauthorized();
+
+        $after = Report::query()->select(Report::COLUMNS)->findOrFail($report->id);
+        $this->assertSame('testing', $after->status->value);
+        $this->assertNull($after->approved_by);
+        $this->assertNull($after->approved_at);
+    }
+
     public function test_unknown_revoked_and_expired_tokens_are_refused(): void
     {
         $this->rpc(BuilderTokens::PREFIX.'onbekend', 'ping')->assertUnauthorized()->assertJsonPath('code', 'invalid_token');

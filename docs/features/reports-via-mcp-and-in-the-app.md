@@ -2,5 +2,7 @@
 
 reporters file bugs and wishes (code TAK-0001) with complete answers and screenshots; the owner and builders reply, change status and link PRs; each report is a card on the project board with an open question shown clearly. Screenshots must be full colour and at least 600 x 300 px (no crops, greyscale or reduced palette); `ReportImage` refuses the rest.
 
+Status `testing` ("te testen"): a builder offers a merged change with test instructions and a link; the reporter gets a push and a mail and answers "Akkoord" or "Niet goed" (reason required) on phone or PC. Only the signed-in reporter or the owner can approve, never through MCP. MCP returns `approval` (state, approved_by, approved_at); an approved request waits for release until a builder sets `done`. A new build or a new test round clears the approval.
+
 Where: `backend/app/Domains/Report`, `backend/app/Domains/Mcp/Tools/Reports`, `frontend/src/views/TasksView.vue`
-ADR: 0028, 0029, 0033, 0035, 0040, 0041, 0057
+ADR: 0028, 0029, 0033, 0035, 0040, 0041, 0057, 0074

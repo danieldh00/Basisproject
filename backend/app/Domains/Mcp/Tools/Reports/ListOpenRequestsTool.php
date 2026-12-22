@@ -20,7 +20,7 @@ use Throwable;
 
 #[IsReadOnly]
 #[Name('list-open-requests')]
-#[Description('List of requests (bugs and wishes, code TAK-0001) of your projects, last changed first. Without status: all open requests.')]
+#[Description('List of requests (bugs and wishes, code TAK-0001) of your projects, last changed first. Without status: all open requests. A request in status "testing" (label "te testen") has "approval": state waiting or approved, approved_by and approved_at; approved = waiting for release.')]
 final class ListOpenRequestsTool extends Tool
 {
     use ReportToolSupport;

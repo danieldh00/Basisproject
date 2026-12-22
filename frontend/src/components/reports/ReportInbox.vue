@@ -48,7 +48,10 @@ const groups = computed(() =>
           >
             <span class="top">
               <span class="code">{{ report.code }}</span>
-              <ReportStatusPill :status="report.status" />
+              <ReportStatusPill
+                :status="report.status"
+                :approved="report.approval?.state === 'approved'"
+              />
             </span>
             <span class="title">{{ report.title }}</span>
             <span

@@ -223,6 +223,7 @@ async function onSave(): Promise<void> {
           v-if="report"
           class="report-status"
           :status="report.status"
+          :approved="report.approved"
         />
       </div>
       <h4 class="title">
@@ -258,6 +259,7 @@ async function onSave(): Promise<void> {
           v-if="report"
           class="report-status"
           :status="report.status"
+          :approved="report.approved"
         />
         <span
           v-if="kicker"

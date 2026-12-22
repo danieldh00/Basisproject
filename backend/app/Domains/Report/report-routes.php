@@ -22,6 +22,8 @@ Route::middleware(['auth:sanctum'])->prefix('reports')->name('reports.')->group(
         Route::post('/{report}/comments', [ReportActionController::class, 'comment'])->whereUuid('report')->name('comment');
         Route::post('/{report}/attachments', [ReportActionController::class, 'attach'])->whereUuid('report')->name('attach');
         Route::post('/{report}/choice', [ReportActionController::class, 'choose'])->whereUuid('report')->name('choose');
+        // Akkoord / Niet goed (ADR 0074): the dashboard only, there is no MCP tool for it. Never for a builder.
+        Route::post('/{report}/verdict', [ReportActionController::class, 'verdict'])->whereUuid('report')->name('verdict');
         // Owner only: RestrictMembers does not list this route for members.
         Route::post('/{report}/status', [ReportActionController::class, 'status'])->whereUuid('report')->name('status');
     });

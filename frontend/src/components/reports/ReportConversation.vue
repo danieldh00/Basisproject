@@ -13,6 +13,7 @@ import ReportOpenQuestion from './ReportOpenQuestion.vue'
 import ReportOptions from './ReportOptions.vue'
 import ReportOwnerActions from './ReportOwnerActions.vue'
 import ReportScreenshotAdd from './ReportScreenshotAdd.vue'
+import ReportTesting from './ReportTesting.vue'
 import ReportTimeline from './ReportTimeline.vue'
 import { MAX_SCREENSHOTS } from './screenshots'
 
@@ -107,6 +108,10 @@ async function onChoose(option: ReportAttachment): Promise<void> {
       Taak laden…
     </p>
     <template v-else>
+      <ReportTesting
+        :report="report"
+        @changed="onChanged"
+      />
       <ReportOpenQuestion
         :report="report"
         :has-options="options.length > 0"

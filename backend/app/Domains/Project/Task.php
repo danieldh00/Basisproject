@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $status the report status (accepted, question, building, pr_open, done, rejected) that stage and done_at follow; null only on a model that is not saved yet
  * @property int|null $pr_number the pull request that builds this task (ADR 0037)
  * @property string|null $pr_url
+ * @property string|null $approved_by cleared here when the status moves away from testing/done (ADR 0074)
+ * @property CarbonImmutable|null $approved_at
  * @property int $comment_count kept with every new comment (TaskComments)
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at

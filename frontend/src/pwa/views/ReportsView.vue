@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { listReports, waitingLabel, type ReportFilter } from '@/api/reports'
+import { listReports, statusLabel, waitingLabel, type ReportFilter } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
 import { clientFor } from '../client'
@@ -70,7 +70,7 @@ function show(next: ReportFilter): void {
           <span
             class="pill"
             :class="{ hot: report.waiting_on !== null }"
-          >{{ waitingLabel(report) ?? report.status }}</span>
+          >{{ waitingLabel(report) ?? statusLabel(report.status, report.approval?.state === 'approved') }}</span>
         </RouterLink>
       </li>
     </ul>

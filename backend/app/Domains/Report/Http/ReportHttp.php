@@ -37,7 +37,7 @@ trait ReportHttp
         }
 
         // May see the report but not do this: a refusal of rights, like owner_only.
-        $status = in_array($exception->key, ['choose_not_allowed', 'reporter_only'], true) ? 403 : 422;
+        $status = in_array($exception->key, ['choose_not_allowed', 'reporter_only', 'verdict_not_allowed', 'verdict_dashboard_only'], true) ? 403 : 422;
 
         return new JsonResponse(['message' => $exception->text(), 'code' => $exception->key], $status);
     }

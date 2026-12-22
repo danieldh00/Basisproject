@@ -83,6 +83,19 @@ const other = {
   attachments: [],
 }
 
+/** A task to test (ADR 0074); only opened by its address, so the list and board flows keep their two reports. */
+const testing = {
+  ...other,
+  id: '0193a1c2-7d4e-7f00-8c00-000000000003',
+  code: 'TAK-0013',
+  status: 'te testen',
+  title: 'Totaal klopt na korting',
+  mine: true,
+  waiting_on: 'you',
+  test: { url: 'https://test.example.com/bestellingen/een-heel-lang-pad-zonder-spaties', instructions: '1. Open een bestelling.\n2. Geef 10% korting.\n3. Het totaal klopt op de cent.', round: 1 },
+  approval: { state: 'waiting', approved_by: null, approved_at: null },
+}
+
 /** The list row of a report: everything but body, reporter and attachments, with the number of replies. */
 const summary = (report: typeof waiting | typeof other) => ({
   id: report.id, project_id: report.project_id, reporter: report.reporter, waiting_on: report.waiting_on, code: report.code, reported: true, project: report.project, type: report.type, priority: report.priority, status: report.status,
@@ -105,7 +118,7 @@ export async function mockReports(page: Page): Promise<void> {
     if (id === 'waiting') {
       return route.fulfill({ json: { data: { count: [waiting, other].filter((item) => item.waiting_on === 'you').length } } })
     }
-    const report = [waiting, other].find((item) => item.id === id)
+    const report = [waiting, other, testing].find((item) => item.id === id)
     return report === undefined ? route.fulfill({ status: 404, json: { message: 'Not found.' } }) : route.fulfill({ json: { data: report } })
   })
 }

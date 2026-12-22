@@ -54,7 +54,7 @@ enum TaskStatus: string
     public static function fromReportStatus(?string $status): self
     {
         return match ($status) {
-            'question' => self::Waiting,
+            'question', 'testing' => self::Waiting,
             'building', 'pr_open' => self::Doing,
             'done', 'rejected' => self::Done,
             default => self::Todo,
@@ -72,6 +72,11 @@ enum TaskStatus: string
         $current = is_string($task->status) ? $task->status : null;
         if ($current === null || self::fromReportStatus($current) !== $board) {
             $task->status = $board->defaultReportStatus();
+            // An approval belongs to the build that was tested (ADR 0074): only finishing keeps it.
+            if ($task->status !== 'done') {
+                $task->approved_by = null;
+                $task->approved_at = null;
+            }
         }
     }
 }

@@ -3,7 +3,8 @@
 namespace App\Domains\Report;
 
 /**
- * Status of a report (ADR 0028). Every new report starts as Accepted: there is no manual approval step. Done and Rejected
+ * Status of a report (ADR 0028). Every new report starts as Accepted: there is no manual approval step. Testing (ADR 0074)
+ * waits for the reporter to try the change out; the approval is stored next to the status. Done and Rejected
  * are final; only the owner reopens them. The Dutch labels are what reporters and builders see and type.
  */
 enum ReportStatus: string
@@ -12,11 +13,12 @@ enum ReportStatus: string
     case Question = 'question';
     case Building = 'building';
     case PrOpen = 'pr_open';
+    case Testing = 'testing';
     case Done = 'done';
     case Rejected = 'rejected';
 
     /** Statuses that still need work; list-open-requests shows these by default. */
-    public const array OPEN = ['accepted', 'question', 'building', 'pr_open'];
+    public const array OPEN = ['accepted', 'question', 'building', 'pr_open', 'testing'];
 
     public function label(): string
     {
@@ -25,6 +27,7 @@ enum ReportStatus: string
             self::Question => 'vraag open',
             self::Building => 'in bouw',
             self::PrOpen => 'PR open',
+            self::Testing => 'te testen',
             self::Done => 'klaar',
             self::Rejected => 'afgewezen',
         };

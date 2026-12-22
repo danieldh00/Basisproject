@@ -5,7 +5,7 @@ description: Use when picking up requests (list-open-requests, set-request-statu
 
 # Picking up requests and tasks
 
-Statuses: accepted, question, building, pr_open, done, rejected.
+Statuses: accepted, question, building, pr_open, testing, done, rejected.
 
 ## Check what exists first
 
@@ -22,8 +22,13 @@ Statuses: accepted, question, building, pr_open, done, rejected.
 3. Set status `building` with `set-request-status`. Possible from `accepted` and from `question`. For `question`: read the comments first; if the owner decided it may be built, pick it up without waiting. If another session already set it to `building`, you get the error "Already taken": skip the request.
 4. Build exactly what it says. "Done when" is your completion criterion; "out of scope" is a boundary. For "don't know" or "doesn't matter" you choose, and you state your choice in the PR.
 5. Open a PR and link it with `link-pr`. Possible from `accepted`, `question` and `building`; status then becomes `pr_open`. Every status change is in the request's conversation with the account that made it.
-6. To let the reporter choose between screen options: make one image per option and call `add-attachment` once per option (title without letter; A, B, C follow automatically). Never put several options in one image or title. The image is large and readable (at least 1200 px wide) and shows only that one option.
-7. If something truly cannot be done without an answer: ask one concrete question with `comment-request`, following the skill `reactie-schrijven`. Do not guess.
+6. Project with a test environment: after the merge reaches it, set `testing` with `set-request-status`, `test_instructions` (what to check, a few plain steps in the reporter's language) and `test_url` (the screen on the test environment). The reporter gets a notification and answers in the dashboard. Do not set `done` yet. Set `testing` again after every new push or rebuild of that change: it drops the earlier approval.
+   - `approval.state` is `approved` (with `approved_by` and `approved_at`): waiting for release. Set `done` with the version only after the release.
+   - "Niet goed" puts the request back to `accepted` with high priority and the reason as a comment: pick it up again.
+   - Never try to approve yourself, and do not count a comment as approval.
+   - Projects without a test environment go from `pr_open` straight to `done`.
+7. To let the reporter choose between screen options: make one image per option and call `add-attachment` once per option (title without letter; A, B, C follow automatically). Never put several options in one image or title. The image is large and readable (at least 1200 px wide) and shows only that one option.
+8. If something truly cannot be done without an answer: ask one concrete question with `comment-request`, following the skill `reactie-schrijven`. Do not guess.
 
 ## Ordinary tasks
 

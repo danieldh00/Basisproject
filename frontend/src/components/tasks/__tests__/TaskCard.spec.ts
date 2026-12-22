@@ -25,7 +25,7 @@ const task: Task = {
   created_at: '2026-12-09T09:00:00Z',
   updated_at: '2026-12-09T09:00:00Z',
 }
-const own: ReportCard = { id: taskId, code: 'TAK-0007', status: 'akkoord', waiting_on: null, reporter: null, reported: false, mine: false }
+const own: ReportCard = { id: taskId, code: 'TAK-0007', status: 'akkoord', waiting_on: null, reporter: null, reported: false, mine: false, approved: false }
 const link = { props: ['to'], template: '<a :data-to="JSON.stringify(to)"><slot /></a>' }
 
 function mountCard(props: Record<string, unknown> = {}) {

@@ -24,7 +24,7 @@ const reports = useLive(() => (hasPart('reports') ? listReports('open', client) 
 const monitors = useLive(() => (hasPart('projects') ? listMonitors(client) : Promise.resolve([])))
 const monitorsDown = computed(() => (monitors.data.value ?? []).filter((monitor) => monitor.state === 'down').length)
 
-const questions = computed(() => (reports.data.value ?? []).filter((report) => report.status === 'vraag open'))
+const questions = computed(() => (reports.data.value ?? []).filter((report) => report.status === 'vraag open' || (report.status === 'te testen' && report.waiting_on === 'you')))
 const firstName = computed(() => session.user?.name.split(/\s+/)[0] ?? '')
 const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
 </script>

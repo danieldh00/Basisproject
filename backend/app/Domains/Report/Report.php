@@ -28,6 +28,11 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $pr_url
  * @property string|null $version
  * @property string|null $rejection_reason
+ * @property string|null $test_url link to the screen to test (ADR 0074)
+ * @property string|null $test_instructions what to check
+ * @property int $test_round how often it was offered for testing
+ * @property string|null $approved_by who approved it in the dashboard
+ * @property CarbonImmutable|null $approved_at
  * @property string $stage board column of an open report (ADR 0031), kept by ReportTasks
  * @property CarbonImmutable|null $done_at
  * @property CarbonImmutable|null $archived_at
@@ -43,7 +48,7 @@ final class Report extends Model
     protected $table = 'project_tasks';
 
     /** Every column the services return; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'number', 'project_id', 'reporter_id', 'type', 'priority', 'title', 'description', 'page', 'device', 'status', 'pr_number', 'pr_url', 'version', 'rejection_reason', 'stage', 'done_at', 'archived_at', 'position', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'number', 'project_id', 'reporter_id', 'type', 'priority', 'title', 'description', 'page', 'device', 'status', 'pr_number', 'pr_url', 'version', 'rejection_reason', 'test_url', 'test_instructions', 'test_round', 'approved_by', 'approved_at', 'stage', 'done_at', 'archived_at', 'position', 'created_at', 'updated_at'];
 
     public const array TYPES = ['bug', 'wish'];
 
@@ -68,6 +73,11 @@ final class Report extends Model
         'pr_url' => null,
         'version' => null,
         'rejection_reason' => null,
+        'test_url' => null,
+        'test_instructions' => null,
+        'test_round' => 0,
+        'approved_by' => null,
+        'approved_at' => null,
     ];
 
     protected static function booted(): void
@@ -99,6 +109,8 @@ final class Report extends Model
             'status' => ReportStatus::class,
             'pr_number' => 'integer',
             'position' => 'integer',
+            'test_round' => 'integer',
+            'approved_at' => 'immutable_datetime',
             'done_at' => 'immutable_datetime',
             'archived_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

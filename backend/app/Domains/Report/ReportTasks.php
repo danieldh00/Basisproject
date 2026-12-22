@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 /**
  * A report is a task on its project's board (ADR 0033, merged into one row by ADR 0055): the report row carries the
  * board columns (stage, done_at, position) next to its own. The board status follows the report: akkoord → te doen,
- * vraag open → wacht, in bouw and PR open → bezig, klaar and afgewezen → afgerond. This class maps statuses and builds
+ * vraag open and te testen → wacht, in bouw and PR open → bezig, klaar and afgewezen → afgerond. This class maps statuses and builds
  * the card info the board shows; the task side of creating one (position, board cap) lives in ProjectWork.
  */
 final class ReportTasks
@@ -38,14 +38,14 @@ final class ReportTasks
      * One query for the reports and one for the reporters' names, however many cards (ADR 0033).
      *
      * @param  list<string>  $reportIds  the report ids of the board's cards
-     * @return array<string, array{id: string, code: string, status: string, waiting_on: string|null, reporter: string|null, reported: bool, mine: bool}>
+     * @return array<string, array{id: string, code: string, status: string, waiting_on: string|null, reporter: string|null, reported: bool, mine: bool, approved: bool}>
      */
     public function cardsFor(User $viewer, array $reportIds): array
     {
         if ($reportIds === []) {
             return [];
         }
-        $reports = Report::query()->select(['id', 'number', 'reporter_id', 'status'])->whereIn('id', $reportIds)->get();
+        $reports = Report::query()->select(['id', 'number', 'reporter_id', 'status', 'approved_at'])->whereIn('id', $reportIds)->get();
         $names = User::query()->whereIn('id', $reports->pluck('reporter_id')->filter()->unique()->values())->pluck('name', 'id');
         $cards = [];
         foreach ($reports as $report) {
@@ -58,6 +58,7 @@ final class ReportTasks
                 'reporter' => is_string($name) ? $name : null,
                 'reported' => $report->reporter_id !== null,
                 'mine' => $report->reporter_id === $viewer->id,
+                'approved' => $report->approved_at !== null,
             ];
         }
 
@@ -77,7 +78,7 @@ final class ReportTasks
         if ($projectIds === []) {
             return $result;
         }
-        $reports = Report::query()->select(['id', 'project_id', 'reporter_id', 'status'])
+        $reports = Report::query()->select(['id', 'project_id', 'reporter_id', 'status', 'approved_at'])
             ->whereIn('project_id', $projectIds)
             ->whereNotNull('reporter_id')
             ->whereIn('status', ReportStatus::OPEN)
@@ -104,7 +105,7 @@ final class ReportTasks
     {
         return match ($status) {
             ReportStatus::Accepted => TaskStatus::Todo,
-            ReportStatus::Question => TaskStatus::Waiting,
+            ReportStatus::Question, ReportStatus::Testing => TaskStatus::Waiting,
             ReportStatus::Building, ReportStatus::PrOpen => TaskStatus::Doing,
             ReportStatus::Done, ReportStatus::Rejected => TaskStatus::Done,
         };
