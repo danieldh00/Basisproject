@@ -28,9 +28,7 @@ final readonly class HouseRefresh
         if (! $tried instanceof \DateTimeInterface || now()->subSeconds(self::DEVICES_SECONDS)->greaterThanOrEqualTo($tried)) {
             try {
                 $registry = $this->socket->registry($connection);
-                $traits = $this->client->traits($connection);
-                $extras = HouseModel::query()->select(['id', 'content'])->first()->content['extras'] ?? [];
-                HouseReading::store(HouseReading::DEVICES, HouseDiscovery::devices($registry, $traits, is_array($extras) ? $extras : []));
+                HouseReading::store(HouseReading::DEVICES, HouseDiscovery::devices($registry, $this->client->traits($connection)));
             } catch (HouseFailure $e) {
                 HouseReading::failed(HouseReading::DEVICES, $e->reason);
                 if ($e->reason === 'unauthorized') {

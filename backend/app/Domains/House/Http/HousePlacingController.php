@@ -9,7 +9,7 @@ use Illuminate\Http\JsonResponse;
 /** Saves the place of one device or stream and answers with the whole layout (ADR 0081). */
 final class HousePlacingController
 {
-    private const array STREAMS = ['grid', 'solar', 'unmeasured'];
+    private const array STREAMS = ['grid', 'attic', 'solar', 'unmeasured'];
 
     public function __invoke(StoreHousePlacingRequest $request, string $item): JsonResponse
     {

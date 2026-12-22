@@ -8,11 +8,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { contains, roomSize } from '../model/rooms'
 import type { HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
-import { routes } from '../model/routes'
+import { snap } from '../model/arrange'
+import { corners, routes, type Route } from '../model/routes'
 import type { HouseModel, MaterialName, Point3, Room } from '../model/schema'
 import { createBake, type Bake } from './bake'
 import { Devices, toScene } from './devices'
+import { Handles, type Handle } from './handles'
 import { HouseBuilder, type WallPart } from './house'
+import { Spots } from './spots'
 import { Streams, type StreamNow } from './streams'
 import { OUTSIDE } from './surfaces'
 import { defaultColours, drawSurface } from './textures'
@@ -49,12 +52,22 @@ export interface Insets {
   bottom: number
   left: number
 }
+export type Move =
+  | { kind: 'device'; id: string; at: Point3; turn: number }
+  | { kind: 'route'; id: string; points: Point3[] }
+  /** Where "Niet gemeten" ends. */
+  | { kind: 'end'; at: Point3 }
+/** The edit mode: which device or stream can be dragged now. */
+export interface Editing { on: boolean; device: string | null; stream: string | null }
+interface Grip { plane: Plane; offset: Vector3; pointer: number; move: (at: Point3) => void; drop: () => void }
 export interface HouseSceneEvents {
   ready: () => void
   /** Where rooms, devices and streams are on the screen; ids look like `room:hal`, `device:lamp` or `stream:solar`. */
   labels: (labels: Label[]) => void
   /** What was tapped, with the same kind of id; null for nothing. */
   tap: (id: string | null) => void
+  /** A device or a corner of a stream was dropped somewhere else in the edit mode. */
+  moved: (move: Move) => void
   /** The browser dropped the 3D context (true), or gave it back (false). */
   lost: (lost: boolean) => void
 }
@@ -88,8 +101,15 @@ export class HouseScene {
   private readonly atlas: number
   private readonly bakeGeometry: BufferGeometry
   private readonly cleanup: (() => void)[] = []
-  private readonly devices: Devices | null
-  private readonly streams: Streams | null
+  private devices: Devices | null = null
+  private streams: Streams | null = null
+  private readonly spots: Spots
+  private file: HouseDevices | null = null
+  private routes: Route[] = []
+  private readonly handles = new Handles()
+  private editing: Editing = { on: false, device: null, stream: null }
+  private grip: Grip | null = null
+  private now: HouseNow | null = null
   private readonly shells: Mesh[] = []
   private ghost = { now: 0, goal: 0 }
   private bake: Bake | null = null
@@ -142,11 +162,9 @@ export class HouseScene {
       this.scene.add(mesh)
       if (name !== 'glass') this.shell(geometry)
     }
-    this.devices = file === null ? null : new Devices(model, file, calm)
-    this.streams = file === null ? null : new Streams(routes(model, file))
-    if (this.devices !== null) this.scene.add(this.devices.group)
-    if (this.streams !== null) this.scene.add(this.streams.group)
-    this.devices?.open(null)
+    this.spots = new Spots(model)
+    this.scene.add(this.handles.group, this.spots.group)
+    if (file !== null) this.furnish(file)
     this.light(small ? 2048 : 4096)
 
     this.controls = new OrbitControls(this.camera, canvas)
@@ -172,21 +190,153 @@ export class HouseScene {
 
   /** New live values. Draws once, and keeps drawing only while something runs or pulses. */
   update(now: HouseNow): void {
+    this.now = now
     this.devices?.update(now.devices, now.rooms, now.tint)
+    this.spots.update(this.file, now.devices)
     this.streams?.update(now.streams)
     this.streams?.through(now.ghost)
     this.ghost.goal = now.ghost ? 1 : 0
     this.request()
   }
 
+  /** Another list of devices, or other places for them. The house itself stays as it is. */
+  furnish(file: HouseDevices): void {
+    // A drop makes a new list; one from another screen waits until this finger lets go.
+    this.grip = null
+    this.file = file
+    for (const part of [this.devices, this.streams]) {
+      if (part === null) continue
+      this.scene.remove(part.group)
+      part.dispose()
+    }
+    this.routes = routes(this.model, file)
+    this.devices = new Devices(this.model, file, this.calm)
+    this.streams = new Streams(this.routes)
+    this.scene.add(this.devices.group, this.streams.group)
+    this.streams.resize(this.width, this.height)
+    this.devices.arrange(this.editing.on)
+    this.devices.open(this.view.level)
+    this.between()
+    this.hold()
+    this.shadowsDue = true
+    if (this.now !== null) this.update(this.now)
+  }
+
+  edit(editing: Editing): void {
+    this.editing = editing
+    this.devices?.arrange(editing.on)
+    this.hold()
+    this.shadowsDue = true
+    this.request()
+  }
+
+  private between(): void {
+    const { level: at } = this.view
+    this.spots.open(at)
+    const level = at === null ? undefined : this.model.levels[at]
+    // The ground floor also shows what lies in the crawl space.
+    this.streams?.between(level === undefined ? null : [at === 0 ? -100 : level.floor - 0.1, level.floor + level.ceiling + 0.2])
+  }
+
+  /** The direction in the house that lies nearest to right (`x`) and away (`y`) on the screen. */
+  toward(x: number, y: number): [number, number] {
+    const quarter = Math.round(this.spherical().at.theta / (Math.PI / 2))
+    const [cos, sin] = [[1, 0], [0, 1], [-1, 0], [0, -1]][((quarter % 4) + 4) % 4] as [number, number]
+    return [x * cos - y * sin, x * sin + y * cos].map((v) => Math.round(v) + 0) as [number, number]
+  }
+
+  /** Puts the ring and the dots on what is chosen in the edit mode. */
+  private hold(): void {
+    const { on, device: id, stream } = this.editing
+    const device = on ? this.file?.devices.find((d) => d.id === id && d.placed) : undefined
+    const floor = this.model.levels.find((l) => l.id === device?.level)?.floor ?? 0
+    const seen = device !== undefined && (this.devices?.visible().some((d) => d.id === device.id) ?? false)
+    const route = on ? this.routes.find((r) => r.id === stream) : undefined
+    this.streams?.hold(route?.id ?? null)
+    const list: Handle[] = []
+    if (route !== undefined) {
+      const all = corners(route)
+      all.forEach((at, index) => {
+        const next = all[index + 1]
+        list.push({ kind: 'corner', index, at })
+        if (next !== undefined && Math.hypot(next[0] - at[0], next[1] - at[1]) > 0.6 && Math.abs(next[2] - at[2]) < 0.2) {
+          list.push({ kind: 'between', index, at: [(at[0] + next[0]) / 2, (at[1] + next[1]) / 2, (at[2] + next[2]) / 2] })
+        }
+      })
+      const end = route.points[route.points.length - 1]
+      if (route.kind === 'unmeasured' && end !== undefined) list.push({ kind: 'end', index: 0, at: end })
+    }
+    const level = this.view.level === null ? undefined : this.model.levels[this.view.level]
+    const here = (z: number): boolean => level === undefined || (z >= (this.view.level === 0 ? -100 : level.floor - 0.1) && z <= level.floor + level.ceiling + 0.2)
+    this.handles.show(seen ? [device.at[0], device.at[1], floor + Math.min(0, device.at[2])] : null, list.filter((h) => here(h.at[2])))
+  }
+
+  /** Takes hold of what is under the finger in the edit mode; only what is chosen, so turning the house moves nothing. */
+  private grab(e: PointerEvent): Grip | null {
+    const { file, editing } = this
+    if (!editing.on || file === null) return null
+    const box = this.canvas.getBoundingClientRect()
+    const away = (p: Point3): number => {
+      const q = this.onScreen(p)
+      return q.visible ? Math.hypot(q.x - e.clientX + box.left, q.y - e.clientY + box.top) : Infinity
+    }
+    const reach = e.pointerType === 'mouse' ? 14 : 24
+    const hold = (at: Point3, move: Grip['move'], drop: Grip['drop']): Grip => {
+      const middle = toScene(at)
+      const plane = new Plane(new Vector3(0, 1, 0), -middle.y)
+      const hit = this.ray(e).intersectPlane(plane, new Vector3()) ?? middle
+      return { plane, offset: middle.sub(hit), pointer: e.pointerId, move, drop }
+    }
+    const handle = [...this.handles.list].sort((a, b) => away(a.at) - away(b.at) + (a.kind === 'between' ? 4 : 0) - (b.kind === 'between' ? 4 : 0))[0]
+    const route = this.routes.find((r) => r.id === editing.stream)
+    if (handle !== undefined && route !== undefined && away(handle.at) < reach) {
+      const points = corners(route)
+      const { kind } = handle
+      if (kind === 'between') points.splice(handle.index + 1, 0, handle.at)
+      const index = kind === 'between' ? handle.index + 1 : handle.index
+      let end = handle.at
+      const draw = (): void => {
+        const [first, last] = [route.points[0], route.points[route.points.length - 1]]
+        if (first !== undefined && last !== undefined) this.streams?.redraw({ ...route, points: [first, ...points, kind === 'end' ? end : last] })
+      }
+      return hold(handle.at, ([x, y]) => {
+        end = [x, y, handle.at[2]]
+        if (kind !== 'end') points[index] = end
+        handle.at = end
+        this.handles.show(null, [{ kind: 'corner', index: 0, at: end }])
+        draw()
+      }, () => {
+        this.events.moved(kind === 'end' ? { kind: 'end', at: end } : { kind: 'route', id: route.id, points })
+      })
+    }
+    const device = file.devices.find((d) => d.id === editing.device)
+    const seen = this.devices?.visible().find((d) => d.id === device?.id)
+    if (device === undefined || seen === undefined || away(seen.at) > reach * 1.6) return null
+    let last = { at: device.at, turn: device.turn }
+    return hold(seen.at, ([x, y]) => {
+      last = snap(this.model, device, [x, y, device.at[2]])
+      this.devices?.move(device.id, last.at, last.turn)
+      const floor = seen.at[2] - device.at[2]
+      this.handles.show([last.at[0], last.at[1], Math.min(floor, seen.at[2])], [])
+      this.shadowsDue = true
+    }, () => {
+      this.events.moved({ kind: 'device', id: device.id, ...last })
+    })
+  }
+
+  private ray(e: PointerEvent): Raycaster['ray'] {
+    const box = this.canvas.getBoundingClientRect()
+    const caster = new Raycaster()
+    caster.setFromCamera(new Vector2(((e.clientX - box.left) / box.width) * 2 - 1, 1 - ((e.clientY - box.top) / box.height) * 2), this.camera)
+    return caster.ray
+  }
+
   /** Shows another level or room; the camera flies there. */
   show(view: HouseView, from?: 'front' | 'back'): void {
     this.view = view
     this.devices?.open(view.level)
-    const level = view.level === null ? undefined : this.model.levels[view.level]
-    // The ground floor also shows what lies in the crawl space.
-    if (level === undefined) this.streams?.between(null)
-    else this.streams?.between([view.level === 0 ? -100 : level.floor - 0.1, level.floor + level.ceiling + 0.2])
+    this.between()
+    this.hold()
     // An open floor is only readable from above.
     this.controls.maxPolarAngle = view.level === null ? 1.46 : 1.2
     if (from !== undefined) this.controls.object.userData.side = from
@@ -238,6 +388,7 @@ export class HouseScene {
     this.bake?.dispose()
     this.sky?.dispose()
     this.sun.dispose()
+    this.handles.dispose()
     this.devices?.dispose()
     this.streams?.dispose()
     this.shells.forEach((m) => {
@@ -251,6 +402,7 @@ export class HouseScene {
       m.normalMap?.dispose()
       m.dispose()
     }
+    this.spots.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
   }
@@ -411,6 +563,39 @@ export class HouseScene {
       down = null
       if (still && e.button === 0) this.tap(e)
     }
+    // Before the camera controls see it: a drag of a device must not turn the house.
+    const grab = (e: PointerEvent): void => {
+      if (this.grip !== null || !e.isPrimary || e.button !== 0) return
+      const grip = this.grab(e)
+      if (grip === null) return
+      this.grip = grip
+      e.stopImmediatePropagation()
+      canvas.setPointerCapture(e.pointerId)
+      from = { x: e.clientX, y: e.clientY }
+      dragging = false
+    }
+    let from = { x: 0, y: 0 }
+    let dragging = false
+    const drag = (e: PointerEvent): void => {
+      const { grip } = this
+      if (grip?.pointer !== e.pointerId) return
+      e.stopImmediatePropagation()
+      dragging ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5
+      const hit = this.ray(e).intersectPlane(grip.plane, new Vector3())
+      if (!dragging || hit === null) return
+      const { x: gx, y: gy } = this.model.outside.ground
+      hit.add(grip.offset)
+      grip.move([Math.min(gx[1], Math.max(gx[0], hit.x)), Math.min(gy[1], Math.max(gy[0], -hit.z)), hit.y])
+      this.request()
+    }
+    const drop = (e: PointerEvent): void => {
+      const { grip } = this
+      if (grip?.pointer !== e.pointerId) return
+      e.stopImmediatePropagation()
+      this.grip = null
+      if (dragging && e.type === 'pointerup') grip.drop()
+      else if (this.file !== null) this.furnish(this.file)
+    }
     const lost = (e: Event): void => {
       e.preventDefault()
       this.lost = true
@@ -431,12 +616,20 @@ export class HouseScene {
     const visible = (): void => {
       if (document.visibilityState === 'visible') this.request()
     }
+    canvas.addEventListener('pointerdown', grab, true)
+    canvas.addEventListener('pointermove', drag, true)
+    canvas.addEventListener('pointerup', drop, true)
+    canvas.addEventListener('pointercancel', drop, true)
     canvas.addEventListener('pointerdown', press)
     canvas.addEventListener('pointerup', release)
     canvas.addEventListener('webglcontextlost', lost)
     canvas.addEventListener('webglcontextrestored', restored)
     document.addEventListener('visibilitychange', visible)
     this.cleanup.push(() => {
+      canvas.removeEventListener('pointerdown', grab, true)
+      canvas.removeEventListener('pointermove', drag, true)
+      canvas.removeEventListener('pointerup', drop, true)
+      canvas.removeEventListener('pointercancel', drop, true)
       canvas.removeEventListener('pointerdown', press)
       canvas.removeEventListener('pointerup', release)
       canvas.removeEventListener('webglcontextlost', lost)
@@ -469,9 +662,7 @@ export class HouseScene {
       this.events.tap(null)
       return
     }
-    const ray = new Raycaster()
-    ray.setFromCamera(new Vector2((x / box.width) * 2 - 1, 1 - (y / box.height) * 2), this.camera)
-    const hit = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -level.floor), new Vector3())
+    const hit = this.ray(e).intersectPlane(new Plane(new Vector3(0, 1, 0), -level.floor), new Vector3())
     const room = hit === null ? undefined : level.rooms.find((r) => contains(r.outline, [hit.x, -hit.z]))
     this.events.tap(room === undefined ? null : `room:${room.id}`)
   }
@@ -671,6 +862,7 @@ export class HouseScene {
     this.shadowsDue = busy
     if (!this.calm) this.streams?.advance(seconds)
     const alive = this.alive(now)
+    if (this.editing.on) this.handles.fit(this.camera)
     this.renderer.render(this.scene, this.camera)
     this.labels()
     this.pace(now, busy)

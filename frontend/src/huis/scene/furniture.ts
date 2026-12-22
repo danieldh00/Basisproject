@@ -29,9 +29,10 @@ export function furniture(shape: Furniture, w: number, d: number, h: number, mat
     add(l + 0.02, r - 0.02, b - 0.05, b, seat + 0.06, h)
     legs(0.02, 0.035, seat - 0.05, 'wood')
   } else if (shape === 'bed') {
-    add(l, r, f, b, 0.08, 0.3, 'wood')
-    add(l - 0.02, r + 0.02, b, b + 0.05, 0, h, 'wood')
-    add(l + 0.02, r - 0.02, f + 0.02, b - 0.02, 0.3, 0.48, 'white')
+    // The headboard stands inside the length, so a bed against a wall does not stick into it.
+    add(l, r, f, b - 0.05, 0.08, 0.3, 'wood')
+    add(l - 0.02, r + 0.02, b - 0.05, b - 0.005, 0, h, 'wood')
+    add(l + 0.02, r - 0.02, f + 0.02, b - 0.07, 0.3, 0.48, 'white')
     add(l - 0.01, r + 0.01, f, b - d * 0.32, 0.42, 0.53)
     const pillows = w > 1.2 ? 2 : 1
     const width = (w - 0.16) / pillows

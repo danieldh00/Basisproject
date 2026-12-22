@@ -5,13 +5,18 @@ import type { Device } from '../model/devices'
 import { consumes, degrees, kwh, watts, type DeviceNow } from '../model/live'
 import type { LoadHistory } from '../useHistory'
 import { useHistory } from '../useHistory'
+import type { HouseControl } from '../useControl'
+import DeviceControls from './DeviceControls.vue'
 import DayLine from './DayLine.vue'
 
-/** One device: what it does now, what it used today and its last 24 hours. Only looking; switching comes later. */
-const props = defineProps<{ device: Device; now: DeviceNow; load: LoadHistory }>()
+/** One device: what it does now, its controls, what it used today and its last 24 hours. */
+const props = defineProps<{ device: Device; now: DeviceNow; load: LoadHistory; control: HouseControl }>()
 const chart = computed(() => props.device.entities.power ?? props.device.entities.temperature)
 const { data, status } = useHistory(() => (chart.value === undefined ? null : { device: props.device.id }), props.load)
 const rows = computed(() => (chart.value === undefined ? [] : (data.value?.series[chart.value] ?? [])))
+/** What the controls already show is not repeated as text. */
+const CONTROLLED = ['Helderheid', 'Kleur van het licht', 'Schakelaar', 'Ingesteld']
+const facts = computed(() => (props.control.ability(props.device.id) === null ? props.now.facts : props.now.facts.filter((f) => !CONTROLLED.includes(f.name))))
 const measures = computed(() => props.device.entities.power !== undefined)
 </script>
 
@@ -28,13 +33,17 @@ const measures = computed(() => props.device.entities.power !== undefined)
     >
       {{ warning }}
     </p>
-    <dl v-if="now.facts.length > 0 || now.today !== null">
+    <DeviceControls
+      :device="device"
+      :control="control"
+    />
+    <dl v-if="facts.length > 0 || now.today !== null">
       <template v-if="now.today !== null">
         <dt>{{ consumes(device) ? 'Verbruik vandaag' : 'Vandaag' }}</dt>
         <dd>{{ kwh(now.today) }}</dd>
       </template>
       <template
-        v-for="fact in now.facts"
+        v-for="fact in facts"
         :key="fact.name"
       >
         <dt>{{ fact.name }}</dt>

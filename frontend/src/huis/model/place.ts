@@ -1,13 +1,14 @@
-import { isCeiling, type Device, type FoundDevice, type FoundDevices, type HouseDevices } from './devices'
+import { isCeiling, isVirtual, type Device, type FoundDevice, type FoundDevices, type HouseDevices } from './devices'
 import { contains, roomSize } from './rooms'
+import type { Layout } from './layout'
 import type { HouseModel, Point2, Point3 } from './schema'
 
 /**
  * Gives every device of Home Assistant a spot in the house (ADR 0080). Its room is the area with the same name. The
- * exact spot comes from the house file when it names one, otherwise from what the device is: a smoke alarm on the
+ * exact spot is where the owner put it (ADR 0081), or what the house file says, otherwise it follows from what the device is: a smoke alarm on the
  * ceiling, a switch on the wall, a fridge against it. A device in an unknown area is "nog te plaatsen".
  */
-const heights: Partial<Record<Device['kind'], number>> = {
+export const heights: Partial<Record<Device['kind'], number>> = {
   'wall-switch': 1.05, thermostat: 1.5, motion: 2, 'co-alarm': 1.5, plug: 0.3, 'grid-meter': 0.9, 'gas-meter': 0.4, 'water-meter': 0.3, inverter: 1.2, fryer: 0.9, lamp: 0.6, remote: 0.6,
 }
 /** From the wall to the middle of the thing. */
@@ -16,12 +17,20 @@ const depths: Partial<Record<Device['kind'], number>> = { 'wall-switch': 0.01, t
 const plain = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
 type Spot = Pick<Device, 'level' | 'room' | 'at' | 'turn' | 'estimated' | 'placed'>
 
-export function placeDevices(found: FoundDevices, house: HouseModel): HouseDevices {
+export function placeDevices(found: FoundDevices, house: HouseModel, layout: Layout = {}): HouseDevices {
   const rooms = house.levels.flatMap((level) => level.rooms.map((room) => ({ level, room })))
   const taken: Device[] = []
   const chosen = (d: FoundDevice): HouseModel['places'][number] | undefined => house.places.find((p) => Object.values(d.entities).includes(p.entity))
 
+  const put = (item: string): NonNullable<Layout[string]['spot']> | undefined => {
+    const own = layout[item]?.spot
+    return house.levels.some((l) => l.id === own?.level) ? own : undefined
+  }
+
   function spot(d: FoundDevice): Spot {
+    if (isVirtual(d)) return { level: '', room: undefined, at: [0, 0, 0], turn: 0, estimated: false, placed: false }
+    const own = put(d.id)
+    if (own !== undefined) return { level: own.level, room: own.room, at: own.at, turn: own.turn, estimated: false, placed: true }
     const place = chosen(d)
     if (place !== undefined) return { level: place.level, room: place.room, at: place.at, turn: place.turn, estimated: place.estimated, placed: true }
     const ground = house.levels[0]
@@ -38,12 +47,15 @@ export function placeDevices(found: FoundDevices, house: HouseModel): HouseDevic
   }
 
   // Devices with a spot of their own first, so the others keep out of their way.
-  for (const d of [...found.devices].sort((a, b) => Number(chosen(b) !== undefined) - Number(chosen(a) !== undefined))) {
-    taken.push({ id: d.id, name: d.name, kind: chosen(d)?.kind ?? d.kind, area: d.area, within: d.within, entities: d.entities, ...spot(d) })
+  const fixed = (d: FoundDevice): number => Number(put(d.id) !== undefined || chosen(d) !== undefined)
+  for (const d of [...found.devices].sort((a, b) => fixed(b) - fixed(a))) {
+    taken.push({ ...d, kind: chosen(d)?.kind ?? d.kind, hidden: layout[d.id]?.hidden === true, shown: layout[d.id]?.shown === true, ...spot(d) })
   }
   const order = new Map(found.devices.map((d, i) => [d.id, i]))
   taken.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-  return { ...found, energy: found.energy === undefined ? undefined : { ...found.energy, unmeasured: house.unmeasured ?? largest(house) }, devices: taken }
+  const routes = Object.fromEntries(Object.entries(layout).flatMap(([item, placing]) => (placing.route === undefined ? [] : [[item, placing.route]])))
+  const energy = found.energy === undefined ? undefined : { ...found.energy, unmeasured: put('unmeasured') ?? house.unmeasured ?? largest(house) }
+  return { ...found, energy, devices: taken, routes }
 }
 
 /** Where "Niet gemeten" ends when the house file does not say: the middle of the largest room downstairs. */

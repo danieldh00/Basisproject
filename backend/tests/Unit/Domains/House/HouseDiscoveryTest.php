@@ -61,18 +61,16 @@ final class HouseDiscoveryTest extends TestCase
         $this->assertSame(['state' => 'switch.w', 'energy' => 'sensor.w_energy', 'progress' => 'sensor.b_voortgang', 'finish' => 'sensor.b_eindtijd'], $found[0]['entities']);
     }
 
-    public function test_only_named_automations_that_exist_are_listed_and_only_some_devices_get_a_control(): void
+    public function test_automations_are_listed_and_only_some_devices_get_a_control(): void
     {
         $trait = static fn (string $name): array => ['name' => $name, 'class' => '', 'unit' => '', 'tracked' => false];
         $list = HouseDiscovery::devices(['areas' => [], 'devices' => [['id' => 'a1', 'name' => 'Koelkast'], ['id' => 'a2', 'name' => 'Leeslamp']], 'entities' => [
             ['entity_id' => 'switch.k', 'device_id' => 'a1'], ['entity_id' => 'light.l', 'device_id' => 'a2'],
-        ], 'energy' => [], 'costs' => []], ['switch.k' => $trait(''), 'light.l' => $trait(''), 'automation.leak' => $trait('Lekkage'), 'automation.other' => $trait('Andere')], [
-            ['entity' => 'automation.leak'], ['entity' => 'automation.gone', 'name' => 'Weg'], ['entity' => 'lock.door', 'name' => 'Deur'],
-        ]);
+        ], 'energy' => [], 'costs' => []], ['switch.k' => $trait(''), 'light.l' => $trait(''), 'automation.leak' => $trait('Lekkage'), 'lock.door' => $trait('Deur')]);
         $this->assertSame([
             ['id' => 'a1', 'name' => 'Koelkast', 'kind' => 'fridge', 'area' => null, 'entities' => ['state' => 'switch.k']],
             ['id' => 'a2', 'name' => 'Leeslamp', 'kind' => 'lamp', 'area' => null, 'entities' => ['state' => 'light.l'], 'control' => 'direct'],
-            ['id' => 'extra-1', 'name' => 'Lekkage', 'kind' => 'automation', 'area' => null, 'entities' => ['state' => 'automation.leak'], 'control' => 'confirm'],
+            ['id' => 'x-'.substr(hash('sha256', 'automation.leak'), 0, 16), 'name' => 'Lekkage', 'kind' => 'automation', 'area' => null, 'entities' => ['state' => 'automation.leak'], 'control' => 'confirm'],
         ], $list['devices']);
     }
 

@@ -65,7 +65,7 @@ final readonly class HouseDevices
     /**
      * What a command for this device goes to; null when the page has no control for it.
      *
-     * @return array{entity: string, control: string}|null
+     * @return array{entity: string, control: string, picked: bool}|null `picked`: only after the owner chose it on the page
      */
     public function controlled(string $device): ?array
     {
@@ -73,7 +73,7 @@ final readonly class HouseDevices
         $entity = $item === null ? null : (self::part($item, 'entities')['state'] ?? null);
         $control = $item['control'] ?? null;
 
-        return is_string($entity) && preg_match(self::ENTITY, $entity) === 1 && is_string($control) ? ['entity' => $entity, 'control' => $control] : null;
+        return is_string($entity) && preg_match(self::ENTITY, $entity) === 1 && is_string($control) ? ['entity' => $entity, 'control' => $control, 'picked' => in_array($item['kind'] ?? null, ['automation', 'script'], true)] : null;
     }
 
     /** The sensor behind the 24-hour chart of a device, or null when it has nothing to draw. */

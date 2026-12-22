@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
 
 import { ApiError } from '@/api/errors'
@@ -12,52 +12,51 @@ import { foundDevicesSchema, type HouseDevices } from './model/devices'
 import { placeDevices } from './model/place'
 import type { HouseModel } from './model/schema'
 import { dashboardSource, type HouseSource } from './source'
+import { useArrange } from './useArrange'
 
 /** The live house (ADR 0077 to 0080): loads the private house file and the devices of Home Assistant, or the invented example. */
 const props = defineProps<{ example?: boolean }>()
 
-type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel; file: HouseDevices | null; source: HouseSource }
+type State = { kind: 'loading' } | { kind: 'none' } | { kind: 'failed'; message: string } | { kind: 'house'; model: HouseModel; source: HouseSource }
 const state = shallowRef<State>({ kind: 'loading' })
-/** Another list of devices builds the scene again. */
-const fileKey = computed(() => (house.value?.file == null ? '' : JSON.stringify(house.value.file)))
 const house = computed(() => (state.value.kind === 'house' ? state.value : null))
-
-/** The list as text, to see whether it changed. */
-let known: string | null = null
+/** The list as text: the same list again changes nothing. */
+const known = ref<string | null>(null)
+const found = computed(() => (known.value === null ? null : foundDevicesSchema.parse(JSON.parse(known.value))))
+const arrange = useArrange(() => house.value?.source.place ?? null)
+const file = computed<HouseDevices | null>(() => (house.value === null || found.value === null ? null : placeDevices(found.value, house.value.model, arrange.layout.value)))
 let timer: ReturnType<typeof setTimeout> | null = null
 let gone = false
 const SOON_MS = 2000
 const LATER_MS = 60_000
 
-const placed = (model: HouseModel): HouseDevices | null => (known === null ? null : placeDevices(foundDevicesSchema.parse(JSON.parse(known)), model))
-
 /** Asks for the devices again and again: a new device or another room in Home Assistant shows up by itself. */
 async function list(): Promise<void> {
   if (timer !== null) clearTimeout(timer)
-  const before = known
   try {
     if (document.visibilityState === 'visible') {
       const answer = await fetchHouseDevices()
-      known = answer?.devices == null ? known : JSON.stringify(answer.devices)
+      if (answer?.devices != null) known.value = JSON.stringify(answer.devices)
+      if (answer !== null) arrange.receive(answer.layout)
     }
   } catch {
     // The house itself still shows; the live values tell what is wrong.
   }
   if (gone) return
-  if (known !== before && state.value.kind === 'house') state.value = { ...state.value, file: placed(state.value.model) }
-  timer = setTimeout(() => void list(), known === null ? SOON_MS : LATER_MS)
+  timer = setTimeout(() => void list(), known.value === null ? SOON_MS : LATER_MS)
 }
 
 async function load(): Promise<void> {
   state.value = { kind: 'loading' }
   try {
     if (props.example) {
-      const { exampleDevices, exampleHouse, exampleSource } = await import('./demo/example')
-      state.value = { kind: 'house', model: exampleHouse(), file: exampleDevices(), source: exampleSource() }
+      const { exampleHouse, exampleList, exampleSource } = await import('./demo/example')
+      known.value = JSON.stringify(exampleList())
+      state.value = { kind: 'house', model: exampleHouse(), source: exampleSource() }
       return
     }
     const [stored] = await Promise.all([fetchHouseModel(), list()])
-    state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model, file: placed(stored.model), source: dashboardSource }
+    state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model, source: dashboardSource }
   } catch (e) {
     state.value = { kind: 'failed', message: e instanceof ApiError ? e.userMessage : 'Laden mislukt.' }
   }
@@ -71,10 +70,10 @@ onBeforeUnmount(() => {
 
 <template>
   <LiveHouse
-    v-if="house !== null && house.file !== null"
-    :key="fileKey"
+    v-if="house !== null && file !== null"
     :model="house.model"
-    :file="house.file"
+    :file="file"
+    :arrange="arrange"
     :source="house.source"
     :example="example"
   />

@@ -160,5 +160,9 @@ export function deviceModel(kind: DeviceKind): { pieces: Piece[]; height: number
       return { pieces, height: 0.42 }
     case 'solar-panels':
       return { pieces, height: 0.2 }
+    // Not a thing in the house.
+    case 'automation':
+    case 'script':
+      return { pieces, height: 0 }
   }
 }

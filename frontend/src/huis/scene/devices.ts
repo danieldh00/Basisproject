@@ -65,6 +65,7 @@ export class Devices {
   private readonly gone = new MeshStandardMaterial({ color: '#a7a39c', roughness: 1, transparent: true, opacity: 0.5 })
   private readonly haloMap: CanvasTexture
   private level: number | null = null
+  private editing = false
 
   constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
     this.haloMap = halo()
@@ -134,7 +135,7 @@ export class Devices {
   /** Which level is open. From outside only the lamps on the walls can be seen. */
   open(level: number | null): void {
     this.level = level
-    for (const s of this.shown) s.group.visible = isOutdoors(s.device) ? level === null : level === s.level
+    for (const s of this.shown) s.group.visible = (isOutdoors(s.device) ? level === null : level === s.level) && (this.editing || !s.device.hidden)
     this.rooms()
   }
 
@@ -142,7 +143,7 @@ export class Devices {
     for (const s of this.shown) {
       const state = now.get(s.device.id)
       const missing = state === undefined || state.condition === 'unknown'
-      for (const { mesh, own } of s.meshes) mesh.material = missing ? this.gone : own
+      for (const { mesh, own } of s.meshes) mesh.material = missing || s.device.hidden ? this.gone : own
       const glow = missing ? null : state.glow
       if (s.shine !== null) {
         const colour = glow === null ? new Color('#e8e0d2') : rgb(glow.colour)
@@ -185,6 +186,23 @@ export class Devices {
       moving ||= !this.calm
     }
     return moving
+  }
+
+  /** In the edit mode a device that was put away is shown pale, so it can be brought back. */
+  arrange(on: boolean): void {
+    this.editing = on
+    this.open(this.level)
+  }
+
+  /** Moves one device while it is dragged; the page hands over a new list when it is dropped. */
+  move(id: string, at: Point3, turn: number): void {
+    const item = this.shown.find((s) => s.device.id === id)
+    if (item === undefined) return
+    const lift = item.middle[2] - item.group.position.y
+    const floor = this.house.levels[item.level]?.floor ?? 0
+    item.group.position.set(at[0], floor + at[2], -at[1])
+    item.group.rotation.y = (turn * Math.PI) / 180
+    item.middle = [at[0], at[1], floor + at[2] + lift]
   }
 
   /** Middle of every visible device, for labels and taps. */

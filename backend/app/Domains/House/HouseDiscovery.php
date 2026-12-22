@@ -14,6 +14,8 @@ final class HouseDiscovery
 {
     private const int MAX_DEVICES = 150;
 
+    private const int MAX_EXTRAS = 100;
+
     /** What an appliance is called, Dutch or English. The order matters: "koelvries" is a fridge. */
     private const array APPLIANCES = [
         'fridge' => '/koel(kast|vries)|fridge|refrigerator/',
@@ -34,10 +36,9 @@ final class HouseDiscovery
     /**
      * @param  array{areas: list<array<array-key, mixed>>, devices: list<array<array-key, mixed>>, entities: list<array<array-key, mixed>>, energy: array<array-key, mixed>, costs: array<array-key, mixed>}  $registry
      * @param  array<string, array{name: string, class: string, unit: string, tracked: bool}>  $traits
-     * @param  array<array-key, mixed>  $extras  automations and scripts the house file names
      * @return array<string, mixed>
      */
-    public static function devices(array $registry, array $traits, array $extras = []): array
+    public static function devices(array $registry, array $traits): array
     {
         $areas = [];
         foreach ($registry['areas'] as $area) {
@@ -75,7 +76,7 @@ final class HouseDiscovery
                 $found[$i]['within'] = $group;
             }
         }
-        $found = [...$found, ...self::extras($extras, $traits)];
+        $found = [...$found, ...self::extras($traits)];
         foreach ($found as $i => $device) {
             $rule = isset($device['entities']['state']) ? HouseControl::rule($device['kind'], $device['name']) : null;
             if ($rule !== null) {
@@ -218,23 +219,22 @@ final class HouseDiscovery
     }
 
     /**
-     * Automations and scripts are private to a house and there can be many, so the owner names the ones to show.
+     * Automations and scripts. The page shows one only after the owner picked it there; until then the server refuses to
+     * start or stop it (HouseCommandController).
      *
-     * @param  array<array-key, mixed>  $extras
      * @param  array<string, array{name: string, class: string, unit: string, tracked: bool}>  $traits
      * @return list<Found>
      */
-    private static function extras(array $extras, array $traits): array
+    private static function extras(array $traits): array
     {
         $found = [];
-        foreach (array_slice(array_values($extras), 0, 20) as $i => $extra) {
-            $entity = is_array($extra) ? self::text($extra, 'entity') : '';
-            if (is_array($extra) && isset($traits[$entity]) && preg_match('/\A(automation|script)\.[a-z0-9_]{1,200}\z/', $entity, $match) === 1) {
-                $found[] = ['id' => 'extra-'.($i + 1), 'name' => mb_substr(self::text($extra, 'name') ?: $traits[$entity]['name'] ?: $entity, 0, 60), 'kind' => $match[1], 'area' => null, 'entities' => ['state' => $entity]];
+        foreach ($traits as $entity => $trait) {
+            if (preg_match('/\A(automation|script)\.[a-z0-9_]{1,200}\z/', $entity, $match) === 1) {
+                $found[] = ['id' => 'x-'.substr(hash('sha256', $entity), 0, 16), 'name' => mb_substr($trait['name'] ?: $entity, 0, 60), 'kind' => $match[1], 'area' => null, 'entities' => ['state' => $entity]];
             }
         }
 
-        return $found;
+        return array_slice($found, 0, self::MAX_EXTRAS);
     }
 
     /**

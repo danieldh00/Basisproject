@@ -5,9 +5,10 @@ import type { Device } from '../model/devices'
 import { degrees, watts, type DeviceNow, type RoomNow } from '../model/live'
 import { roomSize } from '../model/rooms'
 import type { Room } from '../model/schema'
+import type { HouseControl } from '../useControl'
 import DeviceRow from './DeviceRow.vue'
 
-const props = defineProps<{ room: Room; now: RoomNow | null; devices: Device[]; states: Map<string, DeviceNow> }>()
+const props = defineProps<{ room: Room; now: RoomNow | null; devices: Device[]; states: Map<string, DeviceNow>; control: HouseControl }>()
 const emit = defineEmits<{ pick: [id: string] }>()
 const metres = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 const size = computed(() => {
@@ -36,6 +37,7 @@ const size = computed(() => {
         <DeviceRow
           :device="d"
           :now="states.get(d.id)"
+          :control="control"
           @pick="emit('pick', d.id)"
         />
       </li>

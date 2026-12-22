@@ -50,6 +50,7 @@ const room = computed(() => props.context.model.levels.flatMap((l) => l.rooms.ma
     :model="context.model"
     :devices="file.devices"
     :states="values.devices"
+    :control="context.data.control"
     @pick="(q) => emit('device', q)"
     @room="(level, q) => emit('room', level, q)"
   />
@@ -59,6 +60,7 @@ const room = computed(() => props.context.model.levels.flatMap((l) => l.rooms.ma
     :device="device"
     :now="deviceState"
     :load="context.source.history"
+    :control="context.data.control"
   />
   <StreamPanel
     v-else-if="kind === 'stream'"
@@ -70,6 +72,7 @@ const room = computed(() => props.context.model.levels.flatMap((l) => l.rooms.ma
     :now="values.rooms.get(object) ?? null"
     :devices="file.devices.filter((d) => d.room === object && d.level === room?.level)"
     :states="values.devices"
+    :control="context.data.control"
     @pick="(q) => emit('device', q)"
   />
 </template>

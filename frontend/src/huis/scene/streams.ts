@@ -20,8 +20,11 @@ export class Streams {
   private readonly clock: RibbonClock = { uTime: { value: 0 }, uScreen: { value: new Vector2(1, 1) }, uBetween: { value: new Vector2(-100, 100) } }
   private readonly ribbons = new Map<string, Ribbon>()
   private readonly now = new Map<string, StreamNow>()
+  private last = new Map<string, StreamNow>()
   /** With an open floor the roof is gone, and so is the line over it. */
   private roof = true
+  /** Drawn even without power: the one whose corners can be dragged. */
+  private held: string | null = null
 
   constructor(routes: Route[]) {
     for (const route of routes) {
@@ -34,16 +37,44 @@ export class Streams {
 
   update(streams: Map<string, StreamNow>): void {
     this.now.clear()
+    this.last = streams
+    const rows = this.rows().length
     for (const [id, ribbon] of this.ribbons) {
-      const stream = streams.get(id === 'roof' ? 'solar' : id)
-      if (stream === undefined || (id === 'roof' && !this.roof) || Math.abs(stream.power) < 1) {
+      const above = id.startsWith('roof-')
+      const total = streams.get(above || id === 'attic' ? 'solar' : id)
+      // How the rows share the power is not measured, so every row shows an equal part.
+      const stream = above && total !== undefined ? { ...total, power: total.power / rows } : total
+      if (id === this.held) {
+        ribbon.set(1.8, 0, 1)
+        continue
+      }
+      if (stream === undefined || (above && !this.roof) || Math.abs(stream.power) < 1) {
         ribbon.set(1, 0, 0)
         continue
       }
-      if (id !== 'roof') this.now.set(id, stream)
+      if (!above) this.now.set(id, stream)
       const t = strength(stream.power)
       ribbon.set(1.1 + 2.5 * t, Math.sign(stream.power) * (0.12 + 1.15 * t * t), stream.opacity)
     }
+  }
+
+  hold(id: string | null): void {
+    this.held = id
+    this.update(this.last)
+  }
+
+  /** Another course for one stream while a corner is dragged. */
+  redraw(route: Route): void {
+    const old = this.ribbons.get(route.id)
+    if (old === undefined) return
+    const { depthTest } = old.mesh.material
+    this.group.remove(old.mesh)
+    old.dispose()
+    const ribbon = new Ribbon(smoothPath(route.points), colours[route.kind], this.clock)
+    ribbon.mesh.material.depthTest = depthTest
+    this.ribbons.set(route.id, ribbon)
+    this.group.add(ribbon.mesh)
+    this.update(this.last)
   }
 
   /** Whether any light is running, so the picture has to keep moving. */
@@ -76,8 +107,13 @@ export class Streams {
   visible(): { id: string; points: Point3[] }[] {
     const { x: low, y: high } = this.clock.uBetween.value
     return [...this.now.keys()]
-      .map((id) => ({ id, points: [...(id === 'solar' && this.roof ? (this.ribbons.get('roof')?.points ?? []) : []), ...(this.ribbons.get(id)?.points ?? [])].filter((p) => p[2] >= low && p[2] <= high) }))
+      .filter((id) => id !== 'attic')
+      .map((id) => ({ id, points: [...(id === 'solar' ? (this.ribbons.get('attic')?.points ?? []) : []), ...(id === 'solar' && this.roof ? this.rows().flatMap((r) => r.points) : []), ...(this.ribbons.get(id)?.points ?? [])].filter((p) => p[2] >= low && p[2] <= high) }))
       .filter((s) => s.points.length > 0)
+  }
+
+  private rows(): Ribbon[] {
+    return [...this.ribbons].filter(([id]) => id.startsWith('roof-')).map(([, ribbon]) => ribbon)
   }
 
   dispose(): void {

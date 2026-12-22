@@ -7,7 +7,7 @@ import type { HouseModel, Point3 } from './schema'
  * up or down at the cupboard, straight to the device. Every device has its own lane, so lines lie next to each other.
  */
 export interface Route {
-  /** `roof` is the first part of `solar`: from the panels to the inverter, only there while the roof is. */
+  /** `roof-0`, `roof-1`: the first part of `solar`, one from every row of panels to the roof; only there while the roof is. `attic`: from the roof to the inverter. */
   id: string
   kind: 'grid' | 'solar' | 'device' | 'unmeasured'
   /** The device at the far end, if there is one. */
@@ -22,7 +22,8 @@ const ABOVE_FLOOR = 0.045
 
 export function routes(house: HouseModel, file: HouseDevices): Route[] {
   const { energy } = file
-  const devices = file.devices.filter((d) => d.placed)
+  // A meter that was put away still is where the streams start.
+  const devices = file.devices.filter((d) => d.placed && (!d.hidden || d.id === energy?.meter || d.id === energy?.inverter))
   const meter = devices.find((d) => d.id === energy?.meter)
   if (energy === undefined || meter === undefined) return []
   const floorOf = (level: string): number => house.levels.find((l) => l.id === level)?.floor ?? 0
@@ -38,10 +39,13 @@ export function routes(house: HouseModel, file: HouseDevices): Route[] {
   const inverter = devices.find((d) => d.id === energy.inverter)
   if (inverter !== undefined) {
     const [ix, iy, iz] = spot(inverter, 0.25)
-    const roof = panelRoute(house, [ix, iy, iz])
     const down: Point3[] = [[ix, iy, iz], [ix, iy, floorOf(inverter.level) + ABOVE_FLOOR], [mx + LANE, iy, floorOf(inverter.level) + ABOVE_FLOOR], [mx + LANE, my, floorOf(inverter.level) + ABOVE_FLOOR], [mx + LANE, my, mz]]
     result.push({ id: 'solar', kind: 'solar', device: inverter.id, level: indexOf(inverter.level), points: down })
-    if (roof.length > 0) result.push({ id: 'roof', kind: 'solar', device: inverter.id, level: indexOf(inverter.level), points: roof })
+    const inside = attic(house, [ix, iy, iz])
+    if (inside !== null) result.push({ id: 'attic', kind: 'solar', device: inverter.id, level: indexOf(inverter.level), points: inside })
+    panelRoutes(house, inside?.[0] ?? [ix, iy, iz + 0.35]).forEach((points, i) => {
+      result.push({ id: `roof-${String(i)}`, kind: 'solar', device: inverter.id, level: indexOf(inverter.level), points })
+    })
   }
 
   /** From the cupboard over the floor of a level to a spot in it. */
@@ -63,23 +67,56 @@ export function routes(house: HouseModel, file: HouseDevices): Route[] {
     const { level, at } = energy.unmeasured
     result.push({ id: 'unmeasured', kind: 'unmeasured', device: null, level: indexOf(level), points: across([at[0], at[1], floorOf(level) + ABOVE_FLOOR + 0.01], floorOf(level), lanes.length + 2).slice(0, 5) })
   }
-  return result
+  // The owner's own corners; both ends stay with what they belong to.
+  return result.map((route) => {
+    const own = file.routes[route.id]
+    const [first, last] = [route.points[0], route.points[route.points.length - 1]]
+    return own === undefined || first === undefined || last === undefined ? route : { ...route, points: [first, ...own, last] }
+  })
 }
 
-/** From the middle of the panels, down the outside of the roof, through it, to the inverter. */
-function panelRoute(house: HouseModel, inverter: Point3): Point3[] {
+/** The corners of a stream that can be dragged: everything between its two ends, without points on top of each other. */
+export function corners(route: Route): Point3[] {
+  return route.points.slice(1, -1).filter((p, i, all) => i === 0 || Math.hypot(...p.map((v, k) => v - (all[i - 1]?.[k] ?? v))) > 0.15)
+}
+
+/** Through the roof on the side of the panels, level under it, and down to the inverter; null without a roof above it. */
+function attic(house: HouseModel, [x, y, z]: Point3): Point3[] | null {
   const { roof } = house
-  const panels = roof?.panels ?? []
-  const first = panels[0]
+  const side = roof?.panels[0]?.side
+  if (roof === undefined || side === undefined) return null
+  const eave = roof[side]
+  const to = side === 'back' ? y - 1.05 : y + 1.05
+  const under = eave[1] + ((to - eave[0]) / (roof.ridge[0] - eave[0])) * (roof.ridge[1] - eave[1]) - roof.thickness - 0.1
+  if (!Number.isFinite(under) || under < z + 0.1) return null
+  return [[x, to, under + 0.25], [x, to, under - 0.1], [x, y, under - 0.1], [x, y, z]]
+}
+
+/**
+ * From every row of panels over its own panels to one side, along that side to the other rows, and together through the
+ * roof to `end`.
+ */
+function panelRoutes(house: HouseModel, end: Point3): Point3[][] {
+  const { roof } = house
+  const first = roof?.panels[0]
   if (roof === undefined || first === undefined) return []
-  const same = panels.filter((p) => p.side === first.side)
-  const mean = (pick: (p: (typeof same)[number]) => number): number => same.reduce((sum, p) => sum + pick(p), 0) / same.length
-  const along = mean((p) => p.along)
+  const { side } = first
+  const rows = new Map<number, number[]>()
+  for (const p of roof.panels.filter((q) => q.side === side)) {
+    const row = [...rows.keys()].find((along) => Math.abs(along - p.along) < p.height / 2) ?? p.along
+    rows.set(row, [...(rows.get(row) ?? []), p.x])
+  }
+  const xs = [...rows.values()].flat()
+  // The side nearest to where they go in, on the panels but close to their edge.
+  const near = Math.min(Math.max(...xs), Math.max(Math.min(...xs), end[0]))
+  const heights = [...rows.keys()]
+  const meet = heights.reduce((a, b) => a + b, 0) / heights.length
   const over = 0.17
-  const far = Math.min(...same.map((p) => p.x))
-  const near = inverter[0]
-  const start = Math.abs(far - near) > 1 ? far + 0.4 : far
-  return [roofPoint(roof, first.side, start, along, over), roofPoint(roof, first.side, near, along, over), [near, inverter[1], inverter[2] + 0.35]]
+  return [...rows].map(([along, row]) => {
+    const far = row.reduce((a, b) => (Math.abs(b - near) > Math.abs(a - near) ? b : a))
+    const points = [roofPoint(roof, side, far, along, over), roofPoint(roof, side, near, along, over), roofPoint(roof, side, near, meet, over), end]
+    return points.filter((p, i) => i === 0 || Math.hypot(...p.map((v, k) => v - (points[i - 1]?.[k] ?? v))) > 0.05)
+  })
 }
 
 /** Rounds the corners and puts a point every few centimetres, so a line bends softly and light runs evenly. */

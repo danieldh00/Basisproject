@@ -51,7 +51,7 @@ export interface DeviceNow {
   warnings: string[]
   /** Extra lines for the panel. */
   facts: { name: string; value: string }[]
-  /** Light colour (0-255) and how bright (0-1), for lamps that are on. */
+  /** Light colour (0-255) and how bright (0-1), for lamps that are on and for the switch of a lamp. */
   glow: { colour: [number, number, number]; level: number } | null
 }
 
@@ -111,7 +111,7 @@ export function deviceNow(device: Device, states: States, now: number): DeviceNo
     if (main === null) return { ...result, condition: 'unknown', text: 'Niet beschikbaar' }
     return { ...result, condition: on ? 'on' : 'quiet', text: on ? 'Beweging' : 'Rustig' }
   }
-  if (isLamp(device)) {
+  if (isLamp(device) || domain === 'light') {
     if (main === null) return { ...result, condition: 'unknown', text: 'Niet beschikbaar' }
     if (!on) return result
     const level = (numberOf(main.attributes.brightness) ?? 255) / 255
@@ -137,6 +137,8 @@ export function deviceNow(device: Device, states: States, now: number): DeviceNo
     const text = Number.isFinite(amount) ? `${two.format(amount)}${value.unit === null ? '' : ` ${value.unit}`}` : value.state
     return { ...result, condition: 'quiet', text }
   }
+  if (device.kind === 'script') return { ...result, condition: on ? 'on' : main === null ? 'unknown' : 'quiet', text: on ? 'Bezig' : main === null ? 'Niet beschikbaar' : 'Klaar om te starten' }
+  if (device.kind === 'wall-switch' && on) result.glow = { colour: whiteOf(2700), level: 1 }
   if (device.kind === 'remote') return { ...result, text: battery === null ? 'Aan' : `Batterij ${whole.format(battery)}%` }
 
   const working = power !== null && Math.abs(power) >= 1

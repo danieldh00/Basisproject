@@ -18,7 +18,7 @@ final class StoreHouseModelRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'model' => ['bail', 'required', 'array:version,name,estimates,colours,levels,places,unmeasured,extras,roof,flatRoofs,outside', function (string $attribute, mixed $value, Closure $fail): void {
+            'model' => ['bail', 'required', 'array:version,name,estimates,colours,levels,places,unmeasured,roof,flatRoofs,outside', function (string $attribute, mixed $value, Closure $fail): void {
                 if (strlen((string) $this->getContent()) > PlainData::MAX_BYTES || ! PlainData::check($value)) {
                     $fail(__('house.model'));
                 }

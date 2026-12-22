@@ -2,13 +2,14 @@
 import { computed } from 'vue'
 
 import type { HouseContext } from '../context'
+import { isLoose } from '../model/devices'
 
 /** How the picture looks, what the lines mean, and what about the house is still an estimate. */
 const props = defineProps<{ model: HouseContext['model']; file: HouseContext['file'] | null }>()
 const streams = defineModel<boolean>('streams', { required: true })
 const tint = defineModel<boolean>('tint', { required: true })
 const guessed = computed(() => props.file?.devices.filter((d) => d.placed && d.estimated).length ?? 0)
-const loose = computed(() => props.file?.devices.filter((d) => !d.placed) ?? [])
+const loose = computed(() => props.file?.devices.filter(isLoose) ?? [])
 </script>
 
 <template>
@@ -33,7 +34,7 @@ const loose = computed(() => props.file?.devices.filter((d) => !d.placed) ?? [])
     </template>
     <template v-if="loose.length > 0">
       <h3>Nog te plaatsen</h3>
-      <p>Deze apparaten staan in Home Assistant in een ruimte die dit huis niet heeft:</p>
+      <p>Deze apparaten staan in Home Assistant in een ruimte die dit huis niet heeft. Met Indelen geef je ze een plek:</p>
       <ul>
         <li
           v-for="d in loose"

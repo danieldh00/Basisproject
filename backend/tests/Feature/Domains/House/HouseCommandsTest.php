@@ -124,8 +124,11 @@ final class HouseCommandsTest extends TestCase
         $this->home();
         $this->command('fryer', 'power', true)->assertUnprocessable()->assertJsonValidationErrors('confirmed');
         $this->command('fryer', 'power', true, true)->assertAccepted();
-        $this->command('extra-1', 'run', true)->assertUnprocessable();
-        $this->command('extra-1', 'run', true, true)->assertAccepted();
+        // An automation or script has to be picked on the page first.
+        $this->command('x-1', 'run', true, true)->assertNotFound();
+        $this->putJson('/api/house/layout/x-1', ['shown' => true])->assertOk();
+        $this->command('x-1', 'run', true)->assertUnprocessable();
+        $this->command('x-1', 'run', true, true)->assertAccepted();
         $this->listen();
         Http::assertSent(static fn (Request $r): bool => $r->url() === 'https://home.example.com/api/services/switch/turn_on');
         $this->getJson('/api/house/states')->assertJsonPath('data.commands.1.status', 'done');
@@ -209,7 +212,7 @@ final class HouseCommandsTest extends TestCase
             $device('heating', 'thermostat', 'climate.example', 'direct'),
             $device('fryer', 'fryer', 'switch.fryer', 'confirm'),
             $device('fridge', 'fridge', 'switch.fridge', null),
-            $device('extra-1', 'script', 'script.leaving', 'confirm'),
+            $device('x-1', 'script', 'script.leaving', 'confirm'),
         ]]);
         Http::fake([
             '*/api/states' => fn () => Http::response([

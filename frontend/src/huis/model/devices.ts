@@ -8,11 +8,11 @@ import type { Point3 } from './schema'
  */
 const id = z.string().regex(/^[a-z0-9-]{1,40}$/)
 const name = z.string().min(1).max(60)
-const entity = z.string().regex(/^(sensor|binary_sensor|switch|light|climate|person|weather|sun)\.[a-z0-9_]{1,200}$/)
+const entity = z.string().regex(/^(sensor|binary_sensor|switch|light|climate|person|weather|sun|automation|script)\.[a-z0-9_]{1,200}$/)
 
 export const deviceKinds = [
   'lamp', 'ceiling-lamp', 'outdoor-lamp', 'wall-switch', 'plug', 'remote', 'thermostat', 'motion', 'smoke-alarm', 'co-alarm',
-  'fridge', 'freezer', 'oven', 'dishwasher', 'washer', 'boiler', 'fryer', 'server', 'grid-meter', 'gas-meter', 'water-meter', 'inverter', 'solar-panels',
+  'fridge', 'freezer', 'oven', 'dishwasher', 'washer', 'boiler', 'fryer', 'server', 'grid-meter', 'gas-meter', 'water-meter', 'inverter', 'solar-panels', 'automation', 'script',
 ] as const
 export type DeviceKind = (typeof deviceKinds)[number]
 
@@ -24,6 +24,8 @@ const device = z.object({
   area: z.string().max(255).nullable(),
   /** Measured by the meter of this other device too. */
   within: id.optional(),
+  /** May be switched from the page: at once, or after a question. Without it the device is only shown. */
+  control: z.enum(['direct', 'confirm']).optional(),
   entities: z
     .object({
       /** On or off, a climate entity, or the one state that says what it is doing. */
@@ -57,6 +59,10 @@ export interface Device extends FoundDevice {
   estimated: boolean
   /** False when Home Assistant names an area this house does not have. */
   placed: boolean
+  /** Put away in the edit mode: not in the picture, still in the lists. */
+  hidden: boolean
+  /** For an automation or script: picked for the page. */
+  shown: boolean
 }
 
 const energy = z.object({
@@ -64,7 +70,6 @@ const energy = z.object({
   meter: id,
   inverter: id.optional(),
   panels: id.optional(),
-  /** Where "Niet gemeten" ends, in the house. */
   /** Watts, negative when feeding back. */
   power: entity,
   solarPower: entity.optional(),
@@ -85,10 +90,11 @@ export const foundDevicesSchema = z.object({
   energy: energy.optional(),
   weather: z.object({ entity, outdoor: entity.optional(), sun: entity.optional() }).optional(),
   persons: z.array(z.object({ name, entity })).max(10).default([]),
-  devices: z.array(device).max(150),
+  devices: z.array(device).max(300),
 })
 export type FoundDevices = z.infer<typeof foundDevicesSchema>
-export type HouseDevices = Omit<FoundDevices, 'devices' | 'energy'> & { devices: Device[]; energy?: EnergyRoles | undefined }
+/** `routes`: the corners the owner gave a power stream, by stream. */
+export type HouseDevices = Omit<FoundDevices, 'devices' | 'energy'> & { devices: Device[]; energy?: EnergyRoles | undefined; routes: Record<string, Point3[]> }
 
 export type Filter = 'light' | 'climate' | 'security' | 'energy'
 const filters: Record<DeviceKind, Filter> = {
@@ -96,8 +102,13 @@ const filters: Record<DeviceKind, Filter> = {
   thermostat: 'climate', motion: 'security', 'smoke-alarm': 'security', 'co-alarm': 'security',
   fridge: 'energy', freezer: 'energy', oven: 'energy', dishwasher: 'energy', washer: 'energy', boiler: 'energy', fryer: 'energy', server: 'energy',
   'grid-meter': 'energy', 'gas-meter': 'energy', 'water-meter': 'energy', inverter: 'energy', 'solar-panels': 'energy',
+  automation: 'security', script: 'security',
 }
 export const filterOf = (d: Device): Filter => filters[d.kind]
+/** Lives in Home Assistant only, so it has no spot in the house. */
+export const isVirtual = (d: { kind: DeviceKind }): boolean => d.kind === 'automation' || d.kind === 'script'
+/** Still waits for a spot. */
+export const isLoose = (d: Device): boolean => !d.placed && !isVirtual(d)
 export const isCeiling = (kind: DeviceKind): boolean => kind === 'ceiling-lamp' || kind === 'smoke-alarm'
 /** Hangs outside: seen with the closed house, not with an open floor. */
 export const isOutdoors = (d: Device): boolean => d.kind === 'outdoor-lamp'

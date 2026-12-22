@@ -1,7 +1,9 @@
-import type { HistoryQuestion, HouseHistory, HouseStates } from '@/api/house'
+import type { HistoryQuestion, HouseCommand, HouseHistory, HouseStates } from '@/api/house'
 
 import type { HouseDevices } from '../model/devices'
+import type { Wish } from '../model/control'
 import { isoDate, stepDate } from '../model/history'
+import type { Layout } from '../model/layout'
 import type { HouseSource } from '../source'
 
 /**
@@ -20,6 +22,10 @@ const weathers = [
 const WEATHER_MS = 30_000
 const units: Record<string, string> = { power: 'W', energy: 'kWh', temperature: '°C', illuminance: 'lx', battery: '%', progress: '%', value: 'm³' }
 
+/** The device in the example that never answers, to see what a failure looks like. */
+const BROKEN = 'stekker'
+const ANSWER_MS = 900
+
 /** The same number for the same input, so a day looks the same every time it is opened. */
 function chance(text: string): number {
   let h = 2166136261
@@ -37,8 +43,33 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
   /** A meter that counts on slowly within the hour. */
   const reading = (id: string, at: number): number => 1000 + (chance(id) * 0.3 * (at % 3_600_000)) / 3_600_000
 
+  /** What was switched on this page, on top of the invented values. */
+  const changed = new Map<string, Partial<Record<Wish['action'], Wish['value']>>>()
+  const commands: { row: HouseCommand; wish: Wish; at: number }[] = []
+  let layout: Layout = {}
+
+  function answer(now: number): void {
+    for (const c of commands) {
+      if (c.row.status !== 'sent' || now - c.at < ANSWER_MS) continue
+      c.row = c.wish.device === BROKEN ? { ...c.row, status: 'failed', error: 'not_confirmed' } : { ...c.row, status: 'done' }
+      if (c.row.status !== 'done' || c.wish.action === 'run') continue
+      const { action, value } = c.wish
+      const before = changed.get(c.wish.device) ?? {}
+      // A lamp shows a colour or a white, and changing either turns it on.
+      const rest = action === 'colour' ? { warmth: undefined } : action === 'warmth' ? { colour: undefined } : {}
+      const power = ['brightness', 'colour', 'warmth'].includes(action) ? { power: true } : {}
+      changed.set(c.wish.device, { ...before, ...rest, ...power, [action]: value })
+    }
+  }
+  const switched = (id: string, usual: boolean): boolean => {
+    const own = changed.get(id)?.power
+    return typeof own === 'boolean' ? own : usual
+  }
+  const amount = (value: Wish['value'] | undefined, usual: number): number => (typeof value === 'number' ? value : usual)
+
   function states(): HouseStates {
     const now = clock()
+    answer(now)
     const stamp = new Date(now).toISOString()
     const result: Record<string, State> = {}
     const put = (id: string | undefined, state: number | string, unit: string | null = null, attributes: State['attributes'] = {}): void => {
@@ -53,7 +84,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
       if (d.id === 'logeerlamp') continue
       const usual: Record<string, number> = { fridge: 62, freezer: 48, oven: wave(now, 60) > -0.2 ? 2150 : 0, washer: 410, server: 34, boiler: 0, dishwasher: 0 }
       if (e.power !== undefined && !['inverter', 'grid-meter'].includes(d.kind)) {
-        const power = Math.max(0, (usual[d.kind] ?? 12) * (1 + 0.04 * wave(now, 9 + d.id.length)))
+        const power = d.kind === 'fryer' ? (switched(d.id, false) ? 1980 : 0) : Math.max(0, (usual[d.kind] ?? 12) * (1 + 0.04 * wave(now, 9 + d.id.length)))
         measured += power
         put(e.power, power, 'W')
       }
@@ -68,12 +99,23 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
       put(e.progress, 64, units.progress)
       put(e.finish, new Date(now + 37 * 60_000).toISOString())
       put(e.value, 1200 + chance(d.id) * 400, units.value)
-      if (e.state?.startsWith('climate.')) put(e.state, 'heat', null, { current_temperature: 20.6, temperature: 20.5, hvac_action: 'idle' })
+      if (e.state?.startsWith('climate.')) {
+        const own = changed.get(d.id)
+        const mode = typeof own?.mode === 'string' ? own.mode : 'heat'
+        const goal = amount(own?.temperature, 20.5)
+        put(e.state, mode, null, { current_temperature: 20.6, temperature: goal, hvac_action: mode === 'heat' && goal > 20.6 ? 'heating' : 'idle', hvac_modes: ['off', 'heat'], min_temp: 5, max_temp: 30, target_temp_step: 0.5 })
+      }
       else if (e.state?.startsWith('light.')) {
-        const on = d.id !== 'buitenlamp'
-        put(e.state, on ? 'on' : 'off', null, on ? { brightness: d.kind === 'lamp' ? 150 : 215, color_temp_kelvin: d.kind === 'lamp' ? 2300 : 3000 } : {})
+        const on = switched(d.id, d.id !== 'buitenlamp')
+        const own = changed.get(d.id)
+        const colour = Array.isArray(own?.colour) ? own.colour : undefined
+        const modes = d.id === 'leeslamp' ? ['color_temp', 'hs'] : d.id === 'buitenlamp' ? ['onoff'] : d.kind === 'lamp' ? ['color_temp'] : ['brightness']
+        const range = modes.includes('color_temp') ? { min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 } : {}
+        const bright = modes.includes('onoff') ? {} : { brightness: Math.round(amount(own?.brightness, d.kind === 'lamp' ? 59 : 84) * 2.55) }
+        const light = colour !== undefined ? { rgb_color: colour } : modes.includes('color_temp') ? { color_temp_kelvin: amount(own?.warmth, 2300) } : {}
+        put(e.state, on ? 'on' : 'off', null, { supported_color_modes: modes, ...range, ...(on ? { ...bright, ...light } : {}) })
       } else if (d.kind === 'motion') put(e.state, wave(now, 40) > 0 ? 'on' : 'off')
-      else if (e.state !== undefined) put(e.state, 'on')
+      else if (e.state !== undefined) put(e.state, switched(d.id, !['fryer', 'script'].includes(d.kind) && d.id !== BROKEN) ? 'on' : 'off')
     }
     const roles = file.energy
     put(roles?.solarPower, solar, 'W')
@@ -92,6 +134,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
       error: null,
       seen_at: stamp,
       states: result,
+      commands: commands.filter((c) => now - c.at < 60_000).map((c) => c.row),
       forecast: {
         fetched_at: stamp,
         failed: false,
@@ -160,5 +203,18 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
     return answer
   }
 
-  return { states: () => Promise.resolve(states()), history: (question) => Promise.resolve(history(question)) }
+  return {
+    states: () => Promise.resolve(states()),
+    history: (question) => Promise.resolve(history(question)),
+    command: (wish) => {
+      const row: HouseCommand = { id: String(commands.length + 1), device: wish.device, action: wish.action, status: 'sent', error: null }
+      commands.push({ row, wish, at: clock() })
+      return Promise.resolve(row)
+    },
+    // Kept until the page is loaded again.
+    place: (item, placing) => {
+      layout = { ...layout, [item]: placing }
+      return Promise.resolve(layout)
+    },
+  }
 }

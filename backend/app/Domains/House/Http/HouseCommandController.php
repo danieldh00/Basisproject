@@ -7,6 +7,7 @@ use App\Domains\House\HouseCommand;
 use App\Domains\House\HouseConnection;
 use App\Domains\House\HouseControl;
 use App\Domains\House\HouseDevices;
+use App\Domains\House\HousePlacing;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
@@ -23,7 +24,7 @@ final class HouseCommandController
         $id = $request->string('device')->toString();
         $action = $request->string('action')->toString();
         $device = HouseConnection::query()->exists() ? HouseDevices::current()?->controlled($id) : null;
-        abort_if($device === null, 404);
+        abort_if($device === null || ($device['picked'] && (HousePlacing::layout()[$id]['shown'] ?? false) !== true), 404);
         if ($device['control'] === HouseControl::CONFIRM && $request->input('confirmed') !== true) {
             throw ValidationException::withMessages(['confirmed' => __('house.confirm')]);
         }

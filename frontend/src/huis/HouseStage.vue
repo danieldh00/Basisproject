@@ -10,9 +10,11 @@ import type { Box, Free } from './model/placing'
 import type { HouseModel } from './model/schema'
 import PanelBody from './panels/PanelBody.vue'
 import PanelLayer from './panels/PanelLayer.vue'
+import PlacePanel from './panels/PlacePanel.vue'
 import WeatherIcon from './panels/WeatherIcon.vue'
 import RoomList from './RoomList.vue'
 import type { HouseNow, HouseScene, Label } from './scene/HouseScene'
+import { useEditing } from './useEditing'
 import { usePanels, type Screen } from './usePanels'
 
 /**
@@ -56,12 +58,14 @@ const panels = usePanels(screen, (id) => {
   if (kind === 'device') return props.context?.file.devices.some((d) => d.id === object) ?? false
   return kind === 'room' ? allRooms.value.some((r) => r.id === object) : kind === 'stream'
 })
+const edit = useEditing(() => context.value, () => ({ level: level.value, room: room.value }))
 const open = computed(() => (level.value === null ? null : (props.model.levels[level.value] ?? null)))
 const title = computed(() => open.value?.name ?? props.model.name)
 const view = computed<FlowView>(() => ({ level: level.value, room: room.value, energy: energyView.value, shown: streams.value }))
 const flowing = computed(() => (data.value === null || context.value === null ? new Map() : flows(props.model, context.value.file, view.value, data.value.energy.value, data.value.devices.value)))
-const labels = computed(() => marks(props.model, context.value, view.value, filter.value, [...flowing.value.keys()]))
-const isOpen = (id: string): boolean => panels.open.value.includes(id)
+// The corners of a chosen stream must not lie behind the names of devices.
+const labels = computed(() => (edit.route.value !== null ? [] : marks(props.model, context.value, view.value, filter.value, [...flowing.value.keys()], edit.on.value)))
+const isOpen = (id: string): boolean => (edit.on.value ? edit.chosen.value === id : false) || panels.open.value.includes(id)
 const weather = computed(() => data.value?.weather.value ?? null)
 const use = computed(() => data.value?.energy.value.use ?? null)
 const persons = computed(() => (data.value?.persons.value ?? []).filter((p) => p.home !== null).map((p) => `${p.name} ${p.home === true ? 'thuis' : 'weg'}`).join(', '))
@@ -100,7 +104,45 @@ function openDevice(id: string): void {
   }
   panels.show(`device:${id}`)
 }
+/** Shows where a device is, without its panel. */
+function look(id: string): void {
+  const device = context.value?.file.devices.find((d) => d.id === id)
+  if (device === undefined) return
+  edit.choose(`device:${id}`)
+  const at = props.model.levels.findIndex((l) => l.id === device.level)
+  const next = isOutdoors(device) || at < 0 ? null : at
+  if (next !== level.value) goTo(next)
+}
+function startEditing(): void {
+  for (const id of panels.open.value) if (id.includes(':')) panels.hide(id)
+  room.value = null
+  filter.value = null
+  edit.start()
+  panels.show('place')
+}
+// Closing the panel, in whatever way, ends the edit mode.
+watch(() => panels.open.value.includes('place'), (there) => {
+  if (!there) edit.stop()
+})
+/** A lamp in the picture: the first tap opens its panel, the next ones switch it. */
+function tap(id: string | null): void {
+  const device = id?.startsWith('device:') === true ? id.slice(7) : null
+  const control = data.value?.control
+  if (!edit.on.value && device !== null && control !== undefined && isOpen(id ?? '') && control.enabled.value) {
+    const ability = control.ability(device)
+    if (ability !== null && ability.on !== null && !ability.confirm && ability.ready) {
+      if (!control.busy(device)) void control.send({ device, action: 'power', value: !ability.on })
+      return
+    }
+  }
+  pick(id)
+}
 function pick(id: string | null): void {
+  if (edit.on.value) {
+    if (id === null || !id.startsWith('room:')) edit.choose(id)
+    else room.value = id.slice(5)
+    return
+  }
   if (id === null) {
     leave()
     room.value = null
@@ -118,6 +160,10 @@ function close(id: string): void {
   if (id === `room:${room.value ?? ''}`) room.value = null
 }
 function back(): void {
+  if (edit.chosen.value !== null) {
+    edit.choose(null)
+    return
+  }
   if (panels.back()) return
   if (room.value !== null) room.value = null
   else level.value = null
@@ -126,6 +172,13 @@ function back(): void {
 watch([level, room, side], ([l, r, s], [, , before]) => {
   scene.value?.show({ level: l, room: r }, s === before ? undefined : s)
 })
+watch(() => context.value?.file, (file) => {
+  if (file !== undefined) scene.value?.furnish(file)
+})
+watch(edit.scene, (next) => {
+  scene.value?.edit(next)
+})
+const toward = (x: number, y: number): [number, number] => scene.value?.toward(x, y) ?? [x, y]
 const now = computed<HouseNow | null>(() => {
   if (data.value === null) return null
   return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, tint: tint.value, ghost: energyView.value }
@@ -191,7 +244,24 @@ function onDocked(sides: typeof docked): void {
   fit()
 }
 
+/** In the edit mode the keys move what is chosen. */
+function onEditKey(e: KeyboardEvent): boolean {
+  if (edit.device.value === null) return false
+  const moves: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
+  const move = moves[e.key]
+  if (move !== undefined) {
+    const [dx, dy] = toward(...move)
+    edit.slide(dx * 0.05, dy * 0.05, 0)
+  } else if (e.key === 'PageUp') edit.slide(0, 0, 0.05)
+  else if (e.key === 'PageDown') edit.slide(0, 0, -0.05)
+  else if (e.key === '[') edit.turn(15)
+  else if (e.key === ']') edit.turn(-15)
+  else return false
+  e.preventDefault()
+  return true
+}
 function onKey(e: KeyboardEvent): void {
+  if (onEditKey(e)) return
   const steps: Record<string, [number, number, number]> = {
     ArrowLeft: [-0.12, 0, 1], ArrowRight: [0.12, 0, 1], ArrowUp: [0, -0.08, 1], ArrowDown: [0, 0.08, 1], '+': [0, 0, 0.9], '=': [0, 0, 0.9], '-': [0, 0, 1.1],
   }
@@ -213,7 +283,8 @@ onMounted(async () => {
       {
         ready: () => (status.value = 'ready'),
         labels: place,
-        tap: pick,
+        tap,
+        moved: edit.moved,
         lost: (lost) => (status.value = lost ? 'lost' : 'loading'),
       },
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -398,7 +469,20 @@ onBeforeUnmount(() => {
       @room="openRoom"
       @close="close"
       @docked="onDocked"
-    />
+    >
+      <template #place>
+        <PlacePanel
+          v-if="context !== null"
+          :context="context"
+          :edit="edit"
+          :level="level"
+          :toward="toward"
+          @look="look"
+          @put="(id) => { edit.putHere(id); look(id) }"
+          @done="panels.hide('place')"
+        />
+      </template>
+    </PanelLayer>
 
     <div
       ref="foot"
@@ -441,6 +525,14 @@ onBeforeUnmount(() => {
           @click="panels.toggle('info')"
         >
           Uitleg
+        </button>
+        <button
+          v-if="context !== null && !edit.on.value"
+          type="button"
+          class="glass chip"
+          @click="startEditing"
+        >
+          Indelen
         </button>
       </div>
 

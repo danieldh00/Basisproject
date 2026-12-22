@@ -22,6 +22,8 @@ final class StoreHousePlacingRequest extends FormRequest
             'spot.at.*' => $metres,
             'spot.turn' => ['required_with:spot', 'numeric', 'between:-360,360'],
             'hidden' => ['sometimes', 'boolean:strict'],
+            // An automation or script the owner wants on the page.
+            'shown' => ['sometimes', 'boolean:strict'],
             'route' => ['sometimes', 'list', 'min:1', 'max:16'],
             'route.*' => ['list', 'size:3'],
             'route.*.*' => $metres,
@@ -34,7 +36,7 @@ final class StoreHousePlacingRequest extends FormRequest
     public function placing(): array
     {
         $placing = [];
-        foreach (['spot', 'hidden', 'route'] as $key) {
+        foreach (['spot', 'hidden', 'shown', 'route'] as $key) {
             $value = $this->validated($key);
             if ($value !== null && $value !== false) {
                 $placing[$key] = $value;

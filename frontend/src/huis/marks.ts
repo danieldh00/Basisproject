@@ -16,7 +16,7 @@ export interface Mark {
   off: boolean
 }
 
-export function marks(model: HouseModel, context: HouseContext | null, view: FlowView, filter: Filter | null, flowing: string[]): Mark[] {
+export function marks(model: HouseModel, context: HouseContext | null, view: FlowView, filter: Filter | null, flowing: string[], editing = false): Mark[] {
   const level = view.level === null ? undefined : model.levels[view.level]
   const result: Mark[] = []
   const devices = context?.file.devices ?? []
@@ -30,13 +30,17 @@ export function marks(model: HouseModel, context: HouseContext | null, view: Flo
     const here = level === undefined ? isOutdoors(d) : d.level === level.id && !isOutdoors(d)
     const picked = filter !== null && filterOf(d) === filter
     const inRoom = view.room !== null && d.room === view.room
-    if (!here || (!warned && !picked && !inRoom) || (view.room !== null && !inRoom)) continue
+    if (!d.placed || !here || (d.hidden && !editing) || (!editing && !warned && !picked && !inRoom) || (view.room !== null && !inRoom)) continue
     listed.add(d.id)
-    result.push({ id: `device:${d.id}`, name: d.name, detail: warned ? (state?.warnings[0] ?? null) : (state?.text ?? null), tone: warned ? 'warning' : 'device', off: state?.condition === 'unknown' })
+    if (editing) {
+      result.push({ id: `device:${d.id}`, name: d.name, detail: d.hidden ? 'Verborgen' : null, tone: 'device', off: d.hidden })
+      continue
+    }
+    result.push({ id: `device:${d.id}`, name: d.name, detail: context?.data.control.busy(d.id) === true ? 'Bezig…' : warned ? (state?.warnings[0] ?? null) : (state?.text ?? null), tone: warned ? 'warning' : 'device', off: state?.condition === 'unknown' })
   }
   result.sort((a, b) => Number(b.tone === 'warning') - Number(a.tone === 'warning'))
 
-  if (view.energy && view.room === null && energy !== undefined) {
+  if (!editing && view.energy && view.room === null && energy !== undefined) {
     const text = (n: number | null): string | null => (n === null ? null : watts(Math.abs(n)))
     for (const id of flowing) {
       if (id === 'grid') result.push({ id: 'stream:grid', name: (energy.grid ?? 0) < 0 ? 'Naar het net' : 'Net', detail: text(energy.grid), tone: 'grid', off: false })
