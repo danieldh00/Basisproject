@@ -87,10 +87,8 @@ export function deviceModel(kind: DeviceKind): { pieces: Piece[]; height: number
       tube(0.03, 0, -0.045, 0.005, 0.006, 'sign')
       return { pieces, height: 0 }
     case 'fridge':
-      box(0, 0, 0.03, 0.59, 0.6, 1.82, 'steel')
-      box(0, -0.303, 0.72, 0.58, 0.012, 0.012, 'dark')
-      box(-0.25, -0.325, 0.85, 0.02, 0.03, 0.62, 'dark')
-      box(-0.25, -0.325, 0.36, 0.02, 0.03, 0.3, 'dark')
+      box(0, 0, 0.03, 0.59, 0.6, 1.82, 'white')
+      box(-0.25, -0.325, 0.75, 0.02, 0.03, 0.5, 'grey')
       box(0.2, -0.304, 1.7, 0.05, 0.006, 0.012, 'sign')
       return { pieces, height: 1.88 }
     case 'freezer':
