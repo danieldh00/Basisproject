@@ -14,7 +14,7 @@ final readonly class HouseCommands
      */
     public function send(HouseConnection $connection): void
     {
-        foreach (HouseCommand::due()->oldest('created_at')->limit(20)->get() as $command) {
+        foreach (HouseCommand::due()->select(['id', 'content'])->oldest('created_at')->limit(20)->get() as $command) {
             // Claimed before the call, so a crash in between never makes it run twice.
             $claimed = HouseCommand::due()->whereKey($command->id)->update(['status' => HouseCommand::SENT, 'sent_at' => now()]);
             $service = $command->content['service'] ?? null;
@@ -51,7 +51,7 @@ final readonly class HouseCommands
      */
     public function confirm(array $states): void
     {
-        foreach (HouseCommand::query()->where('status', HouseCommand::SENT)->get() as $command) {
+        foreach (HouseCommand::query()->select(['id', 'content', 'sent_at'])->where('status', HouseCommand::SENT)->get() as $command) {
             $entity = $command->content['entity'] ?? null;
             $expect = is_array($command->content['expect'] ?? null) ? $command->content['expect'] : [];
             if ($expect !== [] && is_string($entity) && HouseControl::reached($expect, $states[$entity] ?? [])) {
