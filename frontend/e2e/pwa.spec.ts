@@ -30,6 +30,61 @@ test('shows the start screen with the tab bar and tiles in the lower half', asyn
   expect(await noSidewaysScroll(page)).toBe(true)
 })
 
+test('keeps the header and the tab bar in place while a long screen scrolls', async ({ page }) => {
+  const state = await mockApi(page)
+  state.pwaParts = ['start', 'lists']
+  await page.goto('/pwa/lijstjes/0193a1c2-7d4e-7f00-9000-000000000001')
+  const input = page.getByLabel('Nieuw item')
+  for (let n = 1; n <= 15; n += 1) {
+    await input.fill(`Artikel ${String(n)}`)
+    await input.press('Enter')
+  }
+  const tabs = page.getByRole('navigation', { name: 'Hoofdmenu' })
+  const before = await tabs.boundingBox()
+  await page.getByRole('link', { name: 'Artikel 15' }).scrollIntoViewIfNeeded()
+  await page.locator('.app-scroll').evaluate((element) => { element.scrollTo(0, element.scrollHeight) })
+
+  // The page itself must not scroll: on an iPhone that is what sets the bars loose (ADR 0079).
+  const scrolled = await page.evaluate(() => {
+    window.scrollTo(0, 500)
+    return { page: window.scrollY, screen: document.querySelector('.app-scroll')?.scrollTop ?? 0 }
+  })
+  expect(scrolled.page).toBe(0)
+  expect(scrolled.screen).toBeGreaterThan(0)
+  expect(await tabs.boundingBox()).toEqual(before)
+  // The last row ends above the tab bar.
+  const last = await page.locator('.app-scroll .row').last().boundingBox()
+  expect(last && before && last.y + last.height <= before.y).toBe(true)
+
+  // Another screen starts at the top again.
+  await tabs.getByRole('link', { name: 'Start' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  expect(await page.locator('.app-scroll').evaluate((element) => element.scrollTop)).toBe(0)
+})
+
+test('chooses per kind which notifications arrive', async ({ page }) => {
+  // A browser that is subscribed already; the real push service is out of reach here.
+  await page.addInitScript(() => {
+    Object.defineProperty(Notification, 'permission', { get: () => 'granted' })
+    const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' }
+    Object.defineProperty(navigator, 'serviceWorker', { value: { ready: Promise.resolve({ pushManager: { getSubscription: () => Promise.resolve(subscription) } }) } })
+  })
+  const state = await mockApi(page)
+  state.pushSubscribed = true
+  await page.goto('/pwa/meer')
+  const lists = page.getByRole('checkbox', { name: /Lijstjes/ })
+  await expect(lists).not.toBeChecked()
+  await expect(page.getByRole('checkbox', { name: /Open vragen/ })).toBeChecked()
+
+  const saved = page.waitForRequest((request) => request.method() === 'PUT' && request.url().endsWith('/api/pwa/push/topics'))
+  await lists.click()
+  expect((await saved).postDataJSON()).toEqual({ topic: 'lists', enabled: true })
+  await expect(lists).toBeChecked()
+  expect(await findLayoutProblems(page)).toEqual([])
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+})
+
 test('has no desktop menu and no link into the desktop app', async ({ page }) => {
   await mockApi(page)
   await page.goto('/pwa/')

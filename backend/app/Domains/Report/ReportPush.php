@@ -3,6 +3,7 @@
 namespace App\Domains\Report;
 
 use App\Domains\Push\PushNotifier;
+use App\Domains\Push\PushTopic;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 
@@ -21,16 +22,16 @@ class ReportPush
         if ($owner === null || $owner->id === $filedBy->id) {
             return;
         }
-        $this->push->notify($owner, 'Nieuwe melding', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'report-'.$report->id);
+        $this->push->notify($owner, PushTopic::NewReports, 'Nieuwe melding', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'report-'.$report->id);
     }
 
     public function testing(Report $report, User $recipient): void
     {
-        $this->push->notify($recipient, 'Te testen', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'testing-'.$report->id);
+        $this->push->notify($recipient, PushTopic::Testing, 'Te testen', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'testing-'.$report->id);
     }
 
     public function question(Report $report, User $recipient, ?string $question): void
     {
-        $this->push->notify($recipient, 'Open vraag', $report->code.' · '.($question ?? $report->title), '/meldingen/'.$report->id, 'question-'.$report->id);
+        $this->push->notify($recipient, PushTopic::Questions, 'Open vraag', $report->code.' · '.($question ?? $report->title), '/meldingen/'.$report->id, 'question-'.$report->id);
     }
 }

@@ -9,5 +9,6 @@ Route::middleware(['auth:sanctum'])->prefix('pwa/push')->name('pwa.push.')->grou
     Route::middleware('throttle:20,1,pwa-push-write')->group(function (): void {
         Route::post('/subscriptions', [PushController::class, 'store'])->name('store');
         Route::delete('/subscriptions', [PushController::class, 'destroy'])->name('destroy');
+        Route::put('/topics', [PushController::class, 'updateTopic'])->name('topics');
     });
 });

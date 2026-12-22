@@ -134,7 +134,7 @@ watch(() => route.fullPath, () => {
 
 <style scoped>
 .tabbar {
-  position: fixed;
+  position: absolute;
   z-index: 40;
   left: 12px;
   right: 12px;

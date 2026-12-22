@@ -4,6 +4,7 @@ import type { PwaPartName } from '@/api/pwa'
 import { refreshSession, session } from '@/session'
 
 import { clientFor } from './client'
+import { scrollToTop } from './scroll'
 import { firstPart, hasPart, loadConfig, pwaConfig } from './state'
 
 /** Where each part starts; the tab bar and the redirects use the same list. */
@@ -157,7 +158,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach(() => {
-  window.scrollTo(0, 0)
+  scrollToTop()
 })
 
 export default router

@@ -2,7 +2,9 @@
 
 namespace App\Domains\Push\Http;
 
+use App\Domains\Push\PushPreferences;
 use App\Domains\Push\PushSubscription;
+use App\Domains\Push\PushTopic;
 use App\Domains\Push\Vapid;
 use App\Domains\Pwa\PwaPart;
 use App\Domains\Pwa\PwaSettings;
@@ -21,9 +23,10 @@ final class PushController
     public function __construct(
         private readonly PwaSettings $settings,
         private readonly Vapid $vapid,
+        private readonly PushPreferences $preferences,
     ) {}
 
-    /** The public key to subscribe against, and whether this browser is already subscribed. */
+    /** The public key to subscribe against, and whether this browser is already subscribed, and the user's switches per kind (ADR 0079). */
     public function show(ShowPushSubscriptionRequest $request): JsonResponse
     {
         $user = $this->user($request);
@@ -32,7 +35,19 @@ final class PushController
         return new JsonResponse(['data' => [
             'public_key' => $this->vapid->publicKey(),
             'subscribed' => is_string($endpoint) && PushSubscription::query()->where('user_id', $user->id)->where('endpoint_hash', PushSubscription::hashOf($endpoint))->exists(),
+            'topics' => $this->preferences->of($user),
         ]]);
+    }
+
+    /** One switch of the signed-in user. A kind that is not for this user is refused like a part that is off. */
+    public function updateTopic(UpdatePushTopicRequest $request): JsonResponse
+    {
+        $user = $this->user($request);
+        $topic = PushTopic::from($request->string('topic')->toString());
+        abort_unless($topic->isFor($user, $this->settings), 403, __('pwa.part_off'));
+        $this->preferences->set($user, $topic, $request->boolean('enabled'));
+
+        return new JsonResponse(['data' => ['topics' => $this->preferences->of($user)]]);
     }
 
     public function store(StorePushSubscriptionRequest $request): JsonResponse

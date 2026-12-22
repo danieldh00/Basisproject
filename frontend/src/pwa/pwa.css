@@ -45,20 +45,35 @@
 
 html,
 body {
+  height: 100%;
   margin: 0;
   max-width: 100%;
-  overflow-x: hidden;
+  /* The page never scrolls, only .app-scroll does: on an iPhone fixed bars go loose on a page that scrolls (ADR 0079). */
+  overflow: hidden;
   /* No pull-to-refresh and no rubber band: the app feels fixed. */
   overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  min-height: 100vh;
-  min-height: 100dvh;
   background: var(--color-bg);
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* Frame of the app: header and tab bar are placed in it, the screen scrolls between them. */
+#app {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.app-scroll {
+  position: relative;
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: none;
 }
 
 /* Titles and text marked .copyable can be selected and copied (to paste into a search or a message). */

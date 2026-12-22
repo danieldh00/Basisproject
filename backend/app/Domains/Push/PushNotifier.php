@@ -8,22 +8,22 @@ use App\Models\User;
 
 /**
  * The one call other domains use to push to someone (ADR 0053). Only a user the owner has given the push part (module
- * on, part on, role linked) who also has a subscription gets a job; everyone else costs one cheap query.
+ * on, part on, role linked), who also has a subscription and wants this kind of push (PushTopic, ADR 0079) gets a job.
  */
 final class PushNotifier
 {
-    public function __construct(private readonly PwaSettings $settings) {}
+    public function __construct(private readonly PwaSettings $settings, private readonly PushPreferences $preferences) {}
 
     /**
      * @param  string  $path  app path under /pwa, for example `/meldingen/<id>`
      * @param  string  $tag  same tag = replaces the earlier notification on the phone
      */
-    public function notify(User $user, string $title, string $body, string $path, string $tag): void
+    public function notify(User $user, PushTopic $topic, string $title, string $body, string $path, string $tag): void
     {
         if ($user->blocked_at !== null || ! $this->settings->allows($user, PwaPart::Push)) {
             return;
         }
-        if (! PushSubscription::query()->where('user_id', $user->id)->exists()) {
+        if (! PushSubscription::query()->where('user_id', $user->id)->exists() || ! $this->preferences->wants($user, $topic)) {
             return;
         }
         SendPushJob::dispatch($user->id, [
