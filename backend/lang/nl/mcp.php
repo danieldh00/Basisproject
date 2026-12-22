@@ -13,4 +13,7 @@ return [
     'builder_token_not_found' => 'Dit bouwtoken bestaat niet (meer) of is al ingetrokken.',
     'builder_token_limit' => 'Deze bouwer heeft al het maximum aan actieve bouwtokens. Trek er eerst één in.',
     'builder_token_not_builder' => 'Kies een gebruiker met de rol bouwer die niet geblokkeerd is.',
+    'house_missing' => 'Er is nog geen huisbestand. Kies het eerste in het dashboard (Instellingen → Koppelingen → Home Assistant).',
+    'house_path' => 'Er is niets opgeslagen: ":path" staat niet in het huisbestand. Lees het deel erboven met get-house-file.',
+    'house_invalid' => 'Er is niets opgeslagen: het huisbestand zou niet meer kloppen (:reason)',
 ];

@@ -3,18 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { stubFetch, type Routes } from '@/__tests__/fake-api'
 
-import { exampleHouse, exampleList, exampleSource } from '../demo/example'
+import { exampleDevices, exampleHouse, exampleList, exampleSource } from '../demo/example'
 import HouseView from '../HouseView.vue'
+import type { HouseDevices } from '../model/devices'
 import type { HouseSceneEvents } from '../scene/HouseScene'
 
 /** jsdom has no WebGL: the scene is replaced by a record of what the page asks of it. */
-const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
+const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), furnish: vi.fn(), edit: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
 vi.mock('../scene/HouseScene', () => ({
   HouseScene: class {
     show = fake.show
     update = fake.update
     resize = fake.resize
     nudge = fake.nudge
+    furnish = fake.furnish
+    edit = fake.edit
+    toward = fake.toward
     dispose = fake.dispose
     constructor(_canvas: unknown, _model: unknown, events: HouseSceneEvents) {
       if (fake.broken) throw new Error('no WebGL')
@@ -151,6 +155,70 @@ describe('HouseView', () => {
       })
       await wrapper.findAll('.row').find((r) => r.text().includes('Leeslamp'))?.trigger('click')
       expect(wrapper.text()).toContain('Helderheid')
+      wrapper.unmount()
+    })
+  })
+
+  describe('in the example', () => {
+    const start = async () => {
+      const { wrapper } = await open({}, { example: true })
+      await vi.waitFor(() => {
+        expect(fake.update).toHaveBeenCalled()
+      })
+      const click = async (text: string) => {
+        await wrapper.findAll('button').find((b) => b.text().includes(text))?.trigger('click')
+        await flushPromises()
+      }
+      return { wrapper, click }
+    }
+
+    it('switches a lamp with the second tap, and shows the old state until it is confirmed', async () => {
+      const { wrapper } = await start()
+      fake.events?.tap('device:leeslamp')
+      await flushPromises()
+      const power = () => wrapper.get('[data-panel="device:leeslamp"] [role=switch]')
+      expect(power().attributes('aria-checked')).toBe('true')
+      fake.events?.tap('device:leeslamp')
+      await flushPromises()
+      expect(wrapper.get('[data-panel="device:leeslamp"]').text()).toContain('Bezig')
+      expect(power().attributes('aria-checked')).toBe('true')
+      await vi.waitFor(() => {
+        expect(power().attributes('aria-checked')).toBe('false')
+      }, 8000)
+      wrapper.unmount()
+    }, 10_000)
+
+    it('asks first before a deep fryer goes on', async () => {
+      const { wrapper, click } = await start()
+      fake.events?.tap('device:frituurpan')
+      await flushPromises()
+      const panel = () => wrapper.get('[data-panel="device:frituurpan"]')
+      await panel().get('[role=switch]').trigger('click')
+      expect(panel().text()).toContain('Frituurpan aanzetten?')
+      expect(panel().text()).not.toContain('Bezig')
+      await click('Nee')
+      expect(panel().text()).not.toContain('aanzetten?')
+      expect(panel().get('[role=switch]').attributes('aria-checked')).toBe('false')
+      // Neither does a second tap in the picture switch it.
+      fake.events?.tap('device:frituurpan')
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('Bezig')
+      wrapper.unmount()
+    })
+
+    it('moves a chosen device in the edit mode, and undoes it', async () => {
+      const { wrapper, click } = await start()
+      await wrapper.get('nav button[aria-label="Begane grond"]').trigger('click')
+      await click('Indelen')
+      fake.events?.tap('device:leeslamp')
+      await flushPromises()
+      const place = () => (fake.furnish.mock.lastCall?.[0] as HouseDevices | undefined)?.devices.find((d) => d.id === 'leeslamp')
+      const [x = 0, y = 0] = exampleDevices().devices.find((d) => d.id === 'leeslamp')?.at ?? []
+      await wrapper.get('canvas').trigger('keydown', { key: 'ArrowRight' })
+      expect(place()?.at[0]).toBeCloseTo(x + 0.05, 2)
+      expect(place()?.at[1]).toBeCloseTo(y, 2)
+      await click('Ongedaan maken')
+      expect(place()?.at[0]).toBeCloseTo(x, 2)
       wrapper.unmount()
     })
   })

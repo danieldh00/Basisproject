@@ -41,6 +41,36 @@ test('opens a level, a room and a device in the example house', async ({ page })
   await expect(page.getByRole('region', { name: 'Leeslamp' })).toHaveCount(0)
 })
 
+test('switches, asks first where needed and moves a device in the example house', async ({ page }) => {
+  test.slow()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible({ timeout: 25_000 })
+  const open = async (name: string) => {
+    if ((await page.locator('.filters').count()) === 0) await page.getByRole('button', { name: 'Apparaten', exact: true }).click()
+    await page.locator('.row', { hasText: name }).first().click()
+    return page.getByRole('region', { name })
+  }
+  const lamp = await open('Leeslamp')
+  await lamp.getByRole('switch').click()
+  await expect(lamp.getByRole('switch')).not.toBeChecked({ timeout: 25_000 })
+  const fryer = await open('Frituurpan')
+  await fryer.getByRole('switch').click()
+  await expect(fryer).toContainText('Frituurpan aanzetten?')
+  await fryer.getByRole('button', { name: 'Ja, zet aan' }).click()
+  await expect(fryer.getByRole('switch')).toBeChecked({ timeout: 25_000 })
+
+  // On a phone the buttons at the bottom make room for the open sheet.
+  const close = page.getByRole('button', { name: / sluiten$/ })
+  while ((await close.count()) > 0) await close.first().click()
+  await page.getByRole('button', { name: 'Indelen' }).click()
+  await page.locator('.pick', { hasText: 'Leeslamp' }).click()
+  await page.getByRole('button', { name: 'Naar rechts' }).click()
+  await page.getByRole('button', { name: 'Ongedaan maken' }).click()
+  await expect(page.getByRole('button', { name: 'Ongedaan maken' })).toBeDisabled()
+})
+
 test('refuses an owner without 2FA', async ({ page }) => {
   await mockApi(page, 'owner-without-2fa')
   await page.goto('/huis/')

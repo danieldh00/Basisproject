@@ -15,6 +15,7 @@ const loose = computed(() => props.file?.devices.filter(isLoose) ?? [])
 <template>
   <div>
     <template v-if="file !== null">
+      <p>Tik een apparaat aan voor zijn paneel. Tik een lamp nog een keer aan om hem te schakelen.</p>
       <label><input
         v-model="streams"
         type="checkbox"
