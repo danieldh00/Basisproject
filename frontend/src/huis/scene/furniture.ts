@@ -242,6 +242,42 @@ export function blinds(w: number, d: number, h: number, material: MaterialName):
   return { blocks, beams }
 }
 
+/** A panel radiator: pressed ribs, a grille on top, a valve and two pipes to the floor. Its back is at y+, against the wall. */
+export function radiator(w: number, d: number, h: number, material: MaterialName): Frame {
+  const [r, f, b] = [w / 2, -d / 2, d / 2]
+  const deep = 0.016
+  const blocks: Block[] = [
+    { x: [-r, r], y: [f + 0.008, f + deep], z: [0, h - 0.012], material },
+    // Air between the two plates, closed at the sides.
+    { x: [-r + 0.01, r - 0.01], y: [f + deep, b - 0.012], z: [0.02, h - 0.03], material: 'dark' },
+    { x: [-r, r], y: [b - 0.012, b], z: [0, h - 0.012], material },
+    { x: [-r - 0.002, 0.01 - r], y: [f + 0.004, b], z: [0.015, h], material },
+    { x: [r - 0.01, r + 0.002], y: [f + 0.004, b], z: [0.015, h], material },
+    { x: [-r, r], y: [f + 0.004, f + 0.014], z: [h - 0.03, h], material },
+  ]
+  const beams: Beam[] = []
+  const ribs = Math.max(3, Math.round((w - 0.03) / 0.05))
+  const pitch = (w - 0.03) / ribs
+  for (let i = 0; i < ribs; i++) {
+    const x = 0.015 - r + (i + 0.5) * pitch
+    beams.push({ from: [x, f + 0.013, 0.035], to: [x, f + 0.013, h - 0.045], across: 'x', wide: pitch * 0.62, thick: 0.01, round: true, material })
+  }
+  const slats = Math.max(4, Math.round(w / 0.03))
+  for (let i = 0; i <= slats; i++) {
+    const x = 0.012 - r + ((w - 0.024) * i) / slats
+    blocks.push({ x: [x - 0.004, x + 0.004], y: [f + deep, b - 0.012], z: [h - 0.012, h - 0.004], material })
+  }
+  // The knob sits at the top of one side, the pipes come out of the floor or the wall below it.
+  const y = (f + b) / 2
+  beams.push(
+    { from: [r, y, h - 0.07], to: [r + 0.035, y, h - 0.07], across: 'y', wide: 0.022, thick: 0.022, round: true, material: 'metal' },
+    { from: [r + 0.03, y, h - 0.07], to: [r + 0.095, y, h - 0.07], across: 'y', wide: 0.042, thick: 0.042, round: true, material: 'white' },
+    { from: [r + 0.03, y, h - 0.07], to: [r + 0.03, y, -0.08], across: 'x', wide: 0.015, thick: 0.015, round: true, material: 'white' },
+    { from: [r - 0.05, y, 0.02], to: [r - 0.05, y, -0.08], across: 'x', wide: 0.015, thick: 0.015, round: true, material: 'white' },
+  )
+  return { blocks, beams }
+}
+
 /** Plain, calm furniture from a few blocks. The back or head end is at y+. */
 export function furniture(shape: Furniture, w: number, d: number, h: number, material: MaterialName): Block[] {
   const blocks: Block[] = []
@@ -265,10 +301,6 @@ export function furniture(shape: Furniture, w: number, d: number, h: number, mat
     add(l, r, f, b - 0.05, 0.08, 0.3, 'wood')
     add(l - 0.02, r + 0.02, b - 0.05, b - 0.005, 0, h, 'wood')
     add(l + 0.02, r - 0.02, f + 0.02, b - 0.07, 0.3, 0.48, 'white')
-    add(l - 0.01, r + 0.01, f, b - d * 0.32, 0.42, 0.53)
-    const pillows = w > 1.2 ? 2 : 1
-    const width = (w - 0.16) / pillows
-    for (let i = 0; i < pillows; i++) add(l + 0.08 + i * width + 0.03, l + 0.08 + (i + 1) * width - 0.03, b - 0.46, b - 0.08, 0.48, 0.6, 'white')
   } else {
     const arm = Math.min(0.2, w * 0.16)
     add(l + 0.04, r - 0.04, f + 0.04, b - 0.04, 0.06, 0.24)

@@ -33,6 +33,8 @@ export interface HouseData {
   /** What a meter counted since midnight. */
   today: (id: string | undefined) => number | null
   persons: ComputedRef<{ name: string; home: boolean | null }[]>
+  /** Who is at home at this moment, as their id in Home Assistant. The past does not keep that, so then it is empty. */
+  home: ComputedRef<ReadonlySet<string>>
   live: ComputedRef<boolean>
   /** Time of the last good read. */
   seenAt: ComputedRef<string | null>
@@ -107,6 +109,7 @@ export function useHouse(model: HouseModel, file: () => HouseDevices, source: Ho
       const state = states.value[p.entity]?.state
       return { name: p.name, home: state === 'home' ? true : state === 'not_home' ? false : null }
     })),
+    home: computed(() => new Set(file().persons.filter((p) => shown.value[p.entity]?.state === 'home').map((p) => p.entity))),
     live,
     seenAt: computed(() => data.value?.seen_at ?? null),
     problem: computed(() => error.value ?? (data.value?.connected === false ? 'Er is nog geen koppeling met Home Assistant.' : houseErrorLabel(data.value?.error ?? null))),

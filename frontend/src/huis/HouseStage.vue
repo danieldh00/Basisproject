@@ -252,7 +252,7 @@ watch(edit.scene, (next) => {
 const toward = (x: number, y: number): [number, number] => scene.value?.toward(x, y) ?? [x, y]
 const now = computed<HouseNow | null>(() => {
   if (data.value === null) return null
-  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, tint: tint.value, ghost: energyView.value, sky: data.value.sky.value }
+  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, home: data.value.home.value, tint: tint.value, ghost: energyView.value, sky: data.value.sky.value }
 })
 watch(now, (next) => {
   if (next !== null) scene.value?.update(next)
@@ -789,7 +789,7 @@ onBeforeUnmount(() => {
 }
 
 .label span {
-  max-width: 150px;
+  max-width: 190px;
   padding: 5px 11px;
   border-radius: 15px;
   background: rgb(38 34 30 / 82%);

@@ -21,9 +21,9 @@ export interface Look {
 type Rgb = [number, number, number]
 interface Stop { at: number; zenith: string; horizon: string; top: Rgb; side: Rgb; ground: Rgb; ambient: number; sun: string; strength: number }
 const stops: Stop[] = [
-  { at: -14, zenith: '#0b1531', horizon: '#1b2a4b', top: [0.13, 0.2, 0.42], side: [0.16, 0.21, 0.36], ground: [0.07, 0.08, 0.11], ambient: 1.25, sun: '#8fb0ea', strength: 0 },
-  { at: -7, zenith: '#14234b', horizon: '#3a456b', top: [0.2, 0.28, 0.54], side: [0.34, 0.34, 0.48], ground: [0.12, 0.12, 0.15], ambient: 1.2, sun: '#8fb0ea', strength: 0 },
-  { at: -4.5, zenith: '#23396a', horizon: '#6f767f', top: [0.25, 0.34, 0.61], side: [0.5, 0.48, 0.5], ground: [0.17, 0.16, 0.17], ambient: 1.18, sun: '#8fb0ea', strength: 0 },
+  { at: -14, zenith: '#0b1531', horizon: '#1b2a4b', top: [0.13, 0.2, 0.42], side: [0.16, 0.21, 0.36], ground: [0.07, 0.08, 0.11], ambient: 1.7, sun: '#8fb0ea', strength: 0 },
+  { at: -7, zenith: '#14234b', horizon: '#3a456b', top: [0.2, 0.28, 0.54], side: [0.34, 0.34, 0.48], ground: [0.12, 0.12, 0.15], ambient: 1.5, sun: '#8fb0ea', strength: 0 },
+  { at: -4.5, zenith: '#23396a', horizon: '#6f767f', top: [0.25, 0.34, 0.61], side: [0.5, 0.48, 0.5], ground: [0.17, 0.16, 0.17], ambient: 1.3, sun: '#8fb0ea', strength: 0 },
   { at: -2.5, zenith: '#33508a', horizon: '#c08d80', top: [0.32, 0.42, 0.7], side: [0.78, 0.58, 0.52], ground: [0.24, 0.21, 0.2], ambient: 1.15, sun: '#ff9a55', strength: 0 },
   { at: 1, zenith: '#5478b3', horizon: '#e9b48d', top: [0.42, 0.54, 0.8], side: [1, 0.78, 0.6], ground: [0.36, 0.31, 0.27], ambient: 1.08, sun: '#ff9f5a', strength: 1.7 },
   { at: 7, zenith: '#6b97cd', horizon: '#eed2b2', top: [0.49, 0.62, 0.86], side: [1, 0.88, 0.75], ground: [0.44, 0.39, 0.33], ambient: 1.12, sun: '#ffc88c', strength: 3.5 },

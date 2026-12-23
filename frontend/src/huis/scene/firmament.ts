@@ -21,6 +21,9 @@ function alike(a: Sky, b: Sky): boolean {
 }
 
 /** Everything that comes from above: sun or moon, sky, haze, clouds and wind. It glides from one moment to the next. */
+/** Height of the middle of the sun when its edge comes up, in degrees. */
+const SUNRISE = -0.83
+
 export class Firmament {
   readonly air: Air = { ...calmAir }
   /** How dark it is, 0 to 1. */
@@ -29,6 +32,11 @@ export class Firmament {
   haze = ''
   /** Where the wind blows to in the scene (x and z), in metres per second. */
   readonly wind = new Vector2()
+  /** Between sunrise and sunset, at the moment that is shown. */
+  get day(): boolean {
+    return (this.goal?.sun.elevation ?? 40) > SUNRISE
+  }
+
   private readonly dome: Dome
   private readonly light = new DirectionalLight()
   private readonly now = { azimuth: 200, elevation: 40, moonAzimuth: 0, moonElevation: -30, lit: 0.5, waxing: true }
@@ -184,8 +192,8 @@ export class Firmament {
     const away = camera.position.distanceTo(target)
     if (!(fog instanceof Fog)) return
     const thick = this.air.fog
-    fog.near = (away + 12) * (1 - thick) + away * 0.5 * thick
-    fog.far = away + 75 * (1 - thick) + 26 * thick
+    fog.near = (away + 45) * (1 - thick) + away * 0.5 * thick
+    fog.far = away + 125 * (1 - thick) + 26 * thick
   }
 
   reset(): void {

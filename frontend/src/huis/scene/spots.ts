@@ -1,4 +1,4 @@
-import { Color, Vector3, Vector4, type IUniform } from 'three'
+import { AdditiveBlending, Color, CylinderGeometry, DoubleSide, Group, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform } from 'three'
 
 import type { HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
@@ -36,6 +36,11 @@ export const spotLight = /* glsl */ `
 
 /** The small lamps in the ceilings of the house file, and the ceiling lamps. The lamps themselves hang in a ceiling that is not drawn, so only their light is seen. */
 export class Spots {
+  /** The light itself, as it hangs in the air under a lamp in the evening. */
+  readonly beams = new Group()
+  private readonly cone = new CylinderGeometry(0.03, 0.5, 1, 40, 1, true).translate(0, -0.5, 0)
+  private readonly cones: Mesh<CylinderGeometry, ShaderMaterial>[] = []
+  private dark = 0
   private readonly fixed: Spot[] = []
   private hung: { file: HouseDevices; list: Spot[] } | null = null
   /** Null for the closed house, 'all' for the house cut through. */
@@ -48,6 +53,33 @@ export class Spots {
         if (entity !== undefined) for (const [x, y, z] of at) this.fixed.push(this.spot(i, entity, [x, y], z))
       }
     })
+  }
+
+  private beam(index: number): Mesh<CylinderGeometry, ShaderMaterial> {
+    const known = this.cones[index]
+    if (known !== undefined) return known
+    const material = new ShaderMaterial({
+      vertexShader: 'varying float vDown; varying vec3 vN; varying vec3 vE; void main() { vDown = -position.y; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vE = -p.xyz; gl_Position = projectionMatrix * p; }',
+      // Dense in the middle and gone at the edge, and thinner the farther it falls.
+      fragmentShader: 'uniform vec3 uColour; varying float vDown; varying vec3 vN; varying vec3 vE; void main() { float k = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(uColour * k * k * pow(1.0 - vDown, 1.6), 1.0); }',
+      uniforms: { uColour: { value: new Color() } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, toneMapped: false,
+    })
+    const mesh = new Mesh(this.cone, material)
+    this.cones.push(mesh)
+    this.beams.add(mesh)
+    return mesh
+  }
+
+  /** 0 by day, when no beam can be seen, 1 in the dark. */
+  night(dark: number): void {
+    if (Math.abs(this.dark - dark) < 0.01) return
+    this.dark = dark
+    this.update(...this.last)
+  }
+
+  dispose(): void {
+    this.cone.dispose()
+    for (const { material } of this.cones) material.dispose()
   }
 
   private spot(level: number, entity: string, [x, y]: Point2, z: number): Spot {
@@ -80,8 +112,16 @@ export class Spots {
       const colour = new Color().setRGB(glow.colour[0] / 255, glow.colour[1] / 255, glow.colour[2] / 255, 'srgb')
       // The eye sees a lamp at ten per cent as clearly dimmed, not as nearly off.
       uSpotLight.value[count]?.set(colour.r, colour.g, colour.b).multiplyScalar(0.06 + 0.94 * Math.pow(glow.level, 1.3))
+      const beam = this.beam(count)
+      const deep = spot.at.w * 0.94
+      beam.position.set(spot.at.x, spot.at.y, spot.at.z)
+      beam.scale.set(deep * 0.9, deep, deep * 0.9)
+      ;(beam.material.uniforms.uColour?.value as Color).copy(colour).multiplyScalar(0.12 * this.dark * (0.35 + 0.65 * glow.level))
       count++
     }
+    this.cones.forEach((beam, i) => {
+      beam.visible = i < count && this.dark > 0.02
+    })
     uSpotCount.value = count
   }
 }

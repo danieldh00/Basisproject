@@ -8,7 +8,7 @@ import { isOutdoors, type Device, type HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point3 } from '../model/schema'
 import { deviceModel, HALF_SWITCH, type Finish } from './models'
-import { LIVE } from './still'
+import { LIVE } from './finish'
 
 /** More lamps than this share the light of the nearest one; every light costs time on every pixel. */
 const MAX_LIGHTS = 6

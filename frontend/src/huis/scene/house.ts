@@ -1,9 +1,10 @@
-import { BoxGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3 } from 'three'
+import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TubeGeometry, Vector2, Vector3, type BufferGeometry } from 'three'
 
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
-import { antiqueTable, chesterfield, blinds, foldingChair, furniture, steelChair, steelTable } from './furniture'
+import { curtain, duvet, pillow } from './soft'
+import { antiqueTable, blinds, chesterfield, foldingChair, furniture, radiator, steelChair, steelTable } from './furniture'
 import { Parts } from './parts'
-import { plant } from './plants'
+import { fallen, isLittered, plant, type Season } from './plants'
 import { seeded } from './random'
 import { winder } from './stairs'
 import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceOptions } from './surfaces'
@@ -26,11 +27,16 @@ export interface HouseParts {
   levels: number[]
   /** Everything above the top level, and the flat roofs with the level they cover. */
   covers: { part: number; level: number }[]
+  /** Curtains and blinds, once open and once closed; they stand or sink with the wall they hang on. */
+  shades: { part: number; wall: WallPart; open: boolean }[]
   neighbours: number
   fences: WallPart[]
   /** Loose items outside, such as a rain pipe or canopy, which are cut off with the walls. */
   tall: { part: number; top: number }[]
 }
+
+/** How round the edges of furniture are, in metres; everything else has the small edge of planed wood. */
+const roundness: Partial<Record<MaterialName, number>> = { fabric: 0.04, leather: 0.03, cognac: 0.035, stone: 0.02, wood: 0.006, rug: 0.006 }
 
 const ROOF = 90
 const add = (p: Point3, q: Point3, k = 1): Point3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]
@@ -41,15 +47,38 @@ const CHEEK = 0.08
 /** Enough to keep two faces from flickering through each other; too little to see. */
 const APART = 0.004
 
+/** Whether a loose thing, such as a flower pot, stands on top of another one, such as a window sill. */
+function stands(item: Item, on: Item): boolean {
+  if (item.at[2] < 0.2 || Math.abs(on.at[2] + on.size[2] - item.at[2]) > 0.03) return false
+  const across = Math.abs(on.turn % 180) === 90
+  const [w, d] = across ? [on.size[1], on.size[0]] : [on.size[0], on.size[1]]
+  return Math.abs(item.at[0] - on.at[0]) <= w / 2 && Math.abs(item.at[1] - on.at[1]) <= d / 2
+}
+
+/** How a curtain or blind hangs by day: pushed aside, or pulled up to a thin stack. */
+function opened(item: Item): Item[] {
+  const [w, d, h] = item.size
+  if (item.shape === 'blinds') {
+    const stack = Math.min(h, 0.1 + h * 0.05)
+    return [{ ...item, at: [item.at[0], item.at[1], item.at[2] + h - stack], size: [w, d, stack] }]
+  }
+  const wide = Math.max(0.12, w * (item.gather === 'both' ? 0.11 : 0.2))
+  const a = (item.turn * Math.PI) / 180
+  return (item.gather === 'both' ? [-1, 1] : item.gather === 'left' ? [-1] : [1]).map((side) => {
+    const aside = (side * (w - wide)) / 2
+    return { ...item, at: [item.at[0] + Math.cos(a) * aside, item.at[1] + Math.sin(a) * aside, item.at[2]], size: [wide, d * 1.25, h] }
+  })
+}
+
 export class HouseBuilder {
   readonly surfaces = new SurfaceBuilder()
   readonly parts = new Parts()
   readonly result: HouseParts
   private readonly random = seeded(7)
 
-  constructor(private readonly model: HouseModel, private readonly detail: number) {
+  constructor(private readonly model: HouseModel, private readonly detail: number, private readonly season: Season = 'summer') {
     const still = this.parts.add()
-    this.result = { walls: [], levels: [], covers: [], neighbours: this.parts.add(), fences: [], tall: [] }
+    this.result = { walls: [], levels: [], covers: [], shades: [], neighbours: this.parts.add(), fences: [], tall: [] }
     model.levels.forEach((level, i) => {
       this.level(level, i)
     })
@@ -90,20 +119,31 @@ export class HouseBuilder {
         this.surfaces.block([s.x[0] + 0.01, s.x[1] - 0.01], [riser, riser + 0.015], [z - rise, z - 0.045], 'white', inside)
       }
     }
-    for (const item of level.items) this.item(item, level.floor, item.hangs ? { ...inside, part: this.behind(item.at, index) ?? part } : inside)
+    for (const item of level.items) {
+      const hung = item.hangs ? item : level.items.find((other) => other.hangs && stands(item, other))
+      const wall = hung === undefined ? undefined : this.behind(hung.at, index)
+      if (wall !== undefined && (item.shape === 'curtain' || item.shape === 'blinds')) {
+        for (const open of [false, true]) {
+          let shade = this.result.shades.find((s) => s.wall === wall && s.open === open)
+          if (shade === undefined) this.result.shades.push(shade = { part: this.parts.add(), wall, open })
+          for (const piece of open ? opened(item) : [item]) this.item(piece, level.floor, { ...inside, part: shade.part })
+        }
+      } else this.item(item, level.floor, wall === undefined ? inside : { ...inside, part: wall.part })
+    }
   }
 
   /** The wall of this level that is nearest to a spot. */
-  private behind([x, y]: Point3, index: number): number | undefined {
-    let best: { part: number; far: number } | undefined
-    for (const { part, level, from, to } of this.result.walls) {
+  private behind([x, y]: Point3, index: number): WallPart | undefined {
+    let best: { wall: WallPart; far: number } | undefined
+    for (const wall of this.result.walls) {
+      const { level, from, to } = wall
       if (level !== index) continue
       const [dx, dy] = [to[0] - from[0], to[1] - from[1]]
       const t = Math.min(1, Math.max(0, ((x - from[0]) * dx + (y - from[1]) * dy) / (dx * dx + dy * dy)))
       const far = Math.hypot(from[0] + dx * t - x, from[1] + dy * t - y)
-      if (best === undefined || far < best.far) best = { part, far }
+      if (best === undefined || far < best.far) best = { wall, far }
     }
-    return best?.part
+    return best?.wall
   }
 
   private winder(s: Level['stairs'][number], floor: number, options: SurfaceOptions): void {
@@ -173,10 +213,10 @@ export class HouseBuilder {
         if (Math.max(ha, hb) - low < 0.001) continue
         this.surfaces.polygon([at(a, half, low), at(b, half, low), at(b, half, hb), at(a, half, ha)], wall.right, right)
         this.surfaces.polygon([at(b, -half, low), at(a, -half, low), at(a, -half, ha), at(b, -half, hb)], wall.left, inside)
-        if (high === null) this.surfaces.polygon([at(a, half, ha), at(b, half, hb), at(b, -half, hb), at(a, -half, ha)], 'plaster', inside)
+        if (high === null) this.surfaces.polygon([at(a, half, ha), at(b, half, hb), at(b, -half, hb), at(a, -half, ha)], 'cap', inside)
         // A hair wider than the wall, so no gap shows between the lid and the sides.
         const wide = half + 0.004
-        this.surfaces.polygon([at(a, wide, low), at(b, wide, low), at(b, -wide, low), at(a, -wide, low)], 'plaster', { ...inside, lid: [low, Math.min(ha, hb)] })
+        this.surfaces.polygon([at(a, wide, low), at(b, wide, low), at(b, -wide, low), at(a, -wide, low)], 'cap', { ...inside, lid: [low, Math.min(ha, hb)] })
       }
     }
     const inner = [0, -half, wall.left, inside] as const
@@ -306,7 +346,11 @@ export class HouseBuilder {
     const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material: MaterialName): void => {
       const corner = add(add([base[0], base[1], base[2] + z0], x, x0), y, y0)
       const [a1, b1] = [times(x, x1 - x0), times(y, y1 - y0)]
-      this.surfaces.box(corner, a1, b1, [0, 0, z1 - z0], material, options)
+      const round = roundness[material] ?? 0.007
+      const least = Math.min(x1 - x0, y1 - y0, z1 - z0)
+      // On something thin nobody sees it.
+      if (least < 0.024) this.surfaces.box(corner, a1, b1, [0, 0, z1 - z0], material, options)
+      else this.surfaces.rounded(corner, a1, b1, [0, 0, z1 - z0], Math.min(round, least * 0.4), round > 0.02 && this.detail >= 1 ? 3 : round > 0.02 ? 2 : 1, material, options)
       this.surfaces.polygon([corner, add(corner, a1), add(add(corner, a1), b1), add(corner, b1)], material, { ...options, lid: [corner[2], corner[2] + z1 - z0] })
     }
     const round = (cx: number, cy: number, z0: number, sx: number, sy: number, sz: number, material: MaterialName, dome: boolean): void => {
@@ -318,7 +362,19 @@ export class HouseBuilder {
       else m.multiply(new Matrix4().makeTranslation(0, 0.5, 0))
       this.surfaces.shape(geometry, m, material, options)
     }
-    if (item.shape === 'box') box(-w / 2, w / 2, -d / 2, d / 2, 0, h, item.material)
+    const soft = (parts: BufferGeometry[], cx: number, cy: number, z: number, material: MaterialName): void => {
+      const c = add(add([base[0], base[1], base[2] + z], x, cx), y, cy)
+      for (const part of parts) this.surfaces.shape(part, new Matrix4().makeRotationZ(a).setPosition(...c), material, options, true)
+    }
+    const seed = item.at[0] * 3.7 + item.at[1] * 1.9
+    if (item.shape === 'pillow') soft(pillow(w, d, h, seed, this.detail), 0, 0, 0, item.material)
+    else if (item.shape === 'duvet') soft(duvet(w, d, h, seed, this.detail), 0, 0, 0, item.material)
+    else if (item.shape === 'curtain') soft(curtain(w, d, h, seed, this.detail), 0, 0, 0, item.material)
+    else if (item.shape === 'tube') {
+      const curve = new CatmullRomCurve3((item.path ?? [[0, 0, 0], [0, 0, h]]).map((p) => new Vector3(...p)), false, 'catmullrom', 0.4)
+      this.surfaces.shape(new TubeGeometry(curve, this.detail < 1 ? 16 : 32, w / 2, 12), new Matrix4().makeRotationZ(a).setPosition(...base), item.material, options)
+    }
+    else if (item.shape === 'box') box(-w / 2, w / 2, -d / 2, d / 2, 0, h, item.material)
     else if (item.shape === 'cylinder') round(0, 0, 0, w, d, h, item.material, false)
     else if (item.shape === 'dome' || item.shape === 'bowl') {
       const half = item.shape === 'dome' ? 0 : Math.PI / 2
@@ -353,8 +409,8 @@ export class HouseBuilder {
         this.surfaces.shape(new LatheGeometry(leg.map(([radius, z]) => new Vector2(radius, z)), 20), foot, item.material, options)
         this.surfaces.shape(new CylinderGeometry(0.016, 0.013, 0.03, 16).translate(0, 0.015, 0), foot.clone(), 'metal', options)
       }
-    } else if (item.shape === 'steel-table' || item.shape === 'steel-chair' || item.shape === 'folding-chair' || item.shape === 'blinds') {
-      const { blocks, beams } = { 'steel-table': steelTable, 'steel-chair': steelChair, 'folding-chair': foldingChair, blinds }[item.shape](w, d, h, item.material)
+    } else if (item.shape === 'steel-table' || item.shape === 'steel-chair' || item.shape === 'folding-chair' || item.shape === 'blinds' || item.shape === 'radiator') {
+      const { blocks, beams } = { 'steel-table': steelTable, 'steel-chair': steelChair, 'folding-chair': foldingChair, blinds, radiator }[item.shape](w, d, h, item.material)
       for (const b of blocks) box(...b.x, ...b.y, ...b.z, b.material)
       const place = new Matrix4().makeRotationZ(a).setPosition(...base)
       for (const { from, to, across, wide, thick, round: tube, material } of beams) {
@@ -369,6 +425,12 @@ export class HouseBuilder {
       }
     } else if (item.shape !== 'toilet') {
       for (const b of furniture(item.shape, w, d, h, item.material)) box(...b.x, ...b.y, ...b.z, b.material)
+      if (item.shape === 'bed') {
+        soft(duvet(w + 0.05, d * 0.7, 0.3, seed, this.detail), 0, -d * 0.15, 0.25, item.material)
+        const pillows = w > 1.2 ? 2 : 1
+        const wide = (w - 0.12) / pillows
+        for (let i = 0; i < pillows; i++) soft(pillow(wide - 0.05, 0.42, 0.17, seed + i, this.detail), (i + 0.5) * wide - (w - 0.12) / 2, d / 2 - 0.29, 0.46, 'white')
+      }
     } else {
       // Toilet: the back (y+) stands against the wall.
       box(-w / 2, w / 2, d * 0.3, d / 2, h * 0.45, h, item.material)
@@ -450,7 +512,7 @@ export class HouseBuilder {
   }
 
   private outside(part: number): void {
-    const { ground, patches, fences, items, neighbours, plants } = this.model.outside
+    const { ground, patches, paths, fences, items, neighbours, plants, litter } = this.model.outside
     const o: SurfaceOptions = { part, level: 0, receives: OUTSIDE }
     // The plot stands on a base, like a model on a table.
     this.surfaces.block(ground.x, ground.y, [-0.55, -0.06], 'concrete', o)
@@ -458,6 +520,7 @@ export class HouseBuilder {
       this.surfaces.block(p.x, p.y, [-0.06, p.z], p.material, o)
       if (p.material === 'grass') this.blades(p.x, p.y, p.z, o)
     }
+    for (const p of paths) this.path(p, o)
     for (const f of fences) {
       const own = this.parts.add()
       const length = Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1])
@@ -466,13 +529,29 @@ export class HouseBuilder {
       const r: Point3 = [t[1], -t[0], 0]
       this.result.fences.push({ part: own, level: 0, from: f.from, to: f.to, middle: [(f.from[0] + f.to[0]) / 2, (f.from[1] + f.to[1]) / 2], out: [r[0], r[1]], floor: 0, top: f.height })
       const options = { ...o, part: own }
+      if (f.kind === 'palisade') {
+        const count = Math.max(1, Math.round(length / 0.12))
+        for (let i = 0; i < count; i++) {
+          const [x, y] = add([f.from[0], f.from[1], 0], t, ((i + 0.5) * length) / count)
+          // No two posts were hammered in as deep.
+          const high = f.height - this.random() * 0.025
+          const wide = length / count / 2
+          const post = new LatheGeometry([[wide, 0], [wide, high - 0.02], [wide * 0.85, high], [0, high]].map(([r = 0, z = 0]) => new Vector2(r, z)), 10)
+          this.surfaces.shape(post, new Matrix4().makeRotationX(Math.PI / 2).setPosition(x, y, 0), f.material, options)
+        }
+        continue
+      }
       this.surfaces.box(add([f.from[0], f.from[1], 0.03], r, 0.02), times(t, length), times(r, -0.04), [0, 0, f.height - 0.03], f.material, options)
       const posts = Math.max(1, Math.round(length / 1.8))
       for (let i = 0; i <= posts; i++) this.surfaces.box(add(add([f.from[0], f.from[1], 0], t, (length * i) / posts - 0.035), r, 0.05), times(t, 0.07), times(r, -0.1), [0, 0, f.height + 0.05], 'metal', options)
     }
+    // What is as high is cut off at the same moment, so it can share one part.
+    const tops = new Map<number, number>()
     for (const item of items) {
-      const own = this.parts.add()
-      this.result.tall.push({ part: own, top: item.at[2] + item.size[2] })
+      const top = Math.ceil((item.at[2] + item.size[2]) * 5) / 5
+      const own = tops.get(top) ?? this.parts.add()
+      if (!tops.has(top)) this.result.tall.push({ part: own, top })
+      tops.set(top, own)
       this.item(item, 0, { ...o, part: own })
     }
     const far: SurfaceOptions = { part: this.result.neighbours, level: ROOF, receives: OUTSIDE }
@@ -486,7 +565,34 @@ export class HouseBuilder {
         this.surfaces.polygon([[a, y, z], [a, ny, nz], [b, ny, nz], [b, y, z]], 'clay', far)
       })
     }
-    for (const p of plants) plant(this.surfaces, this.random, p, o, this.detail)
+    for (const p of plants) plant(this.surfaces, this.random, p, o, this.detail, p.floor, this.season)
+    if (!isLittered(this.season)) return
+    for (const l of litter) {
+      const [w, d] = [l.x[1] - l.x[0], l.y[1] - l.y[0]]
+      const count = Math.min(400, w * d * 3.2 * l.amount * Math.max(0.6, this.detail))
+      // A card reaches this far around its middle; nothing may stick into a wall or off the plot.
+      const edge = 0.75
+      for (let i = 0; i < count; i++) fallen(this.surfaces, this.random, [l.x[0] + edge + this.random() * Math.max(0, w - 2 * edge), l.y[0] + edge + this.random() * Math.max(0, d - 2 * edge)], l.z, o, this.season)
+    }
+  }
+
+  /** A path along a line: a strip of stones that bend with it, slightly higher than the soil. */
+  private path(p: HouseModel['outside']['paths'][number], o: SurfaceOptions): void {
+    const curve = new CatmullRomCurve3(p.line.map(([x, y]) => new Vector3(x, y, p.z)))
+    const steps = Math.max(1, Math.round(curve.getLength() / 0.2))
+    const half = p.width / 2
+    const rib = (i: number): { left: Point3; right: Point3; far: number } => {
+      const c = curve.getPointAt(i / steps)
+      const way = curve.getTangentAt(i / steps)
+      return { left: [c.x - way.y * half, c.y + way.x * half, p.z], right: [c.x + way.y * half, c.y - way.x * half, p.z], far: (curve.getLength() * i) / steps }
+    }
+    const low = ([x, y]: Point3): Point3 => [x, y, -0.05]
+    for (let i = 0; i < steps; i++) {
+      const [a, b] = [rib(i), rib(i + 1)]
+      this.surfaces.polygon([a.right, b.right, b.left, a.left], p.material, o, [new Vector2(a.far, p.width), new Vector2(b.far, p.width), new Vector2(b.far, 0), new Vector2(a.far, 0)])
+      this.surfaces.polygon([low(a.right), low(b.right), b.right, a.right], p.material, o)
+      this.surfaces.polygon([low(b.left), low(a.left), a.left, b.left], p.material, o)
+    }
   }
 
   private blades(x: [number, number], y: [number, number], z: number, o: SurfaceOptions): void {

@@ -15,7 +15,7 @@ export const NO_OCCLUDER = 1000
 
 /** The materials of the house file, and those only the scene itself uses. */
 /** Surfaces the scene picks itself; the house file does not know them. */
-export type InnerName = 'bark' | 'slabs'
+export type InnerName = 'bark' | 'slabs' | 'cap' | 'petals' | 'far-lit'
 export type SurfaceName = MaterialName | CardName | InnerName
 
 export interface SurfaceOptions {
@@ -48,6 +48,9 @@ interface Rect {
   h: number
 }
 
+/** Where a flat surface lies in the light map. */
+interface Face { rect: number; u: Vector3; v: Vector3; minU: number; minV: number; width: number; height: number }
+
 const NO_LID: [number, number] = [-1000, -1000]
 const up = new Vector3(0, 0, 1)
 
@@ -65,8 +68,8 @@ export class SurfaceBuilder {
 
   private readonly rects: Rect[] = [{ width: 0.1, height: 0.1, x: 0, y: 0, w: 0, h: 0 }]
 
-  /** A flat polygon, counter-clockwise when you look at its visible side. */
-  polygon(points: Point3[], material: SurfaceName, options: SurfaceOptions): void {
+  /** A flat polygon, counter-clockwise when you look at its visible side. `laid` gives the drawing its own direction. */
+  polygon(points: Point3[], material: SurfaceName, options: SurfaceOptions, laid?: Vector2[]): Face | null {
     const p = points.map((q) => new Vector3(...q))
     const n = new Vector3()
     p.forEach((a, i) => {
@@ -75,7 +78,7 @@ export class SurfaceBuilder {
       n.y += (a.z - b.z) * (a.x + b.x)
       n.z += (a.x - b.x) * (a.y + b.y)
     })
-    if (n.lengthSq() < 1e-12) return
+    if (n.lengthSq() < 1e-12) return null
     n.normalize()
     const flat = Math.abs(n.z) > 0.95
     const u = flat ? new Vector3(1, 0, 0) : up.clone().cross(n).normalize()
@@ -93,7 +96,68 @@ export class SurfaceBuilder {
         const q = p[i]
         const t = uv[i]
         if (q === undefined || t === undefined) continue
-        this.vertex(group, q, n, t, rect, [width > 0 ? (t.x - minU) / width : 0, height > 0 ? (t.y - minV) / height : 0], options)
+        this.vertex(group, q, n, laid?.[i] ?? t, rect, [width > 0 ? (t.x - minU) / width : 0, height > 0 ? (t.y - minV) / height : 0], options)
+      }
+    }
+    return { rect, u, v, minU, minV, width, height }
+  }
+
+  /**
+   * A box with round edges, as nothing in a real room is as sharp as a knife: the edge catches the light. `steps` pieces
+   * make one round edge. The underside stays flat and sharp, because it stands on something.
+   */
+  rounded(corner: Point3, a: Point3, b: Point3, c: Point3, radius: number, steps: number, material: SurfaceName, options: SurfaceOptions): void {
+    const [o, ea, eb, ec] = [corner, a, b, c].map((q) => new Vector3(...q)) as [Vector3, Vector3, Vector3, Vector3]
+    const [la, lb, lc] = [ea.length(), eb.length(), ec.length()]
+    const r = Math.min(radius, la * 0.45, lb * 0.45, lc * 0.9)
+    const [na, nb, nc] = [ea.clone().normalize(), eb.clone().normalize(), ec.clone().normalize()]
+    const at = (x: number, y: number, z: number): Vector3 => o.clone().addScaledVector(na, x).addScaledVector(nb, y).addScaledVector(nc, z)
+    const point = (q: Vector3): Point3 => [q.x, q.y, q.z]
+    const face = (...q: Vector3[]): Face | null => this.polygon(q.map(point), material, options)
+    const [x0, x1, y0, y1, z1] = [r, la - r, r, lb - r, lc - r]
+    const top = face(at(x0, y0, lc), at(x1, y0, lc), at(x1, y1, lc), at(x0, y1, lc))
+    face(at(0, 0, 0), at(0, lb, 0), at(la, lb, 0), at(la, 0, 0))
+    const sides = [
+      face(at(x0, 0, 0), at(x1, 0, 0), at(x1, 0, z1), at(x0, 0, z1)),
+      face(at(la, y0, 0), at(la, y1, 0), at(la, y1, z1), at(la, y0, z1)),
+      face(at(x1, lb, 0), at(x0, lb, 0), at(x0, lb, z1), at(x1, lb, z1)),
+      face(at(0, y1, 0), at(0, y0, 0), at(0, y0, z1), at(0, y1, z1)),
+    ]
+    const out = [nb.clone().negate(), na, nb, na.clone().negate()]
+    const inner: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+    const group = this.group(material)
+    const put = (middle: Vector3, n: Vector3, from: Face | null): void => {
+      const q = middle.clone().addScaledVector(n, r)
+      const t = from === null ? new Vector2() : new Vector2(q.dot(from.u), q.dot(from.v))
+      const part = (value: number, low: number, size: number): number => (size > 0 ? Math.min(1, Math.max(0, (value - low) / size)) : 0)
+      this.vertex(group, q, n, t, from?.rect ?? 0, from === null ? [0.5, 0.5] : [part(t.x, from.minU, from.width), part(t.y, from.minV, from.height)], options)
+    }
+    const strip = (p: Vector3, q: Vector3, from: Vector3, to: Vector3, light: Face | null): void => {
+      const lean = (k: number): Vector3 => from.clone().multiplyScalar(Math.cos((k * Math.PI) / 2)).addScaledVector(to, Math.sin((k * Math.PI) / 2))
+      for (let i = 0; i < steps; i++) {
+        const [n0, n1] = [lean(i / steps), lean((i + 1) / steps)]
+        for (const [m, n] of [[p, n0], [q, n0], [q, n1], [p, n0], [q, n1], [p, n1]] as const) put(m, n, light)
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4
+      const [p, q, n, m] = [inner[i], inner[j], out[i], out[j]]
+      const side = sides[i] ?? null
+      if (p === undefined || q === undefined || n === undefined || m === undefined) continue
+      // Along the top of this side, and up the corner to the next one.
+      strip(at(p[0], p[1], z1), at(q[0], q[1], z1), n, nc, top)
+      strip(at(q[0], q[1], z1), at(q[0], q[1], 0), n, m, side)
+      const heart = at(q[0], q[1], z1)
+      const ball = (s: number, t: number): Vector3 => {
+        const [turn, rise] = [(s * Math.PI) / 2, (t * Math.PI) / 2]
+        return n.clone().multiplyScalar(Math.cos(turn) * Math.cos(rise)).addScaledVector(m, Math.sin(turn) * Math.cos(rise)).addScaledVector(nc, Math.sin(rise))
+      }
+      for (let k = 0; k < steps; k++) {
+        for (let h = 0; h < steps; h++) {
+          const [s0, s1, t0, t1] = [k / steps, (k + 1) / steps, h / steps, (h + 1) / steps]
+          for (const [s, t] of [[s0, t0], [s1, t0], [s1, t1]] as const) put(heart, ball(s, t), top)
+          if (h + 1 < steps) for (const [s, t] of [[s0, t0], [s1, t1], [s0, t1]] as const) put(heart, ball(s, t), top)
+        }
       }
     }
   }
@@ -117,8 +181,8 @@ export class SurfaceBuilder {
     this.box([x[0], y[0], z[0]], [x[1] - x[0], 0, 0], [0, y[1] - y[0], 0], [0, 0, z[1] - z[0]], material, options)
   }
 
-  /** A curved shape made elsewhere, in house coordinates. It keeps its own normals and is not in the light map. */
-  shape(geometry: BufferGeometry, matrix: Matrix4, material: SurfaceName, options: SurfaceOptions): void {
+  /** A curved shape made elsewhere, in house coordinates. It keeps its own normals and is not in the light map. The weave of `cloth` runs on over its top. */
+  shape(geometry: BufferGeometry, matrix: Matrix4, material: SurfaceName, options: SurfaceOptions, cloth = false): void {
     const g = geometry.index === null ? geometry : geometry.toNonIndexed()
     g.applyMatrix4(matrix)
     const position = g.getAttribute('position')
@@ -126,18 +190,18 @@ export class SurfaceBuilder {
     const group = this.group(material)
     for (let i = 0; i < position.count; i++) {
       const q = new Vector3().fromBufferAttribute(position, i)
-      this.vertex(group, q, new Vector3().fromBufferAttribute(normal, i), new Vector2(q.x, q.z), 0, [0.5, 0.5], options)
+      this.vertex(group, q, new Vector3().fromBufferAttribute(normal, i), cloth ? new Vector2(q.x + q.z * 0.5, q.y + q.z) : new Vector2(q.x, q.z), 0, [0.5, 0.5], options)
     }
     if (g !== geometry) g.dispose()
     geometry.dispose()
   }
 
   /** One leaf or blade: a small face with a chosen normal, so foliage is lit as a soft whole. */
-  leaf(points: Vector3[], normal: Vector3, material: SurfaceName, options: SurfaceOptions): void {
+  leaf(points: Vector3[], normal: Vector3, material: SurfaceName, options: SurfaceOptions, colour?: Vector2): void {
     const group = this.group(material)
     for (let i = 1; i + 1 < points.length; i++) {
       for (const q of [points[0], points[i], points[i + 1]]) {
-        if (q !== undefined) this.vertex(group, q, normal, new Vector2(q.x, q.y), 0, [0.5, 0.5], options)
+        if (q !== undefined) this.vertex(group, q, normal, colour ?? new Vector2(q.x, q.y), 0, [0.5, 0.5], options)
       }
     }
   }
