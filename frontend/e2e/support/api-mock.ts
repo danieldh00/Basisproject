@@ -301,7 +301,7 @@ export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<M
     route.fulfill({ json: { data: { base_url: 'https://home.example.com', entity_id: 'sensor.voorbeeld_vermogen', token_hint: 'Ab12', error: null, checked_at: '2026-12-22T10:00:00Z' } } }),
   )
   await page.route('**/api/house/model', (route) => route.fulfill({ json: { data: { uploaded_at: '2026-12-22T10:00:00Z', model: exampleHouse } } }))
-  await page.route('**/api/house/room', (route) => route.fulfill({ json: { data: null } }))
+  await page.route('**/api/house/room', (route) => route.fulfill({ json: { data: [] } }))
   // Without a device file /huis shows only the house; /huis/voorbeeld has devices and values of its own.
   await page.route('**/api/house/devices', (route) => route.fulfill({ json: { data: null } }))
   await page.route('**/api/house/live', (route) =>

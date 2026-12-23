@@ -12,11 +12,11 @@ final class UploadHouseRoomController
 {
     public function __invoke(UploadHouseRoomRequest $request, string $part, HouseRoom $room, HouseRoomTicket $tickets, AuditLog $audit): JsonResponse
     {
-        $room->keep($request->revision(), $part, $request->bytes());
-        $complete = ($room->current()['revision'] ?? null) === $request->revision();
+        $room->keep($request->room(), $request->level(), $request->revision(), $part, $request->bytes());
+        $complete = $room->revision($request->room()) === $request->revision();
         if ($complete) {
             $tickets->spend($request->ticket());
-            $audit->record('house.room_saved', $request->ownerId(), ['via' => 'ticket']);
+            $audit->record('house.room_saved', $request->ownerId(), ['via' => 'ticket', 'room' => $request->room()]);
         }
 
         // Says only whether this file is whole: the ticket gives no right to read anything of the house.

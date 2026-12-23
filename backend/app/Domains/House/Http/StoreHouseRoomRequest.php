@@ -23,7 +23,7 @@ class StoreHouseRoomRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
+        return [...$this->place(),
             'revision' => ['required', 'string', 'regex:/^[0-9a-f]{64}$/'],
             'file' => ['bail', 'required', 'file', 'max:'.HouseRoom::MAX_KILOBYTES, function (string $attribute, mixed $value, Closure $fail): void {
                 if (! $value instanceof UploadedFile || ! str_starts_with($value->getContent(), HouseRoom::MARK)) {
@@ -31,6 +31,29 @@ class StoreHouseRoomRequest extends FormRequest
                 }
             }],
         ];
+    }
+
+    /**
+     * Which room this is and where it lies.
+     *
+     * @return array<string, array<int, mixed>>
+     */
+    protected function place(): array
+    {
+        return [
+            'room' => ['required', 'string', 'regex:'.HouseRoom::NAME],
+            'level' => ['required', 'integer', 'min:0', 'max:'.HouseRoom::MAX_LEVEL],
+        ];
+    }
+
+    public function room(): string
+    {
+        return $this->string('room')->toString();
+    }
+
+    public function level(): int
+    {
+        return $this->integer('level');
     }
 
     public function revision(): string

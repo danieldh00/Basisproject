@@ -3,8 +3,8 @@
  * Private, so it goes away when somebody signs out. Everything here may fail: then the house is simply built again.
  */
 const NAME = 'house'
-/** The parts of the lifelike room (ADR 0092) are kept as they came. */
-type Kept = 'light' | 'picture' | 'room-shared' | 'room-phone' | 'room-desktop'
+/** The parts of a lifelike room (ADR 0092) are kept as they came. */
+type Kept = 'light' | 'picture' | `room-${string}`
 const TABLE = 'kept'
 
 function open(): Promise<IDBDatabase | null> {
@@ -14,8 +14,10 @@ function open(): Promise<IDBDatabase | null> {
       return
     }
     try {
-      const request = indexedDB.open(NAME, 1)
+      const request = indexedDB.open(NAME, 2)
       request.onupgradeneeded = () => {
+        // Everything in it can be fetched or worked out again.
+        if (request.result.objectStoreNames.contains(TABLE)) request.result.deleteObjectStore(TABLE)
         request.result.createObjectStore(TABLE)
       }
       request.onsuccess = () => {

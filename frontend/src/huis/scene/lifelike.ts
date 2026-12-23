@@ -10,7 +10,6 @@ import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point2 } from '../model/schema'
 import { dress, lifelikeUniforms, MAX_SOURCES, shadowOf, type LifelikeUniforms } from './lifelikeSkin'
 import { LightMix } from './mix'
-import type { TakenUniforms } from './taken'
 
 /** So many places of the sun stay in the memory of the graphics card. */
 const KEPT_SUNS = 8
@@ -55,8 +54,8 @@ export class Lifelike {
   private gone = false
   private sun: RoomLight['sun'] = [0, 0, 0]
 
-  private constructor(private readonly renderer: WebGLRenderer, readonly room: LifelikeRoom, private readonly files: Files, private readonly taken: TakenUniforms, private readonly floor: number, size: number, private readonly changed: () => void) {
-    this.uniforms = lifelikeUniforms(room, taken.uTaken)
+  private constructor(private readonly renderer: WebGLRenderer, readonly room: LifelikeRoom, private readonly files: Files, readonly floor: number, size: number, private readonly changed: () => void) {
+    this.uniforms = lifelikeUniforms(room)
     this.cast = { value: this.uniforms.uSeen.value.map(() => 1) }
     this.shadow = shadowOf(this.cast)
     this.mix = new LightMix(renderer, size, size)
@@ -70,13 +69,13 @@ export class Lifelike {
   }
 
   /** Builds the room from its files; null when it is not wanted any more by then. */
-  static async build(renderer: WebGLRenderer, files: Files, house: HouseModel, taken: TakenUniforms, small: boolean, changed: () => void, gone: () => boolean): Promise<Lifelike | null> {
+  static async build(renderer: WebGLRenderer, files: Files, house: HouseModel, small: boolean, changed: () => void, gone: () => boolean): Promise<Lifelike | null> {
     const room = readRoom(files)
     const level = house.levels[room.level]
     if (level === undefined || typeof DecompressionStream === 'undefined') return null
     const shapes = await readShapes(files)
     if (gone()) return null
-    const result = new Lifelike(renderer, room, files, taken, level.floor, small ? 1024 : 2048, changed)
+    const result = new Lifelike(renderer, room, files, level.floor, small ? 1024 : 2048, changed)
     try {
       await result.load(small ? 4 : 8)
       result.shape(shapes)
@@ -176,11 +175,16 @@ export class Lifelike {
     }
   }
 
+  /** How much of it is in the picture: 0, not at all, to 1. */
+  get share(): number {
+    return this.uniforms.uTaken.value
+  }
+
   /** Works out the light and prepares the programs, so the room is complete the first time it shows. */
   async prepare(scene: Scene, camera: Camera): Promise<void> {
     this.group.visible = true
     await this.renderer.compileAsync(this.group, camera, scene)
-    this.group.visible = this.taken.uTaken.value > 0
+    this.group.visible = this.share > 0
   }
 
   /** Which level is open; the closed and the cut house stay as they are. */
@@ -198,7 +202,7 @@ export class Lifelike {
 
   /** A lamp that this room draws itself is not drawn twice. */
   draws(device: Device): boolean {
-    return this.taken.uTaken.value > 0.5 && Object.values(device.entities).some((entity) => this.room.devices.includes(entity))
+    return this.share > 0.5 && Object.values(device.entities).some((entity) => this.room.devices.includes(entity))
   }
 
   /** An inner wall of the house that belongs to a wall of this room stays whole as long as that one is there. */
@@ -212,7 +216,7 @@ export class Lifelike {
 
   /** Follows the viewer, the sky and the curtains; true while something moves. */
   step(seconds: number, jump: boolean, eye: { x: number; y: number; z: number }, above: Above, curtainsOpen: boolean): boolean {
-    const { uTaken } = this.taken
+    const { uTaken } = this.uniforms
     const spot: [number, number, number] = [eye.x, -eye.z, eye.y - this.floor]
     this.out = leftOut(this.room, spot, curtainsOpen)
     const opened = this.room.groups.some((g, i) => g.curtains === undefined && this.out[i] === true)
@@ -220,7 +224,6 @@ export class Lifelike {
     const towards = (from: number, to: number): number => (jump || Math.abs(to - from) < 0.01 ? to : from + (to - from) * (1 - Math.exp(-seconds * PACE)))
     const goal = this.wanted && this.lit ? 1 : 0
     let moving = uTaken.value !== goal
-    if (moving && uTaken.value === 0) this.takeOver()
     uTaken.value = towards(uTaken.value, goal)
     this.group.visible = uTaken.value > 0
     this.room.groups.forEach((g, i) => {
@@ -233,16 +236,6 @@ export class Lifelike {
     const ratio = (want: number, have: number): number => (have > 0.001 ? want / have : 0)
     this.uniforms.uSun.value.setRGB(ratio(this.sun[0], above.sunlight.r), ratio(this.sun[1], above.sunlight.g), ratio(this.sun[2], above.sunlight.b))
     return moving
-  }
-
-  /** From now on the house leaves out what stands in this room. */
-  private takeOver(): void {
-    const { uTakenCount, uTakenLow, uTakenHigh } = this.taken
-    uTakenCount.value = this.room.boxes.length
-    this.room.boxes.forEach(({ x, y, z }, i) => {
-      uTakenLow.value[i]?.set(x[0], this.floor + z[0], -y[1])
-      uTakenHigh.value[i]?.set(x[1], this.floor + z[1], -y[0])
-    })
   }
 
   private aim(moment: RoomMoment): void {
@@ -337,7 +330,6 @@ export class Lifelike {
 
   dispose(): void {
     this.gone = true
-    this.taken.uTaken.value = 0
     this.group.removeFromParent()
     for (const g of this.geometries) g.dispose()
     for (const m of this.materials.values()) m.dispose()

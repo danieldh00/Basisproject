@@ -55,7 +55,7 @@ export const lifelikeSchema = z.object({
   /** What this room takes over from the house: everything in here is left out there. */
   boxes: z.array(box).min(1).max(8),
   /** The walls that reflections come from; the first one a spot is in counts. */
-  mirrors: z.array(box.extend({ centre: spot })).min(1).max(3),
+  mirrors: z.array(box.extend({ centre: spot })).min(1).max(8),
   /** What can be left out together, such as a wall with all that hangs on it. */
   groups: z.array(z.object({
     id: name,
@@ -63,11 +63,11 @@ export const lifelikeSchema = z.object({
     away: z.array(z.object({ axis: z.enum(['x', 'y', 'z']), side: z.union([z.literal(1), z.literal(-1)]), at: metres })).max(4).default([]),
     /** Only there while the curtains are open, or closed. */
     curtains: z.enum(['open', 'closed']).optional(),
-  })).min(1).max(32),
+  })).min(1).max(48),
   /** Inner walls of the house that stay whole as long as this group is there. */
-  stands: z.array(z.object({ group: name, from: span, to: span })).max(8).default([]),
+  stands: z.array(z.object({ group: name, from: span, to: span })).max(24).default([]),
   /** Devices that are already drawn in this room, by one of their entities. */
-  devices: z.array(z.string().max(255)).max(20).default([]),
+  devices: z.array(z.string().max(255)).max(40).default([]),
   meshes: z.array(z.object({
     material: name,
     count: z.int().min(1).max(400_000),
@@ -75,13 +75,13 @@ export const lifelikeSchema = z.object({
     box: z.array(range).length(3),
     tile: z.array(range).length(2),
     /** Group and number of points, one after the other. */
-    groups: z.array(z.tuple([z.int().min(0).max(31), z.int().min(0)])).min(1),
+    groups: z.array(z.tuple([z.int().min(0).max(47), z.int().min(0)])).min(1),
     at: piece, normal: piece, uv: piece, light: piece, index: piece,
   })).min(1).max(120),
   materials: z.record(name, material),
-  lights: z.array(mirrored.extend({ id: name, entity: z.string().max(255), at: z.array(spot).min(1).max(4), reach: positive, halo: positive })).max(4),
+  lights: z.array(mirrored.extend({ id: name, entity: z.string().max(255), at: z.array(spot).min(1).max(8), reach: positive, halo: positive })).max(6),
   /** `windows`: where the sky comes in, and between which directions the sun does. */
-  sky: mirrored.extend({ windows: z.array(z.object({ at: spot, sun: z.tuple([direction, direction]) })).max(4) }),
+  sky: mirrored.extend({ windows: z.array(z.object({ at: spot, sun: z.tuple([direction, direction]) })).max(8) }),
   /** Light from above for a room without its ceiling. */
   top: light,
   sun: z.array(light.extend({ azimuth: direction, elevation: z.number().min(0).max(90) })).max(64),
@@ -89,6 +89,11 @@ export const lifelikeSchema = z.object({
 export type LifelikeRoom = z.infer<typeof lifelikeSchema>
 
 export type Files = Map<string, Uint8Array<ArrayBuffer>>
+/** A room that can be fetched, and the level it is on. */
+export interface RoomSource {
+  level: number
+  load: () => Promise<Files>
+}
 export const roomParts = ['shared', 'phone', 'desktop'] as const
 export type RoomPart = (typeof roomParts)[number]
 
