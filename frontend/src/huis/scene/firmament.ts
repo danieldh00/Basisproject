@@ -40,6 +40,8 @@ export class Firmament {
   private ambient = 1
   /** The light of the sky itself, as it falls on a window. */
   readonly skylight = new Color()
+  /** The sun as it falls on the house; nothing at night. */
+  readonly sunlight = new Color(0, 0, 0)
   private drift = 0
   private flash = { at: 6, left: 0 }
   private open = false
@@ -70,6 +72,11 @@ export class Firmament {
     if (this.settled && this.goal !== null && alike(this.goal, sky)) return
     this.goal = sky
     this.settled = false
+  }
+
+  /** Where the sun stands in the picture, in degrees. */
+  get sun(): { azimuth: number; elevation: number } {
+    return { azimuth: ((this.now.azimuth % 360) + 360) % 360, elevation: this.now.elevation }
   }
 
   /** Whether the weather itself keeps the picture moving; on a phone the leaves hang still while nobody turns the house. */
@@ -169,6 +176,7 @@ export class Firmament {
     this.weather.uWind.value.set(Math.sin(to), -Math.cos(to)).multiplyScalar(0.012 + 0.16 * strength)
     if (air.wind < 0.3) this.weather.uWind.value.set(0, 0)
     if (moonlit) this.light.intensity *= 1 - 0.6 * lamp
+    this.sunlight.copy(this.light.color).multiplyScalar(moonlit ? 0 : this.light.intensity)
     this.weather.uNight.value = look.night
     this.weather.uWet.value = air.wet
     this.weather.uSnow.value = air.white

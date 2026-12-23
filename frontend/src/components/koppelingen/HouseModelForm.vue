@@ -4,6 +4,7 @@ import { onMounted, ref, useTemplateRef } from 'vue'
 import { ApiError } from '@/api/errors'
 import { fetchHouseModel, removeHouseModel, saveHouseModel, type StoredHouse } from '@/api/house'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
+import { usePasswordGuard } from '@/composables/usePasswordGuard'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 import { houseModelSchema } from '@/huis/model/schema'
@@ -15,10 +16,9 @@ const picker = useTemplateRef<HTMLInputElement>('picker')
 const loaded = ref(false)
 const stored = ref<StoredHouse>(null)
 const problem = ref<string | null>(null)
-const askPassword = ref(false)
 const confirmRemove = ref(false)
 const action = useSubmit()
-let afterConfirm: (() => Promise<void>) | null = null
+const { asking, guarded, confirmed } = usePasswordGuard(action)
 
 onMounted(async () => {
   try {
@@ -28,31 +28,6 @@ onMounted(async () => {
   }
   loaded.value = true
 })
-
-/** Runs an action; on 423 (password confirmation expired) asks for the password and repeats it afterwards. */
-async function guarded(run: () => Promise<void>): Promise<void> {
-  const state = { expired: false }
-  problem.value = null
-  await action.run(async () => {
-    try {
-      await run()
-    } catch (e) {
-      if (!(e instanceof ApiError && e.status === 423)) throw e
-      state.expired = true
-    }
-  })
-  if (state.expired) {
-    afterConfirm = () => guarded(run)
-    askPassword.value = true
-  }
-}
-
-async function confirmed(): Promise<void> {
-  askPassword.value = false
-  const repeat = afterConfirm
-  afterConfirm = null
-  if (repeat) await repeat()
-}
 
 async function choose(): Promise<void> {
   const file = picker.value?.files?.[0]
@@ -80,6 +55,7 @@ async function choose(): Promise<void> {
 
 async function remove(): Promise<void> {
   confirmRemove.value = false
+  problem.value = null
   await guarded(async () => {
     stored.value = await removeHouseModel()
   })
@@ -100,9 +76,9 @@ async function remove(): Promise<void> {
       {{ problem ?? action.fieldError('model') ?? action.error.value }}
     </p>
     <PasswordConfirm
-      v-if="askPassword"
+      v-if="asking"
       @confirmed="confirmed"
-      @cancel="askPassword = false"
+      @cancel="asking = false"
     />
     <template v-else-if="loaded">
       <p

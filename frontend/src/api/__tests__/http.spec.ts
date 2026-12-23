@@ -184,3 +184,20 @@ describe('api client types', () => {
     expect(typeof unvalidated).toBe('function')
   })
 })
+
+describe('files', () => {
+  it('sends a form as it is, so the browser writes its boundary', async () => {
+    const { client, calls } = fakeBackend([new Response(null, { status: 204 })], 'XSRF-TOKEN=token')
+    const body = new FormData()
+    await client.request('/api/file', { method: 'POST', body })
+    expect(calls[0]?.init?.body).toBe(body)
+    expect(new Headers(calls[0]?.init?.headers).has('Content-Type')).toBe(false)
+  })
+
+  it('gives the bytes of a file and the usual error when it is refused', async () => {
+    const { client } = fakeBackend([new Response(new Uint8Array([1, 2, 3])), new Response('{"message":"Weg"}', { status: 404 })])
+    expect(await client.bytes('/api/file')).toEqual(new Uint8Array([1, 2, 3]))
+    await expect(client.bytes('/api/file')).rejects.toBeInstanceOf(ApiError)
+    await expect(client.bytes('//elsewhere.example/file')).rejects.toThrow('same-origin')
+  })
+})

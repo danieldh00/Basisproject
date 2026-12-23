@@ -63,7 +63,7 @@ describe('what the house keeps on this device', () => {
 
   it('is gone after signing out', async () => {
     await keep('picture', 'user-a', bytes(1))
-    await logout({ request: vi.fn().mockResolvedValue(undefined), setAuthFailureHandler: vi.fn() })
+    await logout({ request: vi.fn().mockResolvedValue(undefined), bytes: vi.fn(), setAuthFailureHandler: vi.fn() })
     expect(bases.has('house')).toBe(false)
     expect(await readKept('picture', 'user-a')).toBeNull()
   })

@@ -4,6 +4,8 @@ import {
 
 import { fingerprint, keep, readKept } from '@/api/houseStore'
 
+import type { Files } from '../model/lifelike'
+
 import { isOutdoors, type HouseDevices } from '../model/devices'
 import { roomSize } from '../model/rooms'
 import type { HouseModel, Point3 } from '../model/schema'
@@ -18,6 +20,7 @@ import { Firmament } from './firmament'
 import { Glow } from './glow'
 import { Hands } from './hands'
 import { HouseBuilder } from './house'
+import { Lifelike } from './lifelike'
 import { seasonOf } from './plants'
 import { Rain } from './rain'
 import { Skin } from './skin'
@@ -86,10 +89,12 @@ export class HouseScene {
   /** The kept picture is out of date. */
   private stale = true
   private readonly small: boolean
+  private room: Lifelike | null = null
+  private fetching = false
   private frames = 0
   private ratio: number
 
-  constructor(private readonly canvas: HTMLCanvasElement, names: HTMLElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null) {
+  constructor(private readonly canvas: HTMLCanvasElement, names: HTMLElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null, private readonly lifelike: ((small: boolean) => Promise<Files | null>) | null = null) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.toneMapping = NeutralToneMapping
@@ -123,7 +128,7 @@ export class HouseScene {
     const span = (list: number[], or: [number, number]): [number, number] => (list.length === 0 ? or : [Math.min(...list), Math.max(...list)])
     const [wx, wy] = [span(xs, model.outside.ground.x), span(ys, model.outside.ground.y)]
     const top = model.roof?.ridge[1] ?? 6
-    this.finish = plain ? null : new Finish(this.renderer, wx, [-wy[1], -wy[0]])
+    this.finish = plain ? null : new Finish(this.renderer, wx, [-wy[1], -wy[0]], this.house.parts.cut)
     const along = ([a, b]: [number, number], steps: number): number[] => Array.from({ length: steps + 1 }, (_, i) => a + ((b - a) * i) / steps)
     const points = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
@@ -136,7 +141,7 @@ export class HouseScene {
       this.request()
     })
     this.contents = new Contents(this.scene, model, this.viewer, calm)
-    this.clearing = new Clearing(model, this.house, around, points, this.viewer, calm)
+    this.clearing = new Clearing(model, this.house, around, points, this.viewer, calm, (wall) => this.room?.stands(wall.level, wall.middle) ?? false)
     this.scene.add(this.spots.beams)
     for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
     this.viewer.camera.layers.enable(LIVE)
@@ -165,6 +170,7 @@ export class HouseScene {
     this.contents.update(now)
     this.spots.update(this.contents.file, now.devices)
     this.glow.update(this.contents.file, now.devices)
+    this.room?.update(this.contents.file?.devices ?? [], now.devices)
     this.firmament.aim(now.sky)
     if (this.cars.update(now.home)) this.shadowsDue = true
     this.ghost.goal = now.ghost ? 1 : 0
@@ -214,6 +220,7 @@ export class HouseScene {
     this.contents.open()
     this.spots.open(this.viewer.shown)
     this.daylight.open(this.viewer.shown)
+    this.room?.open(this.viewer.shown)
   }
 
   /** Takes the side of the house away, up to the inside of the outer wall. */
@@ -261,6 +268,7 @@ export class HouseScene {
     this.bakeGeometry.dispose()
     this.skin.dispose()
     this.finish?.dispose()
+    this.room?.dispose()
     this.cars.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
@@ -288,6 +296,38 @@ export class HouseScene {
     if (this.isGone()) return
     this.ready = true
     this.request()
+  }
+
+  /**
+   * Fetches the lifelike room once the house itself is there, so it never holds up the first picture. When anything is
+   * wrong with it the house shows that room as it always did.
+   */
+  private async enliven(): Promise<void> {
+    if (this.lifelike === null || this.finish === null || this.room !== null || this.fetching) return
+    this.fetching = true
+    try {
+      const files = await this.lifelike(this.small)
+      if (files === null || this.isGone()) return
+      const room = await Lifelike.build(this.renderer, files, this.model, this.house.parts.cut, this.small, () => {
+        this.shadowsDue = true
+        this.request()
+      }, () => this.isGone())
+      if (room === null) return
+      this.scene.add(room.group)
+      await room.prepare(this.scene, this.viewer.camera)
+      if (this.isGone()) {
+        room.dispose()
+        return
+      }
+      this.room = room
+      this.open()
+      if (this.now !== null) this.update(this.now)
+      this.request()
+    } catch (e) {
+      console.warn('Lifelike room left out:', e)
+    } finally {
+      this.fetching = false
+    }
   }
 
   private isGone(): boolean {
@@ -325,6 +365,9 @@ export class HouseScene {
       e.preventDefault()
       this.lost = true
       this.ready = false
+      // Its pictures are gone with the graphics card's memory: it is built again from its files.
+      this.room?.dispose()
+      this.room = null
       this.events.lost(true)
     }
     const restored = (): void => {
@@ -336,6 +379,7 @@ export class HouseScene {
         this.renderer.shadowMap.needsUpdate = true
         this.request()
         this.events.ready()
+        void this.enliven()
       })
     }
     const visible = (): void => {
@@ -385,6 +429,10 @@ export class HouseScene {
       if (this.clearing.rise()) busy = true
       camera.lookAt(controls.target)
     }
+    if (this.room?.step(seconds, this.calm, camera.position, { ...this.firmament.sun, clouds: Math.max(this.firmament.air.clouds, this.firmament.air.fog), sunlight: this.firmament.sunlight }, this.now?.open ?? true) === true) {
+      busy = true
+      this.contents.devices?.leave((device) => this.room?.draws(device) ?? false)
+    }
     if (this.clearing.aim(false, this.last, this.now?.open ?? true)) busy = true
     const { turned } = this.viewer
     this.viewer.turned = false
@@ -422,6 +470,7 @@ export class HouseScene {
       if (streams !== null) streams.group.visible = true
       this.request()
       this.events.ready()
+      void this.enliven()
     }
     this.pace(now, busy || turned)
     this.moving = busy || turned

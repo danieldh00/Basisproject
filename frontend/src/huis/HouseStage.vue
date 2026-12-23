@@ -212,6 +212,7 @@ onMounted(async () => {
       },
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       context.value?.file ?? null,
+      context.value?.source.room ?? null,
     )
     if (now.value !== null) scene.value.update(now.value)
     fit()

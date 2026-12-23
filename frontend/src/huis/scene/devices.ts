@@ -89,6 +89,8 @@ export class Devices {
   private readonly haloMap: CanvasTexture
   private level: number | 'all' | null = null
   private editing = false
+  /** Drawn by something else, such as a lifelike room. */
+  private elsewhere: (device: Device) => boolean = () => false
 
   constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
     this.haloMap = halo()
@@ -160,9 +162,19 @@ export class Devices {
   open(level: number | 'all' | null): void {
     this.level = level
     for (const s of this.shown) s.group.visible = (level === 'all' || (isOutdoors(s.device) ? level === null : level === s.level)) && (this.editing || !s.device.hidden)
-    // Without a ceiling a lamp on it would float: then only its light is seen.
-    for (const s of this.shown) for (const { mesh } of s.meshes) mesh.visible = this.editing || !overhead.has(s.device.kind)
+    this.leave(this.elsewhere)
     this.rooms()
+  }
+
+  /** These devices are drawn elsewhere: only their name and place stay, except in the edit mode. */
+  leave(elsewhere: (device: Device) => boolean): void {
+    this.elsewhere = elsewhere
+    for (const s of this.shown) {
+      const drawn = elsewhere(s.device)
+      // Without a ceiling a lamp on it would float: then only its light is seen.
+      for (const { mesh } of s.meshes) mesh.visible = this.editing || (!overhead.has(s.device.kind) && !drawn)
+      if (s.halo !== null) s.halo.visible = s.halo.userData.on === true && (this.editing || !drawn)
+    }
   }
 
   update(now: Map<string, DeviceNow>, rooms: Map<string, { temperature: number | null; motion: boolean }>, tint: boolean): void {
@@ -177,7 +189,7 @@ export class Devices {
         s.shine.emissive.copy(colour)
         s.shine.emissiveIntensity = glow === null ? 0 : 0.35 + 1.1 * glow.level
         if (s.halo !== null) {
-          s.halo.visible = glow !== null && !overhead.has(s.device.kind)
+          s.halo.userData.on = glow !== null && !overhead.has(s.device.kind)
           s.halo.material.color.copy(colour)
           s.halo.material.opacity = glow === null ? 0 : 0.3 + 0.5 * glow.level
         }
@@ -191,6 +203,7 @@ export class Devices {
         s.sign.color.set(warning ? '#d9822b' : state?.condition === 'on' ? '#7fd3f2' : '#4b5054')
       }
     }
+    this.leave(this.elsewhere)
     for (const p of this.pulses) p.ring.userData.on = rooms.get(p.room)?.motion ?? false
     for (const t of this.tints) {
       const temperature = rooms.get(t.room)?.temperature ?? null

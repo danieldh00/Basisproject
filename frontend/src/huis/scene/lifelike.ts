@@ -1,0 +1,379 @@
+import {
+  AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, EquirectangularReflectionMapping, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PMREMGenerator, RepeatWrapping, Sprite, SpriteMaterial, SRGBColorSpace, Texture,
+  type Camera, type MeshDepthMaterial, type MeshStandardMaterial, type Scene, type WebGLRenderer, type WebGLRenderTarget,
+} from 'three'
+
+import type { Device } from '../model/devices'
+import { corners, directions, leftOut, readRoom, readShapes, words, type Files, type LifelikeRoom } from '../model/lifelike'
+import { lightOf, type RoomLight, type RoomMoment } from '../model/lifelikeLight'
+import type { DeviceNow } from '../model/live'
+import type { HouseModel, Point2 } from '../model/schema'
+import { dress, lifelikeUniforms, MAX_SOURCES, shadowOf, type LifelikeUniforms } from './lifelikeSkin'
+import { LightMix } from './mix'
+import type { TakenUniforms } from './taken'
+
+/** So many places of the sun stay in the memory of the graphics card. */
+const KEPT_SUNS = 8
+/** How fast the room comes and walls go, per second. */
+const PACE = 7
+
+/** What the sky does at this moment, from `Firmament`. */
+export interface Above {
+  azimuth: number
+  elevation: number
+  clouds: number
+  /** The sun as the house gets it, so the room can make its own of it. */
+  sunlight: Color
+}
+
+/**
+ * One room of the house as it really looks (ADR 0092). All light except the sun itself was worked out beforehand: this
+ * only adds the pictures up for the lamps, the hour and the weather of now. The house around it leaves out what this draws.
+ */
+export class Lifelike {
+  readonly group = new Group()
+  private readonly uniforms: LifelikeUniforms
+  private readonly cast: { value: number[] }
+  private readonly geometries: BufferGeometry[] = []
+  private readonly materials = new Map<string, MeshStandardMaterial>()
+  private readonly shadow: MeshDepthMaterial
+  private readonly pictures = new Map<string, Texture>()
+  private readonly suns = new Map<string, Texture>()
+  private readonly halos: { lamp: number; sprite: Sprite }[] = []
+  private readonly shine = soft()
+  private readonly mix: LightMix
+  private readonly mirror: LightMix
+  private readonly blur: PMREMGenerator
+  private around: WebGLRenderTarget | null = null
+  private wanted = false
+  private out: boolean[] = []
+  private lamps: number[]
+  private moment: RoomMoment | null = null
+  private known = ''
+  private working = false
+  private lit = false
+  private gone = false
+  private sun: RoomLight['sun'] = [0, 0, 0]
+
+  private constructor(private readonly renderer: WebGLRenderer, readonly room: LifelikeRoom, private readonly files: Files, private readonly taken: TakenUniforms, private readonly floor: number, size: number, private readonly changed: () => void) {
+    this.uniforms = lifelikeUniforms(room, taken.uTaken)
+    this.cast = { value: this.uniforms.uSeen.value.map(() => 1) }
+    this.shadow = shadowOf(this.cast)
+    this.mix = new LightMix(renderer, size, size)
+    this.uniforms.uLight.value = this.mix.target.texture
+    this.mirror = new LightMix(renderer, 512, 256)
+    this.mirror.target.texture.mapping = EquirectangularReflectionMapping
+    this.blur = new PMREMGenerator(renderer)
+    this.lamps = room.lights.map(() => 0)
+    this.group.position.y = floor
+    this.group.visible = false
+  }
+
+  /** Builds the room from its files; null when it is not wanted any more by then. */
+  static async build(renderer: WebGLRenderer, files: Files, house: HouseModel, taken: TakenUniforms, small: boolean, changed: () => void, gone: () => boolean): Promise<Lifelike | null> {
+    const room = readRoom(files)
+    const level = house.levels[room.level]
+    if (level === undefined || typeof DecompressionStream === 'undefined') return null
+    const shapes = await readShapes(files)
+    if (gone()) return null
+    const result = new Lifelike(renderer, room, files, taken, level.floor, small ? 1024 : 2048, changed)
+    try {
+      await result.load(small ? 4 : 8)
+      result.shape(shapes)
+    } catch (e) {
+      result.dispose()
+      throw e
+    }
+    if (gone()) {
+      result.dispose()
+      return null
+    }
+    return result
+  }
+
+  private async picture(name: string): Promise<Texture> {
+    const bytes = this.files.get(name)
+    if (bytes === undefined) throw new Error(`Kamerbestand zonder ${name}.`)
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+    const texture = new Texture(image)
+    texture.flipY = false
+    texture.generateMipmaps = false
+    texture.minFilter = texture.magFilter = LinearFilter
+    texture.needsUpdate = true
+    texture.onUpdate = () => {
+      image.close()
+      texture.onUpdate = null
+    }
+    return texture
+  }
+
+  private async load(anisotropy: number): Promise<void> {
+    const { room, pictures } = this
+    const light = new Set([...room.lights.flatMap((l) => [l.map, l.env]), room.sky.map, room.sky.env, room.top.map])
+    await Promise.all([...light].map(async (name) => pictures.set(name, await this.picture(name))))
+    const make = async (name: string, coloured: boolean, repeat?: [number, number]): Promise<void> => {
+      const key = keyOf(name, coloured, repeat)
+      if (pictures.has(key)) return
+      const texture = await this.picture(name)
+      if (coloured) texture.colorSpace = SRGBColorSpace
+      texture.wrapS = texture.wrapT = RepeatWrapping
+      texture.generateMipmaps = true
+      texture.minFilter = LinearMipmapLinearFilter
+      texture.anisotropy = Math.min(anisotropy, this.renderer.capabilities.getMaxAnisotropy())
+      if (repeat !== undefined) texture.repeat.set(...repeat)
+      pictures.set(key, texture)
+    }
+    // One after the other: a phone has no room for all of them unpacked at once.
+    for (const m of Object.values(room.materials)) {
+      if (m.map !== undefined) await make(m.map, true)
+      if (m.normal !== undefined) await make(m.normal, false, m.grain)
+      if (m.shine !== undefined) await make(m.shine, false)
+    }
+    for (const [name, m] of Object.entries(room.materials)) {
+      const material = dress(name, m, this.uniforms, (n, coloured, repeat) => pictures.get(keyOf(n, coloured, repeat)) ?? null)
+      if (m.bulb !== undefined) material.emissive.set('#ffb469')
+      this.materials.set(name, material)
+    }
+    room.lights.forEach((l, lamp) => {
+      for (const [x, y, z] of l.at) {
+        const sprite = new Sprite(new SpriteMaterial({ map: this.shine, blending: AdditiveBlending, depthWrite: false, transparent: true, toneMapped: false, fog: false }))
+        sprite.position.set(x, z, -y)
+        sprite.scale.setScalar(l.halo)
+        this.halos.push({ lamp, sprite })
+        this.group.add(sprite)
+      }
+    })
+  }
+
+  private shape(all: Uint8Array<ArrayBuffer>): void {
+    for (const m of this.room.meshes) {
+      const material = this.materials.get(m.material)
+      const about = this.room.materials[m.material]
+      if (material === undefined || about === undefined) throw new Error(`Kamerbestand zonder materiaal ${m.material}.`)
+      const wide = (list: Uint16Array, ranges: [number, number][]): Float32Array<ArrayBuffer> => Float32Array.from(list, (v, i) => {
+        const [low, long] = ranges[i % ranges.length] ?? [0, 1]
+        return low + (v / 65535) * long
+      })
+      const groups = new Uint8Array(m.count)
+      let from = 0
+      for (const [group, count] of m.groups) groups.fill(group, from, from += count)
+      const geometry = new BufferGeometry()
+      geometry.setAttribute('position', new BufferAttribute(wide(words(all, m.at, m.count, 3), m.box), 3))
+      geometry.setAttribute('normal', new BufferAttribute(directions(all, m.normal, m.count), 3, true))
+      geometry.setAttribute('uv', new BufferAttribute(wide(words(all, m.uv, m.count, 2), m.tile), 2))
+      geometry.setAttribute('aLight', new BufferAttribute(words(all, m.light, m.count, 2), 2, true))
+      geometry.setAttribute('aGroup', new BufferAttribute(groups, 1))
+      geometry.setIndex(new BufferAttribute(corners(all, m.index, m.triangles, m.count), 1))
+      const mesh = new Mesh(geometry, material)
+      mesh.frustumCulled = false
+      const solid = about.clear === undefined && about.bulb === undefined
+      mesh.castShadow = solid
+      mesh.receiveShadow = solid
+      mesh.customDepthMaterial = this.shadow
+      if (!solid) mesh.renderOrder = about.clear === undefined ? 0 : 2
+      this.geometries.push(geometry)
+      this.group.add(mesh)
+    }
+  }
+
+  /** Works out the light and prepares the programs, so the room is complete the first time it shows. */
+  async prepare(scene: Scene, camera: Camera): Promise<void> {
+    this.group.visible = true
+    await this.renderer.compileAsync(this.group, camera, scene)
+    this.group.visible = this.taken.uTaken.value > 0
+  }
+
+  /** Which level is open; the closed and the cut house stay as they are. */
+  open(level: number | 'all' | null): void {
+    this.wanted = level === this.room.level
+  }
+
+  /** How bright its lamps are now. */
+  update(devices: Device[], now: Map<string, DeviceNow>): void {
+    this.lamps = this.room.lights.map((l) => {
+      const device = devices.find((d) => Object.values(d.entities).includes(l.entity))
+      return device === undefined ? 0 : (now.get(device.id)?.glow?.level ?? 0)
+    })
+  }
+
+  /** A lamp that this room draws itself is not drawn twice. */
+  draws(device: Device): boolean {
+    return this.taken.uTaken.value > 0.5 && Object.values(device.entities).some((entity) => this.room.devices.includes(entity))
+  }
+
+  /** An inner wall of the house that belongs to a wall of this room stays whole as long as that one is there. */
+  stands(level: number, middle: Point2): boolean {
+    if (!this.wanted || !this.lit || level !== this.room.level) return false
+    return this.room.stands.some(({ group, from, to }) => {
+      const index = this.room.groups.findIndex((g) => g.id === group)
+      return this.out[index] !== true && beside(middle, from, to) < 0.15
+    })
+  }
+
+  /** Follows the viewer, the sky and the curtains; true while something moves. */
+  step(seconds: number, jump: boolean, eye: { x: number; y: number; z: number }, above: Above, curtainsOpen: boolean): boolean {
+    const { uTaken } = this.taken
+    const spot: [number, number, number] = [eye.x, -eye.z, eye.y - this.floor]
+    this.out = leftOut(this.room, spot, curtainsOpen)
+    const opened = this.room.groups.some((g, i) => g.curtains === undefined && this.out[i] === true)
+    if (this.wanted) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, lamps: this.lamps })
+    const towards = (from: number, to: number): number => (jump || Math.abs(to - from) < 0.01 ? to : from + (to - from) * (1 - Math.exp(-seconds * PACE)))
+    const goal = this.wanted && this.lit ? 1 : 0
+    let moving = uTaken.value !== goal
+    if (moving && uTaken.value === 0) this.takeOver()
+    uTaken.value = towards(uTaken.value, goal)
+    this.group.visible = uTaken.value > 0
+    this.room.groups.forEach((g, i) => {
+      const now = this.uniforms.uSeen.value[i] ?? 1
+      const next = this.out[i] === true ? 0 : 1
+      if (now !== next) moving = true
+      this.uniforms.uSeen.value[i] = towards(now, next)
+      this.cast.value[i] = g.curtains !== undefined && this.out[i] === true ? 0 : 1
+    })
+    const ratio = (want: number, have: number): number => (have > 0.001 ? want / have : 0)
+    this.uniforms.uSun.value.setRGB(ratio(this.sun[0], above.sunlight.r), ratio(this.sun[1], above.sunlight.g), ratio(this.sun[2], above.sunlight.b))
+    return moving
+  }
+
+  /** From now on the house leaves out what stands in this room. */
+  private takeOver(): void {
+    const { uTakenCount, uTakenLow, uTakenHigh } = this.taken
+    uTakenCount.value = this.room.boxes.length
+    this.room.boxes.forEach(({ x, y, z }, i) => {
+      uTakenLow.value[i]?.set(x[0], this.floor + z[0], -y[1])
+      uTakenHigh.value[i]?.set(x[1], this.floor + z[1], -y[0])
+    })
+  }
+
+  private aim(moment: RoomMoment): void {
+    const key = [moment.azimuth.toFixed(0), moment.elevation.toFixed(1), moment.clouds.toFixed(2), moment.curtainsOpen, moment.opened, ...moment.lamps.map((l) => l.toFixed(3))].join()
+    if (key === this.known) return
+    this.known = key
+    this.moment = moment
+    if (!this.working) void this.relight()
+  }
+
+  /** Light changes while the last change is still being worked out: only the newest one is done after that. */
+  private async relight(): Promise<void> {
+    this.working = true
+    try {
+      while (this.moment !== null && !this.gone) {
+        const light = lightOf(this.room, this.moment)
+        this.moment = null
+        const pictures = await Promise.all(light.parts.map(async (p) => this.pictures.get(p.map) ?? await this.sunlit(p.map)))
+        if (this.isGone()) return
+        this.shed(light, pictures)
+      }
+    } catch {
+      // Without its light the room stays away and the house shows itself.
+      this.lit = false
+    } finally {
+      this.working = false
+    }
+  }
+
+  private isGone(): boolean {
+    return this.gone
+  }
+
+  private async sunlit(name: string): Promise<Texture> {
+    const known = this.suns.get(name)
+    const texture = known ?? await this.picture(name)
+    this.suns.delete(name)
+    this.suns.set(name, texture)
+    for (const [old, other] of this.suns) {
+      if (this.suns.size <= KEPT_SUNS) break
+      other.dispose()
+      this.suns.delete(old)
+    }
+    return texture
+  }
+
+  private shed(light: RoomLight, pictures: Texture[]): void {
+    this.mix.draw(light.parts.flatMap(({ strength }, i) => {
+      const picture = pictures[i]
+      return picture === undefined ? [] : [{ picture, strength }]
+    }))
+    this.mirror.draw(light.mirrored.flatMap(({ map, strength }) => {
+      const picture = this.pictures.get(map)
+      return picture === undefined ? [] : [{ picture, strength }]
+    }))
+    const { shadowMap } = this.renderer
+    const due = shadowMap.needsUpdate
+    shadowMap.needsUpdate = false
+    const before = this.around
+    this.around = this.blur.fromEquirectangular(this.mirror.target.texture)
+    shadowMap.needsUpdate = due
+    for (const material of this.materials.values()) material.envMap = this.around.texture
+    before?.dispose()
+
+    const { uLevel, uLeast, uExposure, uSource } = this.uniforms
+    uLevel.value = light.level * 1.15
+    uLeast.value = light.least
+    uExposure.value = light.exposure
+    this.sun = light.sun
+    const sources = [
+      ...this.room.lights.flatMap((l, i) => l.at.map((at) => ({ at, strength: (light.lamps[i] ?? 0) * l.reach }))),
+      ...this.room.sky.windows.map(({ at }, i) => ({ at, strength: light.windows[i] ?? 0 })),
+    ]
+    for (let i = 0; i < MAX_SOURCES; i++) {
+      const source = sources[i]
+      uSource.value[i]?.set(source?.at[0] ?? 0, source?.at[2] ?? -1000, -(source?.at[1] ?? 0), source?.strength ?? 0)
+    }
+    for (const [name, material] of this.materials) {
+      const bulb = this.room.materials[name]?.bulb
+      if (bulb === undefined) continue
+      const lamp = light.lamps[this.room.lights.findIndex((l) => l.id === bulb)] ?? 0
+      // A bulb is far brighter than what it lights, whatever the eye does.
+      material.emissiveIntensity = lamp > 0 ? (2 + 7 * lamp) / light.exposure : 0
+    }
+    for (const { lamp, sprite } of this.halos) {
+      sprite.material.opacity = Math.min(1, (light.lamps[lamp] ?? 0) * 1.1) * (1 - 0.65 * light.day)
+      sprite.visible = sprite.material.opacity > 0
+    }
+    this.lit = true
+    this.changed()
+  }
+
+  dispose(): void {
+    this.gone = true
+    this.taken.uTaken.value = 0
+    this.group.removeFromParent()
+    for (const g of this.geometries) g.dispose()
+    for (const m of this.materials.values()) m.dispose()
+    for (const t of [...this.pictures.values(), ...this.suns.values()]) t.dispose()
+    for (const { sprite } of this.halos) sprite.material.dispose()
+    this.shine.dispose()
+    this.shadow.dispose()
+    this.mix.dispose()
+    this.mirror.dispose()
+    this.around?.dispose()
+    this.blur.dispose()
+  }
+}
+
+const keyOf = (name: string, coloured: boolean, repeat?: [number, number]): string => `${coloured ? 'colour' : 'data'}:${name}:${repeat?.join() ?? ''}`
+
+/** How far a spot is from a line on the floor. */
+function beside([x, y]: Point2, [ax, ay]: Point2, [bx, by]: Point2): number {
+  const [dx, dy] = [bx - ax, by - ay]
+  const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / Math.max(0.0001, dx * dx + dy * dy)))
+  return Math.hypot(ax + dx * t - x, ay + dy * t - y)
+}
+
+/** The shine around a bulb. */
+function soft(): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 128
+  const context = canvas.getContext('2d')
+  if (context !== null) {
+    const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64)
+    gradient.addColorStop(0, 'rgb(255 214 160 / 90%)')
+    gradient.addColorStop(0.12, 'rgb(255 190 120 / 42%)')
+    gradient.addColorStop(0.4, 'rgb(255 170 95 / 10%)')
+    gradient.addColorStop(1, 'rgb(255 160 80 / 0%)')
+    context.fillStyle = gradient
+    context.fillRect(0, 0, 128, 128)
+  }
+  return new CanvasTexture(canvas)
+}

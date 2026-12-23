@@ -16,7 +16,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 interface BaseRequestOptions {
   method?: HttpMethod
-  /** JSON-serialisable request body. */
+  /** JSON-serialisable request body, or a form with a file. */
   body?: unknown
   signal?: AbortSignal
 }
@@ -140,25 +140,45 @@ export function createApiClient(deps: ApiClientDeps = {}) {
     if (method !== 'GET') {
       headers['X-XSRF-TOKEN'] = await ensureCsrfToken(refreshCsrf)
     }
-    if (body !== undefined) {
+    // The browser writes the boundary of a form itself.
+    const form = body instanceof FormData
+    if (body !== undefined && !form) {
       headers['Content-Type'] = 'application/json'
     }
     return fetcher(path, {
       method,
       headers,
       credentials: 'same-origin',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : form ? body : JSON.stringify(body),
       signal,
     })
+  }
+
+  /** Same-origin paths only: the CSRF header and session cookie must never reach another origin. */
+  function guardPath(path: string): void {
+    if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+      throw new Error(`API path must be a same-origin absolute path, got "${path}"`)
+    }
+  }
+
+  function refused(path: string, status: number, payload: unknown): ApiError {
+    const failure = authFailureOf(path, status, payload)
+    if (failure !== null) onAuthFailure?.(failure)
+    return errorFromResponse(path, status, payload)
+  }
+
+  /** A file instead of JSON; whoever asks checks what is in it. */
+  async function bytes(path: string, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+    guardPath(path)
+    const response = await send(path, 'GET', undefined, signal, false)
+    if (!response.ok) throw refused(path, response.status, await response.json().catch(() => undefined))
+    return new Uint8Array(await response.arrayBuffer())
   }
 
   function request(path: string, options?: NoContentRequestOptions): Promise<void>
   function request<T>(path: string, options: RequestOptions<T>): Promise<T>
   async function request<T>(path: string, options: RequestOptions<T> | NoContentRequestOptions = {}): Promise<T | undefined> {
-    // Same-origin paths only: the CSRF header and session cookie must never reach another origin.
-    if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
-      throw new Error(`API path must be a same-origin absolute path, got "${path}"`)
-    }
+    guardPath(path)
     const method = options.method ?? 'GET'
     let response = await send(path, method, options.body, options.signal, false)
     if (response.status === 419 && method !== 'GET') {
@@ -167,9 +187,7 @@ export function createApiClient(deps: ApiClientDeps = {}) {
 
     const payload: unknown = response.status === 204 ? undefined : await response.json().catch(() => undefined)
     if (!response.ok) {
-      const failure = authFailureOf(path, response.status, payload)
-      if (failure !== null) onAuthFailure?.(failure)
-      throw errorFromResponse(path, response.status, payload)
+      throw refused(path, response.status, payload)
     }
     if (options.schema === undefined) {
       return undefined
@@ -181,7 +199,7 @@ export function createApiClient(deps: ApiClientDeps = {}) {
     return parsed.data
   }
 
-  return { request, setAuthFailureHandler }
+  return { request, bytes, setAuthFailureHandler }
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>
