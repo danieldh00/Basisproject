@@ -9,7 +9,7 @@ import type { HouseDevices } from '../model/devices'
 import type { HouseSceneEvents } from '../scene/HouseScene'
 
 /** jsdom has no WebGL: the scene is replaced by a record of what the page asks of it. */
-const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), furnish: vi.fn(), edit: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
+const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), furnish: vi.fn(), edit: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), walk: vi.fn(), leave: vi.fn(), steerWalk: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
 vi.mock('../scene/HouseScene', () => ({
   HouseScene: class {
     show = fake.show
@@ -20,6 +20,9 @@ vi.mock('../scene/HouseScene', () => ({
     edit = fake.edit
     toward = fake.toward
     dispose = fake.dispose
+    walk = fake.walk
+    leave = fake.leave
+    steerWalk = fake.steerWalk
     constructor(_canvas: unknown, _names: unknown, _model: unknown, events: HouseSceneEvents) {
       if (fake.broken) throw new Error('no WebGL')
       fake.events = events
@@ -189,6 +192,38 @@ describe('HouseView', () => {
       }
       return { wrapper, click }
     }
+
+    it('walks through the house: a tap on a lamp switches it, and the way back leads to the level', async () => {
+      const { wrapper, click } = await start()
+      expect(wrapper.text()).not.toContain('Rondlopen')
+      fake.events?.ready()
+      await flushPromises()
+      await click('Rondlopen')
+      expect(fake.walk).toHaveBeenCalledOnce()
+      fake.events?.walked({ level: 0, room: 'woonkamer', inside: true })
+      await flushPromises()
+      expect(wrapper.get('h1').text()).toBe('Woonkamer')
+      expect(wrapper.find('nav[aria-label=Verdieping]').exists()).toBe(false)
+
+      // A lamp switches at once; what needs a yes opens its panel, and the walk goes on.
+      fake.events?.tap('device:leeslamp')
+      await flushPromises()
+      expect(wrapper.get('[data-mark="device:leeslamp"]').text()).toContain('Bezig…')
+      expect(wrapper.findAll('[data-panel]')).toHaveLength(0)
+      fake.events?.tap('device:frituurpan')
+      await flushPromises()
+      expect(wrapper.find('[data-panel="device:frituurpan"]').exists()).toBe(true)
+      expect(wrapper.get('[data-mark="device:frituurpan"]').text()).not.toContain('Bezig…')
+      expect(fake.leave).not.toHaveBeenCalled()
+
+      // Escape closes the panel first, then ends the walk.
+      await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
+      expect(fake.leave).not.toHaveBeenCalled()
+      await wrapper.get('.stage').trigger('keydown', { key: 'Escape' })
+      expect(fake.leave).toHaveBeenCalledWith({ level: 0, room: null, cut: null, device: null })
+      expect(wrapper.get('h1').text()).toBe('Begane grond')
+      wrapper.unmount()
+    })
 
     it('opens calm: no panels, and one line that leads to what stands out', async () => {
       const { wrapper } = await start()
