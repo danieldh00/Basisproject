@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, EquirectangularReflectionMapping, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PMREMGenerator, RepeatWrapping, Sprite, SpriteMaterial, SRGBColorSpace, Texture,
-  type Camera, type IUniform, type MeshDepthMaterial, type MeshStandardMaterial, type Scene, type Vector2, type WebGLRenderer, type WebGLRenderTarget,
+  type Camera, type IUniform, type MeshDepthMaterial, type MeshStandardMaterial, type Object3D, type Scene, type Vector2, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three'
 
 import type { Device } from '../model/devices'
@@ -8,12 +8,15 @@ import { corners, directions, leftOut, readRoom, readShapes, words, type Files, 
 import { lightOf, type RoomLight, type RoomMoment } from '../model/lifelikeLight'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point2 } from '../model/schema'
+import { pauses } from './breath'
 import { coreMesh } from './core'
 import { dress, lifelikeUniforms, MAX_SOURCES, shadowOf, type LifelikeUniforms } from './lifelikeSkin'
 import { LightMix } from './mix'
 
 /** So many places of the sun stay in the memory of the graphics card. */
 const KEPT_SUNS = 8
+/** So many pictures of a room are unpacked at the same time. */
+const UNPACKED_AT_ONCE = 4
 /** How fast the room comes and walls go, per second. */
 const PACE = 7
 
@@ -51,6 +54,8 @@ export class Lifelike {
   private late = false
   /** The stairs to the next floor stand here, so from there one looks down into it. */
   private stairwell = false
+  /** The whole house is open from the side. */
+  private cut = false
   /** It only shows through the stairwell now. */
   private below = false
   /** Its floor opens in a moment: the light is made ready for it. */
@@ -88,7 +93,7 @@ export class Lifelike {
     const result = new Lifelike(renderer, room, files, level.floor, small ? 1024 : 2048, changed, uCut)
     try {
       await result.load(small ? 4 : 8)
-      result.shape(shapes)
+      await result.shape(shapes)
       const core = coreMesh(level, house.roof)
       result.stairwell = level.stairs.some(({ x, y }) => room.boxes.some((b) => between((x[0] + x[1]) / 2, b.x) && between((y[0] + y[1]) / 2, b.y)))
       result.group.add(core)
@@ -123,10 +128,18 @@ export class Lifelike {
   private async load(anisotropy: number): Promise<void> {
     const { room, pictures } = this
     const light = new Set([...room.lights.flatMap((l) => [l.map, l.env]), room.sky.map, room.sky.env, room.top.map])
-    await Promise.all([...light].map(async (name) => pictures.set(name, await this.picture(name))))
+    const pause = pauses()
+    // On the graphics card one by one: all of them at once would hold up the first picture of the room.
+    const send = async (texture: Texture): Promise<void> => {
+      await pause()
+      if (!this.gone) this.renderer.initTexture(texture)
+    }
+    for (const [name, texture] of await Promise.all([...light].map(async (name) => [name, await this.picture(name)] as const))) {
+      pictures.set(name, texture)
+      await send(texture)
+    }
     const make = async (name: string, coloured: boolean, repeat?: [number, number]): Promise<void> => {
       const key = keyOf(name, coloured, repeat)
-      if (pictures.has(key)) return
       const texture = await this.picture(name)
       if (coloured) texture.colorSpace = SRGBColorSpace
       texture.wrapS = texture.wrapT = RepeatWrapping
@@ -135,13 +148,23 @@ export class Lifelike {
       texture.anisotropy = Math.min(anisotropy, this.renderer.capabilities.getMaxAnisotropy())
       if (repeat !== undefined) texture.repeat.set(...repeat)
       pictures.set(key, texture)
+      await send(texture)
     }
-    // One after the other: a phone has no room for all of them unpacked at once.
+    // A few at a time: a phone has no room for all of them unpacked at once.
+    const jobs = new Map<string, () => Promise<void>>()
+    const ask = (name: string | undefined, coloured: boolean, repeat?: [number, number]): void => {
+      if (name !== undefined) jobs.set(keyOf(name, coloured, repeat), () => make(name, coloured, repeat))
+    }
     for (const m of Object.values(room.materials)) {
-      if (m.map !== undefined) await make(m.map, true)
-      if (m.normal !== undefined) await make(m.normal, false, m.grain)
-      if (m.shine !== undefined) await make(m.shine, false)
+      ask(m.map, true)
+      ask(m.normal, false, m.grain)
+      ask(m.shine, false)
     }
+    const waiting = [...jobs.values()]
+    const work = async (): Promise<void> => {
+      for (let job = waiting.shift(); job !== undefined && !this.gone; job = waiting.shift()) await job()
+    }
+    await Promise.all(Array.from({ length: UNPACKED_AT_ONCE }, work))
     for (const [name, m] of Object.entries(room.materials)) {
       const material = dress(name, m, this.uniforms, (n, coloured, repeat) => pictures.get(keyOf(n, coloured, repeat)) ?? null)
       if (m.bulb !== undefined) material.emissive.set('#ffb469')
@@ -158,8 +181,10 @@ export class Lifelike {
     })
   }
 
-  private shape(all: Uint8Array<ArrayBuffer>): void {
+  private async shape(all: Uint8Array<ArrayBuffer>): Promise<void> {
+    const pause = pauses()
     for (const m of this.room.meshes) {
+      await pause()
       const material = this.materials.get(m.material)
       const about = this.room.materials[m.material]
       if (material === undefined || about === undefined) throw new Error(`Kamerbestand zonder materiaal ${m.material}.`)
@@ -211,15 +236,25 @@ export class Lifelike {
   }
 
   /** Works out the light and prepares the programs, so the room is complete the first time it shows. */
-  async prepare(scene: Scene, camera: Camera): Promise<void> {
+  async prepare(scene: Scene, camera: Camera, rehearse: (object: Object3D) => void): Promise<void> {
     this.group.visible = true
-    await this.renderer.compileAsync(this.group, camera, scene)
+    const programs = this.renderer.compileAsync(this.group, camera, scene)
     this.group.visible = this.share > 0
+    await programs
+    const pause = pauses()
+    for (const object of this.group.children) {
+      await pause()
+      if (this.gone) return
+      this.group.visible = true
+      rehearse(object)
+      this.group.visible = this.share > 0
+    }
   }
 
   /** Which level is open; in the cut house all of them are, and the closed house stays as it is. */
   open(level: number | 'all' | null): void {
     this.below = this.stairwell && level === this.room.level + 1
+    this.cut = level === 'all'
     const wanted = level === 'all' || level === this.room.level || this.below
     if (wanted !== this.wanted) this.late = wanted && !this.lit
     this.wanted = wanted
@@ -254,7 +289,8 @@ export class Lifelike {
     const spot: [number, number, number] = this.below ? [...middle(this.room.boxes[0]), eye.y - this.floor] : [eye.x, -eye.z, eye.y - this.floor]
     this.out = leftOut(this.room, spot, curtainsOpen)
     const opened = this.room.groups.some((g, i) => g.curtains === undefined && this.out[i] === true)
-    if (this.wanted || this.awaited) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, below: this.below, lamps: this.lamps })
+    // Once for a floor that is still closed too: then only a small change is left when it opens.
+    if (this.wanted || this.awaited || !this.lit) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, below: this.below, cut: this.cut, lamps: this.lamps })
     const towards = (from: number, to: number): number => (jump || Math.abs(to - from) < 0.01 ? to : from + (to - from) * (1 - Math.exp(-seconds * PACE)))
     const goal = this.wanted && this.lit ? 1 : 0
     let moving = uTaken.value !== goal
@@ -274,7 +310,7 @@ export class Lifelike {
   }
 
   private aim(moment: RoomMoment): void {
-    const key = [moment.azimuth.toFixed(0), moment.elevation.toFixed(1), moment.clouds.toFixed(2), moment.curtainsOpen, moment.opened, moment.below, ...moment.lamps.map((l) => l.toFixed(3))].join()
+    const key = [moment.azimuth.toFixed(0), moment.elevation.toFixed(1), moment.clouds.toFixed(2), moment.curtainsOpen, moment.opened, moment.below, moment.cut, ...moment.lamps.map((l) => l.toFixed(3))].join()
     if (key === this.known) return
     this.known = key
     this.moment = moment

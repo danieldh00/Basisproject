@@ -1,6 +1,7 @@
 import { BackSide, DoubleSide, Mesh, MeshDepthMaterial, MeshStandardMaterial, type BufferGeometry, type DataTexture, type Scene, type Texture } from 'three'
 
 import type { HouseModel, MaterialName } from '../model/schema'
+import { breath } from './breath'
 import { paintAll, texturesOf, type SurfaceTextures } from './dressing'
 import { cardNames, drawCard, type CardName } from './foliage'
 import type { Parts, Surface } from './parts'
@@ -24,13 +25,14 @@ export class Skin {
   private readonly depths: MeshDepthMaterial[] = []
   private readonly geometries: BufferGeometry[] = []
   private readonly shells: Mesh[] = []
+  private readonly solids: Mesh[] = []
 
   constructor(private readonly scene: Scene, private readonly parts: Parts, private readonly colours: HouseModel['colours']) {}
 
   /** The house itself. */
   house(geometries: Iterable<[SurfaceName, BufferGeometry]>): void {
     for (const [name, geometry] of geometries) {
-      this.solid(geometry, this.material(name), name)
+      this.solids.push(this.solid(geometry, this.material(name), name))
       if (name !== 'glass' && !isCard(name)) this.shell(geometry, name)
     }
   }
@@ -41,7 +43,7 @@ export class Skin {
   }
 
   /** One mesh per material, with a shadow that follows the moving parts. */
-  private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: SurfaceName): void {
+  private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: SurfaceName): Mesh {
     const mesh = new Mesh(geometry, material)
     const foliage = isCard(name) || name === 'leaves' || name === 'blossom' || name === 'petals' || name === 'grass'
     mesh.frustumCulled = false
@@ -54,6 +56,7 @@ export class Skin {
     this.depths.push(depth)
     this.geometries.push(geometry)
     this.scene.add(mesh)
+    return mesh
   }
 
   private colour(name: Exclude<SurfaceName, CardName>): string {
@@ -85,6 +88,7 @@ export class Skin {
       material.shadowSide = BackSide
       material.forceSinglePass = true
     }
+    material.name = name
     this.parts.attach(material, surfaceOf(name))
     set.set(name, material)
     return material
@@ -103,14 +107,20 @@ export class Skin {
   }
 
   /**
-   * Builds the programs of the see-through house in the background (`compile`), so it does not hold up the page the first
-   * time. A material keeps the programs it had, so the solid house is not built again.
+   * Gets the see-through house ready piece by piece, so it does not hold up the page the first time: `draw` draws one of
+   * them where nobody sees it. A material keeps the programs it had, so the solid house is not built again.
    */
-  warm(compile: () => void): void {
-    if ([...this.materials.values()].some((m) => m !== this.materials.get('glass') && m.transparent)) return
-    this.fade(1)
-    compile()
-    this.fade(0)
+  async warm(draw: (mesh: Mesh) => void, gone: () => boolean): Promise<void> {
+    for (const mesh of [...this.solids, ...this.shells]) {
+      await breath()
+      if (gone()) return
+      const material = mesh.material instanceof MeshStandardMaterial ? mesh.material : null
+      // Glass always is, and the leaves on cards never are.
+      if (material !== null && (material.transparent || isCard(material.name as SurfaceName))) continue
+      if (material !== null) Object.assign(material, { transparent: true, needsUpdate: true })
+      draw(mesh)
+      if (material !== null) Object.assign(material, { transparent: false, needsUpdate: true })
+    }
   }
 
   /** How see-through the house is, from 0 (solid) to 1. */
@@ -126,6 +136,14 @@ export class Skin {
       material.opacity = 1 - 0.68 * clear
     }
     for (const shell of this.shells) shell.visible = clear > 0
+  }
+
+  /** In the dark one looks through a window; by day it mostly shows the sky. */
+  night(dark: number): void {
+    for (const set of [this.materials, this.outer]) {
+      const glass = set.get('glass')
+      if (glass !== undefined) glass.opacity = 0.62 - 0.34 * dark
+    }
   }
 
   /** Draws the materials without holding up the page; stops when `gone` says so. */

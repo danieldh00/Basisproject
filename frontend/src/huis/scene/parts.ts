@@ -1,7 +1,8 @@
-import { Vector2, Vector3, Vector4, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three'
+import { ShaderChunk, Vector2, Vector3, Vector4, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three'
 
+import { litHead, litUniforms, type LitUniforms } from './lit'
 import { MAX_SPOTS, spotLight, type SpotUniforms } from './spots'
-import { GRAIN, takenHead, takenUniforms, type TakenUniforms } from './taken'
+import { GRAIN, takenHead, takenUniforms, uGrain, type TakenUniforms } from './taken'
 import { daylightHead, daylightUniforms, type DaylightUniforms } from './windows'
 
 /**
@@ -22,13 +23,17 @@ export interface WeatherUniforms {
   uSnow: IUniform<number>
   /** 0 by day, 1 in the dark, when the eye sees hardly any colour. */
   uNight: IUniform<number>
+  /** Outside in the evening: takes back the neutral light that an open floor gets, and some of the blue (`Firmament.paint`). */
+  uOutside: IUniform<Vector3>
 }
 /** The house cut through from the side, and the light of the spots inside it. */
-export interface CutUniforms extends SpotUniforms, DaylightUniforms, TakenUniforms {
+export interface CutUniforms extends SpotUniforms, DaylightUniforms, TakenUniforms, LitUniforms {
   /** Which side is taken away (-1, 0 or 1) and where the cut is. */
   uCut: IUniform<Vector2>
   /** 1 with an open floor in the dark: then what is outside steps back. */
   uOpen: IUniform<number>
+  /** Per light of the devices: 1 for a lamp in a room, 0 for one outside. */
+  uIndoors: IUniform<number[]>
 }
 /** `leaf` and `card` move in the wind, `blade` only at its tip; `plain` is for depth, the shades are for shadows. */
 export type Surface = 'solid' | 'glass' | 'leaf' | 'blade' | 'plain' | 'card' | 'shade' | 'card-shade'
@@ -82,23 +87,24 @@ const MODEL_LIGHT = 0.62
 /** By day on an open floor: what is left of the sky light from above, and how strong the windows are. */
 const BOUNCED = 0.42
 const WINDOW_LIGHT = 34
-/**
- * An open floor gets neutral light in the evening (`Firmament.paint`), so its rooms can be read. Outside it stays night: this
- * takes that light back to what the garden has around the closed house.
- */
-const OUTSIDE = 'vec3(0.3, 0.47, 0.93)'
+/** So many lamps of the devices shine at once; every light costs time on every pixel. */
+export const MAX_LIGHTS = 4
+/** A lamp indoors does not shine through the wall on the garden, nor the lamp on the wall into the rooms. */
+const lights = ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
+\t\tdirectLight.color *= abs(uIndoors[ i ] - outdoors);`)
 
 export class Parts {
   readonly uniform: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
   /** The same table for the shadows: there the house stays whole, so the sun only comes in through the windows. */
   private readonly casting: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
   private readonly standing = new Set<number>()
-  readonly weather: WeatherUniforms = { uTime: { value: 0 }, uWind: { value: new Vector2() }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 } }
+  readonly weather: WeatherUniforms = { uTime: { value: 0 }, uWind: { value: new Vector2() }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uOutside: { value: new Vector3(1, 1, 1) } }
   readonly cut: CutUniforms = {
-    uCut: { value: new Vector2() }, uOpen: { value: 0 }, uSpotCount: { value: 0 },
+    uCut: { value: new Vector2() }, uOpen: { value: 0 }, uIndoors: { value: Array.from({ length: MAX_LIGHTS }, () => 1) }, uSpotCount: { value: 0 },
     uSpotAt: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotRoom: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotLight: { value: Array.from({ length: MAX_SPOTS }, () => new Vector3()) },
     ...daylightUniforms(),
     ...takenUniforms(),
+    ...litUniforms(),
   }
   private readonly uncut: CutUniforms = { ...this.cut, uCut: { value: new Vector2() } }
   private readonly goals: Part[] = []
@@ -159,7 +165,7 @@ export class Parts {
       const shadow = surface.endsWith('shade')
       const grain = shadow ? '0.5' : GRAIN
       shader.uniforms.uParts = shadow ? this.casting : this.uniform
-      Object.assign(shader.uniforms, this.weather, shadow ? this.uncut : this.cut)
+      Object.assign(shader.uniforms, { uGrain }, this.weather, shadow ? this.uncut : this.cut)
       shader.vertexShader = `attribute vec4 aPart;\nuniform vec4 uParts[${String(MAX_PARTS)}];\nuniform float uTime;\nuniform vec2 uWind;\nvarying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\n${shader.vertexShader}`.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -175,7 +181,7 @@ export class Parts {
         // What is gone altogether does not have to be filled in.
         if (vPart.y <= 0.0) transformed = vec3(0.0);`,
       )
-      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uOpen;\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${surface === 'solid' ? daylightHead : ''}\n${takenHead}\n${shader.fragmentShader}`.replace(
+      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uGrain;\nuniform float uOpen;\nuniform vec3 uOutside;\nuniform float uIndoors[${String(MAX_LIGHTS)}];\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${surface === 'solid' ? `${daylightHead}\n${litHead}` : ''}\n${takenHead}\n${shader.fragmentShader}`.replace(
         '#include <clipping_planes_fragment>',
         `${surface === 'solid' ? 'if (uCut.x == 0.0 && !gl_FrontFacing) discard;\n' : ''}if (vPart.z > vPart.x || ${GRAIN} >= vPart.y) discard;
         // A lifelike room draws this part itself.
@@ -198,16 +204,17 @@ export class Parts {
           if (outdoors < 0.5 && strong > knee) irradiance *= (knee + (strong - knee) / (1.0 + (strong - knee) / 1.1)) / strong;
         #endif
         #if defined(RE_IndirectSpecular) && defined(USE_ENVMAP)
-          radiance = mix(vec3(dot(radiance, vec3(0.3, 0.5, 0.2))) * vec3(0.5, 0.48, 0.45), radiance, outdoors);
+          radiance = mix(vec3(dot(radiance, vec3(0.3, 0.5, 0.2))) * vec3(0.5, 0.48, 0.45), radiance * uOutside, outdoors);
         #endif`)
         // A wall that is cut through shows its inside: that is drawn as one even face.
         shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `if (uCut.x != 0.0 && !gl_FrontFacing) outgoingLight = vec3(0.045, 0.041, 0.038);\n#include <opaque_fragment>`)
       }
+      if (surface !== 'plain' && surface !== 'glass' && !shadow) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_begin>', lights)
       // A card stands for a round clump: both of its sides catch the light of that clump.
       if (surface === 'card') shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
       // No two leaves are the same green.
       const tint = surface === 'card' ? 'diffuseColor.rgb *= 0.78 + 0.44 * patches(vSpot.xz * 1.3 + vSpot.y);' : surface === 'leaf' ? 'diffuseColor.rgb *= 0.72 + 0.5 * speck(floor(vSpot.xz * 9.0) + floor(vSpot.y * 9.0) * 3.1);' : ''
-      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= mix(vec3(1.0), ${OUTSIDE}, uOpen * outdoors);\n// The see-through house stands on solid ground.\ndiffuseColor.a = max(diffuseColor.a, outdoors * step(0.9, vUp) * step(vSpot.y, 0.35));\nfloat nook = 1.0;\n#ifdef USE_AOMAP\n  nook = texture2D(aoMap, vAoMapUv).r;\n#endif\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.87, 0.7) * ${MODEL_LIGHT.toFixed(2)} * uOpen * (1.0 - outdoors) * (1.0 - 0.68 * smoothstep(0.25, 0.75, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)))) * (0.3 + 0.7 * nook * nook) * (0.5 + 0.35 * max(vUp, 0.0) + 0.25 * max(dot(normal, normalize(vec3(0.5, 0.35, 0.8))), 0.0));\n#include <lights_physical_fragment>`)
+      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}\nif (vPart.w < 0.5 && uLitCount > 0) totalEmissiveRadiance += diffuseColor.rgb * litAt(vSpot, inverseTransformDirection(normal, viewMatrix));` : ''}\ndiffuseColor.rgb *= mix(vec3(1.0), uOutside, outdoors);\n// The see-through house stands on solid ground.\ndiffuseColor.a = max(diffuseColor.a, outdoors * step(0.9, vUp) * step(vSpot.y, 0.35));\nfloat nook = 1.0;\n#ifdef USE_AOMAP\n  nook = texture2D(aoMap, vAoMapUv).r;\n#endif\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.87, 0.7) * ${MODEL_LIGHT.toFixed(2)} * uOpen * (1.0 - outdoors) * (1.0 - 0.68 * smoothstep(0.25, 0.75, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)))) * (0.3 + 0.7 * nook * nook) * (0.5 + 0.35 * max(vUp, 0.0) + 0.25 * max(dot(normal, normalize(vec3(0.5, 0.35, 0.8))), 0.0));\n#include <lights_physical_fragment>`)
     }
     material.customProgramCacheKey = () => `house-parts-${surface}`
   }

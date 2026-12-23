@@ -1,7 +1,7 @@
 import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three'
 
 import type { LifelikeRoom, RoomMaterial } from '../model/lifelike'
-import { GRAIN } from './taken'
+import { GRAIN, uGrain } from './taken'
 
 export const MAX_GROUPS = 48
 /** Lamps and windows the relief of a wall or a sofa is lit from. */
@@ -111,12 +111,12 @@ export function dress(name: string, m: RoomMaterial, shared: LifelikeUniforms, p
   }
   material.name = name
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, shared)
+    Object.assign(shader.uniforms, { uGrain }, shared)
     shader.vertexShader = `${seen}\nattribute vec2 aLight;\nvarying vec2 vLight;\nvarying vec3 vAt;\n${shader.vertexShader}`
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLight = aLight; vAt = position; vSeen = uSeen[int(aGroup + 0.5)];
         if (vSeen <= 0.0) transformed = vec3(0.0);`)
-    shader.fragmentShader = `uniform sampler2D uLight;\nuniform float uLevel;\nuniform float uLeast;\nuniform float uTaken;\nuniform vec2 uCut;\nuniform vec3 uSun;\nuniform vec4 uSource[${String(MAX_SOURCES)}];\nuniform vec3 uMirrorLow[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorHigh[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorAt[${String(MAX_MIRRORS)}];\nvarying vec2 vLight;\nvarying vec3 vAt;\nvarying float vSeen;\n${film}\n${shader.fragmentShader}`
+    shader.fragmentShader = `uniform float uGrain;\nuniform sampler2D uLight;\nuniform float uLevel;\nuniform float uLeast;\nuniform float uTaken;\nuniform vec2 uCut;\nuniform vec3 uSun;\nuniform vec4 uSource[${String(MAX_SOURCES)}];\nuniform vec3 uMirrorLow[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorHigh[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorAt[${String(MAX_MIRRORS)}];\nvarying vec2 vLight;\nvarying vec3 vAt;\nvarying float vSeen;\n${film}\n${shader.fragmentShader}`
       .replace('#include <clipping_planes_fragment>', `if (${GRAIN} >= min(vSeen, uTaken)) discard;\n${opened}\n#include <clipping_planes_fragment>`)
       .replace('#include <lights_fragment_begin>', onlySun)
       .replace('#include <lights_fragment_maps>', received)

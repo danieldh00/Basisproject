@@ -1,4 +1,4 @@
-import type { Camera, IUniform, Scene, Vector2, WebGLRenderer } from 'three'
+import type { Camera, IUniform, Object3D, Scene, Vector2, WebGLRenderer } from 'three'
 
 import type { Device } from '../model/devices'
 import type { Files, RoomSource } from '../model/lifelike'
@@ -32,18 +32,20 @@ export class Rooms {
   /** The graphics card of this phone could not hold every floor. */
   private lean = false
   /** The floor that opens as soon as its rooms are there. */
-  private awaited: { level: number; done: () => void } | null = null
+  private awaited: { level: number | 'all'; done: () => void } | null = null
 
-  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly model: HouseModel, private readonly taken: TakenUniforms & { uCut: IUniform<Vector2> }, private readonly small: boolean, private readonly list: (small: boolean) => Promise<RoomSource[]>, private readonly changed: () => void) {}
+  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly model: HouseModel, private readonly taken: TakenUniforms & { uCut: IUniform<Vector2> }, private readonly small: boolean, private readonly list: (small: boolean) => Promise<RoomSource[]>, private readonly changed: () => void, private readonly rehearse: (object: Object3D) => void = () => undefined) {}
 
   private get built(): Lifelike[] {
     return (this.known ?? []).flatMap(({ room }) => (room === null ? [] : [room]))
   }
 
-  /** Asks for the files of the open floor while the house itself is still being made, so its rooms are there sooner. */
+  /** Asks for the files while the house itself is still being made, those of the open floor first, so the rooms are there sooner. */
   fetch(): void {
-    void this.sources().then((known) => {
-      for (const k of known) if (k.source.level === this.first) void this.filesOf(k).catch(() => undefined)
+    void this.sources().then(async (known) => {
+      const open = (k: Known): boolean => k.source.level === this.first
+      await Promise.allSettled(known.filter(open).map((k) => this.filesOf(k)))
+      for (const k of known) if (k.room === null && !k.failed && this.wanted && !this.lean) await this.filesOf(k).catch(() => undefined)
     }, () => undefined)
   }
 
@@ -80,7 +82,8 @@ export class Rooms {
 
   /** The floor whose rooms come first. */
   private get first(): number {
-    return this.awaited?.level ?? (typeof this.level === 'number' ? this.level : 0)
+    const level = this.awaited?.level ?? this.level
+    return typeof level === 'number' ? level : 0
   }
 
   private next(besides?: Known): Known | undefined {
@@ -108,14 +111,14 @@ export class Rooms {
         return
       }
       this.scene.add(room.group)
-      await room.prepare(this.scene, this.camera)
+      await room.prepare(this.scene, this.camera, this.rehearse)
       if (gone()) {
         room.dispose()
         return
       }
       known.room = room
       room.open(this.level)
-      room.awaited = this.awaited?.level === room.room.level
+      room.awaited = this.awaits(room.room.level)
       room.update(this.devices, this.now)
       this.changed()
     } catch (e) {
@@ -129,16 +132,25 @@ export class Rooms {
    * Makes the rooms of a floor ready before it opens, so the house does not show its own version first. Done at once when
    * there are none, and after `most` milliseconds in any case.
    */
-  expect(level: number, most: number): Promise<void> | null {
+  expect(level: number | 'all', most: number): Promise<void> | null {
     this.settle()
-    if (this.known?.some((k) => k.source.level === level && !k.failed) !== true) return null
+    if (this.known?.some((k) => (level === 'all' || k.source.level === level) && !k.failed) !== true) return null
     return new Promise((resolve) => {
       const timer = setTimeout(() => { this.settle() }, most)
       this.awaited = { level, done: () => { clearTimeout(timer); resolve() } }
-      for (const room of this.built) room.awaited = room.room.level === level
+      for (const room of this.built) room.awaited = this.awaits(room.room.level)
       void this.load()
       this.changed()
     })
+  }
+
+  private awaits(level: number): boolean {
+    return this.awaited !== null && (this.awaited.level === 'all' || this.awaited.level === level)
+  }
+
+  /** Whether `expect` still waits. */
+  get waiting(): boolean {
+    return this.awaited !== null
   }
 
   /** Nobody waits any more. */
@@ -150,7 +162,7 @@ export class Rooms {
   }
 
   private get complete(): boolean {
-    return (this.known ?? []).every(({ source, room, failed }) => source.level !== this.awaited?.level || failed || room?.fresh === true)
+    return (this.known ?? []).every(({ source, room, failed }) => !this.awaits(source.level) || failed || room?.fresh === true)
   }
 
   open(level: number | 'all' | null): void {
@@ -189,7 +201,7 @@ export class Rooms {
   /** Makes room on a small screen: another floor is open now. */
   private shed(level: number): void {
     for (const known of this.known ?? []) {
-      if (known.room === null || known.source.level === level || known.source.level === this.awaited?.level || known.room.share > 0) continue
+      if (known.room === null || known.source.level === level || this.awaits(known.source.level) || known.room.share > 0) continue
       known.room.dispose()
       known.room = null
     }

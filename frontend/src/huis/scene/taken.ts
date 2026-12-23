@@ -46,5 +46,10 @@ export const takenHead = /* glsl */ `
     }
     return 0.0;
   }`
+/** Moves the grain on with every frame that is drawn while something passes, so the eye sees a fading wall and no dots. */
+export const uGrain: IUniform<number> = { value: 0 }
+export function nextGrain(): void {
+  uGrain.value = (uGrain.value + 0.618034) % 1
+}
 /** The grain in which one picture passes into another. */
-export const GRAIN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))'
+export const GRAIN = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uGrain)'

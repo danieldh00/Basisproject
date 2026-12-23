@@ -1,12 +1,14 @@
 import {
-  DepthTexture, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UnsignedIntType, Vector2, Vector4, WebGLRenderTarget,
-  type PerspectiveCamera, type WebGLRenderer,
+  AddEquation, CustomBlending, DepthTexture, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OneFactor, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UnsignedIntType, Vector2, Vector4, WebGLRenderTarget,
+  type Object3D, type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
 
 import { takenHead, takenUniforms, type TakenUniforms } from './taken'
 
 /** What moves by itself while the camera stands still: running lights, rain and the pulse of a room. */
 export const LIVE = 1
+/** For what is drawn by itself (`rehearse`); the lights are in it too, because they are part of the program. */
+export const ALONE = 2
 
 const vertex = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
 const place = /* glsl */ `
@@ -111,6 +113,7 @@ const showFragment = /* glsl */ `
   uniform sampler2D uSoft;
   uniform float uNight;
   uniform float uSolid;
+  uniform float uWeight;
   ${place}
   ${focus}
   ${takenHead}
@@ -164,11 +167,55 @@ const showFragment = /* glsl */ `
     c = mix(c, own, ready);
     vec2 q = vUv - 0.5;
     c *= 1.0 - smoothstep(0.35, 0.95, length(q * vec2(1.0, 0.9)) * 1.3) * mix(0.22, 0.4, uNight);
+    gl_FragColor = vec4(clamp(c, 0.0, 1.0) * uWeight, uWeight);
+  }`
+/**
+ * The finished picture on the screen. What a shader leaves out (a cut wall, a wall that makes way) and the shade have hard
+ * steps along their edge, which the graphics card does not smooth: this looks along such an edge and softens it (FXAA).
+ */
+const screenFragment = /* glsl */ `
+  varying vec2 vUv;
+  uniform sampler2D uColour;
+  uniform sampler2D uDepth;
+  uniform vec2 uPixel;
+  float light(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+  void main() {
+    vec3 c = texture2D(uColour, vUv).rgb;
+    float m = light(c);
+    float a = light(texture2D(uColour, vUv + vec2(-1.0, 1.0) * uPixel).rgb);
+    float b = light(texture2D(uColour, vUv + vec2(1.0, 1.0) * uPixel).rgb);
+    float d = light(texture2D(uColour, vUv + vec2(-1.0, -1.0) * uPixel).rgb);
+    float e = light(texture2D(uColour, vUv + vec2(1.0, -1.0) * uPixel).rgb);
+    float low = min(m, min(min(a, b), min(d, e)));
+    float high = max(m, max(max(a, b), max(d, e)));
+    if (high - low > max(0.03, high * 0.12)) {
+      vec2 way = vec2((d + e) - (a + b), (a + d) - (b + e));
+      float least = max((a + b + d + e) * 0.03125, 0.0078);
+      way = clamp(way / (min(abs(way.x), abs(way.y)) + least), -8.0, 8.0) * uPixel;
+      vec3 near = 0.5 * (texture2D(uColour, vUv - way / 6.0).rgb + texture2D(uColour, vUv + way / 6.0).rgb);
+      vec3 far = near * 0.5 + 0.25 * (texture2D(uColour, vUv - way * 0.5).rgb + texture2D(uColour, vUv + way * 0.5).rgb);
+      float l = light(far);
+      c = l < low || l > high ? near : far;
+    }
     // Fine grain hides the steps in a dark, smooth sky.
     c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 200.0;
     gl_FragColor = vec4(c, 1.0);
-    gl_FragDepth = depth;
+    gl_FragDepth = texture2D(uDepth, vUv).r;
   }`
+/** A picture that stays is drawn so many times, each a part of a pixel aside, and averaged: straight edges and calm detail. */
+const STILLS: [number, number][] = [[-0.25, 0.1], [0.12, 0.3], [0.2, -0.28]]
+
+function canvasTarget(size: number): WebGLRenderTarget {
+  const target = new WebGLRenderTarget(size, size, { samples: 4, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: SRGBColorSpace })
+  // Three gives the smooth copy and the picture itself different formats for this kind of target, and copying between
+  // the two then fails: the house was gone as soon as it stood still. A named format is the same for both.
+  target.texture.internalFormat = 'RGBA8'
+  target.depthTexture = new DepthTexture(size, size, UnsignedIntType)
+  target.depthTexture.minFilter = target.depthTexture.magFilter = NearestFilter
+  // Drawn exactly as on the screen: the same tone mapping and colour space.
+  Object.assign(target, { isXRRenderTarget: true })
+  return target
+}
 
 export interface Mood {
   /** 0 by day, 1 in the dark. */
@@ -186,6 +233,10 @@ export interface Mood {
  */
 export class Finish {
   private readonly target: WebGLRenderTarget
+  /** As small as can be, for `rehearse`. */
+  private readonly stage: WebGLRenderTarget
+  /** The finished picture, before its edges are softened. */
+  private readonly done = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })
   private readonly shade: [WebGLRenderTarget, WebGLRenderTarget]
   private readonly shine: [WebGLRenderTarget, WebGLRenderTarget]
   private readonly soft: [WebGLRenderTarget, WebGLRenderTarget]
@@ -193,22 +244,17 @@ export class Finish {
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1)
   private readonly plane = new PlaneGeometry(2, 2)
   private readonly screen: Mesh<PlaneGeometry, ShaderMaterial>
-  private readonly passes: Record<'shade' | 'smooth' | 'less' | 'blur' | 'show', ShaderMaterial>
+  private readonly passes: Record<'shade' | 'smooth' | 'less' | 'blur' | 'show' | 'screen', ShaderMaterial>
   private readonly size = new Vector2()
   private readonly back = new Matrix4()
   private readonly plot = new Vector4()
+  private readonly straight = new Matrix4()
 
   /** `plot` is the ground around the house: from and to in x, and from and to in depth of the scene. */
   constructor(private readonly renderer: WebGLRenderer, [x0, x1]: [number, number], [z0, z1]: [number, number], taken: TakenUniforms = takenUniforms()) {
     this.plot.set(x0, z0, x1, z1)
-    this.target = new WebGLRenderTarget(1, 1, { samples: 4, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: SRGBColorSpace })
-    // Three gives the smooth copy and the picture itself different formats for this kind of target, and copying between
-    // the two then fails: the house was gone as soon as it stood still. A named format is the same for both.
-    this.target.texture.internalFormat = 'RGBA8'
-    this.target.depthTexture = new DepthTexture(1, 1, UnsignedIntType)
-    this.target.depthTexture.minFilter = this.target.depthTexture.magFilter = NearestFilter
-    // Drawn exactly as on the screen: the same tone mapping and colour space.
-    Object.assign(this.target, { isXRRenderTarget: true })
+    this.target = canvasTarget(1)
+    this.stage = canvasTarget(8)
     const pair = (): [WebGLRenderTarget, WebGLRenderTarget] => [0, 1].map(() => new WebGLRenderTarget(1, 1, { depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter })) as [WebGLRenderTarget, WebGLRenderTarget]
     this.shade = pair()
     this.shine = pair()
@@ -223,14 +269,39 @@ export class Finish {
       less: make(lessFragment, { uFrom: { value: this.target.texture }, uPixel: { value: new Vector2() }, uFar: { value: 0 } }),
       blur: make(blurFragment, { uFrom: { value: null }, uStep: { value: new Vector2() } }),
       show: make(showFragment, {
-        uColour: { value: this.target.texture }, uShade: { value: this.shade[0].texture }, uShine: { value: this.shine[0].texture }, uSoft: { value: this.soft[0].texture }, uNight: { value: 0 }, uSolid: { value: 1 }, ...taken,
+        uColour: { value: this.target.texture }, uShade: { value: this.shade[0].texture }, uShine: { value: this.shine[0].texture }, uSoft: { value: this.soft[0].texture }, uNight: { value: 0 }, uSolid: { value: 1 }, uWeight: { value: 1 }, ...taken,
       }),
+      screen: make(screenFragment, { uColour: { value: this.done.texture }, uPixel: { value: new Vector2() } }),
     }
-    this.passes.show.depthTest = this.passes.show.depthWrite = true
-    this.passes.show.depthFunc = 1
+    Object.assign(this.passes.show, { blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor })
+    this.passes.screen.depthTest = this.passes.screen.depthWrite = true
+    this.passes.screen.depthFunc = 1
     this.screen = new Mesh(this.plane, this.passes.show)
     this.screen.frustumCulled = false
     this.scene.add(this.screen)
+  }
+
+  /**
+   * Draws something once where nobody sees it. A graphics card gets a program and its shapes really ready at the first
+   * drawing; without this that would hold up the picture when a floor opens.
+   */
+  rehearse(object: Object3D, scene: Scene, camera: PerspectiveCamera): void {
+    const { renderer, stage } = this
+    const { shadowMap } = renderer
+    const due = shadowMap.needsUpdate
+    const { visible } = object
+    const { mask } = object.layers
+    const eye = camera.clone()
+    eye.layers.set(ALONE)
+    shadowMap.needsUpdate = false
+    object.visible = true
+    object.layers.enable(ALONE)
+    renderer.setRenderTarget(stage)
+    renderer.render(scene, eye)
+    renderer.setRenderTarget(null)
+    object.layers.mask = mask
+    object.visible = visible
+    shadowMap.needsUpdate = due
   }
 
   private set(pass: ShaderMaterial, values: Record<string, unknown>): void {
@@ -247,23 +318,51 @@ export class Finish {
     this.renderer.render(this.scene, this.camera)
   }
 
-  /** Draws everything that stands still. `quick` is for a picture that is gone again in the next frame. */
-  take(scene: Scene, camera: PerspectiveCamera, mood: Mood, quick: boolean): void {
+  /**
+   * Draws everything that stands still. `scale` is the size of the picture against that of the screen. A picture that is
+   * gone again in the next frame is `quick`, with less shade. `once` leaves out the averaging: something in it keeps moving.
+   */
+  take(scene: Scene, camera: PerspectiveCamera, mood: Mood, quick: boolean, scale = 1, once = quick): void {
     const { renderer, size, passes } = this
     renderer.getDrawingBufferSize(size)
-    const [w, h] = [size.x, size.y]
+    const [w, h] = [Math.max(1, Math.round(size.x * scale)), Math.max(1, Math.round(size.y * scale))]
     this.target.setSize(w, h)
+    this.done.setSize(w, h)
+    for (const t of this.shade) t.setSize(Math.ceil(w / 2), Math.ceil(h / 2))
+    for (const t of [...this.shine, ...this.soft]) t.setSize(Math.ceil(w / 4), Math.ceil(h / 4))
+    for (const pass of Object.values(passes)) this.set(pass, { uWorld: camera.matrixWorld, uOpen: mood.open ? 1 : 0 })
+    this.set(passes.show, { uNight: mood.night, uSolid: mood.solid })
+    this.set(passes.screen, { uPixel: new Vector2(1 / w, 1 / h) })
+    const { projectionMatrix, projectionMatrixInverse } = camera
+    this.straight.copy(projectionMatrix)
+    const steps = once ? [[0, 0] as const] : STILLS
+    steps.forEach(([x, y], i) => {
+      projectionMatrix.copy(this.straight)
+      projectionMatrix.elements[8] += (2 * x) / w
+      projectionMatrix.elements[9] += (2 * y) / h
+      projectionMatrixInverse.copy(projectionMatrix).invert()
+      this.once(scene, camera, mood, quick, w, h)
+      passes.show.blending = i === 0 ? NoBlending : CustomBlending
+      this.run(passes.show, this.done, { uWeight: 1 / steps.length })
+    })
+    projectionMatrix.copy(this.straight)
+    projectionMatrixInverse.copy(projectionMatrix).invert()
+    renderer.autoClear = true
+    renderer.setRenderTarget(null)
+  }
+
+  /** One drawing of the house with its shade, its shine and its blurred surroundings. */
+  private once(scene: Scene, camera: PerspectiveCamera, mood: Mood, quick: boolean, w: number, h: number): void {
+    const { renderer, passes } = this
     const [hw, hh] = [Math.ceil(w / 2), Math.ceil(h / 2)]
     const [qw, qh] = [Math.ceil(w / 4), Math.ceil(h / 4)]
-    for (const t of this.shade) t.setSize(hw, hh)
-    for (const t of [...this.shine, ...this.soft]) t.setSize(qw, qh)
+    renderer.autoClear = true
     camera.layers.set(0)
     renderer.setRenderTarget(this.target)
     renderer.render(scene, camera)
     camera.layers.enable(LIVE)
+    renderer.autoClear = false
     this.back.copy(camera.projectionMatrixInverse)
-    for (const pass of Object.values(passes)) this.set(pass, { uWorld: camera.matrixWorld, uOpen: mood.open ? 1 : 0 })
-    this.set(passes.show, { uNight: mood.night, uSolid: mood.solid })
 
     const [a, b] = this.shade
     // Pixels per metre at one metre distance, in the half picture.
@@ -279,14 +378,13 @@ export class Finish {
     }
     spread(this.shine, false, 1.6)
     if (mood.open) spread(this.soft, true, 0.9)
-    renderer.setRenderTarget(null)
   }
 
   /** The finished picture on the screen, with what moves on top. */
   show(scene: Scene, camera: PerspectiveCamera): void {
     const { renderer } = this
     const { background } = scene
-    this.run(this.passes.show, null, {})
+    this.run(this.passes.screen, null, {})
     renderer.autoClear = false
     scene.background = null
     camera.layers.set(LIVE)
@@ -297,8 +395,8 @@ export class Finish {
   }
 
   dispose(): void {
-    this.target.depthTexture?.dispose()
-    for (const t of [this.target, ...this.shade, ...this.shine, ...this.soft]) t.dispose()
+    for (const t of [this.target, this.stage]) t.depthTexture?.dispose()
+    for (const t of [this.target, this.stage, this.done, ...this.shade, ...this.shine, ...this.soft]) t.dispose()
     for (const m of Object.values(this.passes)) m.dispose()
     this.plane.dispose()
   }

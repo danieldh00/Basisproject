@@ -261,7 +261,7 @@ export function officeChair(w: number, d: number, h: number): OfficeChair {
   return { cushions, tubes, wheels }
 }
 
-/** Venetian blinds, let down and half open, with a tape every half metre or so. */
+/** Venetian blinds, let down with the slats shut, with a tape every half metre or so. */
 export function blinds(w: number, d: number, h: number, material: MaterialName): Frame {
   const blocks: Block[] = [
     { x: [-w / 2, w / 2], y: [-d / 2, d / 2], z: [h - 0.06, h], material },
@@ -269,7 +269,8 @@ export function blinds(w: number, d: number, h: number, material: MaterialName):
   ]
   const beams: Beam[] = []
   const count = Math.max(1, Math.round((h - 0.08) / 0.055))
-  const [lean, rise] = [d * 0.32, d * 0.3]
+  // Each slat reaches just over the next one.
+  const [lean, rise] = [d * 0.12, Math.min(d * 0.55, ((h - 0.12) / count) * 0.56)]
   for (let i = 0; i < count; i++) {
     const z = 0.05 + ((h - 0.12) * (i + 0.5)) / count
     beams.push({ from: [0, -lean, z - rise], to: [0, lean, z + rise], across: 'x', wide: w - 0.01, thick: 0.004, material })

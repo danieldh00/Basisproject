@@ -24,6 +24,7 @@ import { Rain } from './rain'
 import { Rooms } from './rooms'
 import { Skin } from './skin'
 import { Spots } from './spots'
+import { nextGrain } from './taken'
 import { OUTSIDE } from './surfaces'
 import type { Editing, HouseNow, HouseSceneEvents, HouseView, Insets, Label } from './view'
 import { Viewer } from './viewer'
@@ -31,10 +32,16 @@ import { Daylight } from './windows'
 
 /** A drawn frame that takes longer than this makes turning jerky. */
 const SLOW_MS = 24
+/** While the house turns its picture may get this much smaller than the screen before that shows. */
+const LEAST_SCALE = 0.5
+/** How fast lit windows come back when the house closes, per second. */
+const GLOW_PACE = 3.5
 /** Shadows of moving walls on a phone: every so many frames. */
 const SHADOW_FRAMES = 3
 /** A floor waits at most this long for its lifelike rooms before it opens, in milliseconds. */
 const ROOMS_WAIT = 4000
+/** The programs of the see-through house are made this long after the first picture. */
+const WARM_AFTER_MS = 1500
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 const CALM_FRAME_MS = 1000 / 31
 
@@ -95,7 +102,10 @@ export class HouseScene {
   private frames = 0
   /** Counts what was asked to be shown; only the last one counts. */
   private asked = 0
-  private ratio: number
+  /** Pixels of the picture per pixel of the page, and the part of that while something moves. */
+  private readonly ratio: number
+  private scale = 1
+  private glowing = 0
 
   constructor(private readonly canvas: HTMLCanvasElement, names: HTMLElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null, lifelike: ((small: boolean) => Promise<RoomSource[]>) | null = null) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
@@ -109,7 +119,8 @@ export class HouseScene {
     const plain = isSoftware(this.renderer.getContext())
     const small = plain || Math.min(window.screen.width, window.screen.height) < 700
     this.small = small
-    this.ratio = plain ? 0.5 : Math.min(window.devicePixelRatio, small ? 1.75 : 2)
+    this.ratio = plain ? 0.5 : Math.min(window.devicePixelRatio, 2)
+    this.scale = small && !plain ? 0.8 : 1
     this.renderer.setPixelRatio(this.ratio)
     const season = seasonOf(new Date())
     this.house = new HouseBuilder(model, small ? 0.5 : 1, season)
@@ -123,7 +134,7 @@ export class HouseScene {
     this.scene.fog = new Fog('#ffffff', 50, 120)
     this.firmament = new Firmament(this.renderer, this.scene, this.house.parts.weather, model, plain ? 1024 : small ? 2048 : 4096)
     this.rain = new Rain(small)
-    this.glow = new Glow(model)
+    this.glow = new Glow(model, this.house.parts.cut)
     this.cars = new Cars(model.outside.cars, -0.03)
     this.scene.add(this.cars.group)
     this.scene.add(this.rain.drops, this.rain.flakes, this.glow.group)
@@ -147,8 +158,8 @@ export class HouseScene {
     this.rooms = lifelike === null || plain ? null : new Rooms(this.renderer, this.scene, this.viewer.camera, model, this.house.parts.cut, small, lifelike, () => {
       this.shadowsDue = true
       this.request()
-    })
-    this.contents = new Contents(this.scene, model, this.viewer, calm)
+    }, (object) => this.finish?.rehearse(object, this.scene, this.viewer.camera))
+    this.contents = new Contents(this.scene, model, this.viewer, calm, this.house.parts.cut.uIndoors.value)
     this.clearing = new Clearing(model, this.house, around, points, this.viewer, calm, (wall) => this.rooms?.stands(wall.level, wall.middle) ?? false)
     this.scene.add(this.spots.beams)
     for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
@@ -221,12 +232,18 @@ export class HouseScene {
   show(view: HouseView, from?: 'front' | 'back'): void {
     const asked = ++this.asked
     const { shown } = this.viewer
-    const waits = this.ready && view.cut == null && view.level !== null && view.level !== shown ? (this.rooms?.expect(view.level, ROOMS_WAIT) ?? null) : null
+    const next = view.cut == null ? view.level : 'all'
+    const waits = this.ready && next !== null && next !== shown ? (this.rooms?.expect(next, ROOMS_WAIT) ?? null) : null
     if (waits === null) {
+      this.events.waiting(false)
       this.turnTo(view, from)
       return
     }
+    // The camera answers the tap at once; the house opens when its rooms are there.
+    if (!this.calm) this.viewer.approach(view)
+    this.events.waiting(true)
     void waits.then(() => {
+      if (asked === this.asked) this.events.waiting(false)
       // Something else was asked for in the meantime.
       if (asked === this.asked && !this.disposed) this.turnTo(view, from)
     })
@@ -296,6 +313,14 @@ export class HouseScene {
     this.cars.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
+  }
+
+  /** The windows light up again while the house closes; when it opens they are out at once. True while that changes. */
+  private kindle(seconds: number, goal: number): boolean {
+    const now = this.glowing
+    this.glowing = goal <= now || this.calm || !this.shown || goal - now < 0.01 ? goal : now + (goal - now) * (1 - Math.exp(-seconds * GLOW_PACE))
+    this.glow.night(this.glowing, this.now?.open ?? true)
+    return this.glowing !== goal
   }
 
   /** Moves between a solid and a see-through house; false once it stands still. */
@@ -436,8 +461,9 @@ export class HouseScene {
     // Around an open floor the evening stays dark, so the floor itself stands out.
     this.house.parts.cut.uOpen.value = shown === null ? 0 : this.firmament.night
     this.spots.night(this.firmament.night)
+    this.skin.night(this.firmament.night)
     this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, shown !== null)
-    this.glow.night(shown === null ? this.firmament.night : 0)
+    if (this.kindle(seconds, shown === null ? this.firmament.night : 0)) busy = true
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, controls.target, camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
     this.frames++
@@ -452,8 +478,9 @@ export class HouseScene {
     if (streams !== null) streams.group.visible = this.shown
     // Nobody turns the house and no leaf moves: it is drawn once, and then only the running lights.
     const rests = this.finish !== null && !busy && !sky && !turned && (this.small || !this.firmament.moves(true))
+    const still = !busy && !sky && !turned
     if (!rests || this.stale) {
-      this.draw(!rests)
+      this.draw(!still, !rests)
       this.labels()
     } else this.finish.show(this.scene, camera)
     this.stale = !rests
@@ -462,7 +489,7 @@ export class HouseScene {
       this.request()
       this.events.ready()
       void this.rooms?.load()
-      this.skin.warm(() => { this.renderer.compile(this.scene, camera) })
+      void this.warm()
     }
     this.pace(now, busy || turned)
     this.moving = busy || turned
@@ -473,29 +500,33 @@ export class HouseScene {
     if (busy || sky || turned || alive) this.again()
   }
 
-  /** The whole picture. */
-  private draw(quick: boolean): void {
+  /** What a first tap on another view needs, made ready while nobody waits for it. */
+  private async warm(): Promise<void> {
+    const { finish } = this
+    if (finish === null) return
+    await new Promise((resolve) => setTimeout(resolve, WARM_AFTER_MS))
+    await this.skin.warm((mesh) => { finish.rehearse(mesh, this.scene, this.viewer.camera) }, () => this.isGone() || this.ghost.now !== this.ghost.goal || this.ghost.now > 0)
+  }
+
+  /** The whole picture. `quick`: it is gone again in the next frame; `once`: something in it keeps moving. */
+  private draw(quick: boolean, once = quick): void {
+    if (quick) nextGrain()
     if (this.finish === null) {
       this.renderer.render(this.scene, this.viewer.camera)
       return
     }
-    this.finish.take(this.scene, this.viewer.camera, { night: this.firmament.night, open: this.viewer.shown !== null, solid: 1 - this.ghost.now }, quick)
+    this.finish.take(this.scene, this.viewer.camera, { night: this.firmament.night, open: this.viewer.shown !== null, solid: 1 - this.ghost.now }, quick, quick ? this.scale : 1, once)
     this.finish.show(this.scene, this.viewer.camera)
   }
 
-  /** Lowers the resolution when the device cannot keep up. */
+  /** Lowers the resolution while something moves when the device cannot keep up; a picture that stands still is always sharp. */
   private pace(now: number, busy: boolean): void {
     const took = now - this.last
     if (!busy || !this.moving || took > 250) return
     this.slow = took > SLOW_MS ? this.slow + 1 : Math.max(0, this.slow - 1)
-    // Never below this: a coarse picture is worse than a slightly slower one.
-    const least = Math.min(window.devicePixelRatio, 1.25)
-    if (this.slow < 12 || this.ratio <= least) return
+    if (this.slow < 8 || this.scale <= LEAST_SCALE) return
     this.slow = 0
-    this.ratio = Math.max(least, this.ratio * 0.85)
-    this.renderer.setPixelRatio(this.ratio)
-    // This emptied the canvas: without a new picture the house would be gone for one frame.
-    this.draw(false)
+    this.scale = Math.max(LEAST_SCALE, this.scale * 0.85)
   }
 
   private labels(): void {

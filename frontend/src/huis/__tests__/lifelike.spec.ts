@@ -75,6 +75,14 @@ describe('the light in a lifelike room', () => {
     expect(seen({ below: true, lamps: [1] })).toBeGreaterThan(seen({ lamps: [1] }) * 0.8)
   })
 
+  it('leaves a room without a lamp dark in the cut house, where the ceilings are still there', () => {
+    const night = { ...noon, elevation: -30, opened: true }
+    const seen = (now: Partial<RoomMoment>): number => { const l = lightOf(room, { ...night, ...now }); return l.level * l.exposure }
+    expect(seen({ cut: true })).toBeLessThan(seen({}) * 0.6)
+    expect(lightOf(room, { ...night, cut: true }).least).toBeGreaterThan(0)
+    expect(seen({ cut: true, lamps: [1] })).toBeGreaterThan(seen({ cut: true }) * 2)
+  })
+
   it('lets the sun in only through open curtains and a clear sky', () => {
     const maps = (now: Partial<RoomMoment>): string[] => lightOf(room, { ...noon, ...now }).parts.map((p) => p.map)
     expect(maps({})).toEqual(['lm_sky', 'sun_a', 'sun_b'])

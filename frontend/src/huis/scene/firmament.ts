@@ -3,6 +3,7 @@ import { Color, DirectionalLight, Fog, Vector2, Vector3, type Camera, type Scene
 import { calmAir, type Air, type Sky } from '../model/air'
 import type { HouseModel } from '../model/schema'
 import { skyward } from '../model/sky'
+import { ALONE } from './finish'
 import { lookFor } from './look'
 import type { WeatherUniforms } from './parts'
 import { Dome } from './sky'
@@ -10,6 +11,9 @@ import { Dome } from './sky'
 const RAD = Math.PI / 180
 /** The soft light is worked out again at most this often while the sky changes. */
 const SHINE_SECONDS = 0.16
+/** An open floor in the dark gets this much more light. */
+const BRIGHTER = 0.25
+const LESS_BLUE = 0.62
 const around = (from: number, to: number): number => ((((to - from) % 360) + 540) % 360) - 180
 const numbers = ['clouds', 'rain', 'snow', 'wet', 'white', 'fog', 'wind'] as const
 
@@ -57,6 +61,7 @@ export class Firmament {
     const { shadow, target } = this.light
     target.position.copy(this.middle)
     this.light.castShadow = true
+    this.light.layers.enable(ALONE)
     shadow.mapSize.set(shadows, shadows)
     shadow.normalBias = 0.025
     shadow.bias = -0.0004
@@ -99,7 +104,7 @@ export class Firmament {
     if (changed) this.glide(seconds, jump)
     this.lightning(seconds, jump)
     if (changed || this.due) this.paint(jump)
-    this.scene.environmentIntensity = this.ambient * (1 + (open ? 0.25 * this.night : 0)) + this.flash.left * 3
+    this.scene.environmentIntensity = this.ambient * (1 + (open ? BRIGHTER * this.night : 0)) + this.flash.left * 3
     return changed || this.due || this.flash.left > 0
   }
 
@@ -162,11 +167,17 @@ export class Firmament {
     this.light.position.copy(this.middle).addScaledVector(way, this.reach * 2)
     // In the dark an open floor still has to be readable, like a map under a lamp: neutral light instead of the blue of the night.
     const lamp = this.open ? look.night : 0
+    const night = look.top.clone().add(look.side)
     if (lamp > 0) {
       look.top.lerp(new Color(0.5, 0.47, 0.42), lamp)
       look.side.lerp(new Color(0.42, 0.38, 0.33), lamp)
       look.ground.lerp(new Color(0.2, 0.18, 0.16), lamp)
     }
+    // Outside it stays night. The eye takes the blue of it on a white gutter or a brick for paint, so part of that goes.
+    const grey = night.r * 0.3 + night.g * 0.55 + night.b * 0.15
+    const seen = night.clone().lerp(new Color(grey, grey, grey), LESS_BLUE * look.night)
+    const lit = look.top.clone().add(look.side).multiplyScalar(1 + BRIGHTER * lamp)
+    this.weather.uOutside.value.set(seen.r / lit.r, seen.g / lit.g, seen.b / lit.b)
     this.light.color.copy(moonlit ? new Color('#9dbcf2') : look.sun)
     this.light.intensity = moonlit ? 0.75 * now.lit * Math.min(1, (now.moonElevation - 3) / 8) * Math.min(1, (-3.5 - now.elevation) / 3) * (1 - Math.max(air.clouds, air.fog) * 0.9) : look.strength
 

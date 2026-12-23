@@ -8,10 +8,9 @@ import { isOutdoors, type Device, type HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point3 } from '../model/schema'
 import { deviceModel, HALF_SWITCH, type Finish } from './models'
-import { LIVE } from './finish'
+import { ALONE, LIVE } from './finish'
+import { MAX_LIGHTS } from './parts'
 
-/** The strongest lamps in the picture shine on what is around them, up to this many; every light costs time on every pixel. */
-const MAX_LIGHTS = 4
 const finishes: Record<Exclude<Finish, 'shine' | 'sign'>, { color: string; roughness: number; metalness: number }> = {
   white: { color: '#f1efea', roughness: 0.42, metalness: 0 },
   dark: { color: '#24272a', roughness: 0.4, metalness: 0.1 },
@@ -100,9 +99,10 @@ export class Devices {
   /** Drawn by something else, such as a lifelike room. */
   private elsewhere: (device: Device) => boolean = () => false
 
-  constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
+  constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean, private readonly indoors: number[] = []) {
     this.haloMap = halo()
     this.lights = Array.from({ length: MAX_LIGHTS }, () => new PointLight('#ffd9a0', 0, 5, 1.6))
+    for (const light of this.lights) light.layers.enable(ALONE)
     this.group.add(...this.lights)
     for (const device of file.devices.filter((d) => d.placed)) {
       const level = Math.max(0, house.levels.findIndex((l) => l.id === device.level))
@@ -178,6 +178,7 @@ export class Devices {
       const lamp = on[i]
       light.intensity = lamp?.glow?.strength ?? 0
       if (lamp?.glow == null) return
+      this.indoors[i] = isOutdoors(lamp.device) ? 0 : 1
       light.color.copy(lamp.glow.colour)
       lamp.group.updateMatrix()
       light.position.copy(lamp.bulb).applyMatrix4(lamp.group.matrix)
