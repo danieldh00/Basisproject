@@ -46,6 +46,7 @@ final class Reports
         private readonly ProjectMembers $members,
         private readonly ProjectWork $projects,
         private readonly ReportTasks $tasks,
+        private readonly ReportMentions $mentions,
     ) {}
 
     /**
@@ -198,6 +199,7 @@ final class Reports
         $name = static fn (?string $id): ?string => $id === null ? null : $users->get($id)?->name;
         $role = static fn (?string $id): ?string => $id === null ? null : $users->get($id)?->role->value;
         $question = $this->openQuestion($report, $comments);
+        $people = $this->mentions->people($report->project_id);
 
         return [
             ...$this->summary($report, $this->projectCodes([$report->project_id])),
@@ -221,6 +223,8 @@ final class Reports
                 // The owner's reply also answers a question someone else (a builder) opened (ADR 0041).
                 'owner_answers' => $role($question['opener']->user_id) !== UserRole::Owner->value,
             ],
+            // Who can be tagged with @name in a comment (ADR 0088). Names only.
+            'people' => $people->map(static fn (User $person): array => ['name' => $person->name, 'you' => $person->id === $viewer->id])->values()->all(),
             'comments' => $comments->map(static fn (ReportComment $comment): array => [
                 'id' => $comment->id,
                 'kind' => $comment->kind,
@@ -228,6 +232,7 @@ final class Reports
                 'author_role' => $role($comment->user_id),
                 'via' => $comment->via,
                 'body' => $comment->body,
+                'mentions' => $comment->kind === 'comment' ? ReportMentions::tags($comment->body, $people) : [],
                 'created_at' => $comment->created_at->toIso8601String(),
             ])->values()->all(),
             'attachments' => $attachments->map(static fn (ReportAttachment $attachment): array => [
@@ -471,6 +476,7 @@ final class Reports
      * Adds a comment, also on a closed report (on purpose: "still broken" after done stays possible; the owner reopens).
      * A comment of the reporter on an open question puts the report back to accepted: the question has been answered.
      * So does a comment of the owner on a question a builder asked: the owner decides, the builder goes on (ADR 0041).
+     * Everyone tagged with @name gets a push and a mail (ADR 0088).
      * `$via` is where the line came from; null = derived from the user (`mail` is the reply by e-mail, ADR 0045).
      */
     public function comment(User $user, Report $report, string $body, ?string $via = null): Report
@@ -478,7 +484,8 @@ final class Reports
         return DB::transaction(function () use ($user, $report, $body, $via): Report {
             $locked = $this->lock($report);
             $this->refuseWhenFull($locked);
-            $this->addComment($locked, $user, 'comment', $body, true, $via);
+            $comment = $this->addComment($locked, $user, 'comment', $body, true, $via);
+            $this->notifyMentioned($locked, $user, $comment);
             // The reporter's answer ends the question, and so does the owner's answer or decision on a question a
             // builder asked. A remark of another member does not, and neither does the owner working as builder: asking
             // the question as a comment right after their own "vraag open" must not close it.
@@ -926,7 +933,7 @@ final class Reports
     }
 
     /** Every caller holds the row lock, so the count cannot race. */
-    private function addComment(Report $report, User $user, string $kind, string $body, bool $capped = true, ?string $via = null): void
+    private function addComment(Report $report, User $user, string $kind, string $body, bool $capped = true, ?string $via = null): ReportComment
     {
         if ($capped && ReportComment::query()->where('report_id', $report->id)->count() >= ReportComment::MAX_LINES_PER_REPORT) {
             throw new ReportException('too_many_lines', ['max' => ReportComment::MAX_LINES_PER_REPORT]);
@@ -941,6 +948,22 @@ final class Reports
         if ($kind === 'comment') {
             // The card shows the number without a count per task on every list; the row is locked by the caller.
             DB::table('project_tasks')->where('id', $report->id)->increment('comment_count');
+        }
+
+        return $comment;
+    }
+
+    /** One job per tagged person, after the commit; tagging yourself does nothing. */
+    private function notifyMentioned(Report $report, User $author, ReportComment $comment): void
+    {
+        if (! str_contains($comment->body, '@')) {
+            return;
+        }
+        $commentId = $comment->id;
+        foreach (ReportMentions::userIds($comment->body, $this->mentions->people($report->project_id)) as $userId) {
+            if ($userId !== $author->id) {
+                DB::afterCommit(static fn () => NotifyMentioned::dispatch($commentId, $userId));
+            }
         }
     }
 

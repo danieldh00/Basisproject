@@ -18,6 +18,7 @@ function line(kind: ReportComment['kind'], body: string): ReportComment {
     author_role: 'member',
     via: null,
     body,
+    mentions: [],
     created_at: '2026-12-08T10:00:00+00:00',
   }
 }

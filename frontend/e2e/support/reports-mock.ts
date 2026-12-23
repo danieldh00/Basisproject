@@ -17,6 +17,7 @@ const base = {
   rejection_reason: null,
   created_at: '2026-12-08T09:00:00+00:00',
   updated_at: '2026-12-08T11:00:00+00:00',
+  people: [{ name: 'Compagnon', you: false }, { name: 'Eigenaar', you: true }],
 }
 
 const attachment = (id: string, kind: 'screenshot' | 'option', label: string | null, title: string | null) => ({
@@ -79,7 +80,9 @@ const other = {
   waiting_on: null,
   task_id: '0193a1c2-7d4e-7f00-8f00-000000000032',
   open_question: null,
-  comments: [],
+  comments: [
+    { id: '0193a1c2-7d4e-7f00-8c10-000000000004', kind: 'comment', author: 'Eigenaar', author_role: 'owner', via: 'dashboard', body: 'Kijk jij even mee, @Compagnon?', mentions: ['@Compagnon'], created_at: '2026-12-08T10:40:00+00:00' },
+  ],
   attachments: [],
 }
 

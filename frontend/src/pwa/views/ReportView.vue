@@ -2,6 +2,8 @@
 import { ref } from 'vue'
 
 import { attachmentUrl, authorNote, commentOnReport, fetchReport, statusLabel } from '@/api/reports'
+import MentionField from '@/components/common/MentionField.vue'
+import TaggedText from '@/components/common/TaggedText.vue'
 import ReportTesting from '@/components/reports/ReportTesting.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
@@ -88,7 +90,10 @@ async function send(): Promise<void> {
         >
           <span class="who">{{ comment.author ?? 'Onbekend' }}<template v-if="authorNote(comment.author_role, comment.via)"> · {{ authorNote(comment.author_role, comment.via) }}</template> · {{ formatDateTime(comment.created_at) }}</span>
           <ClampText :lines="8">
-            {{ comment.body }}
+            <TaggedText
+              :text="comment.body"
+              :tags="comment.mentions"
+            />
           </ClampText>
         </li>
       </ul>
@@ -104,13 +109,14 @@ async function send(): Promise<void> {
       class="actionbar"
       @submit.prevent="send"
     >
-      <input
+      <MentionField
         v-model="reply"
-        class="input"
+        single
+        :people="report.data.value?.people ?? []"
         placeholder="Antwoord"
         aria-label="Antwoord"
         enterkeyhint="send"
-      >
+      />
       <button
         type="submit"
         class="btn primary"

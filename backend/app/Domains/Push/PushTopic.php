@@ -15,6 +15,7 @@ enum PushTopic: string
 {
     case Questions = 'questions';
     case Testing = 'testing';
+    case Mentions = 'mentions';
     case NewReports = 'new_reports';
     case Monitors = 'monitors';
     case CookTimers = 'cook_timers';
@@ -34,7 +35,7 @@ enum PushTopic: string
         }
 
         return $settings->allows($user, match ($this) {
-            self::Questions, self::Testing, self::NewReports => PwaPart::Reports,
+            self::Questions, self::Testing, self::Mentions, self::NewReports => PwaPart::Reports,
             self::Monitors => PwaPart::Projects,
             self::CookTimers => PwaPart::Recipes,
             self::Lists => PwaPart::Lists,

@@ -9,7 +9,7 @@ use App\Models\User;
 
 /**
  * Push notifications for reports (ADR 0053), on top of the mails: a new report for the owner, and an open question for
- * whoever has to answer it. Who gets one is decided by the push part (Pwa) and by having a subscription; nobody else is
+ * whoever has to answer it, a test and a tag (ADR 0088). Who gets one is decided by the push part (Pwa) and by having a subscription; nobody else is
  * touched.
  */
 class ReportPush
@@ -28,6 +28,12 @@ class ReportPush
     public function testing(Report $report, User $recipient): void
     {
         $this->push->notify($recipient, PushTopic::Testing, 'Te testen', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'testing-'.$report->id);
+    }
+
+    /** The tag is per comment: a second tag on the same task is a new notification, not a replacement. */
+    public function mention(Report $report, User $recipient, string $author, ReportComment $comment): void
+    {
+        $this->push->notify($recipient, PushTopic::Mentions, $author.' heeft je getagd', $report->code.' · '.$comment->body, '/meldingen/'.$report->id, 'mention-'.$comment->id);
     }
 
     public function question(Report $report, User $recipient, ?string $question): void

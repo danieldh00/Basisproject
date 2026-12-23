@@ -70,8 +70,8 @@ describe('TasksView', () => {
       waiting_on: 'you',
       open_question: { body: 'Welke knop bedoel je?', asked_by: 'Daniël', asked_by_role: 'owner', via: 'mcp', asked_at: '2026-12-08T11:00:00+00:00', owner_answers: false },
       comments: [
-        { id: '0193a1c2-7d4e-7f00-8c00-000000000011', kind: 'comment', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Welke knop bedoel je?', created_at: '2026-12-08T11:00:00+00:00' },
-        { id: '0193a1c2-7d4e-7f00-8c00-000000000012', kind: 'status', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Status: akkoord → vraag open.', created_at: '2026-12-08T11:00:01+00:00' },
+        { id: '0193a1c2-7d4e-7f00-8c00-000000000011', kind: 'comment', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Welke knop bedoel je?', mentions: [], created_at: '2026-12-08T11:00:00+00:00' },
+        { id: '0193a1c2-7d4e-7f00-8c00-000000000012', kind: 'status', author: 'Daniël', author_role: 'owner', via: 'mcp', body: 'Status: akkoord → vraag open.', mentions: [], created_at: '2026-12-08T11:00:01+00:00' },
       ],
     })
     const answered = { ...report, status: 'akkoord' as const, waiting_on: null, open_question: null }

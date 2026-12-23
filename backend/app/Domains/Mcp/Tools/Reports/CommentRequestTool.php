@@ -19,7 +19,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(false)]
 #[Name('comment-request')]
-#[Description('Posts a comment on a request (question, answer or progress). A reply from the reporter to an open question sets the request back to "accepted".')]
+#[Description('Posts a comment on a request (question, answer or progress). A reply from the reporter to an open question sets the request back to "accepted". Write @name to notify someone by push and mail; the names are under "people" in get-request.')]
 final class CommentRequestTool extends Tool
 {
     use ReportToolSupport;

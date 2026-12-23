@@ -56,10 +56,10 @@ async function toggle(event: Event): Promise<void> {
           :disabled="busy || !loaded"
           @change="toggle"
         >
-        Mail mij als er een vraag voor mij openstaat
+        Mail mij als er een vraag voor mij openstaat of iemand mij tagt
       </label>
       <p class="hint">
-        De mail bevat de vraag en een link naar de melding.
+        De mail bevat de vraag of reactie en een link naar de melding.
         {{ replyByMail ? 'Je kunt antwoorden in het dashboard of op de mail zelf, vanaf het adres van je dashboardaccount.' : 'Antwoorden kan alleen in het dashboard.' }}
       </p>
     </div>

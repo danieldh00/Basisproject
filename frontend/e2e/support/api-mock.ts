@@ -245,7 +245,7 @@ function withTaskCounts(project: MockProject, tasks: MockTask[] | undefined): Mo
  * The returned state is mutable: a test (or a mocked login) can switch the visitor mid-flow.
  */
 export async function mockApi(page: Page, visitor: Visitor = 'owner'): Promise<MockState> {
-  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks(), tags: sampleTags(), sections: {}, pwaParts: ['start', 'projects', 'reports', 'capture', 'push'], pushSubscribed: false, pushTopics: ['questions', 'testing', 'new_reports', 'monitors', 'cook_timers', 'lists'].map((topic) => ({ topic, enabled: topic !== 'lists' })) }
+  const state: MockState = { visitor, projects: sampleProjects(), ideas: sampleIdeas(), tasks: sampleTasks(), tags: sampleTags(), sections: {}, pwaParts: ['start', 'projects', 'reports', 'capture', 'push'], pushSubscribed: false, pushTopics: ['questions', 'testing', 'mentions', 'new_reports', 'monitors', 'cook_timers', 'lists'].map((topic) => ({ topic, enabled: topic !== 'lists' })) }
   await mockProjects(page, state)
   await mockTags(page, state)
   await mockSearch(page, state)
