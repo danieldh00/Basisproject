@@ -1,6 +1,6 @@
 # ADR 0086: Rondlopen door het huis op ooghoogte
 
-- Status: geaccepteerd
+- Status: vervallen (2026-12-23): de eigenaar vindt rondlopen niet nodig, de code is verwijderd
 - Datum: 2026-12-23
 - Bouwt voort op: ADR 0078, ADR 0081 en ADR 0085
 
