@@ -9,6 +9,7 @@ use App\Domains\Report\Report;
 use App\Domains\Report\ReportException;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
+use App\Domains\Report\ReportThread;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -198,13 +199,13 @@ final class ReportCardsTest extends TestCase
 
     public function test_the_status_line_and_its_pattern_belong_together(): void
     {
-        $pattern = Reports::statusLinePattern(ReportStatus::Question);
-        $this->assertSame(1, preg_match($pattern, Reports::statusLine(ReportStatus::Accepted, ReportStatus::Question, null), $plain));
+        $pattern = ReportThread::statusLinePattern(ReportStatus::Question);
+        $this->assertSame(1, preg_match($pattern, ReportThread::statusLine(ReportStatus::Accepted, ReportStatus::Question, null), $plain));
         $this->assertArrayNotHasKey(1, $plain);
-        $this->assertSame(1, preg_match($pattern, Reports::statusLine(ReportStatus::Building, ReportStatus::Question, 'Welke (linker) knop?'), $noted));
+        $this->assertSame(1, preg_match($pattern, ReportThread::statusLine(ReportStatus::Building, ReportStatus::Question, 'Welke (linker) knop?'), $noted));
         $this->assertSame('Welke (linker) knop?', $noted[1]);
-        $this->assertSame(0, preg_match($pattern, Reports::statusLine(ReportStatus::Question, ReportStatus::Accepted, null)));
-        $this->assertStringStartsNotWith('Status:', Reports::OPTION_PREFIX);
+        $this->assertSame(0, preg_match($pattern, ReportThread::statusLine(ReportStatus::Question, ReportStatus::Accepted, null)));
+        $this->assertStringStartsNotWith('Status:', ReportThread::OPTION_PREFIX);
     }
 
     public function test_a_member_sees_the_card_details_only_for_shared_projects(): void

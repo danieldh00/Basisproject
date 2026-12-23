@@ -2,25 +2,25 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { HouseContext } from './context'
+import HouseFoot from './HouseFoot.vue'
+import HouseHead from './HouseHead.vue'
+import { placeLabels } from './labels'
 import { marks } from './marks'
-import { filterNames, isOutdoors, type Filter } from './model/devices'
 import { flows, type FlowView } from './model/flow'
-import { periodName } from './model/history'
-import { degrees, time, watts } from './model/live'
-import { labelNames } from './model/moment'
 import type { Box, Free } from './model/placing'
 import type { HouseModel } from './model/schema'
-import DaySlider from './panels/DaySlider.vue'
+import { summary } from './model/summary'
 import PanelBody from './panels/PanelBody.vue'
 import PanelLayer from './panels/PanelLayer.vue'
 import PlacePanel from './panels/PlacePanel.vue'
-import WeatherIcon from './panels/WeatherIcon.vue'
-import RoomList from './RoomList.vue'
-import type { HouseNow, HouseScene, Label } from './scene/HouseScene'
-import { useEditing } from './useEditing'
 import { keepPicture, lastPicture } from './picture'
-import { summary } from './model/summary'
+import RoomList from './RoomList.vue'
+import type { HouseScene } from './scene/HouseScene'
+import type { HouseNow, Label } from './scene/view'
+import { useEditing } from './useEditing'
 import { hasSheet, usePanels, type Screen } from './usePanels'
+import { newPlace, useVisit } from './useVisit'
+import { useWords } from './useWords'
 
 /**
  * The 3D house with its controls. Vue owns the buttons, texts and panels; the scene is plain Three.js and stays outside
@@ -31,21 +31,14 @@ const props = defineProps<{ model: HouseModel; context?: HouseContext | null; ex
 const stage = useTemplateRef<HTMLDivElement>('stage')
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const labelLayer = useTemplateRef<HTMLDivElement>('labelLayer')
-const head = useTemplateRef<HTMLElement>('head')
-const foot = useTemplateRef<HTMLDivElement>('foot')
+const head = useTemplateRef<{ root: HTMLElement | null; covers: () => Element[] }>('head')
+const foot = useTemplateRef<{ root: HTMLElement | null }>('foot')
 const layer = useTemplateRef('layer')
 const status = ref<'loading' | 'ready' | 'lost' | 'none'>('loading')
-const level = ref<number | null>(null)
-const room = ref<string | null>(null)
-/** The device the camera went to, as long as its panel is open. */
-const near = ref<string | null>(null)
-const side = ref<'back' | 'front'>('back')
-/** The house cut through, seen from the left or the right. */
-const cut = ref<-1 | 1 | null>(null)
-const energyView = ref(false)
+const place = newPlace()
+const { level, room, cut, side, energy, filter } = place
 const streams = ref(true)
 const tint = ref(false)
-const filter = ref<Filter | null>(null)
 /** The device shown in the list for a screen without 3D. */
 const listed = ref<string | null>(null)
 const screen = ref<Screen>(screenKind())
@@ -63,63 +56,31 @@ function screenKind(): Screen {
 
 const context = computed(() => props.context ?? null)
 const data = computed(() => context.value?.data ?? null)
-const allRooms = computed(() => props.model.levels.flatMap((l, i) => l.rooms.map((r) => ({ level: i, id: r.id }))))
 const panels = usePanels(screen, (id) => {
   const [kind, object] = id.split(':')
   if (kind === 'device') return props.context?.file.devices.some((d) => d.id === object) ?? false
-  return kind === 'room' ? allRooms.value.some((r) => r.id === object) : kind === 'stream'
+  return kind === 'room' ? props.model.levels.some((l) => l.rooms.some((r) => r.id === object)) : kind === 'stream'
 })
 const edit = useEditing(() => context.value, () => ({ level: level.value, room: room.value }))
+const visit = useVisit(place, () => props.model, () => context.value, panels, edit, {
+  stay: (id) => {
+    scene.value?.stay(id)
+  },
+  makeRoom,
+})
+const { connection, note } = useWords(() => context.value)
 const open = computed(() => (level.value === null ? null : (props.model.levels[level.value] ?? null)))
 const title = computed(() => open.value?.name ?? props.model.name)
-const view = computed<FlowView>(() => ({ level: level.value, room: room.value, energy: energyView.value, shown: streams.value }))
-const flowing = computed(() => (data.value === null || context.value === null ? new Map() : flows(props.model, context.value.file, view.value, data.value.energy.value, data.value.devices.value)))
+const shown = computed<FlowView>(() => ({ level: level.value, room: room.value, energy: energy.value, shown: streams.value }))
+const flowing = computed(() => (data.value === null || context.value === null ? new Map() : flows(props.model, context.value.file, shown.value, data.value.energy.value, data.value.devices.value)))
 // The corners of a chosen stream must not lie behind the names of devices.
-const labels = computed(() => (edit.route.value !== null ? [] : marks(props.model, context.value, view.value, filter.value, [...flowing.value.keys()], edit.on.value, cut.value !== null)))
-const isOpen = (id: string): boolean => (edit.on.value ? edit.chosen.value === id : false) || panels.open.value.includes(id)
-const weather = computed(() => data.value?.weather.value ?? null)
-const use = computed(() => data.value?.energy.value.use ?? null)
-const persons = computed(() => (data.value?.persons.value ?? []).filter((p) => p.home !== null).map((p) => `${p.name} ${p.home === true ? 'thuis' : 'weg'}`).join(', '))
-const connection = computed(() => {
-  const live = data.value
-  if (live === null) return null
-  const { moment } = live
-  if (!moment.live.value) return { live: false, text: `${labelNames[moment.label.value]} · ${periodName(moment.date.value, 'day', moment.today.value)} ${time(new Date(moment.at.value).toISOString())}` }
-  if (live.live.value) return { live: true, text: 'Live' }
-  if (!live.loaded.value) return { live: false, text: 'Verbinden…' }
-  const last = live.seenAt.value === null ? '' : ` Laatste stand van ${time(live.seenAt.value)}.`
-  return { live: false, text: `${live.problem.value ?? 'Niet live: Home Assistant geeft nu geen nieuwe waarden.'}${last}` }
-})
+const labels = computed(() => (edit.route.value !== null ? [] : marks(props.model, context.value, shown.value, filter.value, [...flowing.value.keys()], edit.on.value, cut.value !== null)))
 
-const moment = computed(() => data.value?.moment ?? null)
-/** On a phone the time slider waits behind a button. */
-const timing = ref(false)
-const sliding = computed(() => moment.value !== null && !edit.on.value && (!sheet.value || ((screen.value === 'tall' || timing.value || !moment.value.live.value) && panels.open.value.length === 0)))
-/** Closing the slider on a phone goes back to the present, so an old moment never stays unnoticed. */
-function toggleTime(): void {
-  timing.value = !sliding.value
-  if (!timing.value) moment.value?.back()
-}
-const note = computed(() => {
-  const live = data.value
-  if (live === null || live.moment.live.value) return null
-  if (live.moment.label.value === 'forecast') return live.weather.value?.known === true ? 'Verwachting. Stroom en lampen zijn nog niet bekend.' : 'Voor dit moment is er nog geen verwachting.'
-  if (live.record.value !== 'ready') return live.record.value === 'loading' ? 'Gegevens ophalen…' : 'Deze dag is nu niet op te halen.'
-  return live.weather.value?.known === true ? null : 'Geen weer en lampen bewaard van dit moment.'
-})
 /** After sunset the whole page turns dark, like the sky behind it. */
 const dark = computed(() => (now.value?.sky.sun.elevation ?? 20) < -2)
 
 /** From outside: what asks for attention, what uses the most and what is on. */
 const facts = computed(() => (level.value !== null || cut.value !== null || edit.on.value || data.value === null || context.value === null ? [] : summary(context.value.file.devices, data.value.devices.value)))
-function openFact(id: string): void {
-  if (id !== 'lights') {
-    openDevice(id)
-    return
-  }
-  filter.value = 'light'
-  panels.show('list')
-}
 
 /** The panel of a room or device stands at the edge. When the house then keeps too little room, weather and energy go back to their buttons. */
 const ROOMY = 316 + 700
@@ -127,128 +88,14 @@ function makeRoom(): void {
   if (sheet.value) return
   let free = (stage.value?.clientWidth ?? Infinity) - docked.left - docked.right
   for (const [id, width] of [['weather', 288], ['energy', 336]] as const) {
-    if (free >= ROOMY || !isOpen(id) || panels.pinned(id)) continue
+    if (free >= ROOMY || !visit.isOpen(id) || panels.pinned(id)) continue
     panels.hide(id)
     free += width
   }
 }
-/** Panels next to an object of another view only stay when they are pinned. */
-function leave(keep: string | null = null): void {
-  for (const id of panels.open.value) if (id.includes(':') && id !== keep && !panels.pinned(id)) panels.hide(id)
-}
-function goTo(next: number | null): void {
-  leave()
-  cut.value = null
-  level.value = next
-  room.value = null
-}
-function toggleCut(): void {
-  leave()
-  level.value = null
-  room.value = null
-  cut.value = cut.value === null ? -1 : null
-}
-function openRoom(at: number, id: string): void {
-  cut.value = null
-  level.value = at
-  room.value = id
-  makeRoom()
-  panels.show(`room:${id}`)
-}
-function openDevice(id: string): void {
-  const device = context.value?.file.devices.find((d) => d.id === id)
-  if (device === undefined) return
-  const at = props.model.levels.findIndex((l) => l.id === device.level)
-  const inside = props.model.levels[at]?.rooms.some((r) => r.id === device.room) ?? false
-  // In the energy view of the whole house the picture stays: the stream is what was tapped.
-  if (cut.value !== null) cut.value = null
-  if (device.placed && !(energyView.value && level.value === null)) {
-    level.value = isOutdoors(device) || at < 0 ? null : at
-    room.value = inside ? (device.room ?? null) : null
-  }
-  makeRoom()
-  panels.show(`device:${id}`)
-  near.value = device.placed && level.value !== null ? id : null
-}
-/** A device tapped in the picture: its panel opens and the picture stays as it is. */
-function openHere(id: string): void {
-  near.value = null
-  scene.value?.stay(id)
-  makeRoom()
-  panels.show(`device:${id}`)
-}
-/** Shows where a device is, without its panel. */
-function look(id: string): void {
-  const device = context.value?.file.devices.find((d) => d.id === id)
-  if (device === undefined) return
-  edit.choose(`device:${id}`)
-  const at = props.model.levels.findIndex((l) => l.id === device.level)
-  const next = isOutdoors(device) || at < 0 ? null : at
-  if (next !== level.value) goTo(next)
-}
-function startEditing(): void {
-  cut.value = null
-  for (const id of panels.open.value) if (id.includes(':')) panels.hide(id)
-  room.value = null
-  filter.value = null
-  edit.start()
-  panels.show('place')
-}
-// Closing the panel, in whatever way, ends the edit mode.
-watch(() => panels.open.value.includes('place'), (there) => {
-  if (!there) edit.stop()
-})
-/** A lamp in the picture: the first tap opens its panel, the next ones switch it. */
-function tap(id: string | null): void {
-  const device = id?.startsWith('device:') === true ? id.slice(7) : null
-  const control = data.value?.control
-  if (!edit.on.value && device !== null && control !== undefined && isOpen(id ?? '') && control.enabled.value) {
-    const ability = control.ability(device)
-    if (ability !== null && ability.on !== null && !ability.confirm && ability.ready) {
-      if (!control.busy(device)) void control.send({ device, action: 'power', value: !ability.on })
-      return
-    }
-  }
-  pick(id)
-}
-function pick(id: string | null): void {
-  if (edit.on.value) {
-    if (id === null || !id.startsWith('room:')) edit.choose(id)
-    else room.value = id.slice(5)
-    return
-  }
-  if (id === null) {
-    leave()
-    room.value = null
-    return
-  }
-  const [kind, object = ''] = id.split(':')
-  if (panels.open.value.includes(id) && !panels.pinned(id)) close(id)
-  else if (kind === 'device') openHere(object)
-  else if (kind === 'room') openRoom(level.value ?? allRooms.value.find((r) => r.id === object)?.level ?? 0, object)
-  else if (context.value?.file.devices.some((d) => d.id === object)) openHere(object)
-  else panels.show(id)
-}
-function close(id: string): void {
-  panels.hide(id)
-  if (id === `room:${room.value ?? ''}`) room.value = null
-}
-function back(): void {
-  if (edit.chosen.value !== null) {
-    edit.choose(null)
-    return
-  }
-  if (panels.back()) return
-  if (room.value !== null) room.value = null
-  else {
-    cut.value = null
-    level.value = null
-  }
-}
 
-const visited = computed(() => (near.value !== null && isOpen(`device:${near.value}`) ? near.value : null))
-watch([level, room, side, cut, visited], ([l, r, s, c, d], [, , before]) => {
-  scene.value?.show({ level: l, room: r, cut: c, device: d }, s === before ? undefined : s)
+watch([level, room, side, cut, () => visit.view.value.device], ([, , s], [, , before]) => {
+  scene.value?.show(visit.view.value, s === before ? undefined : s)
 })
 watch(() => context.value?.file, (file) => {
   if (file !== undefined) scene.value?.furnish(file)
@@ -259,7 +106,7 @@ watch(edit.scene, (next) => {
 const toward = (x: number, y: number): [number, number] => scene.value?.toward(x, y) ?? [x, y]
 const now = computed<HouseNow | null>(() => {
   if (data.value === null) return null
-  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, home: data.value.home.value, tint: tint.value, ghost: energyView.value, sky: data.value.sky.value, open: data.value.open.value }
+  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, home: data.value.home.value, tint: tint.value, ghost: energy.value, sky: data.value.sky.value, open: data.value.open.value }
 })
 watch(now, (next) => {
   if (next !== null) scene.value?.update(next)
@@ -267,45 +114,26 @@ watch(now, (next) => {
 // New texts have another size, so the labels are laid out again.
 watch(labels, async () => {
   await nextTick()
-  if (last.length > 0) place(last)
+  if (last.length > 0) onLabels(last)
 })
 
 let last: Label[] = []
-function place(next: Label[]): void {
+function onLabels(next: Label[]): void {
   last = next
-  const root = labelLayer.value
-  if (root === null) return
+  if (labelLayer.value === null) return
   // The panels and bars come first: no label half behind them.
-  const taken: Box[] = [...(layer.value?.place(next) ?? []), ...[...(foot.value?.children ?? []), ...(head.value?.querySelectorAll('h1, p, .tools, .facts button') ?? [])].map((el) => {
+  const taken: Box[] = [...(layer.value?.place(next) ?? []), ...[...(foot.value?.root?.children ?? []), ...(head.value?.covers() ?? [])].map((el) => {
     const q = el.getBoundingClientRect()
     return { l: q.left, t: q.top, w: q.width, h: q.height }
   })]
-  const spots = new Map(next.map((q) => [q.id, q]))
-  // All sizes are read before anything is moved, so the browser lays the page out once per frame.
-  const sizes = new Map([...root.children].filter((el) => el instanceof HTMLElement).map((el) => [el, [el.offsetWidth, el.offsetHeight] as const]))
-  const [across, down] = [root.clientWidth, root.clientHeight]
-  for (const [el, [width, height]] of sizes) {
-    const id = el.dataset.mark ?? ''
-    const label = spots.get(id)
-    const w = width + 8
-    const h = height
-    // A device keeps its own picture free: its text hangs above it.
-    const up = id.startsWith('room:') ? 0 : 26
-    const box = label === undefined ? null : { l: label.x - w / 2, t: label.y - up - h / 2, w, h }
-    // Half outside the picture is not readable.
-    const inside = box !== null && box.l >= 0 && box.t >= 4 && box.l + w <= across && box.t + h <= down
-    const free = inside && label?.visible === true && !taken.some((q) => box.l < q.l + q.w && box.l + w > q.l && box.t < q.t + q.h && box.t + h > q.t)
-    if (free) taken.push(box)
-    if (label !== undefined) el.style.transform = `translate(${label.x.toFixed(1)}px, ${(label.y - up).toFixed(1)}px) translate(-50%, -50%)`
-    el.classList.toggle('shown', free)
-  }
+  placeLabels(labelLayer.value, next, taken)
 }
 
 /** Where panels may stand: under the title, above the buttons. */
 function area(): Free {
   const el = stage.value
-  const box = foot.value?.getBoundingClientRect()
-  return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0, top: (head.value?.offsetHeight ?? 60) + 12, bottom: el === null || box === undefined ? 80 : el.clientHeight - box.top + 12 }
+  const box = foot.value?.root?.getBoundingClientRect()
+  return { width: el?.clientWidth ?? 0, height: el?.clientHeight ?? 0, top: (head.value?.root?.offsetHeight ?? 60) + 12, bottom: el === null || box === undefined ? 80 : el.clientHeight - box.top + 12 }
 }
 function fit(): void {
   const el = stage.value
@@ -357,7 +185,7 @@ function onKey(e: KeyboardEvent): void {
 let later: ReturnType<typeof setTimeout> | null = null
 const PICTURE_MS = 300_000
 async function takePicture(): Promise<void> {
-  const plain = level.value === null && cut.value === null && side.value === 'back' && !energyView.value && !edit.on.value && moment.value?.live.value !== false
+  const plain = level.value === null && cut.value === null && side.value === 'back' && !energy.value && !edit.on.value && data.value?.moment.live.value !== false
   if (!props.example && plain && status.value === 'ready' && document.visibilityState === 'visible') await keepPicture((await scene.value?.picture()) ?? null)
   if (!gone) later = setTimeout(() => void takePicture(), PICTURE_MS)
 }
@@ -377,8 +205,8 @@ onMounted(async () => {
           status.value = 'ready'
           later = setTimeout(() => void takePicture(), 5000)
         },
-        labels: place,
-        tap,
+        labels: onLabels,
+        tap: visit.tap,
         moved: edit.moved,
         lost: (lost) => (status.value = lost ? 'lost' : 'loading'),
       },
@@ -389,7 +217,7 @@ onMounted(async () => {
     fit()
     observer = new ResizeObserver(fit)
     observer.observe(stage.value)
-    if (head.value !== null) observer.observe(head.value)
+    if (head.value?.root != null) observer.observe(head.value.root)
   } catch {
     // No WebGL, or not enough memory: the same house as a list.
     status.value = 'none'
@@ -443,7 +271,7 @@ onBeforeUnmount(() => {
     ref="stage"
     class="stage"
     :class="[screen, { night: dark }]"
-    @keydown.esc="back"
+    @keydown.esc="visit.back"
   >
     <img
       v-if="lastPicture !== null && example !== true"
@@ -470,101 +298,28 @@ onBeforeUnmount(() => {
         :key="m.id"
         type="button"
         class="label"
-        :class="[m.tone, { chosen: isOpen(m.id), off: m.off }]"
+        :class="[m.tone, { chosen: visit.isOpen(m.id), off: m.off }]"
         :data-mark="m.id"
-        :aria-pressed="isOpen(m.id)"
-        @click="pick(m.id)"
+        :aria-pressed="visit.isOpen(m.id)"
+        @click="visit.pick(m.id)"
       >
         <span>{{ m.name }}<small v-if="m.detail !== null">{{ m.detail }}</small></span>
       </button>
     </div>
 
-    <header
+    <HouseHead
       ref="head"
-      class="head"
+      :title="title"
+      :example="example"
+      :context="context"
+      :connection="connection"
+      :facts="facts"
+      :panels="panels"
+      :is-open="visit.isOpen"
+      @fact="visit.openFact"
     >
-      <div class="title">
-        <h1>{{ title }}</h1>
-        <p v-if="example">
-          Verzonnen voorbeeldhuis
-        </p>
-        <p
-          v-if="connection !== null"
-          class="state"
-          :class="{ live: connection.live }"
-          role="status"
-        >
-          {{ connection.text }}<template v-if="connection.live && persons !== ''">
-            · {{ persons }}
-          </template>
-        </p>
-        <div
-          v-if="facts.length > 0"
-          class="facts"
-          role="group"
-          aria-label="Nu in huis"
-          data-layout-scroll-x
-        >
-          <button
-            v-for="f in facts"
-            :key="f.id"
-            type="button"
-            :class="{ warning: f.warning }"
-            @click="openFact(f.id)"
-          >
-            {{ f.text }}
-          </button>
-        </div>
-      </div>
       <slot />
-      <div
-        v-if="context !== null"
-        class="tools"
-      >
-        <button
-          v-if="!isOpen('weather')"
-          type="button"
-          class="glass chip"
-          :aria-label="weather?.temperature == null ? 'Weer openen' : `Weer openen, ${degrees(weather.temperature)}`"
-          @click="panels.show('weather')"
-        >
-          <WeatherIcon :icon="weather?.icon ?? 'unknown'" />{{ weather?.temperature == null ? '–' : degrees(weather.temperature) }}
-        </button>
-        <button
-          v-if="!isOpen('energy')"
-          type="button"
-          class="glass chip"
-          :aria-label="use === null ? 'Energie openen' : `Energie openen, ${watts(use)}`"
-          @click="panels.show('energy')"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="#c98500"
-          ><path d="M13 2L5 14h6l-1 8 9-13h-6z" /></svg>{{ use === null ? '–' : watts(use) }}
-        </button>
-        <button
-          type="button"
-          class="glass chip"
-          aria-label="Apparaten"
-          :aria-pressed="isOpen('list')"
-          @click="panels.toggle('list')"
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            width="18"
-            height="18"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2.2"
-            stroke-linecap="round"
-          ><path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20" /></svg><span class="wide">Apparaten</span>
-        </button>
-      </div>
-    </header>
+    </HouseHead>
 
     <p
       v-if="status !== 'ready' && (status === 'lost' || lastPicture === null || example === true)"
@@ -584,10 +339,10 @@ onBeforeUnmount(() => {
       :model="model"
       :screen="screen"
       :area="area"
-      @arrange="startEditing"
-      @device="openDevice"
-      @room="openRoom"
-      @close="close"
+      @arrange="visit.startEditing"
+      @device="visit.openDevice"
+      @room="visit.openRoom"
+      @close="visit.close"
       @docked="onDocked"
     >
       <template #place>
@@ -597,124 +352,26 @@ onBeforeUnmount(() => {
           :edit="edit"
           :level="level"
           :toward="toward"
-          @look="look"
-          @put="(id) => { edit.putHere(id); look(id) }"
+          @look="visit.look"
+          @put="(id) => { edit.putHere(id); visit.look(id) }"
           @done="panels.hide('place')"
         />
       </template>
     </PanelLayer>
 
-    <div
+    <HouseFoot
       ref="foot"
-      class="foot"
-    >
-      <div
-        v-show="!sheet || panels.open.value.length === 0"
-        class="extra"
-        :class="{ only: sliding && screen === 'phone' }"
-      >
-        <button
-          v-if="context?.file.energy !== undefined"
-          type="button"
-          class="glass chip"
-          :aria-pressed="energyView"
-          @click="energyView = !energyView"
-        >
-          <span class="long">Stroom volgen</span><span class="short">Stroom</span>
-        </button>
-        <button
-          v-if="moment !== null && screen === 'phone'"
-          type="button"
-          class="glass chip clock"
-          :aria-pressed="sliding"
-          @click="toggleTime"
-        >
-          Tijd
-        </button>
-        <button
-          v-if="filter !== null"
-          type="button"
-          class="glass chip"
-          @click="filter = null"
-        >
-          Alleen {{ filterNames[filter].toLowerCase() }}<span aria-hidden="true">×</span><span class="visually-hidden">, filter weghalen</span>
-        </button>
-        <button
-          v-if="level === null && cut === null"
-          type="button"
-          class="glass chip"
-          @click="side = side === 'back' ? 'front' : 'back'"
-        >
-          {{ side === 'back' ? 'Voorkant' : 'Achterkant' }}
-        </button>
-        <button
-          v-if="cut !== null"
-          type="button"
-          class="glass chip"
-          @click="cut = cut === -1 ? 1 : -1"
-        >
-          Andere kant
-        </button>
-        <button
-          v-if="!edit.on.value"
-          type="button"
-          class="glass chip"
-          :aria-pressed="cut !== null"
-          @click="toggleCut"
-        >
-          Doorsnede
-        </button>
-        <button
-          v-if="context !== null || model.estimates.length > 0"
-          type="button"
-          class="glass chip"
-          :aria-pressed="isOpen('info')"
-          @click="panels.toggle('info')"
-        >
-          Uitleg
-        </button>
-        <button
-          v-if="context !== null && !edit.on.value && screen !== 'phone'"
-          type="button"
-          class="glass chip"
-          @click="startEditing"
-        >
-          Indelen
-        </button>
-      </div>
-
-      <DaySlider
-        v-if="moment !== null && sliding"
-        class="glass time"
-        :moment="moment"
-        :place="model.outside.location"
-        :note="note"
-      />
-
-      <nav
-        class="glass levels"
-        aria-label="Verdieping"
-      >
-        <button
-          type="button"
-          :aria-current="level === null && cut === null ? 'true' : undefined"
-          @click="goTo(null)"
-        >
-          Buiten
-        </button>
-        <button
-          v-for="(l, i) in model.levels"
-          :key="l.id"
-          type="button"
-          :aria-label="l.name"
-          :aria-current="level === i ? 'true' : undefined"
-          @click="goTo(i)"
-        >
-          <span class="long">{{ l.name }}</span>
-          <span class="short">{{ l.short ?? l.name }}</span>
-        </button>
-      </nav>
-    </div>
+      v-model:energy="energy"
+      v-model:filter="filter"
+      :model="model"
+      :context="context"
+      :screen="screen"
+      :panels="panels"
+      :visit="visit"
+      :editing="edit.on.value"
+      :side="side"
+      :note="note"
+    />
   </div>
 </template>
 
@@ -838,27 +495,9 @@ onBeforeUnmount(() => {
   outline-offset: 1px;
 }
 
-.head {
-  position: absolute;
-  isolation: isolate;
-  inset: 0 0 auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  padding: max(16px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left));
-  pointer-events: none;
-}
-
-h1,
 h2,
 p {
   margin: 0;
-}
-
-h1 {
-  font-size: 1.5rem;
-  line-height: 1.25;
 }
 
 .busy {
@@ -866,311 +505,6 @@ h1 {
   inset: 50% 0 auto;
   color: var(--color-text-muted);
   text-align: center;
-}
-
-.foot {
-  position: absolute;
-  z-index: 2;
-  inset: auto 0 0;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 0 max(24px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-  pointer-events: none;
-}
-
-.foot > * {
-  pointer-events: auto;
-}
-
-.glass {
-  border: 1px solid var(--edge);
-  background: var(--glass);
-  box-shadow: 0 6px 24px rgb(60 45 30 / 14%);
-}
-
-.time {
-  flex: 0 100 430px;
-  min-width: 320px;
-  order: 1;
-}
-
-.levels {
-  display: flex;
-  order: 2;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 28px;
-}
-
-.levels button,
-.chip {
-  min-height: var(--target-min);
-  padding: 0 16px;
-  border-radius: var(--radius-pill);
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.levels button {
-  border: 0;
-  background: none;
-}
-
-.levels button[aria-current] {
-  background: var(--color-inverse-bg);
-  color: var(--color-inverse-text);
-}
-
-.short {
-  display: none;
-}
-
-.extra {
-  flex: 1 1 auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.extra.only > :not(.clock) {
-  display: none;
-}
-
-.head::before {
-  position: absolute;
-  z-index: -1;
-  inset: 0 0 -40px;
-  background: linear-gradient(var(--haze) 55%, transparent);
-  opacity: 0.88;
-  content: '';
-}
-
-.head > * {
-  pointer-events: auto;
-}
-
-.title {
-  min-width: 0;
-}
-
-.state {
-  max-width: 46ch;
-  font-size: 0.875rem;
-}
-
-.state.live::before {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: #2f9e55;
-  content: '';
-}
-
-.facts {
-  display: flex;
-  gap: 18px;
-  overflow-x: auto;
-  padding-right: 16px;
-  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-  scrollbar-width: none;
-}
-
-.facts button {
-  flex: none;
-  min-height: var(--target-min);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.facts .warning::before {
-  display: inline-grid;
-  place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-right: 7px;
-  border-radius: 50%;
-  background: #d58a1e;
-  color: #1f1a14;
-  font-size: 0.75rem;
-  font-weight: 700;
-  content: '!' / '';
-}
-
-.tools {
-  display: flex;
-  flex: none;
-  gap: 8px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.chip[aria-pressed='true'] {
-  border-color: var(--color-inverse-bg);
-  background: var(--color-inverse-bg);
-  color: var(--color-inverse-text);
-}
-
-@media (width < 1500px) {
-  .levels .long {
-    display: none;
-  }
-
-  .levels .short {
-    display: inline;
-  }
-}
-
-/* One row of buttons beside the time slider. */
-@media (700px <= width < 1500px) {
-  .extra .long {
-    display: none;
-  }
-
-  .extra .short {
-    display: inline;
-  }
-
-  .extra .chip {
-    padding: 0 13px;
-  }
-
-  .time {
-    flex-basis: 320px;
-  }
-}
-
-/* A phone on its side: still one row. */
-@media (width >= 700px) and (height < 500px) {
-  .extra {
-    gap: 6px;
-  }
-
-  .extra .chip,
-  .levels button {
-    padding: 0 9px;
-    font-size: 0.875rem;
-  }
-}
-
-@media (width < 700px), (orientation: portrait) {
-  .foot {
-    flex-direction: column;
-    align-items: stretch;
-    padding-inline: max(12px, env(safe-area-inset-left));
-  }
-
-  .head {
-    padding-inline: 16px;
-  }
-
-  .time {
-    flex: none;
-    min-width: 0;
-    width: 100%;
-    max-width: 520px;
-    margin-inline: auto;
-  }
-
-  .extra {
-    justify-content: center;
-  }
-
-  .levels {
-    width: 100%;
-    max-width: 520px;
-    margin-inline: auto;
-  }
-
-  .levels button {
-    flex: 1;
-    padding: 0 6px;
-  }
-}
-
-@media (width < 560px) {
-  .levels button {
-    font-size: 0.8125rem;
-  }
-
-  .long,
-  .wide {
-    display: none;
-  }
-
-  .head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 8px;
-  }
-
-  .title {
-    display: contents;
-  }
-
-  .title p,
-  /* A second line rather than something that is on but out of sight. */
-  .facts {
-    grid-column: 1 / -1;
-    flex-wrap: wrap;
-    gap: 0 18px;
-  }
-
-  .tools {
-    grid-area: 1 / 2;
-  }
-
-  .head h1 {
-    overflow-wrap: anywhere;
-    font-size: 1.25rem;
-    hyphens: auto;
-  }
-
-  .tools {
-    gap: 6px;
-  }
-
-  .chip {
-    gap: 6px;
-    padding: 0 12px;
-    font-size: 0.875rem;
-  }
-
-  .short {
-    display: inline;
-  }
-}
-
-@media (width < 400px) {
-  .head h1 {
-    font-size: 1rem;
-  }
-
-  .tools {
-    gap: 4px;
-  }
-
-  .chip {
-    padding: 0 10px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

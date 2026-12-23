@@ -36,7 +36,7 @@ uitleg wat erop staat.
   titel, beschrijving, prioriteit, pagina of apparaat; alleen wat wordt meegegeven. Het kaartje krijgt de nieuwe titel.
 - Toevoegen en aanpassen laten de status staan en zetten een regel in het gesprek ("Schermafbeelding toegevoegd: …",
   "Melding aangepast: titel, beschrijving."). Die regels tellen niet als statuswijziging bij het bepalen van de open
-  vraag (`Reports::isSideNote`), net als "Optie A toegevoegd". Een aanpassing is geen antwoord: een open vraag blijft
+  vraag (`ReportThread::isSideNote`), net als "Optie A toegevoegd". Een aanpassing is geen antwoord: een open vraag blijft
   open tot de melder reageert.
 - `get-request` zet de beschrijving bij elke afbeelding ("Schermafbeelding: …").
 

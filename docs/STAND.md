@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Codecontrole, deel 3 (geen migratie): drie te grote bestanden opgesplitst, zonder verandering in wat het dashboard doet. `Reports.php` verdeelt het werk nu over `ReportReader`, `ReportStatusChanges` en `ReportThread`; de scène van `/huis` staat in `scene/{HouseScene,viewer,hands,contents,skin,clearing}.ts` en de pagina in `HouseStage.vue`, `HouseHead.vue`, `HouseFoot.vue`, `useVisit.ts`, `useWords.ts` en `labels.ts`. Vergeleken met de oude versie op het voorbeeldhuis: gelijke beelden op zes schermmaten. Niet getest: echte iPhone en iPad.
 - Taken in de telefoon-app (geen migratie): het takenbord en de lijst Taken tonen dezelfde statuslabels als de pc, ook "goedgekeurd · wacht op release", plus op wie een taak wacht, sectie, issue, PR en aantal reacties. Een tik op een taak opent meteen het gesprek met antwoordbalk; de eigenaar verplaatst de taak daar ook naar een andere kolom. Terug komt uit bij dezelfde kolom en plek. Het blad met alleen de tekst blijft voor wie het onderdeel Taken niet heeft. Niet getest: echte iPhone.
 - Codecontrole, deel 2 (ADR 0090, migratie 0056): kleine punten uit de codecontrole. Taken van een gearchiveerd project tellen niet meer als open werk; een mail die mislukt houdt het postvak niet op; een nieuwe poging voor een mail stuurt geen tweede push; een ingetrokken AI-koppeling blijft een half jaar bekend; te veel verificatiecodes blokkeren het inloggen een uur, met een mail; "Nu updaten" wacht op een lopende update; Lijstjes in twee tabbladen houden elkaars wijzigingen en zeggen het als iets niet is opgeslagen; een kooktimer trilt één keer. Tests roepen geen echte diensten meer aan, CI gebruikt dezelfde PostgreSQL als productie en `MigrationRollbackTest` bewaakt dat de vorige image blijft werken. Niet getest: echte telefoon, echte server.
 - Codecontrole, deel 1 (ADR 0089, geen migratie): een andere repository koppelen laat taken met een gesprek, afbeelding of PR staan; een externe bron met een nieuw adres vraagt een nieuw token; logtekst van een applicatie staat in een ticket als onbetrouwbare gegevens gemarkeerd (het ticket start wel meteen op akkoord); GitHub-taken sluiten alleen op GitHub; wachtende wijzigingen in Lijstjes blijven bij hun gebruiker; uitloggen stopt push op dat apparaat; een account met rol recepten kan `get-skill` gebruiken; phpseclib en commonmark bijgewerkt. Niet getest: push op een echte iPhone.
@@ -217,7 +218,7 @@ Bijwerken na elke gemergde PR.
   Tools per rol: lid `create-request`, `list-open-requests`, `get-request`, `comment-request`; bouwer de leestools plus
   `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
   Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
-  zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
+  zien of intrekken (alleen via blokkeren of wachtwoord wijzigen).
 - Scherm Meldingen (geen migratie, ADR 0029): `/meldingen` als inbox met "Wacht op jou" bovenaan en het gesprek ernaast,
   opties groot met "Kies deze optie", reageren, zelf melden (met schermafbeeldingen). Lid en eigenaar; de eigenaar wijst af
   of zet terug op akkoord. API `/api/reports` op dezelfde service als de MCP-tools.

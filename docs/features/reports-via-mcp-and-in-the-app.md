@@ -4,5 +4,5 @@ reporters file bugs and wishes (code TAK-0001) with complete answers and screens
 
 Status `testing` ("te testen"): a builder offers a merged change with test instructions and a link; the reporter gets a push and a mail and answers "Akkoord" or "Niet goed" (reason required) on phone or PC. Only the signed-in reporter, a tester of the project (set per member by the owner) or the owner can approve, never through MCP; testers get the notification for every request of that project. MCP returns `approval` (state, approved_by, approved_at); an approved request waits for release until a builder sets `done`. A new build or a new test round clears the approval.
 
-Where: `backend/app/Domains/Report`, `backend/app/Domains/Mcp/Tools/Reports`, `frontend/src/views/TasksView.vue`
+Where: `backend/app/Domains/Report` (`Reports` = the one entry for other code, `ReportReader` = lists, one report and images, `ReportStatusChanges` = status rules and the verdict on a test, `ReportThread` = conversation lines, attachments and the open question), `backend/app/Domains/Mcp/Tools/Reports`, `frontend/src/views/TasksView.vue`
 ADR: 0028, 0029, 0033, 0035, 0040, 0041, 0057, 0074, 0076

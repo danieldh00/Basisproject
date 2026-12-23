@@ -13,7 +13,7 @@ bleef de melding op "wacht op de melder" staan en bleef de bouwer wachten.
 ## Besluit
 
 - Een reactie van de **eigenaar** beëindigt een open vraag als iemand anders dan de eigenaar de melding op "vraag open"
-  zette (`Reports::answersQuestion`): de melding gaat terug naar akkoord en de open-vraagbalk verdwijnt. Stelde de
+  zette (`ReportThread::answersQuestion`): de melding gaat terug naar akkoord en de open-vraagbalk verdwijnt. Stelde de
   eigenaar de vraag zelf (status of mockup-optie), dan blijft hij open tot de melder antwoordt.
 - Reacties van andere leden en reacties van de bouwer beëindigen een vraag niet; alleen de bouwer stelt een vraag aan de melder.
 - `open_question.owner_answers` (API) laat de eigenaar zien dat zijn reactie telt: tekst bij de open vraag en
