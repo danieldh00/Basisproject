@@ -9,19 +9,24 @@ enum NoticeKind: string
 {
     case Testing = 'testing';
     case Question = 'question';
+    /** Claude approved a request it tested itself (ADR 0094). */
+    case Approved = 'approved';
 
-    public function status(): ReportStatus
+    /** Whether the notice still says something true about the report. */
+    public function stillHolds(Report $report): bool
     {
         return match ($this) {
-            self::Testing => ReportStatus::Testing,
-            self::Question => ReportStatus::Question,
+            self::Testing => $report->status === ReportStatus::Testing && $report->approved_at === null,
+            self::Question => $report->status === ReportStatus::Question,
+            // Also once it is done: a release soon after the approval must not hide who gave it.
+            self::Approved => $report->approved_at !== null && $report->approved_via === 'mcp',
         };
     }
 
     public function topic(): PushTopic
     {
         return match ($this) {
-            self::Testing => PushTopic::Testing,
+            self::Testing, self::Approved => PushTopic::Testing,
             self::Question => PushTopic::Questions,
         };
     }
@@ -32,6 +37,7 @@ enum NoticeKind: string
         return match ($this) {
             self::Testing => $count === 1 ? '1 taak te testen' : $count.' taken te testen',
             self::Question => $count === 1 ? '1 vraag' : $count.' vragen',
+            self::Approved => $count === 1 ? '1 akkoord door Claude' : $count.' akkoorden door Claude',
         };
     }
 }

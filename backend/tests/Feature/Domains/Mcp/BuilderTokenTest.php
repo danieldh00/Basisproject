@@ -164,7 +164,7 @@ final class BuilderTokenTest extends TestCase
         $names = array_column($tools, 'name');
         sort($names);
         $this->assertSame([
-            'add-attachment', 'comment-request', 'comment-task', 'get-repo-context', 'get-request', 'get-skill', 'get-task', 'link-pr', 'link-task-pr',
+            'add-attachment', 'approve-request', 'comment-request', 'comment-task', 'get-repo-context', 'get-request', 'get-skill', 'get-task', 'link-pr', 'link-task-pr',
             'list-open-requests', 'list-tasks', 'search-repo', 'set-request-status', 'set-task-status',
         ], $names);
         $this->assertNotNull(BuilderToken::query()->sole()->last_used_at);
@@ -187,8 +187,8 @@ final class BuilderTokenTest extends TestCase
         $this->assertSame('builder-token:'.$created['id'], $entry->context['client'] ?? null);
     }
 
-    /** The approval of a test is a release gate (ADR 0074): a working builder token has no way to record one. */
-    public function test_a_builder_token_cannot_record_an_approval(): void
+    /** The approval of a test is a release gate (ADR 0074, 0094): with the setting off a builder token has no way to record one. */
+    public function test_a_builder_token_cannot_record_an_approval_with_the_setting_off(): void
     {
         DashboardServer::actingAs($this->owner)->tool(CreateRequestTool::class, ReportArguments::filled([
             'project' => 'Webshop', 'type' => 'bug', 'title' => 'Knop werkt niet',
@@ -205,6 +205,10 @@ final class BuilderTokenTest extends TestCase
         $call(['status' => 'testing', 'test_instructions' => 'Sla op en kijk.', 'approved_by' => $this->owner->id, 'approved_at' => '2026-12-22T09:00:00Z', 'approval' => 'approved'])
             ->assertOk()->assertJsonPath('result.isError', false);
         $call(['status' => 'approved'])->assertOk()->assertJsonPath('result.isError', true);
+
+        $this->rpc($token, 'tools/call', ['name' => 'approve-request', 'arguments' => [
+            'request' => $report->code, 'test_report' => str_repeat('Getest op de testomgeving. ', 3), 'not_tested' => 'nothing',
+        ]])->assertOk()->assertJsonPath('result.isError', true);
 
         // The route of the buttons does not take the token.
         $this->app['auth']->forgetGuards();

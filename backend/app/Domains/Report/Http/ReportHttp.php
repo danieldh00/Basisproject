@@ -37,19 +37,20 @@ trait ReportHttp
         }
 
         // May see the report but not do this: a refusal of rights, like owner_only.
-        $status = in_array($exception->key, ['choose_not_allowed', 'reporter_only', 'verdict_not_allowed', 'verdict_dashboard_only'], true) ? 403 : 422;
+        $status = in_array($exception->key, ['choose_not_allowed', 'reporter_only', 'verdict_not_allowed', 'verdict_dashboard_only', 'withdraw_not_allowed'], true) ? 403 : 422;
 
         return new JsonResponse(['message' => $exception->text(), 'code' => $exception->key], $status);
     }
 
     /**
-     * The conversation as the dashboard shows it, plus whether to offer "Akkoord" and "Niet goed" (ADR 0076). That flag is
-     * only for the screen: MCP does not return it and the service checks the right again.
+     * The conversation as the dashboard shows it, plus whether to offer "Akkoord" and "Niet goed" (ADR 0076) and "Akkoord
+     * intrekken" (ADR 0094). Those flags are only for the screen: MCP does not return them and the service checks the
+     * rights again.
      *
      * @return array<string, mixed>
      */
     private function detail(Reports $reports, User $user, Report $report): array
     {
-        return [...$reports->detail($report, $user), 'may_judge' => $reports->mayJudge($user, $report)];
+        return [...$reports->detail($report, $user), 'may_judge' => $reports->mayJudge($user, $report), 'may_withdraw' => $reports->mayWithdraw($user, $report)];
     }
 }

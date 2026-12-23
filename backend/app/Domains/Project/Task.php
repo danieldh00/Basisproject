@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $pr_url
  * @property string|null $approved_by cleared here when the status moves away from testing/done (ADR 0074)
  * @property CarbonImmutable|null $approved_at
+ * @property string|null $approved_via
+ * @property string|null $approval_comment_id
  * @property int $comment_count kept with every new comment (TaskComments)
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at

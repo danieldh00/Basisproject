@@ -22,8 +22,9 @@ Route::middleware(['auth:sanctum'])->prefix('reports')->name('reports.')->group(
         Route::post('/{report}/comments', [ReportActionController::class, 'comment'])->whereUuid('report')->name('comment');
         Route::post('/{report}/attachments', [ReportActionController::class, 'attach'])->whereUuid('report')->name('attach');
         Route::post('/{report}/choice', [ReportActionController::class, 'choose'])->whereUuid('report')->name('choose');
-        // Akkoord / Niet goed (ADR 0074): the dashboard only, there is no MCP tool for it. Never for a builder.
+        // Akkoord / Niet goed (ADR 0074): the dashboard only and never for a builder. Claude has approve-request (ADR 0094).
         Route::post('/{report}/verdict', [ReportActionController::class, 'verdict'])->whereUuid('report')->name('verdict');
+        Route::delete('/{report}/approval', [ReportActionController::class, 'withdraw'])->whereUuid('report')->name('approval.withdraw');
         // Owner only: RestrictMembers does not list this route for members.
         Route::post('/{report}/status', [ReportActionController::class, 'status'])->whereUuid('report')->name('status');
     });

@@ -12,6 +12,7 @@ const project: Project = {
   description: null,
   status: 'active',
   status_auto: false,
+  claude_may_approve: false,
   priority: 'high',
   progress: 40,
   manual_progress: 40,

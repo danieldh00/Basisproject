@@ -1,6 +1,6 @@
 # ADR 0074: Status "Te testen" met akkoord van de melder
 
-- Status: geaccepteerd (Daniël 2026-12-22, TAK-0347); uitgebreid door ADR 0076 (tester per project)
+- Status: geaccepteerd (Daniël 2026-12-22, TAK-0347); uitgebreid door ADR 0076 (tester per project); "alleen in het dashboard" is vervangen door ADR 0094
 - Datum: 2026-12-22
 - Bouwt voort op: ADR 0028 (meldingen via MCP), 0033 (melding als kaartje), 0035 (bericht bij open vraag), 0053 (PWA en push), 0057 (elke taak is een melding)
 

@@ -1,20 +1,27 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 
-import { giveVerdict, type ReportDetail } from '@/api/reports'
+import { giveVerdict, withdrawApproval, type ReportDetail } from '@/api/reports'
 import type { ApiClient } from '@/api/http'
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
 /**
  * A task to test (ADR 0074), on the desktop and in the app: what to check, the link, and for the reporter, a tester of the
  * project (ADR 0076) or the owner "Akkoord" and "Niet goed" (with a reason). Once approved it shows who and when, until the release.
+ * An approval by Claude (ADR 0094) says so and shows its test report; the owner and testers can take any approval back.
  */
 const props = defineProps<{ report: ReportDetail; client?: ApiClient; disabled?: boolean }>()
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
 
 const approved = computed(() => props.report.approval?.state === 'approved')
 const mayJudge = computed(() => props.report.may_judge)
+const byClaude = computed(() => approved.value && props.report.approval?.approved_via === 'mcp')
+const testReport = computed(() => {
+  const id = byClaude.value ? props.report.approval?.test_report_comment_id : null
+  return props.report.comments.find((comment) => comment.id === id)?.body ?? null
+})
 /** Only web links become clickable. */
 const link = computed(() => {
   const url = props.report.test?.url ?? null
@@ -45,6 +52,12 @@ async function send(verdict: 'approve' | 'reject'): Promise<void> {
     emit('changed', updated)
   }
 }
+
+async function withdraw(): Promise<void> {
+  if (props.disabled) return
+  const updated = await attempt(() => withdrawApproval(props.report.id, props.client))
+  if (updated !== null) emit('changed', updated)
+}
 </script>
 
 <template>
@@ -60,10 +73,18 @@ async function send(verdict: 'approve' | 'reject'): Promise<void> {
       v-if="approved"
       class="approved"
     >
-      Akkoord van {{ report.approval?.approved_by ?? 'onbekend' }}<template v-if="report.approval?.approved_at">
+      {{ byClaude ? 'Goedgekeurd door Claude namens' : 'Akkoord van' }} {{ report.approval?.approved_by ?? 'onbekend' }}<template v-if="report.approval?.approved_at">
         · <time :datetime="report.approval.approved_at">{{ formatDateTime(report.approval.approved_at) }}</time>
       </template>
     </p>
+    <details
+      v-if="testReport"
+      class="test-report"
+      open
+    >
+      <summary>Testverslag</summary>
+      <MarkdownText :text="testReport" />
+    </details>
     <p class="instructions">
       {{ report.test.instructions }}
     </p>
@@ -98,6 +119,15 @@ async function send(verdict: 'approve' | 'reject'): Promise<void> {
           @click="refusing = true"
         >
           {{ approved ? 'Toch niet goed' : 'Niet goed' }}
+        </button>
+        <button
+          v-if="report.may_withdraw"
+          type="button"
+          class="btn btn-secondary"
+          :disabled="busy || disabled"
+          @click="withdraw"
+        >
+          Akkoord intrekken
         </button>
       </div>
       <form
@@ -178,6 +208,22 @@ p {
 .approved {
   font-size: 0.875rem;
   font-weight: 600;
+}
+
+.test-report {
+  padding: 4px 12px;
+  border: 1px solid #fde047;
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.test-report summary {
+  min-height: var(--target-min);
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .link a {

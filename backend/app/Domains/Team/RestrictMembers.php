@@ -122,6 +122,7 @@ final class RestrictMembers
         'reports.attach',
         'reports.choose',
         'reports.verdict',
+        'reports.approval.withdraw',
         'invitations.accept',
         ...self::LISTS,
         ...self::CONNECTOR,

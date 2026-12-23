@@ -13,6 +13,7 @@ export function makeProject(overrides: Partial<Project> = {}): Project {
     description: null,
     status: 'active',
     status_auto: false,
+    claude_may_approve: false,
     priority: 'normal',
     progress: 0,
     manual_progress: 0,

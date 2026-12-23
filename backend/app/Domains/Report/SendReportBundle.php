@@ -42,9 +42,11 @@ final class SendReportBundle implements ShouldQueue
         $open = $notices->open($user, $this->items);
         $only = $open->count() === 1 ? $open->first() : null;
         if ($only !== null) {
-            $job = $only['kind'] === NoticeKind::Question
-                ? new NotifyReporterOfQuestion($only['report']->id, $user->id)
-                : new NotifyReporterOfTesting($only['report']->id, $only['report']->test_round, $user->id);
+            $job = match ($only['kind']) {
+                NoticeKind::Question => new NotifyReporterOfQuestion($only['report']->id, $user->id),
+                NoticeKind::Testing => new NotifyReporterOfTesting($only['report']->id, $only['report']->test_round, $user->id),
+                NoticeKind::Approved => new NotifyOfClaudeApproval($only['report']->id, $user->id),
+            };
             $job->bundled = true;
             dispatch($job);
 

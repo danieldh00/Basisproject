@@ -100,6 +100,19 @@ const testing = {
   approval: { state: 'waiting', approved_by: null, approved_at: null },
 }
 
+/** The same task, approved by Claude with its test report (ADR 0094). */
+const approvedByClaude = {
+  ...testing,
+  id: '0193a1c2-7d4e-7f00-8c00-000000000004',
+  code: 'TAK-0014',
+  waiting_on: null,
+  may_withdraw: true,
+  approval: { state: 'approved', approved_by: 'AquaTech-bouwer', approved_at: '2026-12-23T10:00:00+00:00', approved_via: 'mcp', connection_account: 'AquaTech-bouwer', test_report_comment_id: '0193a1c2-7d4e-7f00-8c10-000000000005' },
+  comments: [
+    { id: '0193a1c2-7d4e-7f00-8c10-000000000005', kind: 'comment', author: 'AquaTech-bouwer', author_role: 'builder', via: 'mcp', body: '## Testverslag van Claude\n\nBestelling geopend op https://test.example.com/bestellingen/een-heel-lang-pad-zonder-spaties, 10% korting gegeven op 1440 en 375 px. Het totaal klopt op de cent.\n\n## Niet getest\n\nNiet op een echte telefoon.', mentions: [], created_at: '2026-12-23T10:00:00+00:00' },
+  ],
+}
+
 /** The list row of a report: everything but body, reporter and attachments, with the number of replies. */
 const summary = (report: typeof waiting | typeof other) => ({
   id: report.id, project_id: report.project_id, reporter: report.reporter, waiting_on: report.waiting_on, code: report.code, reported: true, project: report.project, type: report.type, priority: report.priority, status: report.status,
@@ -122,7 +135,7 @@ export async function mockReports(page: Page): Promise<void> {
     if (id === 'waiting') {
       return route.fulfill({ json: { data: { count: [waiting, other].filter((item) => item.waiting_on === 'you').length } } })
     }
-    const report = [waiting, other, testing].find((item) => item.id === id)
+    const report = [waiting, other, testing, approvedByClaude].find((item) => item.id === id)
     return report === undefined ? route.fulfill({ status: 404, json: { message: 'Not found.' } }) : route.fulfill({ json: { data: report } })
   })
 }

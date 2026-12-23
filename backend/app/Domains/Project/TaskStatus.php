@@ -76,6 +76,8 @@ enum TaskStatus: string
             if ($task->status !== 'done') {
                 $task->approved_by = null;
                 $task->approved_at = null;
+                $task->approved_via = null;
+                $task->approval_comment_id = null;
             }
         }
     }
