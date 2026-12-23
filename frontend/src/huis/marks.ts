@@ -63,3 +63,15 @@ export function marks(model: HouseModel, context: HouseContext | null, view: Flo
   }
   return result
 }
+
+/** The names for someone who walks through the house: every device; the scene shows the ones within reach. */
+export function nearby(context: HouseContext | null): Mark[] {
+  if (context === null) return []
+  const { data, file } = context
+  return file.devices.filter((d) => d.placed && !d.hidden).map((d) => {
+    const state = data.devices.value.get(d.id)
+    const warning = state?.warnings[0]
+    const detail = data.control.busy(d.id) ? 'Bezig…' : data.control.problem(d.id) !== null ? 'Niet gelukt' : (warning ?? state?.text ?? null)
+    return { id: `device:${d.id}`, name: d.name, detail, tone: warning === undefined ? 'device' : 'warning', off: state?.condition === 'unknown' }
+  })
+}
