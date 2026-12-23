@@ -72,6 +72,12 @@ export function half(device: Device, all: Device[]): -1 | 0 | 1 {
   return 0
 }
 
+/** Something on an outside wall that is looked at from the other side of that wall. */
+export function isBehind({ at, turn }: Pick<Device, 'at' | 'turn'>, from: Point3): boolean {
+  const angle = (turn * Math.PI) / 180
+  return (from[0] - at[0]) * Math.sin(angle) - (from[1] - at[1]) * Math.cos(angle) < 0
+}
+
 /** The devices as objects in the house, with their light, and the tint and pulse of a room. */
 export class Devices {
   readonly group = new Group()
@@ -226,8 +232,8 @@ export class Devices {
   }
 
   /** Middle of every visible device, for labels and taps. */
-  visible(): { id: string; at: Point3 }[] {
-    return this.shown.filter((s) => s.group.visible && s.device.kind !== 'solar-panels').map((s) => ({ id: s.device.id, at: s.middle }))
+  visible(): { id: string; at: Point3; device: Device }[] {
+    return this.shown.filter((s) => s.group.visible && s.device.kind !== 'solar-panels').map((s) => ({ id: s.device.id, at: s.middle, device: s.device }))
   }
 
   dispose(): void {

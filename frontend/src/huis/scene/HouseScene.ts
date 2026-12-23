@@ -6,14 +6,14 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
 import type { Sky } from '../model/air'
 import { contains, mainRooms, roomSize } from '../model/rooms'
-import type { HouseDevices } from '../model/devices'
+import { isOutdoors, type HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
 import { snap } from '../model/arrange'
 import { corners, routes, type Route } from '../model/routes'
 import type { HouseModel, MaterialName, Point3, Room } from '../model/schema'
 import { Around3D, type Aside } from './around'
 import { createBake, type Bake } from './bake'
-import { Devices, toScene } from './devices'
+import { Devices, isBehind, toScene } from './devices'
 import { Glow } from './glow'
 import { Handles, type Handle } from './handles'
 import { HouseBuilder, type WallPart } from './house'
@@ -1269,7 +1269,11 @@ export class HouseScene {
         labels.push({ id: `room:${room.id}`, ...this.onScreen([at, roomSize(room).centre[1], l.floor + 1.9]) })
       }
     }
-    for (const d of this.devices?.visible() ?? []) labels.push({ id: `device:${d.id}`, ...this.onScreen(d.at) })
+    const { x, y, z } = this.camera.position
+    for (const d of this.devices?.visible() ?? []) {
+      const spot = this.onScreen(d.at)
+      labels.push({ id: `device:${d.id}`, ...spot, visible: spot.visible && !(isOutdoors(d.device) && isBehind(d.device, [x, -z, y])) })
+    }
     for (const s of this.streams?.visible() ?? []) {
       // Somewhere along the line where it can be seen, first at the end that is far from the crowded meter cupboard.
       const first = s.id === 'unmeasured' ? 1 : s.id === 'solar' || s.id === 'grid' ? 0.12 : 0.5
