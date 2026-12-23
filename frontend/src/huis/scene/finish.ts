@@ -143,6 +143,8 @@ const showFragment = /* glsl */ `
     // exposure, and take out the blue of the sky with its white balance.
     float inside = uOpen * (1.0 - uNight) * (1.0 - far);
     c = mix(c, pow(c, vec3(0.71)) * vec3(0.99, 1.0, 1.02), inside);
+    // That lift makes colours pale; paint and carpet keep theirs.
+    c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * inside), 0.0);
     c += texture2D(uShine, vUv).rgb * mix(0.10, 0.5, uNight);
     // The look of a film: cool in the shade, warm in the light, and a little more depth in between.
     float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));

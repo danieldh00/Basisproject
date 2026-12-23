@@ -607,7 +607,7 @@ export class HouseScene {
     // A wall that is cut through is dark, as on a drawing: then the rooms stand out and not the walls.
     if (name === 'cap') return '#47413d'
     if (name === 'petals') return '#ffffff'
-    if (name === 'weave') return '#3d3b38'
+    if (name === 'weave') return '#3b3b3b'
     const known = name === 'slabs' ? 'concrete' : name
     return this.model.colours[known] ?? defaultColours[known]
   }

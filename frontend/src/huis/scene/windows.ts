@@ -44,10 +44,12 @@ export const daylightHead = /* glsl */ `
   /** Daylight from the windows of this room: bright beside the glass, less and less towards the back. */
   float daylight(vec3 p, vec3 n) {
     float sum = 0.0;
+    // A wall lies right on the edge of its room: just in front of it is inside.
+    vec3 q = p + n * 0.04;
     for (int i = 0; i < ${String(MAX_PANES)}; i++) {
       if (i >= uPaneCount) break;
       vec4 at = uPaneAt[i]; vec4 way = uPaneWay[i]; vec4 room = uPaneRoom[i]; vec2 tall = uPaneTall[i];
-      if (p.x < room.x || p.x > room.y || p.z < room.z || p.z > room.w || p.y < tall.x || p.y > tall.y) continue;
+      if (q.x < room.x || q.x > room.y || q.z < room.z || q.z > room.w || q.y < tall.x || q.y > tall.y) continue;
       vec3 side = normalize(vec3(way.z, 0.0, -way.x));
       vec3 up = cross(way.xyz, side);
       vec3 off = p - at.xyz;
@@ -106,15 +108,12 @@ export class Daylight {
         if (outline === undefined) return
         const walls = level.walls.filter((w) => (w.height ?? level.ceiling) + w.base > 1.6)
         const others = level.rooms.filter((r) => r.outline !== outline).flatMap((r) => blocksOf(r.outline)).filter((b) => inSight(inside, b, walls))
-        const lit = [...blocksOf(outline), ...others]
-        for (const block of lit) {
-          // Up to and with the walls, and up to the window itself; not over the edge of the next part.
+        for (const block of [...blocksOf(outline), ...others]) {
+          // Up to the window itself, so the inside of its wall is lit too.
           const edge = (axis: 'x' | 'y', end: 0 | 1): number => {
-            const [value, glass, across] = [block[axis][end], at[axis === 'x' ? 0 : 1], axis === 'x' ? 'y' : 'x'] as const
-            if (lit.some((q) => q !== block && Math.abs(q[axis][end === 0 ? 1 : 0] - value) < 0.02 && q[across][0] < block[across][1] - 0.02 && q[across][1] > block[across][0] + 0.02)) return value
-            const facing = Math.abs(way[axis === 'x' ? 0 : 1]) > 0.7 && Math.abs(glass - value) < 0.4
-            const out = end === 0 ? -1 : 1
-            return Math.max(value * out + 0.03, facing ? glass * out : -Infinity) * out
+            const [value, glass, across] = [block[axis][end], at[axis === 'x' ? 0 : 1], way[axis === 'x' ? 0 : 1]]
+            if (Math.abs(across) < 0.7 || Math.abs(glass - value) > 0.4) return value
+            return end === 0 ? Math.min(value, glass) : Math.max(value, glass)
           }
           this.panes.push({
             level: index,
@@ -169,7 +168,7 @@ export class Daylight {
   shine(sky: Color, day: number, open: boolean): void {
     const light = Math.max(sky.r, sky.g, sky.b, 0.001)
     // Daylight indoors is a little cool, also when the sky at the horizon is yellow.
-    this.uniforms.uDay.value.setRGB(0.93, 0.99, 1.07).multiplyScalar(light * day)
+    this.uniforms.uDay.value.setRGB(0.975, 1, 1.03).multiplyScalar(light * day)
     this.uniforms.uRoofed.value = open ? day : 0
   }
 }

@@ -101,7 +101,7 @@ function pile(c: Rgb): Recipe {
       const tuft = noise(u, v, 200, 200, 101) * 0.6 + noise(u, v, 420, 420, 102) * 0.4
       const stroke = cloud(u, v, 4, 3, 103)
       const fleck = step(0.7, 0.95, noise(u, v, 260, 260, 104))
-      return { colour: blend(shade(c, 0.66 + tuft * 0.56 + (stroke - 0.5) * 0.22), shade(c, 1.5), fleck * 0.3), height: (tuft * 0.8 + stroke * 0.2) * 0.006 }
+      return { colour: blend(shade(c, 0.66 + tuft * 0.56 + (stroke - 0.5) * 0.1), shade(c, 1.5), fleck * 0.3), height: (tuft * 0.8 + stroke * 0.2) * 0.006 }
     },
   }
 }
