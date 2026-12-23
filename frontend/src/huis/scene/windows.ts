@@ -2,10 +2,10 @@ import { Color, Vector2, Vector4, type IUniform } from 'three'
 
 import { windowInDormer } from '../model/dormer'
 import { contains } from '../model/rooms'
-import type { HouseModel, Point2, Point3 } from '../model/schema'
+import type { HouseModel, Point2, Point3, Wall } from '../model/schema'
 
-/** So many windows give light in the picture at once. */
-export const MAX_PANES = 24
+/** So many windows give light in the picture at once; one in a room with a corner counts for every part of that room. */
+export const MAX_PANES = 40
 
 export interface DaylightUniforms {
   uPaneCount: IUniform<number>
@@ -62,6 +62,36 @@ export const daylightHead = /* glsl */ `
     return sum;
   }`
 
+/** A room with square corners as rectangles side by side, so light in one room does not show in the next. */
+export function blocksOf(outline: Point2[]): { x: Point2; y: Point2 }[] {
+  const cuts = [...new Set(outline.map((p) => p[0]))].sort((a, b) => a - b)
+  const result: { x: Point2; y: Point2 }[] = []
+  cuts.slice(1).forEach((to, i) => {
+    const from = cuts[i] ?? to
+    const middle = (from + to) / 2
+    const crossed = outline.flatMap(([ax, ay], k): number[] => {
+      const [bx, by] = outline[(k + 1) % outline.length] ?? [ax, ay]
+      return (ax < middle) === (bx < middle) ? [] : [ay + ((by - ay) * (middle - ax)) / (bx - ax)]
+    }).sort((a, b) => a - b)
+    for (let k = 0; k + 1 < crossed.length; k += 2) {
+      const y: Point2 = [crossed[k] ?? 0, crossed[k + 1] ?? 0]
+      const last = result[result.length - 1]
+      if (last !== undefined && last.x[1] === from && Math.abs(last.y[0] - y[0]) < 0.02 && Math.abs(last.y[1] - y[1]) < 0.02) last.x[1] = to
+      else result.push({ x: [from, to], y })
+    }
+  })
+  return result
+}
+
+/** An open kitchen gets light from the living room: there is no wall between the window and most of that part. */
+function inSight(from: Point2, { x, y }: { x: Point2; y: Point2 }, walls: Wall[]): boolean {
+  const shares = [0.2, 0.5, 0.8]
+  const spots = shares.flatMap((a) => shares.map((b): Point2 => [x[0] + (x[1] - x[0]) * a, y[0] + (y[1] - y[0]) * b]))
+  const side = (a: Point2, b: Point2, c: Point2): number => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+  const free = spots.filter((to) => !walls.some((w) => side(from, to, w.from) * side(from, to, w.to) < 0 && side(w.from, w.to, from) * side(w.from, w.to, to) < 0))
+  return free.length * 2 > spots.length
+}
+
 interface Pane { level: number; at: Vector4; way: Vector4; room: Vector4; tall: Vector2 }
 
 /** The windows of the house as lamps: by day the light in a room comes from there. */
@@ -74,15 +104,20 @@ export class Daylight {
         const inside: Point2 = [at[0] + way[0] * 0.4, at[1] + way[1] * 0.4]
         const outline = level.rooms.find((r) => contains(r.outline, inside))?.outline
         if (outline === undefined) return
-        const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
-        const [x0, x1, y0, y1] = [Math.min(...xs, at[0]), Math.max(...xs, at[0]), Math.min(...ys, at[1]), Math.max(...ys, at[1])]
-        this.panes.push({
-          level: index,
-          at: new Vector4(at[0], at[2], -at[1], wide / 2),
-          way: new Vector4(way[0], way[2], -way[1], high / 2),
-          room: new Vector4(x0 - 0.03, x1 + 0.03, -y1 - 0.03, -y0 + 0.03),
-          tall: new Vector2(level.floor - 0.05, house.levels[index + 1]?.floor ?? 100),
-        })
+        const walls = level.walls.filter((w) => (w.height ?? level.ceiling) + w.base > 1.6)
+        const others = level.rooms.filter((r) => r.outline !== outline).flatMap((r) => blocksOf(r.outline)).filter((b) => inSight(inside, b, walls))
+        for (const { x, y } of [...blocksOf(outline), ...others]) {
+          // The wall with the window itself belongs to the room too.
+          const [x0, x1] = [Math.min(x[0], Math.abs(at[0] - x[0]) < 0.4 ? at[0] : Infinity), Math.max(x[1], Math.abs(at[0] - x[1]) < 0.4 ? at[0] : -Infinity)]
+          const [y0, y1] = [Math.min(y[0], Math.abs(at[1] - y[0]) < 0.4 ? at[1] : Infinity), Math.max(y[1], Math.abs(at[1] - y[1]) < 0.4 ? at[1] : -Infinity)]
+          this.panes.push({
+            level: index,
+            at: new Vector4(at[0], at[2], -at[1], wide / 2),
+            way: new Vector4(way[0], way[2], -way[1], high / 2),
+            room: new Vector4(x0, x1, -y1, -y0),
+            tall: new Vector2(level.floor - 0.05, house.levels[index + 1]?.floor ?? 100),
+          })
+        }
       }
       for (const { from, to, outer, openings } of level.walls) {
         if (!outer) continue
