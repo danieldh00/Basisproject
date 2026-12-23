@@ -36,6 +36,8 @@ const area = (room: Room): string => `${metres.format(roomSize(room).area)} m²`
 .list {
   justify-self: center;
   width: 100%;
+  /* The hourly forecast scrolls inside the card; without this it made the page wider than a phone in the morning. */
+  min-width: 0;
   max-width: 560px;
 }
 
