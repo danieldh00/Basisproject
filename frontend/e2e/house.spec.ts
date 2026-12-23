@@ -28,6 +28,23 @@ test('signs in on the page and then shows the live value, without the dashboard 
   await expect(page.getByRole('navigation', { name: 'Hoofdmenu' })).toHaveCount(0)
 })
 
+test('has its own icon and opens as its own app from the home screen', async ({ page }) => {
+  await mockApi(page, 'guest')
+  await page.goto('/huis')
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/house-app/apple-touch-icon.png')
+
+  const manifest = await page.request.get('/house-app/manifest.webmanifest')
+  const body = (await manifest.json()) as { scope: string; start_url: string; display: string; icons: { src: string }[] }
+  expect(body).toMatchObject({ scope: '/huis/', start_url: '/huis/', display: 'standalone' })
+
+  // A missing file would answer with the dashboard page, so the type counts, not only the status.
+  const linked = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
+  for (const src of [...linked, ...body.icons.map((icon) => icon.src)]) {
+    expect(src).toMatch(/^\/house-app\//)
+    expect((await page.request.get(src)).headers()['content-type']).toMatch(/^image\//)
+  }
+})
+
 test('opens a level, a room and a device in the example house', async ({ page }) => {
   // No camera flights, and time for slow frames.
   test.setTimeout(120_000)
