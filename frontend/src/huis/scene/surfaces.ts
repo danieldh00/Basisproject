@@ -15,7 +15,7 @@ export const NO_OCCLUDER = 1000
 
 /** The materials of the house file, and those only the scene itself uses. */
 /** Surfaces the scene picks itself; the house file does not know them. */
-export type InnerName = 'bark' | 'slabs' | 'cap' | 'petals'
+export type InnerName = 'bark' | 'slabs' | 'cap' | 'petals' | 'weave'
 export type SurfaceName = MaterialName | CardName | InnerName
 
 export interface SurfaceOptions {

@@ -33,4 +33,6 @@ Seasons and sun: `seasonOf()` in `scene/plants.ts` gives four seasons; leaves fa
 
 Cars: `outside.cars` in the house file has a shape (`hatchback` or `city`), a colour, a place and a `person`. A car is only there while that person is at home, now or at the chosen past moment: the day log (`log:DATE`, `HouseDayLog::person()`) keeps home or not home per person, never another place. Without a record, and in the future, there are no cars.
 
+Daylight indoors: on an open floor by day `scene/windows.ts` treats every window as a lamp: bright beside the glass, darker at the back, per room (`blocksOf()`) and on into an open room without a wall in between. The sky light from above is turned down (`BOUNCED` in `scene/parts.ts`). The shadow table (`Parts.stay()`) keeps walls, floors and roof whole, so the sun only comes in through the windows. `scene/finish.ts` keeps white neutral by day; the evening stays warm.
+
 Dormers: with a window in an outer wall of the attic right behind its front (up to 0.35 m), that window is the only one and the roof only draws the boards around it (`windowInDormer()` in `model/dormer.ts`). Without such a wall the dormer draws its own window (`windows` is the number of panes).

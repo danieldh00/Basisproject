@@ -90,6 +90,52 @@ function rough(c: Rgb, period: number, cells: number, vary: number, depth: numbe
   }
 }
 
+/** Carpet with a short pile: tufts that stand close together, brushed a little lighter and darker in broad strokes. */
+function pile(c: Rgb): Recipe {
+  const period = 1.2
+  return {
+    period: [period, period],
+    pixels: [1024, 1024],
+    draw(x, y) {
+      const [u, v] = [x / period, y / period]
+      const tuft = noise(u, v, 200, 200, 101) * 0.6 + noise(u, v, 420, 420, 102) * 0.4
+      const stroke = cloud(u, v, 4, 3, 103)
+      const fleck = step(0.7, 0.95, noise(u, v, 260, 260, 104))
+      return { colour: blend(shade(c, 0.66 + tuft * 0.56 + (stroke - 0.5) * 0.1), shade(c, 1.5), fleck * 0.3), height: (tuft * 0.8 + stroke * 0.2) * 0.006 }
+    },
+  }
+}
+
+/** The black cloth of an office chair: threads over and under each other, so it does not turn into one dark spot. */
+function woven(c: Rgb): Recipe {
+  const [period, count] = [0.24, 40]
+  return {
+    period: [period, period],
+    pixels: [512, 512],
+    draw(x, y) {
+      const [u, v] = [(x / period) * count, (y / period) * count]
+      const over = (Math.floor(u) + Math.floor(v)) % 2 === 0
+      const thread = Math.sin((over ? mod(v, 1) : mod(u, 1)) * Math.PI)
+      const tone = 0.62 + thread * 0.5 + (over ? 0.12 : 0) + (cloud(x / period, y / period, 6, 6, 121) - 0.5) * 0.12
+      return { colour: shade(c, tone), height: thread * 0.0009 }
+    },
+  }
+}
+
+/** Wall paint put on with a roller: an even colour with a very fine grain that only shows in light from the side. */
+function rolled(c: Rgb): Recipe {
+  const period = 0.8
+  return {
+    period: [period, period],
+    pixels: [512, 512],
+    draw(x, y) {
+      const [u, v] = [x / period, y / period]
+      const grain = noise(u, v, 110, 130, 111) * 0.6 + noise(u, v, 230, 210, 112) * 0.4
+      return { colour: shade(c, 1 + (grain - 0.5) * 0.07 + (cloud(u, v, 5, 5, 113) - 0.5) * 0.025), height: grain * 0.0011 }
+    },
+  }
+}
+
 /** Wood with fine upright stripes, as on kitchen fronts. */
 function streaks(c: Rgb): Recipe {
   const period = 1.2
@@ -416,6 +462,8 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
         pixels: [cellNames.length * 8, 16],
         draw: (x, y) => ({ colour: parseColour(petals[cellNames[Math.floor(x)] ?? 'dry'][Math.floor(y)] ?? '#ffffff'), height: 0 }),
       }
+    case 'weave':
+      return woven(c)
     case 'bark':
       return rough(c, 0.5, 9, 0.7, 0.012)
     case 'asphalt':
@@ -467,17 +515,18 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
       return ribs(c, null, 'y', 0.18, 12, 0.018)
     case 'solar':
       return cells(c)
-    case 'plaster':
     case 'paint':
     case 'paint-low':
     case 'clay':
     case 'navy':
     case 'moss':
     case 'forest':
-    case 'anthracite':
     case 'sage':
     case 'taupe':
-      return rough(c, 1.2, 8, 0.035, 0.0006)
+    case 'plaster':
+      return rolled(c)
+    case 'anthracite':
+      return rough(c, 0.4, 60, 0.05, 0.0003)
     case 'fabric':
       return rough(c, 0.3, 64, 0.07, 0.0012, 512)
     case 'leather':
@@ -486,7 +535,7 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
     case 'rug':
       return rough(c, 0.4, 30, 0.4, 0.004)
     case 'carpet':
-      return rough(c, 0.5, 60, 0.2, 0.005, 512)
+      return pile(c)
     case 'concrete':
       return rough(c, 2, 5, 0.14, 0.0015)
     case 'roofing':

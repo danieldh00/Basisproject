@@ -47,7 +47,7 @@ const shadeFragment = /* glsl */ `
       v = at(vUv + way * vec2(uPixel.x / uPixel.y, 1.0) * (0.12 + 0.95 * k)) - p;
       wide += max(0.0, dot(v, n) - 0.03) / (dot(v, v) + 0.1) * step(dot(v, v), 2.6);
     }
-    float shade = clamp(1.0 - near * 0.34 / float(uCount), 0.0, 1.0) * clamp(1.0 - wide * 1.25 / float(uCount), 0.0, 1.0);
+    float shade = clamp(1.0 - near * 0.34 / float(uCount), 0.0, 1.0) * clamp(1.0 - wide * 1.0 / float(uCount), 0.0, 1.0);
     gl_FragColor = vec4(vec3(max(0.1, shade)), 1.0);
   }`
 /** Takes the grain out of the shade without letting it run over an edge. */
@@ -111,10 +111,23 @@ const showFragment = /* glsl */ `
   uniform float uSolid;
   ${place}
   ${focus}
+  /** The shade is worked out at half the size; along an edge only what is as far away counts, so it stays as straight as the edge. */
+  float sharp() {
+    vec2 size = vec2(textureSize(uShade, 0));
+    vec2 q = vUv * size - 0.5; vec2 f = fract(q); vec2 low = (floor(q) + 0.5) / size;
+    float here = at(vUv).z; float sum = 0.0; float all = 0.0;
+    for (int y = 0; y < 2; y++) for (int x = 0; x < 2; x++) {
+      vec2 o = vec2(float(x), float(y)); vec2 uv = low + o / size;
+      float w = (x == 0 ? 1.0 - f.x : f.x) * (y == 0 ? 1.0 - f.y : f.y) + 0.001;
+      w *= 1.0 / (0.0004 + pow(abs(at(uv).z - here) / -here, 2.0) * 400.0);
+      sum += texture2D(uShade, uv).r * w; all += w;
+    }
+    return sum / all;
+  }
   void main() {
     float depth = texture2D(uDepth, vUv).r;
     vec3 c = texture2D(uColour, vUv).rgb;
-    float shade = mix(1.0, texture2D(uShade, vUv).r, uSolid);
+    float shade = mix(1.0, sharp(), uSolid);
     // What gives light itself is not darkened, and shade keeps a little of the colour around it.
     float lamp = smoothstep(0.8, 1.0, max(c.r, max(c.g, c.b))) * uNight;
     shade = mix(shade, 1.0, lamp);
@@ -129,12 +142,15 @@ const showFragment = /* glsl */ `
     // By day an open floor is under a roof that is not drawn: lift it, as a camera does with its
     // exposure, and take out the blue of the sky with its white balance.
     float inside = uOpen * (1.0 - uNight) * (1.0 - far);
-    c = mix(c, pow(c, vec3(0.70, 0.73, 0.78)) * vec3(1.02, 1.0, 0.97), inside);
+    c = mix(c, pow(c, vec3(0.71)) * vec3(0.99, 1.0, 1.02), inside);
+    // That lift makes colours pale; paint and carpet keep theirs.
+    c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * inside), 0.0);
     c += texture2D(uShine, vUv).rgb * mix(0.10, 0.5, uNight);
     // The look of a film: cool in the shade, warm in the light, and a little more depth in between.
     float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
     float light = smoothstep(0.0, 0.75, grey);
-    c *= mix(mix(vec3(0.95, 0.99, 1.06), vec3(1.05, 1.0, 0.93), light), vec3(1.0), 0.25);
+    // White stays white in a room by day.
+    c *= mix(mix(vec3(0.95, 0.99, 1.06), vec3(1.05, 1.0, 0.93), light), vec3(1.0), max(0.25, inside));
     c = mix(vec3(grey), c, 0.93);
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.24 * (1.0 - uNight * 0.6));
     vec2 q = vUv - 0.5;

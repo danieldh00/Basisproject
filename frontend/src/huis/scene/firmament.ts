@@ -38,6 +38,8 @@ export class Firmament {
   private due = true
   private since = 1
   private ambient = 1
+  /** The light of the sky itself, as it falls on a window. */
+  readonly skylight = new Color()
   private drift = 0
   private flash = { at: 6, left: 0 }
   private open = false
@@ -171,6 +173,7 @@ export class Firmament {
     this.weather.uWet.value = air.wet
     this.weather.uSnow.value = air.white
     this.ambient = look.ambient
+    this.skylight.copy(look.side).multiplyScalar(look.ambient)
     this.due = true
     if (this.since < SHINE_SECONDS && !jump) return
     this.since = 0

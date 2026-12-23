@@ -21,6 +21,7 @@ import { HouseBuilder, type WallPart } from './house'
 import { Firmament } from './firmament'
 import { Rain } from './rain'
 import { Spots } from './spots'
+import { Daylight } from './windows'
 import { Streams, type StreamNow } from './streams'
 import { OUTSIDE } from './surfaces'
 import type { Part, Surface } from './parts'
@@ -158,6 +159,7 @@ export class HouseScene {
   private devices: Devices | null = null
   private streams: Streams | null = null
   private readonly spots: Spots
+  private readonly daylight: Daylight
   private file: HouseDevices | null = null
   private routes: Route[] = []
   private readonly handles = new Handles()
@@ -246,6 +248,7 @@ export class HouseScene {
     this.walls = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
     this.spots = new Spots(model, this.house.parts.cut)
+    this.daylight = new Daylight(model, this.house.parts.cut)
     this.scene.add(this.handles.group, this.spots.beams)
     for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
     this.camera.layers.enable(LIVE)
@@ -350,6 +353,7 @@ export class HouseScene {
   private between(): void {
     const { level: at } = this.view
     this.spots.open(this.shownLevel())
+    this.daylight.open(this.shownLevel())
     const level = at === null ? undefined : this.model.levels[at]
     // The ground floor also shows what lies in the crawl space.
     this.streams?.between(level === undefined ? null : [at === 0 ? -100 : level.floor - 0.1, level.floor + level.ceiling + 0.2])
@@ -603,6 +607,7 @@ export class HouseScene {
     // A wall that is cut through is dark, as on a drawing: then the rooms stand out and not the walls.
     if (name === 'cap') return '#47413d'
     if (name === 'petals') return '#ffffff'
+    if (name === 'weave') return '#3b3b3b'
     const known = name === 'slabs' ? 'concrete' : name
     return this.model.colours[known] ?? defaultColours[known]
   }
@@ -1268,6 +1273,7 @@ export class HouseScene {
     // Around an open floor the evening stays dark, so the floor itself stands out.
     this.house.parts.cut.uOpen.value = this.shownLevel() === null ? 0 : this.firmament.night
     this.spots.night(this.firmament.night)
+    this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, this.shownLevel() !== null)
     this.glow.night(this.shownLevel() === null ? this.firmament.night : 0)
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, this.controls.target, this.camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
@@ -1357,7 +1363,7 @@ export class HouseScene {
   }
 }
 
-const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals'
+const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals' || name === 'weave'
 /** Closer than this a small room no longer shows where it is. */
 const ROOM_NEAR = 4.2
 /** How much of the house the houses across the street may cover before the viewer rises above them. */

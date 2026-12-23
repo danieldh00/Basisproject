@@ -8,7 +8,7 @@ import { Parts } from './parts'
 import { fallen, isLittered, plant, type Season } from './plants'
 import { seeded } from './random'
 import { winder } from './stairs'
-import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceOptions } from './surfaces'
+import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceName, type SurfaceOptions } from './surfaces'
 
 /** A wall that can sink: where it stands, which way is out, and its height range. */
 export interface WallPart {
@@ -43,6 +43,8 @@ const ROOF = 90
 const add = (p: Point3, q: Point3, k = 1): Point3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]
 const times = (p: Point3, k: number): Point3 => [p[0] * k, p[1] * k, p[2] * k]
 
+/** Half the gap around a door of a cupboard. */
+const SEAM = 0.004
 /** Thickness of the boards around the window of a dormer. */
 const PLATE = 0.01
 /** Thickness of the sides of a dormer. */
@@ -88,6 +90,7 @@ export class HouseBuilder {
     if (model.roof !== undefined) this.gable(model.roof)
     for (const roof of model.flatRoofs) this.flat(roof)
     this.outside(still)
+    for (const part of [...this.result.walls, ...this.result.covers].map((q) => q.part).concat(this.result.levels)) this.parts.stay(part)
   }
 
   private level(level: Level, index: number): void {
@@ -358,7 +361,15 @@ export class HouseBuilder {
       const round = roundness[material] ?? 0.007
       const least = Math.min(x1 - x0, y1 - y0, z1 - z0)
       // On something thin nobody sees it.
-      if (least < 0.024) this.surfaces.box(corner, a1, b1, [0, 0, z1 - z0], material, options)
+      const panel = z1 - z0 > 0.3 && Math.max(x1 - x0, y1 - y0) > 0.3 && least >= 0.01 && least < 0.031 && least < z1 - z0
+      if (panel) {
+        // A door or a front: fine round edges, and a dark seam between it and what it hangs in.
+        const [thinX, thinY] = [x1 - x0 < 0.031, y1 - y0 < 0.031]
+        const [sx, sy] = [thinX ? 0 : SEAM, thinY ? 0 : SEAM]
+        this.surfaces.rounded(add(add(add(corner, x, sx), y, sy), [0, 0, 1], SEAM), times(x, x1 - x0 - 2 * sx), times(y, y1 - y0 - 2 * sy), [0, 0, z1 - z0 - 2 * SEAM], least * 0.3, 1, material, options)
+        const [ix, iy] = [thinX ? least * 0.3 : 0, thinY ? least * 0.3 : 0]
+        this.surfaces.box(add(add(corner, x, ix), y, iy), times(x, x1 - x0 - 2 * ix), times(y, y1 - y0 - 2 * iy), [0, 0, z1 - z0], 'dark', options)
+      } else if (least < 0.024) this.surfaces.box(corner, a1, b1, [0, 0, z1 - z0], material, options)
       else this.surfaces.rounded(corner, a1, b1, [0, 0, z1 - z0], Math.min(round, least * 0.4), round > 0.02 && this.detail >= 1 ? 3 : round > 0.02 ? 2 : 1, material, options)
       this.surfaces.polygon([corner, add(corner, a1), add(add(corner, a1), b1), add(corner, b1)], material, { ...options, lid: [corner[2], corner[2] + z1 - z0] })
     }
@@ -371,7 +382,7 @@ export class HouseBuilder {
       else m.multiply(new Matrix4().makeTranslation(0, 0.5, 0))
       this.surfaces.shape(geometry, m, material, options)
     }
-    const soft = (parts: BufferGeometry[], cx: number, cy: number, z: number, material: MaterialName): void => {
+    const soft = (parts: BufferGeometry[], cx: number, cy: number, z: number, material: SurfaceName): void => {
       const c = add(add([base[0], base[1], base[2] + z], x, cx), y, cy)
       for (const part of parts) this.surfaces.shape(part, new Matrix4().makeRotationZ(a).setPosition(...c), material, options, true)
     }
@@ -411,7 +422,7 @@ export class HouseBuilder {
       plant(this.surfaces, this.random, { kind: 'shrub', at: [base[0], base[1]], radius: w / 2, height: h * 0.86, blossom: false }, options, this.detail, base[2] + h * 0.14)
     } else if (item.shape === 'office-chair') {
       const { cushions, tubes, wheels } = officeChair(w, d, h)
-      for (const c of cushions) soft([cushion(c.wide, c.thick, c.along, this.detail)], c.x, 0, 0, item.material)
+      for (const c of cushions) soft([cushion(c.wide, c.thick, c.along, this.detail)], c.x, 0, 0, item.material === 'dark' ? 'weave' : item.material)
       const place = new Matrix4().makeRotationZ(a).setPosition(...base)
       for (const { from, to, radius, material } of tubes) {
         const [p, q] = [new Vector3(...from), new Vector3(...to)]
