@@ -11,7 +11,8 @@ import type { DeviceNow } from '../model/live'
 import { snap } from '../model/arrange'
 import { corners, routes, type Route } from '../model/routes'
 import type { HouseModel, MaterialName, Point3, Room } from '../model/schema'
-import { Around3D, type Aside } from './around'
+import { Cars } from './cars'
+import { Around3D, blocks, type Aside } from './around'
 import { createBake, type Bake } from './bake'
 import { Devices, isBehind, toScene } from './devices'
 import { Glow } from './glow'
@@ -22,10 +23,10 @@ import { Rain } from './rain'
 import { Spots } from './spots'
 import { Streams, type StreamNow } from './streams'
 import { OUTSIDE } from './surfaces'
-import type { Surface } from './parts'
+import type { Part, Surface } from './parts'
 import { fingerprint, keep, readKept } from '@/api/houseStore'
 
-import { LIVE, Still } from './still'
+import { Finish, LIVE } from './finish'
 import { Touch } from './touch'
 import { cardNames, drawCard, type CardName } from './foliage'
 import { seasonOf } from './plants'
@@ -52,6 +53,8 @@ export interface HouseNow {
   devices: Map<string, DeviceNow>
   rooms: Map<string, { temperature: number | null; motion: boolean }>
   streams: Map<string, StreamNow>
+  /** The people who are known to be at home at this moment. */
+  home: ReadonlySet<string>
   tint: boolean
   /** Energy view: the house becomes see-through. */
   ghost: boolean
@@ -110,10 +113,10 @@ const CALM_FRAME_MS = 1000 / 31
 const NEAR_DEVICE = 28
 const NEAR_STREAM = 14
 const roughness: Partial<Record<MaterialName, number>> = {
-  brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, corrugated: 0.7,
-  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, cognac: 0.4, mahogany: 0.24, wenge: 0.42, zebrano: 0.5, rust: 0.45, slate: 0.75, marble: 0.2, stone: 0.8, pine: 0.55, brass: 0.35, lacquer: 0.35, navy: 0.85, moss: 0.85, sage: 0.9, taupe: 0.9, lime: 0.4, jungle: 0.85, 'tiles-wall': 0.25, 'tiles-blue': 0.35, cream: 0.95, wallpaper: 0.85, panelling: 0.6, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
+  brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, clinkers: 0.9, corrugated: 0.7,
+  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, cognac: 0.4, mahogany: 0.24, wenge: 0.42, zebrano: 0.5, rust: 0.45, slate: 0.75, marble: 0.2, stone: 0.8, pine: 0.55, brass: 0.35, lacquer: 0.35, iron: 0.42, navy: 0.85, moss: 0.85, sage: 0.9, taupe: 0.9, lime: 0.4, jungle: 0.85, 'tiles-wall': 0.25, 'tiles-blue': 0.35, cream: 0.95, wallpaper: 0.85, panelling: 0.6, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
 }
-const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, brass: 0.8, corrugated: 0.15, solar: 0 }
+const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, brass: 0.8, iron: 0.45, corrugated: 0.15, solar: 0 }
 
 const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
 /** Shortest way round. */
@@ -141,11 +144,12 @@ export class HouseScene {
   private readonly holes = new Map<CardName, MeshDepthMaterial[]>()
   private readonly firmament: Firmament
   private readonly rain: Rain
+  private readonly cars: Cars
   private readonly glow: Glow
-  /** Corners of the house that nothing around it may hide. */
-  private readonly outline: Point3[]
-  /** The same, but closer together: a narrow tree in front of the house is in the way too. */
+  /** Points of the house that nothing around it may hide, close together: a narrow tree in front of it is in the way too. */
   private readonly walls: Point3[]
+  /** Where the viewer last stood without a house in between. */
+  private readonly checked = new Vector3(Infinity, 0, 0)
   private readonly atlas: number
   private readonly bakeGeometry: BufferGeometry
   private readonly cleanup: (() => void)[] = []
@@ -190,7 +194,7 @@ export class HouseScene {
   private turned = false
   /** The kept picture is out of date. */
   private stale = true
-  private readonly still: Still | null
+  private readonly finish: Finish | null
   private readonly small: boolean
   private frames = 0
   private ratio: number
@@ -210,9 +214,9 @@ export class HouseScene {
     const small = plain || Math.min(window.screen.width, window.screen.height) < 700
     this.small = small
     this.ratio = plain ? 0.5 : Math.min(window.devicePixelRatio, small ? 1.75 : 2)
-    this.still = small ? new Still(this.renderer) : null
-    this.house = new HouseBuilder(model, small ? 0.5 : 1)
-    this.around = new Around3D(model, this.house.parts, plain ? 0.1 : small ? 0.45 : 1, seasonOf(new Date()))
+    const season = seasonOf(new Date())
+    this.house = new HouseBuilder(model, small ? 0.5 : 1, season)
+    this.around = new Around3D(model, this.house.parts, plain ? 0.1 : small ? 0.45 : 1, season)
     const built = this.house.surfaces.build(Math.min(small ? 1024 : 2048, this.renderer.capabilities.maxTextureSize))
     this.atlas = built.atlas
     this.bakeGeometry = built.bake
@@ -227,18 +231,20 @@ export class HouseScene {
     this.firmament = new Firmament(this.renderer, this.scene, this.house.parts.weather, model, plain ? 1024 : small ? 2048 : 4096)
     this.rain = new Rain(small)
     this.glow = new Glow(model)
+    this.cars = new Cars(model.outside.cars, -0.03)
+    this.scene.add(this.cars.group)
     this.scene.add(this.rain.drops, this.rain.flakes, this.glow.group)
     const walls = model.levels.flatMap((l) => l.walls.filter((w) => w.outer).flatMap((w) => [w.from, w.to]))
     const [xs, ys] = [walls.map((q) => q[0]), walls.map((q) => q[1])]
     const span = (list: number[], or: [number, number]): [number, number] => (list.length === 0 ? or : [Math.min(...list), Math.max(...list)])
     const [wx, wy] = [span(xs, model.outside.ground.x), span(ys, model.outside.ground.y)]
     const top = model.roof?.ridge[1] ?? 6
-    this.outline = [...wx.flatMap((x) => wy.map((y): Point3 => [x, y, 1.2])), [(wx[0] + wx[1]) / 2, (wy[0] + wy[1]) / 2, top * 0.7]]
+    this.finish = plain ? null : new Finish(this.renderer, wx, [-wy[1], -wy[0]])
     const along = ([a, b]: [number, number], steps: number): number[] => Array.from({ length: steps + 1 }, (_, i) => a + ((b - a) * i) / steps)
     this.walls = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
     this.spots = new Spots(model, this.house.parts.cut)
-    this.scene.add(this.handles.group)
+    this.scene.add(this.handles.group, this.spots.beams)
     for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
     this.camera.layers.enable(LIVE)
     if (file !== null) this.furnish(file)
@@ -293,6 +299,7 @@ export class HouseScene {
     this.spots.update(this.file, now.devices)
     this.glow.update(this.file, now.devices)
     this.firmament.aim(now.sky)
+    if (this.cars.update(now.home)) this.shadowsDue = true
     this.streams?.update(now.streams)
     this.streams?.through(now.ghost)
     this.ghost.goal = now.ghost ? 1 : 0
@@ -495,7 +502,7 @@ export class HouseScene {
   /** The house as it is now, to show at once the next time. */
   picture(): Promise<Blob | null> {
     if (!this.shown || this.lost || this.disposed) return Promise.resolve(null)
-    this.renderer.render(this.scene, this.camera)
+    this.draw(false)
     this.stale = true
     this.request()
     return new Promise((resolve) => {
@@ -550,6 +557,7 @@ export class HouseScene {
     this.firmament.dispose()
     this.rain.dispose()
     this.glow.dispose()
+    this.spots.dispose()
     this.handles.dispose()
     this.devices?.dispose()
     this.streams?.dispose()
@@ -564,7 +572,8 @@ export class HouseScene {
       m.normalMap?.dispose()
       m.dispose()
     }
-    this.still?.dispose()
+    this.finish?.dispose()
+    this.cars.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
   }
@@ -572,7 +581,7 @@ export class HouseScene {
   /** One mesh per material, with a shadow that follows the moving parts. */
   private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: SurfaceName): void {
     const mesh = new Mesh(geometry, material)
-    const foliage = isCard(name) || name === 'leaves' || name === 'blossom' || name === 'grass'
+    const foliage = isCard(name) || name === 'leaves' || name === 'blossom' || name === 'petals' || name === 'grass'
     mesh.frustumCulled = false
     mesh.receiveShadow = true
     mesh.castShadow = name !== 'glass' && name !== 'grass'
@@ -589,6 +598,9 @@ export class HouseScene {
 
   private colour(name: Exclude<SurfaceName, CardName>): string {
     if (name === 'bark') return '#6f6353'
+    // A wall that is cut through is dark, as on a drawing: then the rooms stand out and not the walls.
+    if (name === 'cap') return '#47413d'
+    if (name === 'petals') return '#ffffff'
     const known = name === 'slabs' ? 'concrete' : name
     return this.model.colours[known] ?? defaultColours[known]
   }
@@ -604,7 +616,7 @@ export class HouseScene {
       material.depthWrite = false
       material.envMapIntensity = 1.7
     }
-    if (isCard(name) || name === 'leaves' || name === 'blossom' || name === 'grass') material.side = DoubleSide
+    if (isCard(name) || name === 'leaves' || name === 'blossom' || name === 'petals' || name === 'grass') material.side = DoubleSide
     this.house.parts.attach(material, surfaceOf(name))
     set.set(name, material)
     return material
@@ -894,7 +906,7 @@ export class HouseScene {
     if (room !== undefined && open !== undefined) {
       for (const [x, y] of room.outline) {
         push(x, y, open.floor - 0.2)
-        push(x, y, open.floor + 1.6)
+        push(x, y, open.floor + 1.2)
       }
       return points
     }
@@ -917,6 +929,13 @@ export class HouseScene {
     return points
   }
 
+  /** How steep to look into the chosen room: the smaller it is, the more from above, or its own walls hide it. */
+  private over(): number {
+    const outline = this.room()?.outline ?? []
+    const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
+    return Math.min(0.72, Math.max(0.24, 0.33 * Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))))
+  }
+
   private goal(): { target: Vector3; at: Spherical } {
     const points = this.focus()
     const low = points.reduce((a, b) => a.clone().min(b), points[0]?.clone() ?? new Vector3())
@@ -926,7 +945,7 @@ export class HouseScene {
     const cut = this.view.cut ?? null
     const portrait = this.width < this.height
     const theta = cut !== null ? (cut * Math.PI) / 2 - cut * 0.12 : (front && outside ? Math.PI : 0) + (outside ? -0.62 : -0.42)
-    const phi = cut !== null ? 1.4 : outside ? 1.08 : this.view.room !== null ? 0.72 : portrait ? 0.5 : 0.62
+    const phi = cut !== null ? 1.4 : outside ? 1.08 : this.view.room !== null ? this.over() : portrait ? 0.5 : 0.62
     const target = low.clone().add(high).multiplyScalar(0.5)
     const toCamera = new Vector3().setFromSpherical(new Spherical(1, phi, theta))
     const right = new Vector3(0, 1, 0).cross(toCamera).normalize()
@@ -954,7 +973,7 @@ export class HouseScene {
       }
       target.addScaledVector(right, ((box.l + box.r) / 2) * radius).addScaledVector(upward, ((box.b + box.t) / 2) * radius)
     }
-    return { target, at: new Spherical(Math.min(this.nearest, radius * (this.view.device != null ? 1 : this.view.room === null ? 1.05 : 1.15)), phi, theta) }
+    return { target, at: new Spherical(Math.min(this.nearest, Math.max(this.view.room === null || this.view.device != null ? 0 : ROOM_NEAR, radius) * (this.view.device != null ? 1 : this.view.room === null ? 1.02 : 1.04)), phi, theta) }
   }
 
   private spherical(): { target: Vector3; at: Spherical } {
@@ -1076,6 +1095,44 @@ export class HouseScene {
     }
   }
 
+  /** Rises above the houses across the street when they come between the viewer and the house. They stay whole. */
+  private rise(): boolean {
+    if (this.view.cut != null) return false
+    if (this.camera.position.equals(this.checked)) return false
+    const { target } = this.controls
+    const at = new Spherical().setFromVector3(this.camera.position.clone().sub(target))
+    // Only what lies in the direction of the viewer can come in between.
+    const reach = Math.hypot(this.camera.position.x - target.x, this.camera.position.z - target.z)
+    const [px, py] = [Math.sin(at.theta), -Math.cos(at.theta)]
+    const houses = this.around.asides.flatMap((a) => {
+      if (a.eave === null || a.attached) return []
+      const walls = a.walls.filter((w, i) => {
+        const spot = a.spots[i]
+        if (spot === undefined) return false
+        const [dx, dy] = [spot.at[0] - target.x, spot.at[1] + target.z]
+        const along = dx * px + dy * py
+        return along > -spot.radius && along < reach + spot.radius + 2 && Math.abs(dx * py - dy * px) < spot.radius + 12
+      })
+      return walls.length === 0 ? [] : [{ ...a, walls }]
+    })
+    const points = this.walls.filter((_, i) => i % 5 === 0)
+    const eye = new Vector3()
+    const start = at.phi
+    const covered = (): boolean => {
+      eye.setFromSpherical(at).add(target)
+      const from: Point3 = [eye.x, -eye.z, eye.y]
+      return houses.some((a) => this.within(a, eye) || points.filter((p) => blocks(a, from, p)).length > points.length * MAY_HIDE)
+    }
+    while (at.phi > this.controls.minPolarAngle + 0.02 && covered()) at.phi -= 0.02
+    if (at.phi === start) {
+      this.checked.copy(this.camera.position)
+      return false
+    }
+    if (!this.calm && start - at.phi > 0.02) at.phi = start + (at.phi - start) * 0.18
+    this.camera.position.setFromSpherical(at).add(target)
+    return true
+  }
+
   /** Decides per part how it stands in this view: lifted, cut open or whole. */
   private aim(jump: boolean): boolean {
     const { parts, result } = this.house
@@ -1086,12 +1143,14 @@ export class HouseScene {
       if (w.out === null) return false
       return (eye.x - w.middle[0]) * w.out[0] + (-eye.z - w.middle[1]) * w.out[1] > 0
     }
-    for (const w of result.walls) {
-      if (level === null || w.level < level) parts.aim(w.part, {}, w.top)
-      else if (w.level > level) parts.aim(w.part, { fade: 0, lift: 2.2 }, w.top)
-      else if (w.out === null) parts.aim(w.part, { cut: Math.min(w.top, w.floor + INNER_WALL) }, w.top)
-      else parts.aim(w.part, facing(w) ? { cut: Math.min(w.top, w.floor + LOW_WALL) } : {}, w.top)
+    const stands = (w: WallPart): Partial<Part> => {
+      if (level === null || w.level < level) return {}
+      if (w.level > level) return { fade: 0, lift: 2.2 }
+      if (w.out === null) return { cut: Math.min(w.top, w.floor + INNER_WALL) }
+      return facing(w) ? { cut: Math.min(w.top, w.floor + LOW_WALL) } : {}
     }
+    for (const w of result.walls) parts.aim(w.part, stands(w), w.top)
+    for (const s of result.shades) parts.aim(s.part, { ...stands(s.wall), ...(s.open === this.firmament.day ? {} : { fade: 0 }) }, s.wall.top)
     result.levels.forEach((part, i) => {
       parts.aim(part, level !== null && i > level ? { fade: 0, lift: 2.2 } : {}, 0)
     })
@@ -1102,6 +1161,11 @@ export class HouseScene {
     for (const f of result.fences) parts.aim(f.part, level === 0 && facing(f) ? { cut: 0.3 } : {}, f.top)
     for (const a of this.around.asides) {
       if (this.view.cut != null) {
+        // What is built against the open side would lie in front of the rooms.
+        if (a.attached && a.walls.some((w) => w.ring.every(([x]) => (x - this.house.parts.cut.uCut.value.y) * (this.view.cut ?? 1) > -0.3))) {
+          parts.aim(a.part, { fade: 0 }, a.eave ?? 0)
+          continue
+        }
         parts.aim(a.part, a.eave === null && this.within(a) ? { fade: 0, shade: true } : a.eave !== null && !a.attached && this.within(a) ? { cut: LOW_WALL } : {}, a.eave ?? 0)
         continue
       }
@@ -1110,30 +1174,30 @@ export class HouseScene {
         parts.aim(a.part, { fade: away ? 0 : 1, shade: true }, 0)
         continue
       }
-      // Houses always stay, so there is never an empty lawn where one stands: in the way they are cut open, next door at the height of the open floor.
-      const open = a.attached ? tall !== undefined || this.within(a) : this.hides(a)
-      parts.aim(a.part, open ? { cut: Math.min(a.eave, (a.attached ? (tall?.floor ?? 0) : 0) + LOW_WALL) } : {}, a.eave)
+      // Houses always stay whole: the viewer rises above them. Only next door is cut open, at the height of the open floor.
+      const open = a.attached && (tall !== undefined || this.within(a))
+      parts.aim(a.part, open ? { cut: Math.min(a.eave, (tall?.floor ?? 0) + LOW_WALL) } : {}, a.eave)
     }
     return parts.step(jump ? 1 : Math.min(0.05, (performance.now() - this.last) / 1000), jump || this.calm)
   }
 
   /** Whether the viewer is in or right next to something around the plot. */
-  private within(aside: Aside): boolean {
-    const eye = this.camera.position
+  private within(aside: Aside, eye = this.camera.position): boolean {
+    if (aside.walls.length > 0) return eye.y < aside.top + 1.5 && aside.walls.some((w) => contains(w.near, [eye.x, -eye.z]))
     return aside.spots.some(({ at, radius }) => Math.hypot(eye.x - at[0], -eye.z - at[1]) < radius + 2 && eye.y < aside.top + 1.5)
   }
 
-  /** Whether something around the plot stands between the viewer and the house, or around the viewer. */
+  /** Whether a tree stands between the viewer and the house, or around the viewer. */
   private hides(aside: Aside): boolean {
     const eye = this.camera.position
     const [ex, ey] = [eye.x, -eye.z]
     if (this.within(aside)) return true
     return aside.spots.some(({ at, radius }) =>
-      (aside.eave === null ? this.walls : this.outline).some(([x, y, z]) => {
+      this.walls.some(([x, y, z]) => {
         const [dx, dy] = [x - ex, y - ey]
         const t = ((at[0] - ex) * dx + (at[1] - ey) * dy) / Math.max(0.01, dx * dx + dy * dy)
         // Looking down, a line that passes over the middle of a crown can still go through its far side.
-        const far = aside.eave === null ? Math.min(1, t + (radius * 0.8) / Math.max(0.1, Math.hypot(dx, dy))) : t
+        const far = Math.min(1, t + (radius * 0.8) / Math.max(0.1, Math.hypot(dx, dy)))
         return t > 0 && t < 0.96 && Math.hypot(ex + dx * t - at[0], ey + dy * t - at[1]) < radius * 0.92 && eye.y + (z - eye.y) * far < aside.top
       }),
     )
@@ -1187,6 +1251,7 @@ export class HouseScene {
       }
       this.controls.update()
       this.guard()
+      if (this.rise()) busy = true
       this.camera.lookAt(this.controls.target)
     }
     if (this.aim(false)) busy = true
@@ -1200,6 +1265,7 @@ export class HouseScene {
     this.firmament.follow(this.camera, this.controls.target)
     // Around an open floor the evening stays dark, so the floor itself stands out.
     this.house.parts.cut.uOpen.value = this.shownLevel() === null ? 0 : this.firmament.night
+    this.spots.night(this.firmament.night)
     this.glow.night(this.shownLevel() === null ? this.firmament.night : 0)
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, this.controls.target, this.camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
@@ -1211,21 +1277,15 @@ export class HouseScene {
     if (!this.calm) this.streams?.advance(seconds)
     const alive = this.alive(now)
     if (this.editing.on) this.handles.fit(this.camera)
-    // Nobody turns the house: a phone draws it once and then only the running lights.
-    if (this.still !== null && alive && !busy && !sky && !turned) {
-      if (this.stale) {
-        this.still.take(this.scene, this.camera)
-        this.labels()
-      }
-      this.stale = false
-      this.still.show(this.scene, this.camera)
-    } else {
-      this.stale = true
-      // The streams come once the house itself is drawn, never on their own.
-      if (this.streams !== null) this.streams.group.visible = this.shown
-      this.renderer.render(this.scene, this.camera)
+    // The streams come once the house itself is drawn, never on their own.
+    if (this.streams !== null) this.streams.group.visible = this.shown
+    // Nobody turns the house and no leaf moves: it is drawn once, and then only the running lights.
+    const rests = this.finish !== null && !busy && !sky && !turned && (this.small || !this.firmament.moves(true))
+    if (!rests || this.stale) {
+      this.draw(!rests)
       this.labels()
-    }
+    } else this.finish.show(this.scene, this.camera)
+    this.stale = !rests
     if (!this.shown) {
       if (this.streams !== null) this.streams.group.visible = true
       this.request()
@@ -1238,6 +1298,16 @@ export class HouseScene {
     // A turn of the camera comes in as an event and draws at full pace.
     this.idle = !busy && !sky && !turned && alive
     if (busy || sky || turned || alive) this.again()
+  }
+
+  /** The whole picture. */
+  private draw(quick: boolean): void {
+    if (this.finish === null) {
+      this.renderer.render(this.scene, this.camera)
+      return
+    }
+    this.finish.take(this.scene, this.camera, { night: this.firmament.night, open: this.shownLevel() !== null, solid: 1 - this.ghost.now }, quick)
+    this.finish.show(this.scene, this.camera)
   }
 
   /** Lowers the resolution when the device cannot keep up. */
@@ -1285,9 +1355,13 @@ export class HouseScene {
   }
 }
 
-const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs'
+const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals'
+/** Closer than this a small room no longer shows where it is. */
+const ROOM_NEAR = 4.2
+/** How much of the house the houses across the street may cover before the viewer rises above them. */
+const MAY_HIDE = 0.2
 const isCard = (name: SurfaceName): name is CardName => (cardNames as readonly string[]).includes(name)
 
 function surfaceOf(name: SurfaceName): Surface {
-  return isCard(name) ? 'card' : name === 'leaves' || name === 'blossom' ? 'leaf' : name === 'grass' ? 'blade' : name === 'glass' ? 'glass' : 'solid'
+  return isCard(name) ? 'card' : name === 'leaves' || name === 'blossom' || name === 'petals' ? 'leaf' : name === 'grass' ? 'blade' : name === 'glass' ? 'glass' : 'solid'
 }

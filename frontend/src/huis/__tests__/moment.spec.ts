@@ -25,6 +25,7 @@ const log: HouseDayLog = {
     { at: seconds('2026-12-22T09:00:00Z'), condition: 'cloudy', temperature: 0, wind: 18, bearing: 270, clouds: 90 },
   ],
   lamps: { 'light.voorbeeld_leeslamp': [[seconds('2026-12-21T23:00:00Z'), false, null, null, null], [seconds('2026-12-22T07:00:00Z'), true, 128, 2700, null]] },
+  persons: { 'person.a': [[seconds('2026-12-21T23:00:00Z'), true], [seconds('2026-12-22T07:30:00Z'), false]], 'person.b': [[seconds('2026-12-22T12:00:00Z'), true]] },
 }
 const data: HouseStates = {
   connected: true,
@@ -69,6 +70,16 @@ describe('the clock of a day', () => {
 })
 
 describe('another moment', () => {
+  it('knows who was at home then, and says nothing about somebody it did not see yet', () => {
+    const home = (iso: string): (string | undefined)[] => {
+      const states = statesAt(file, Date.parse(iso), null, log, now, { azimuth: 180, elevation: 10 })
+      return ['person.a', 'person.b'].map((id) => states[id]?.state)
+    }
+    expect(home('2026-12-22T06:00:00Z')).toEqual(['home', undefined])
+    expect(home('2026-12-22T11:00:00Z')).toEqual(['not_home', undefined])
+    expect(home('2026-12-22T13:00:00Z')).toEqual(['not_home', 'home'])
+  })
+
   const at = Date.parse('2026-12-22T11:20:00Z')
   const history: HouseHistory = {
     status: 'ready',

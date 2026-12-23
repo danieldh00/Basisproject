@@ -47,7 +47,8 @@ const weathered = (shines: boolean, tufts: boolean): string => /* glsl */ `
   diffuseColor.rgb *= mix(1.0, 0.8 + 0.42 * broad, land);
   // Little light gets to the foot of a wall, a fence or a shrub.
   diffuseColor.rgb *= mix(1.0, mix(0.58, 1.0, smoothstep(-0.05, 1.1, vSpot.y)), step(1.5, vPart.w) * (1.0 - step(0.95, vUp)));
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), 0.62 * uNight * outdoors);
+  // Moonlight: hardly any colour is left, and what is left is blue.
+  diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15)) * vec3(0.8, 0.95, 1.2), 0.6 * uNight * outdoors);
   if (outdoors > 0.5 && uWet + uSnow > 0.001) {
     float puddle = smoothstep(0.52, 0.72, patches(vSpot.xz * 0.9) * 0.65 + patches(vSpot.xz * 2.7) * 0.35) * step(0.97, vUp) * step(vSpot.y, 0.3);
     diffuseColor.rgb *= 1.0 - uWet * (0.16 + 0.26 * upward);
@@ -71,8 +72,11 @@ export interface Part {
 }
 
 
-/** Soft light of its own on an open floor in the evening, as on a scale model, so a room without a lamp still can be read. */
-const MODEL_LIGHT = 0.5
+/**
+ * Soft light of its own on an open floor in the evening, as on a scale model, so a room without a lamp still can be read.
+ * White gets a third of it, otherwise a fridge or a window sill looks like a lamp.
+ */
+const MODEL_LIGHT = 0.62
 /** How much darker the surroundings get around an open floor in the evening. */
 const STEP_BACK = 0.3
 
@@ -158,6 +162,17 @@ export class Parts {
         #include <clipping_planes_fragment>`,
       )
       if (surface === 'solid') {
+        // Indoors there is a ceiling, even when it is not drawn: a black worktop does not mirror the blue sky.
+        shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        #if defined(RE_IndirectDiffuse) && defined(USE_ENVMAP)
+          irradiance = mix(mix(vec3(dot(irradiance, vec3(0.3, 0.5, 0.2))), irradiance, 0.35), irradiance, outdoors);
+          // Right under a lamp white keeps its drawing, as in a photo that is exposed for the lamp.
+          float strong = max(irradiance.r, max(irradiance.g, irradiance.b));
+          if (outdoors < 0.5 && strong > 1.5) irradiance *= (1.5 + (strong - 1.5) / (1.0 + (strong - 1.5) / 1.1)) / strong;
+        #endif
+        #if defined(RE_IndirectSpecular) && defined(USE_ENVMAP)
+          radiance = mix(vec3(dot(radiance, vec3(0.3, 0.5, 0.2))) * vec3(0.5, 0.48, 0.45), radiance, outdoors);
+        #endif`)
         // A wall that is cut through shows its inside: that is drawn as one even face.
         shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `if (uCut.x != 0.0 && !gl_FrontFacing) outgoingLight = vec3(0.045, 0.041, 0.038);\n#include <opaque_fragment>`)
       }
@@ -165,7 +180,7 @@ export class Parts {
       if (surface === 'card') shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
       // No two leaves are the same green.
       const tint = surface === 'card' ? 'diffuseColor.rgb *= 0.78 + 0.44 * patches(vSpot.xz * 1.3 + vSpot.y);' : surface === 'leaf' ? 'diffuseColor.rgb *= 0.72 + 0.5 * speck(floor(vSpot.xz * 9.0) + floor(vSpot.y * 9.0) * 3.1);' : ''
-      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= 1.0 - ${STEP_BACK.toFixed(2)} * uOpen * outdoors;\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.94, 0.86) * ${MODEL_LIGHT.toFixed(2)} * uOpen * (1.0 - outdoors) * (0.55 + 0.25 * max(vUp, 0.0) + 0.2 * max(normal.z, 0.0));\n#include <lights_physical_fragment>`)
+      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= 1.0 - ${STEP_BACK.toFixed(2)} * uOpen * outdoors;\nfloat nook = 1.0;\n#ifdef USE_AOMAP\n  nook = texture2D(aoMap, vAoMapUv).r;\n#endif\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.87, 0.7) * ${MODEL_LIGHT.toFixed(2)} * uOpen * (1.0 - outdoors) * (1.0 - 0.68 * smoothstep(0.25, 0.75, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)))) * (0.3 + 0.7 * nook * nook) * (0.5 + 0.35 * max(vUp, 0.0) + 0.25 * max(dot(normal, normalize(vec3(0.5, 0.35, 0.8))), 0.0));\n#include <lights_physical_fragment>`)
     }
     material.customProgramCacheKey = () => `house-parts-${surface}`
   }

@@ -1,13 +1,33 @@
 import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three'
 
-import type { Point2 } from '../model/schema'
+import type { Bloom, Point2 } from '../model/schema'
 import type { CardName } from './foliage'
 import type { SurfaceBuilder, SurfaceOptions } from './surfaces'
+import { bloomCell } from './textures'
 
-export interface Plant { kind: 'shrub' | 'tree' | 'conifer'; at: Point2; radius: number; height: number; blossom: boolean }
-/** How much leaf a deciduous tree has now: none in winter. */
-export type Season = 'bare' | 'leaf'
-export const seasonOf = (date: Date): Season => (date.getMonth() >= 3 && date.getMonth() <= 9 ? 'leaf' : 'bare')
+export interface Plant {
+  kind: 'shrub' | 'tree' | 'conifer' | 'stems' | 'dahlia' | 'hydrangea' | 'rose' | 'lavender' | 'cover'
+  at: Point2; radius: number; height: number; blossom: boolean
+  bloom?: Bloom | undefined
+  /** Keeps its leaves all year; left out, two in three shrubs do. */
+  evergreen?: boolean | undefined
+}
+export type Season = 'winter' | 'spring' | 'summer' | 'autumn'
+/** By what the garden looks like, not by the calendar: leaves come in April and turn in October. */
+export const seasonOf = (date: Date): Season => {
+  const month = date.getMonth()
+  return month < 3 || month === 11 ? 'winter' : month < 5 ? 'spring' : month < 9 ? 'summer' : 'autumn'
+}
+/** Whether what fell from the trees still lies there: from October until the spring. */
+export const isLittered = (season: Season): boolean => season === 'autumn' || season === 'winter'
+
+/** The leaves of one plant that loses them; in autumn every plant has its own colour. */
+function leafOf(season: Season, rnd: Random): CardName {
+  if (season === 'spring') return 'foliage-fresh'
+  if (season !== 'autumn') return 'foliage'
+  const k = rnd()
+  return k < 0.45 ? 'foliage-gold' : k < 0.8 ? 'foliage-rust' : 'foliage'
+}
 
 const UP = new Vector3(0, 0, 1)
 type Random = () => number
@@ -34,9 +54,12 @@ function flower(surfaces: SurfaceBuilder, rnd: Random, c: Vector3, n: Vector3, s
   surfaces.leaf([c.clone().addScaledVector(along, -size), c.clone().addScaledVector(across, size), c.clone().addScaledVector(along, size), c.clone().addScaledVector(across, -size)], n, 'blossom', o)
 }
 
-export function plant(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions, detail: number, floor = 0, season: Season = 'leaf'): void {
+export function plant(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions, detail: number, floor = 0, season: Season = 'summer'): void {
   if (p.kind === 'conifer') conifer(surfaces, rnd, p, o, detail, floor)
   else if (p.kind === 'tree') tree(surfaces, rnd, p, o, detail, floor, season)
+  else if (p.kind === 'stems') stems(surfaces, rnd, p, o, detail, floor, season)
+  else if (p.kind === 'cover') cover(surfaces, rnd, p, o, detail, floor)
+  else if (p.kind !== 'shrub') perennial(surfaces, rnd, p, o, detail, floor, season)
   else shrub(surfaces, rnd, p, o, detail, floor, season)
 }
 
@@ -73,6 +96,7 @@ function tree(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions
   const foot = new Vector3(p.at[0], p.at[1], floor)
   const deep = detail > 0.6 ? 5 : detail > 0.25 ? 4 : 3
   const centre = new Vector3(p.at[0], p.at[1], floor + p.height * 0.55)
+  const leaves = leafOf(season, rnd)
   const size = Math.max(0.5, p.radius * (deep === 5 ? 0.3 : deep === 4 ? 0.4 : 0.55))
   for (const l of limbs(rnd, p, deep)) {
     const [from, to] = [l.from.add(foot), l.to.add(foot)]
@@ -80,7 +104,7 @@ function tree(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions
     if (l.depth < deep - 2) continue
     const way = to.clone().sub(from).normalize()
     const out = to.clone().sub(centre).normalize()
-    if (season === 'bare' || l.depth === deep) {
+    if (season === 'winter' || l.depth === deep) {
       for (let i = 0; i < (l.depth === deep ? 2 : 1); i++) {
         const lean = way.clone().addScaledVector(loose(rnd), 0.7).addScaledVector(UP, 0.2).normalize()
         const across = loose(rnd).cross(lean)
@@ -88,11 +112,11 @@ function tree(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions
         card(surfaces, l.depth === deep ? from.clone().lerp(to, 0.35) : from.clone().lerp(to, 0.6), lean.multiplyScalar(size * (1.25 + rnd() * 0.5)), size * 1.35, across, out.clone().addScaledVector(UP, 0.4).normalize(), 'twigs', o)
       }
     }
-    if (season === 'bare') continue
+    if (season === 'winter') continue
     for (let i = 0; i < (l.depth === deep ? 3 : 1); i++) {
       const c = to.clone().addScaledVector(loose(rnd), size * 0.9)
       const along = loose(rnd).normalize().multiplyScalar(size * 1.5)
-      card(surfaces, c.sub(along.clone().multiplyScalar(0.5)), along, size * 1.5, loose(rnd).cross(along), c.clone().sub(centre).normalize().addScaledVector(UP, 0.35).normalize(), 'foliage', o)
+      card(surfaces, c.sub(along.clone().multiplyScalar(0.5)), along, size * 1.5, loose(rnd).cross(along), c.clone().sub(centre).normalize().addScaledVector(UP, 0.35).normalize(), leaves, o)
     }
   }
 }
@@ -100,7 +124,9 @@ function tree(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions
 /** Several stems with leaves all around them, down to the ground. Two in three keep their leaves in winter. */
 function shrub(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions, detail: number, floor: number, season: Season): void {
   const [x, y] = p.at
-  const bare = season === 'bare' && rnd() < 0.34 && p.height > 1.2
+  const loses = p.evergreen === undefined ? rnd() < 0.34 && p.height > 1.2 : !p.evergreen
+  const bare = season === 'winter' && loses
+  const leaves = loses ? leafOf(season, rnd) : 'foliage'
   const count = Math.round((34 + 46 * Math.min(2.4, p.radius * p.height * 0.5)) * Math.max(0.3, detail))
   const size = Math.min(0.95, 0.26 + p.radius * 0.36) * (detail < 0.6 ? 1.25 : 1)
   // Lumps instead of a clean ball.
@@ -123,8 +149,120 @@ function shrub(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOption
       continue
     }
     const along = loose(rnd).addScaledVector(n, 0.25).normalize().multiplyScalar(size)
-    card(surfaces, c.clone().addScaledVector(along, -0.5), along, size, loose(rnd).cross(along), n, 'foliage', o)
-    if (p.blossom && rnd() < 0.5) flower(surfaces, rnd, c.clone().addScaledVector(n, size * 0.3), n, 0.035 + rnd() * 0.025, o)
+    card(surfaces, c.clone().addScaledVector(along, -0.5), along, size, loose(rnd).cross(along), n, leaves, o)
+    if (p.blossom && season !== 'winter' && season !== 'autumn' && rnd() < 0.5) flower(surfaces, rnd, c.clone().addScaledVector(n, size * 0.3), n, 0.035 + rnd() * 0.025, o)
+  }
+}
+
+/** A round flower of many petals in rings, darker in its heart; seen from afar a ball of colour. */
+function bloom(surfaces: SurfaceBuilder, rnd: Random, c: Vector3, up: Vector3, size: number, colour: Bloom | 'dry', o: SurfaceOptions, detail: number): void {
+  const across = loose(rnd).cross(up).normalize()
+  const along = up.clone().cross(across).normalize()
+  const rings = detail > 0.6 ? 4 : 2
+  for (let ring = 0; ring < rings; ring++) {
+    const lift = ((ring + 0.5) / rings) * 1.35
+    const count = Math.max(4, Math.round((detail > 0.6 ? 11 : 7) * Math.cos(lift * 0.8)))
+    for (let i = 0; i < count; i++) {
+      const a = ((i + (ring % 2) * 0.5) / count) * Math.PI * 2
+      const side = across.clone().multiplyScalar(Math.cos(a)).addScaledVector(along, Math.sin(a))
+      const out = side.clone().multiplyScalar(Math.cos(lift)).addScaledVector(up, Math.sin(lift))
+      const wide = side.clone().cross(up).multiplyScalar(size * 0.3)
+      const [foot, tip] = [c.clone().addScaledVector(out, size * 0.35), c.clone().addScaledVector(out, size * (0.92 + rnd() * 0.16))]
+      const mid = foot.clone().lerp(tip, 0.6)
+      surfaces.leaf([foot, mid.clone().sub(wide), tip, mid.add(wide)], out, 'petals', o, bloomCell(colour, ring === rings - 1 || rnd() < 0.3))
+    }
+  }
+}
+
+/** Several thin stems from one foot that fan out, leaves mostly at the top: a young tree or an open shrub. */
+function stems(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions, detail: number, floor: number, season: Season): void {
+  const foot = new Vector3(p.at[0], p.at[1], floor)
+  const leaves = p.evergreen === true ? 'foliage' : leafOf(season, rnd)
+  const bare = season === 'winter' && p.evergreen !== true
+  const count = Math.round(4 + p.radius * 4)
+  const size = 0.16 + p.radius * 0.2
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + rnd()
+    const reach = p.radius * (0.35 + rnd() * 0.6)
+    const high = p.height * (0.72 + rnd() * 0.28)
+    const knee = foot.clone().add(new Vector3(Math.cos(a) * reach * 0.3, Math.sin(a) * reach * 0.3, high * 0.45))
+    const top = foot.clone().add(new Vector3(Math.cos(a) * reach, Math.sin(a) * reach, high))
+    const thick = 0.008 + p.height * 0.0045
+    branch(surfaces, foot.clone().addScaledVector(knee.clone().sub(foot).setZ(0), 0.15), knee, thick, thick * 0.75, o, 6)
+    branch(surfaces, knee, top, thick * 0.75, thick * 0.25, o, 5)
+    const sprays = Math.max(3, Math.round((bare ? 6 : 14) * Math.max(0.5, detail)))
+    for (let k = 0; k < sprays; k++) {
+      const t = 0.1 + 0.95 * (k / sprays)
+      const c = knee.clone().lerp(top, t)
+      const out = new Vector3(Math.cos(a) + rnd() - 0.5, Math.sin(a) + rnd() - 0.5, 0.5 + rnd() * 0.5).normalize()
+      const n = c.clone().sub(foot).setZ(0.4).normalize()
+      if (bare) card(surfaces, c, out.multiplyScalar(size * 1.8), size * 1.3, loose(rnd).cross(out), n, 'twigs', o)
+      else {
+        const along = out.clone().addScaledVector(loose(rnd), 0.8).normalize().multiplyScalar(size * 1.35)
+        card(surfaces, c.addScaledVector(loose(rnd), size * 0.8), along, size * 1.35, loose(rnd).cross(along), n, leaves, o)
+      }
+    }
+  }
+}
+
+/** A low plant along a path that stays green. `radius` is how wide it spreads. */
+function cover(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions, detail: number, floor: number): void {
+  for (let i = 0; i < Math.max(4, 8 * detail); i++) {
+    const a = rnd() * Math.PI * 2
+    const r = Math.sqrt(rnd()) * p.radius * 0.7
+    const c = new Vector3(p.at[0] + Math.cos(a) * r, p.at[1] + Math.sin(a) * r, floor + p.height * (0.2 + rnd() * 0.5))
+    const size = p.radius * (1 + rnd() * 0.5)
+    const way = new Vector3(Math.cos(a), Math.sin(a), 0.35 + rnd() * 0.5).normalize()
+    card(surfaces, c.addScaledVector(way, -size / 2), way.clone().multiplyScalar(size), size, new Vector3(-Math.sin(a), Math.cos(a), (rnd() - 0.5) * 0.5), way.addScaledVector(UP, 1).normalize(), 'foliage', o)
+  }
+}
+
+/** Flowering plants of a border. What dies back in winter leaves only a few dry stems. */
+function perennial(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOptions, detail: number, floor: number, season: Season): void {
+  const foot = new Vector3(p.at[0], p.at[1], floor)
+  const { kind } = p
+  const at = (r: number, z: number): { c: Vector3; n: Vector3 } => {
+    const a = rnd() * Math.PI * 2
+    return { c: foot.clone().add(new Vector3(Math.cos(a) * r, Math.sin(a) * r, z)), n: new Vector3(Math.cos(a) * 0.7, Math.sin(a) * 0.7, 1).normalize() }
+  }
+  const dead = season === 'winter' && kind !== 'lavender'
+  if (dead) {
+    // A dahlia is cut back to the ground; the others stand bare.
+    if (kind === 'dahlia') return
+    for (let i = 0; i < 5; i++) {
+      const { c, n } = at(p.radius * 0.6, p.height * (0.6 + rnd() * 0.25))
+      const way = c.clone().sub(foot)
+      card(surfaces, foot, way, p.radius * 1.1, loose(rnd).cross(way), n, 'twigs', o)
+      if (kind === 'hydrangea') bloom(surfaces, rnd, c, n, 0.075, 'dry', o, 0.3)
+    }
+    return
+  }
+  const leaves = kind === 'lavender' ? 'tuft' : season === 'spring' ? 'foliage-fresh' : season === 'autumn' && kind !== 'dahlia' ? 'foliage-gold' : 'foliage'
+  const size = kind === 'lavender' ? p.height * 0.9 : 0.16 + p.radius * 0.42
+  const grown = season === 'spring' ? 0.65 : 1
+  const count = Math.round((kind === 'rose' ? 14 : kind === 'lavender' ? 9 : 26) * Math.max(0.5, detail) * (0.6 + p.radius))
+  for (let i = 0; i < count; i++) {
+    const z = Math.pow(rnd(), 0.8) * p.height * 0.78 * grown
+    const { c, n } = at(p.radius * (0.35 + rnd() * 0.5) * Math.sqrt(Math.max(0.1, 1.1 - z / p.height)), kind === 'lavender' ? 0 : Math.max(size * 0.35, z))
+    const along = kind === 'lavender' ? n.clone().addScaledVector(UP, 1).normalize().multiplyScalar(size) : loose(rnd).addScaledVector(n, 0.4).normalize().multiplyScalar(size)
+    card(surfaces, kind === 'lavender' ? c : c.addScaledVector(along, -0.5), along, size, loose(rnd).cross(along), n, leaves, o)
+  }
+  // Dahlias and roses go on until the first frost.
+  const flowers = season === 'summer' || (season === 'autumn' && kind !== 'lavender')
+  if (!flowers || p.bloom === undefined) return
+  const heads = { dahlia: 5, hydrangea: 9, rose: 5, lavender: 16 }[kind as 'dahlia' | 'hydrangea' | 'rose' | 'lavender']
+  for (let i = 0; i < heads; i++) {
+    const a = i * 2.4 + rnd() * 0.5
+    const r = p.radius * Math.sqrt((i + 0.4) / heads) * 0.8
+    const c = foot.clone().add(new Vector3(Math.cos(a) * r, Math.sin(a) * r, p.height * (0.98 - 0.3 * (r / p.radius) ** 2 - rnd() * 0.08)))
+    const n = new Vector3(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.8).normalize()
+    if (kind === 'lavender') {
+      surfaces.leaf([c, c.clone().add(new Vector3(0.012, 0, 0.05)), c.clone().add(new Vector3(0, 0, 0.12)), c.clone().add(new Vector3(-0.012, 0, 0.05))], n, 'petals', o, bloomCell(p.bloom, false))
+      surfaces.leaf([c, c.clone().add(new Vector3(0, 0.012, 0.05)), c.clone().add(new Vector3(0, 0, 0.12)), c.clone().add(new Vector3(0, -0.012, 0.05))], n, 'petals', o, bloomCell(p.bloom, true))
+      continue
+    }
+    branch(surfaces, foot.clone().lerp(c, 0.4), c, 0.006, 0.005, o, 4)
+    bloom(surfaces, rnd, c, n, kind === 'dahlia' ? 0.085 : kind === 'rose' ? 0.045 : 0.095, season === 'autumn' && kind === 'hydrangea' ? 'dry' : p.bloom, o, detail)
   }
 }
 
@@ -161,17 +299,25 @@ function conifer(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOpti
   }
 }
 
+/**
+ * A patch of fallen leaves, just above the ground, each at its own height so they do not flicker.
+ * `room` is how far it may reach; where even a small patch does not fit, nothing falls.
+ */
+export function fallen(surfaces: SurfaceBuilder, rnd: Random, at: Point2, floor: number, o: SurfaceOptions, season: Season, room = Infinity): void {
+  const a = rnd() * Math.PI
+  const half = Math.min(0.35 + rnd() * 0.35, room / Math.SQRT2)
+  if (half < 0.22) return
+  const [p, q] = [new Vector3(Math.cos(a) * half, Math.sin(a) * half, 0), new Vector3(-Math.sin(a) * half, Math.cos(a) * half, 0)]
+  const c = new Vector3(at[0], at[1], floor + rnd() * 0.02)
+  surfaces.card([c.clone().sub(p).sub(q), c.clone().add(p).sub(q), c.clone().add(p).add(q), c.clone().sub(p).add(q)], UP, season === 'autumn' && rnd() < 0.75 ? 'litter-fresh' : 'litter', o)
+}
+
 /** What grows and lies on open soil: grass, low green and fallen leaves. */
-export function undergrowth(surfaces: SurfaceBuilder, rnd: Random, at: Point2, o: SurfaceOptions): void {
+export function undergrowth(surfaces: SurfaceBuilder, rnd: Random, at: Point2, o: SurfaceOptions, season: Season = 'summer'): void {
   const foot = new Vector3(at[0], at[1], 0)
   const kind = rnd()
   if (kind < 0.4) {
-    const a = rnd() * Math.PI
-    const half = 0.35 + rnd() * 0.35
-    const [p, q] = [new Vector3(Math.cos(a) * half, Math.sin(a) * half, 0), new Vector3(-Math.sin(a) * half, Math.cos(a) * half, 0)]
-    // Just above the soil, each at its own height.
-    const c = foot.clone().addScaledVector(UP, 0.012 + rnd() * 0.02)
-    surfaces.card([c.clone().sub(p).sub(q), c.clone().add(p).sub(q), c.clone().add(p).add(q), c.clone().sub(p).add(q)], UP, 'litter', o)
+    fallen(surfaces, rnd, at, 0.012, o, season)
     return
   }
   const name = kind < 0.68 ? 'tuft' : 'foliage'

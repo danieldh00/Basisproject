@@ -2,9 +2,9 @@ import type { HouseModel, MaterialName, Point2, Point3 } from '../model/schema'
 import { contains } from '../model/rooms'
 import { ccw } from './house'
 import type { Parts } from './parts'
-import { hedge, plant, undergrowth, verge, type Season } from './plants'
+import { fallen, hedge, isLittered, plant, undergrowth, verge, type Season } from './plants'
 import { seeded } from './random'
-import { AROUND, SurfaceBuilder, type SurfaceOptions } from './surfaces'
+import { AROUND, SurfaceBuilder, type InnerName, type SurfaceOptions } from './surfaces'
 
 /** Something around the plot that steps aside when it stands between the viewer and the house. */
 export interface Aside {
@@ -14,6 +14,8 @@ export interface Aside {
   top: number
   /** Houses are never gone, only cut open: this is the highest place where that can be. Null for trees, which do fade. */
   eave: number | null
+  /** The walls of the houses in it, with how high they are and how high their roof is. Empty for trees. */
+  walls: { ring: Point2[]; near: Point2[]; eave: number; ridge: number }[]
   /** Never makes way for the house from outside. */
   keep: boolean
   /** Built against the house, so cut at the same height as an open floor. */
@@ -52,7 +54,7 @@ export class Around3D {
   readonly asides: Aside[] = []
   private readonly random = seeded(23)
 
-  constructor(model: HouseModel, private readonly parts: Parts, private readonly detail: number, season: Season = 'leaf') {
+  constructor(private readonly model: HouseModel, private readonly parts: Parts, private readonly detail: number, private readonly season: Season = 'summer') {
     const { around, ground } = model.outside
     const still: SurfaceOptions = { part: parts.add(), level: 0, receives: AROUND }
     this.surfaces.polygon(Array.from({ length: 48 }, (_, i): Point3 => {
@@ -77,6 +79,7 @@ export class Around3D {
         spots: row.map((b) => ({ at: b.at, radius: Math.hypot(b.size[0], b.size[1]) / 2 })),
         top,
         eave: Math.min(...row.map((b) => b.eave)) - 0.05,
+        walls: row.map((b) => ({ ring: corners(b), near: corners(b, 1.5), eave: b.eave, ridge: b.ridge ?? b.eave })),
         keep: false,
         attached: row.some((b) => touch(corners(b), plot)),
       })
@@ -95,12 +98,25 @@ export class Around3D {
       // What stands far away is seen small, so it needs fewer leaves.
       const fewer = detail * Math.min(1, Math.max(0.3, 22 / Math.max(1, far(t.at))))
       plant(this.surfaces, this.random, { ...t, blossom: false }, { ...still, part }, fewer, 0, season)
-      if (part !== still.part) this.asides.push({ part, spots: [{ at: t.at, radius: t.radius }], top: t.height, eave: null, attached: false, keep: t.keep })
+      if (t.kind === 'tree' && isLittered(season)) this.shed(t.at, t.radius, fewer, still)
+      if (part !== still.part) this.asides.push({ part, spots: [{ at: t.at, radius: t.radius }], top: t.height, eave: null, walls: [], attached: false, keep: t.keep })
     }
   }
 
   private own(otherwise: number): number {
     return this.parts.free > SPARE ? this.parts.add() : otherwise
+  }
+
+  /** Leaves under a tree, thickest near the trunk and blown a little further than the crown. */
+  private shed(at: Point2, radius: number, detail: number, o: SurfaceOptions): void {
+    const count = Math.min(70, radius * radius * 3 * detail)
+    for (let i = 0; i < count; i++) {
+      const [a, r] = [this.random() * Math.PI * 2, Math.pow(this.random(), 0.7) * radius * 1.35]
+      const spot: Point2 = [at[0] + Math.cos(a) * r, at[1] + Math.sin(a) * r]
+      const [x, y] = [this.model.outside.ground.x, this.model.outside.ground.y]
+      const inside = spot[0] > x[0] - 0.7 && spot[0] < x[1] + 0.7 && spot[1] > y[0] - 0.7 && spot[1] < y[1] + 0.7
+      if (!inside && !this.model.outside.around.houses.some((b) => contains(corners(b), spot))) fallen(this.surfaces, this.random, spot, GROUND + 0.03, o, this.season)
+    }
   }
 
   /** Undergrowth on open soil: close together near the house, thinner further away. */
@@ -111,7 +127,7 @@ export class Around3D {
     const count = Math.min(420, (x1 - x0) * (y1 - y0) * 2.6 * this.detail * Math.min(1, 20 / Math.max(1, away)))
     for (let i = 0; i < count; i++) {
       const at: Point2 = [x0 + this.random() * (x1 - x0), y0 + this.random() * (y1 - y0)]
-      if (contains(outline, at)) undergrowth(this.surfaces, this.random, at, o)
+      if (contains(outline, at)) undergrowth(this.surfaces, this.random, at, o, this.season)
     }
   }
 
@@ -144,14 +160,14 @@ export class Around3D {
     const face = (points: [number, number, number][], material: MaterialName): void => {
       this.surfaces.polygon(points.map((p) => at(...p)), material, o)
     }
-    const block = (x: [number, number], y: [number, number], z: [number, number], material: MaterialName): void => {
+    const block = (x: [number, number], y: [number, number], z: [number, number], material: MaterialName | InnerName): void => {
       const c = at(x[0], y[0], z[0])
       const [p, q] = [at(x[1], y[0], z[0]), at(x[0], y[1], z[0])]
       this.surfaces.box(c, [p[0] - c[0], p[1] - c[1], 0], [q[0] - c[0], q[1] - c[1], 0], [0, 0, z[1] - z[0]], material, o, ['bottom'])
     }
     const { eave, ridge } = b
-    // The closed inside, seen when the house is cut open.
-    this.surfaces.polygon(corners(b, -0.01).map(([x, y]): Point3 => [x, y, GROUND]), 'concrete', { ...o, lid: [GROUND, eave - 0.02] })
+    // The closed inside, seen when the house is cut open. A hair wider than the walls, so nothing shines through beside it.
+    this.surfaces.polygon(corners(b, 0.01).map(([x, y]): Point3 => [x, y, GROUND]), 'cap', { ...o, lid: [GROUND, eave - 0.02] })
     if (ridge === undefined) {
       block([-w, w], [-d, d], [GROUND, eave - 0.18], 'far-brick')
       block([-w - 0.06, w + 0.06], [-d - 0.06, d + 0.06], [eave - 0.18, eave], 'white')
@@ -186,7 +202,7 @@ export class Around3D {
     block([x - 0.28, x + 0.28], [-0.3, 0.3], [ridge - 0.5, ridge + 0.75], 'far-brick')
   }
 
-  private windows(w: number, d: number, s: number, eave: number, block: (x: [number, number], y: [number, number], z: [number, number], material: MaterialName) => void): void {
+  private windows(w: number, d: number, s: number, eave: number, block: (x: [number, number], y: [number, number], z: [number, number], material: MaterialName | InnerName) => void): void {
     // One home per six metres or so, each with a door and a wide window below and two windows above.
     const homes = Math.max(1, Math.round((2 * w) / 6))
     const wide = (2 * w) / homes
@@ -249,4 +265,24 @@ function rows(blocks: Block[]): Block[][] {
   }
   const far = (row: Block[]): number => Math.min(...row.map((b) => Math.hypot(b.at[0], b.at[1])))
   return result.sort((a, b) => far(a) - far(b))
+}
+
+/** Whether the line from `eye` to `goal` runs through one of the houses. */
+export function blocks(aside: Pick<Aside, 'walls'>, eye: Point3, goal: Point3): boolean {
+  const [dx, dy] = [goal[0] - eye[0], goal[1] - eye[1]]
+  return aside.walls.some(({ ring, eave, ridge }) => {
+    const hits: number[] = []
+    ring.forEach(([ax, ay], i) => {
+      const [bx, by] = ring[(i + 1) % ring.length] ?? [ax, ay]
+      const det = dx * (by - ay) - dy * (bx - ax)
+      if (Math.abs(det) < 1e-6) return
+      const t = ((ax - eye[0]) * (by - ay) - (ay - eye[1]) * (bx - ax)) / det
+      const s = ((ax - eye[0]) * dy - (ay - eye[1]) * dx) / det
+      if (s >= 0 && s <= 1 && t > 0 && t < 1) hits.push(t)
+    })
+    if (hits.length === 0) return false
+    const height = (t: number): number => eye[2] + (goal[2] - eye[2]) * t
+    // At its walls a house is as high as the gutter, halfway through it as high as the ridge.
+    return hits.some((t) => height(t) < eave) || height(hits.reduce((a, b) => a + b, 0) / hits.length) < ridge
+  })
 }

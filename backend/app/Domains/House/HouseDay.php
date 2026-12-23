@@ -5,7 +5,7 @@ namespace App\Domains\House;
 use Carbon\CarbonImmutable;
 
 /**
- * What one day looked like (ADR 0082): the weather and which lamps were on. Home Assistant forgets this after its
+ * What one day looked like (ADR 0082): the weather, which lamps were on and who was at home. Home Assistant forgets this after its
  * recorder period, so a finished day is fetched once and kept here for good.
  */
 final readonly class HouseDay
@@ -39,17 +39,29 @@ final readonly class HouseDay
         return $fetchedAt->greaterThan($this->end) || $fetchedAt->addMinutes(self::REFRESH_MINUTES)->isFuture();
     }
 
+    /**
+     * Nothing has to be fetched for this day. One that was kept before the page knew who was at home (ADR 0085) is read
+     * once more, but only while Home Assistant still remembers it: a later answer would be emptier than what is kept.
+     */
+    public function settled(?HouseReading $reading): bool
+    {
+        if ($reading?->fetched_at === null || ! $this->fresh($reading->fetched_at)) {
+            return false;
+        }
+
+        return isset($reading->content['persons']) || $this->start->lessThan(CarbonImmutable::now(self::ZONE)->startOfDay()->subDays(self::REMEMBERED_DAYS));
+    }
+
     /** The oldest finished day that is not kept yet and that Home Assistant still remembers. */
     public static function missing(): ?self
     {
         $today = CarbonImmutable::now(self::ZONE)->startOfDay();
         $days = array_map(static fn (int $ago): self => self::on($today->subDays($ago)->toDateString()), range(self::REMEMBERED_DAYS, 1));
-        $kept = HouseReading::query()->whereIn('key', array_map(static fn (self $day): string => $day->key, $days))->get(['id', 'key', 'fetched_at', 'tried_at'])->keyBy('key');
+        $kept = HouseReading::query()->whereIn('key', array_map(static fn (self $day): string => $day->key, $days))->get(['id', 'key', 'content', 'fetched_at', 'tried_at'])->keyBy('key');
         foreach ($days as $day) {
             $reading = $kept->get($day->key);
-            $done = $reading?->fetched_at !== null && $day->fresh($reading->fetched_at);
             $justTried = $reading?->tried_at?->addHour()->isFuture() === true;
-            if (! $done && ! $justTried) {
+            if (! $day->settled($reading) && ! $justTried) {
                 return $day;
             }
         }

@@ -1,7 +1,7 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace } from 'three'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2 } from 'three'
 
 import type { InnerName } from './surfaces'
-import type { MaterialName } from '../model/schema'
+import { bloomNames, type Bloom, type MaterialName } from '../model/schema'
 
 /**
  * Materials drawn in code: a colour map and a matching normal map per surface, repeating at real size. Nothing is
@@ -104,62 +104,104 @@ function streaks(c: Rgb): Recipe {
   }
 }
 
-/** Wallpaper with stems and leaves in a second colour. */
+/**
+ * Draws one leaf of a pattern into a square drawing that repeats: `body` is 1 inside it, `line` its fine outline and veins as
+ * in a print. Only the points near the leaf are visited, so a dense pattern costs a moment and not seconds.
+ */
+function sprig(pixels: number, period: number, root: [number, number], angle: number, long: number, wide: number, paint: (index: number, body: number, line: number, far: number) => void): void {
+  const [cos, sin] = [Math.cos(angle), Math.sin(angle)]
+  const px = period / pixels
+  const broad = wide * 1.2 + px
+  const box = (from: number, way: number): [number, number] => [Math.floor((from + Math.min(0, way * long) - broad) / px), Math.ceil((from + Math.max(0, way * long) + broad) / px)]
+  const [[x0, x1], [y0, y1]] = [box(root[0], cos), box(root[1], sin)]
+  for (let j = y0; j <= y1; j++) {
+    for (let i = x0; i <= x1; i++) {
+      const [dx, dy] = [(i + 0.5) * px - root[0], (j + 0.5) * px - root[1]]
+      const [along, across] = [dx * cos + dy * sin, Math.abs(dy * cos - dx * sin)]
+      const t = along / long
+      if (t < 0 || t > 1 || across > broad) continue
+      const edge = wide * Math.sin(Math.pow(t, 0.72) * Math.PI) * (1 + 0.16 * Math.sin(t * 26)) - across
+      if (edge < -0.0014) continue
+      const side = Math.abs(mod(along - across * 1.1, long * 0.16) - long * 0.08)
+      const line = Math.max(1 - step(0.0006, 0.0016, Math.abs(edge)), 1 - step(0.0004, 0.0012, across), (1 - step(0.0003, 0.0011, side)) * 0.6)
+      paint(mod(j, pixels) * pixels + mod(i, pixels), step(-0.0004, 0.0006, edge), line, t)
+    }
+  }
+}
+
+/** Embossed wallpaper: thin stems with leaves and flowers, in the tone of the paper itself. */
 function foliage(c: Rgb, motif: Rgb): Recipe {
-  const [cell, cells] = [0.075, 8]
-  const period = cell * cells
-  return {
-    period: [period, period],
-    pixels: [512, 512],
-    draw(x, y) {
-      let drawn = 0
-      const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)]
-      for (let i = -1; i <= 1; i++) {
-        for (let j = -1; j <= 1; j++) {
-          const [a, b] = [mod(cx + i, cells), mod(cy + j, cells)]
-          const angle = hash(a, b, 91) * Math.PI * 2
-          const dx = x - (cx + i + 0.3 + hash(a, b, 92) * 0.4) * cell
-          const dy = y - (cy + j + 0.3 + hash(a, b, 93) * 0.4) * cell
-          const [along, across] = [dx * Math.cos(angle) + dy * Math.sin(angle), dy * Math.cos(angle) - dx * Math.sin(angle)]
-          const leaf = 1 - Math.hypot(along / 0.042, across / (0.017 * (1 - along / 0.09)))
-          // The outline and the vein of a leaf stay in the ground colour.
-          drawn = Math.max(drawn, step(0, 0.12, leaf) * step(0.0008, 0.0022, Math.abs(across)))
+  const [period, size] = [0.64, 1024]
+  const stem = (y: number, k: number): number => (k + 0.5) * (period / 3) + Math.sin((y / period) * Math.PI * 2 + k * 2.1) * 0.05
+  const [bodies, lines] = [new Float32Array(size * size), new Float32Array(size * size)]
+  const paint = (i: number, body: number, line: number): void => {
+    bodies[i] = Math.max(bodies[i] ?? 0, body)
+    lines[i] = Math.max(lines[i] ?? 0, line)
+  }
+  // Every few centimetres a leaf to the left or to the right, and now and then a flower.
+  const pitch = period / 9
+  for (let key = 0; key < 3; key++) {
+    for (let id = 0; id < 9; id++) {
+      const at = (id + 0.5) * pitch
+      const side = (id + key) % 2 === 0 ? 1 : -1
+      const root = stem(at, key)
+      const turn = hash(id, key, 91) * 0.5
+      if (hash(id, key, 92) > 0.72) for (let p = 0; p < 7; p++) sprig(size, period, [root + side * 0.045, at + 0.02], (p / 7) * Math.PI * 2 + turn, 0.034, 0.0085, paint)
+      else {
+        for (const [by, long] of [[0, 0.062], [0.021, 0.046]] as const) {
+          sprig(size, period, [stem(at + by, key), at + by], side > 0 ? 0.35 + turn + by * 18 : Math.PI - 0.35 - turn - by * 18, long, long * 0.24, paint)
         }
       }
-      const stem = Math.abs(mod(x + Math.sin((y / period) * Math.PI * 4) * 0.02, period / 2) - period / 4)
-      drawn = Math.max(drawn, 1 - step(0.003, 0.005, stem))
-      return { colour: blend(c, motif, drawn), height: drawn * 0.0003 }
+    }
+  }
+  return {
+    period: [period, period],
+    pixels: [size, size],
+    draw(x, y) {
+      const i = Math.floor((y / period) * size) * size + Math.floor((x / period) * size)
+      const body = bodies[i] ?? 0
+      let line = lines[i] ?? 0
+      for (let k = 0; k < 3; k++) line = Math.max(line, 1 - step(0.0012, 0.0024, Math.abs(x - stem(y, k))))
+      const weave = 1 + (hash(Math.floor(x * 1600), Math.floor(y * 400), 90) - 0.5) * 0.05
+      const paper = blend(c, motif, body * 0.3)
+      return { colour: shade(blend(paper, shade(c, 0.52), line * 0.55), weave), height: body * 0.0005 - line * 0.0003 }
     },
   }
 }
 
-/** Wallpaper with big split leaves and here and there a red flower. */
+/** Wallpaper with a dense jungle: layers of soft grey-green leaves on a light ground, finely drawn. */
 function jungle(ground: Rgb): Recipe {
-  const [cell, cells] = [0.17, 6]
+  const [cell, cells, size] = [0.09, 9, 1024]
   const period = cell * cells
+  const greens: Rgb[] = [[0.45, 0.52, 0.42], [0.3, 0.4, 0.31], [0.56, 0.6, 0.47], [0.38, 0.47, 0.42]]
+  const drawn = new Float32Array(size * size * 3)
+  const base = shade(ground, 0.94)
+  for (let i = 0; i < drawn.length; i++) drawn[i] = base[i % 3] ?? 0
+  const leaf = (root: [number, number], angle: number, long: number, wide: number, c: Rgb): void => {
+    sprig(size, period, root, angle, long, wide, (at, body, line, far) => {
+      for (let k = 0; k < 3; k++) drawn[at * 3 + k] = mix(mix(drawn[at * 3 + k] ?? 0, (c[k] ?? 0) * (0.86 + 0.28 * far), body), (c[k] ?? 0) * 0.55, line * 0.7)
+    })
+  }
+  for (const layer of [0, 1]) {
+    for (let a = 0; a < cells; a++) {
+      for (let row = 0; row < cells; row++) {
+        const b = row + layer * 40
+        const root: [number, number] = [(a + 0.25 + hash(a, b, 95) * 0.5 - layer * 0.5) * cell, (row + 0.1 + hash(a, b, 96) * 0.4 - layer * 0.5) * cell]
+        const kind = hash(a, b, 97)
+        const tint = blend(ground, greens[Math.floor(hash(a, b, 98) * 4)] ?? ground, layer === 0 ? 0.45 : 0.85)
+        if (kind > 0.93) for (let p = 0; p < 5; p++) leaf(root, 1.57 + (p - 2) * 0.42, 0.05, 0.007, [0.62, 0.4, 0.33])
+        // A fan of narrow leaves, or one broad one.
+        else if (kind > 0.45) for (let p = 0; p < 7; p++) leaf(root, 1.57 + (p - 3) * 0.44 + (hash(a, b, 94) - 0.5) * 0.8, 0.074 - Math.abs(p - 3) * 0.006, 0.0085, tint)
+        else leaf(root, 0.5 + hash(a, b, 94) * 2.1, 0.088, 0.024, tint)
+      }
+    }
+  }
   return {
     period: [period, period],
-    pixels: [1024, 1024],
+    pixels: [size, size],
     draw(x, y) {
-      let colour = ground
-      const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)]
-      for (let i = -1; i <= 1; i++) {
-        for (let j = -1; j <= 1; j++) {
-          const [a, b] = [mod(cx + i, cells), mod(cy + j, cells)]
-          const angle = (0.15 + hash(a, b, 94) * 0.7) * Math.PI
-          const dx = x - (cx + i + 0.3 + hash(a, b, 95) * 0.4) * cell
-          const dy = y - (cy + j + 0.3 + hash(a, b, 96) * 0.4) * cell
-          const [along, across] = [dx * Math.cos(angle) + dy * Math.sin(angle), dy * Math.cos(angle) - dx * Math.sin(angle)]
-          const flower = hash(a, b, 97) > 0.82
-          const leaf = 1 - Math.hypot(along / (flower ? 0.05 : 0.1), across / ((flower ? 0.012 : 0.062) * (1 - along / 0.2)))
-          // Slits run from the edge towards the vein.
-          const slit = flower ? 1 : step(0.0015, 0.006, Math.abs(mod(along + Math.abs(across) * 0.6, 0.034) - 0.017) + Math.max(0, 0.02 - Math.abs(across)))
-          const drawn = step(0, 0.08, leaf) * slit * step(0.0006, 0.002, Math.abs(across))
-          const tone = 0.75 + hash(a, b, 98) * 0.6
-          colour = blend(colour, flower ? [0.6, 0.24, 0.2] : [0.24 * tone, 0.36 * tone, 0.2 * tone], drawn)
-        }
-      }
-      return { colour, height: 0 }
+      const i = (Math.floor((y / period) * size) * size + Math.floor((x / period) * size)) * 3
+      return { colour: [drawn[i] ?? 0, drawn[i + 1] ?? 0, drawn[i + 2] ?? 0], height: 0 }
     },
   }
 }
@@ -285,6 +327,7 @@ export const defaultColours: Record<MaterialName, string> = {
   carpet: '#8d8a84',
   tiles: '#b7b2a8',
   pavers: '#80604f',
+  clinkers: '#625750',
   concrete: '#b1ada4',
   soil: '#5c4937',
   grass: '#717d50',
@@ -318,6 +361,7 @@ export const defaultColours: Record<MaterialName, string> = {
   pine: '#7a4a28',
   brass: '#b0904f',
   lacquer: '#6f8688',
+  iron: '#8f8a80',
   navy: '#474d5e',
   moss: '#75855f',
   sage: '#8f8d79',
@@ -334,6 +378,22 @@ export const defaultColours: Record<MaterialName, string> = {
   'far-glass': '#4a565d',
 }
 
+/** Flower colours, each with that of its heart. One small picture holds them all, so all flowers are one mesh. */
+const petals: Record<Bloom | 'dry', [string, string]> = {
+  white: ['#efece2', '#d9d2b4'],
+  pink: ['#e3a3b4', '#c66f8c'],
+  crimson: ['#efdfe4', '#a81c4c'],
+  red: ['#c02436', '#86121f'],
+  orange: ['#e99a5c', '#c9682c'],
+  yellow: ['#ecc04a', '#c98f22'],
+  lime: ['#bccb7c', '#93a852'],
+  purple: ['#8a78c0', '#5f4d9c'],
+  dry: ['#a08663', '#7d6547'],
+}
+const cellNames: (Bloom | 'dry')[] = [...bloomNames, 'dry']
+/** Where a colour lies in that picture. */
+export const bloomCell = (name: Bloom | 'dry', heart: boolean): Vector2 => new Vector2(cellNames.indexOf(name) + 0.5, heart ? 1.5 : 0.5)
+
 function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
   switch (name) {
     case 'brick':
@@ -344,12 +404,21 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
       return pans(c)
     case 'far-wood':
       return boards(c, 0.14, 8, 2.6, 0.4, 0.003)
+    case 'cap':
+      return rough(c, 0.8, 20, 0.12, 0.0006)
     case 'slabs':
       return bond(c, [0.4, 0.39, 0.35], 0.3, 0.3, 6, 6, 0.007, 0.2, 0.003, [512, 512])
+    case 'petals':
+      return {
+        period: [cellNames.length, 2],
+        pixels: [cellNames.length * 8, 16],
+        draw: (x, y) => ({ colour: parseColour(petals[cellNames[Math.floor(x)] ?? 'dry'][Math.floor(y)] ?? '#ffffff'), height: 0 }),
+      }
     case 'bark':
       return rough(c, 0.5, 9, 0.7, 0.012)
     case 'asphalt':
       return rough(c, 1.6, 12, 0.2, 0.002)
+    case 'clinkers':
     case 'pavers':
       return bond(c, [0.33, 0.3, 0.27], 0.21, 0.07, 8, 24, 0.006, 0.4, 0.005, [512, 512])
     case 'tiles':
@@ -361,7 +430,7 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
     case 'zebrano':
       return streaks(c)
     case 'wallpaper':
-      return foliage(c, [0.86, 0.82, 0.7])
+      return foliage(c, [0.84, 0.74, 0.55])
     case 'marble':
       return veins(c, [0.78, 0.72, 0.63])
     case 'rust':
@@ -372,6 +441,8 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
       return bond(c, [0.62, 0.62, 0.61], 0.2, 0.25, 4, 4, 0.003, 0.05, 0.0008, [512, 512], 0)
     case 'tiles-blue':
       return bond(c, [0.55, 0.58, 0.62], 0.3, 0.3, 4, 4, 0.004, 0.12, 0.0008, [512, 512], 0)
+    case 'iron':
+      return rough(c, 0.4, 14, 0.42, 0.0012)
     case 'slate':
       return rough(c, 1.3, 7, 0.5, 0.004)
     case 'stone':
@@ -404,14 +475,14 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
     case 'taupe':
       return rough(c, 1.2, 8, 0.035, 0.0006)
     case 'fabric':
-      return rough(c, 0.35, 40, 0.09, 0.003)
+      return rough(c, 0.3, 64, 0.07, 0.0012, 512)
     case 'leather':
     case 'cognac':
       return rough(c, 0.5, 9, 0.22, 0.0012)
     case 'rug':
       return rough(c, 0.4, 30, 0.4, 0.004)
     case 'carpet':
-      return rough(c, 0.6, 24, 0.3, 0.004)
+      return rough(c, 0.5, 60, 0.2, 0.005, 512)
     case 'concrete':
       return rough(c, 2, 5, 0.14, 0.0015)
     case 'roofing':

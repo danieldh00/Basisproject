@@ -229,7 +229,7 @@ export function fetchHouseHistory(question: HistoryQuestion, client: ApiClient =
   return client.request(`/api/house/history?${new URLSearchParams(question).toString()}`, { schema: oneHistory })
 }
 
-/** The weather and the lamps of one day as Home Assistant recorded them (ADR 0082). */
+/** The weather, the lamps and who was at home on one day, as Home Assistant recorded them (ADR 0082). */
 export const houseDaySchema = z.object({
   status: z.enum(['pending', 'ready', 'failed']),
   fetched_at: utcTimestamp.nullable(),
@@ -245,6 +245,8 @@ export const houseDaySchema = z.object({
   })),
   /** Every change: time, on, brightness (0-255), colour temperature and colour. */
   lamps: z.record(z.string(), z.array(z.tuple([z.number(), z.boolean(), z.number().nullable(), z.number().nullable(), z.tuple([z.number(), z.number(), z.number()]).nullable()]))),
+  /** Every time somebody came or went: time, at home. Days from before this was kept have none. */
+  persons: z.record(z.string(), z.array(z.tuple([z.number(), z.boolean()]))).default({}),
 })
 export type HouseDayLog = z.infer<typeof houseDaySchema>
 const oneDay = z.object({ data: houseDaySchema }).transform((answer) => answer.data)

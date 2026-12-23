@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { exampleHouse } from '../demo/example'
 import { contains, mainRooms, roomSize } from '../model/rooms'
 import { houseModelSchema, type Room } from '../model/schema'
-import { Around3D } from '../scene/around'
+import { Around3D, blocks } from '../scene/around'
 import { HouseBuilder, underside } from '../scene/house'
 import { Parts } from '../scene/parts'
 import { winder } from '../scene/stairs'
@@ -118,6 +118,61 @@ describe('houses next door', () => {
   })
 })
 
+describe('houses across the street', () => {
+  const row = { walls: [{ ring: [[-5, 10], [5, 10], [5, 18], [-5, 18]] as [number, number][], near: [], eave: 5, ridge: 8 }] }
+
+  it('are in the way of a line through their walls or roof, not of one above or beside them', () => {
+    expect(blocks(row, [0, 30, 4], [0, 0, 1])).toBe(true)
+    expect(blocks(row, [0, 30, 14], [0, 0, 1])).toBe(true)
+    expect(blocks(row, [0, 30, 30], [0, 0, 1])).toBe(false)
+    expect(blocks(row, [20, 30, 4], [18, 0, 1])).toBe(false)
+    expect(blocks(row, [0, 8, 4], [0, 0, 1])).toBe(false)
+  })
+})
+
+describe('what hangs on a wall', () => {
+  const raw = exampleHouse()
+  const [ground] = raw.levels
+  if (ground === undefined) throw new Error('The example has no floor.')
+  const wall = { from: [0, 0], to: [4, 0], thickness: 0.2, outer: true }
+  const build = (items: object[]): HouseBuilder => new HouseBuilder(houseModelSchema.parse({ ...raw, levels: [{ ...ground, walls: [wall], items, stairs: [], spots: [] }] }), 0.1)
+  const sill = { shape: 'box', at: [2, 0.3, 0.6], size: [2, 0.4, 0.03], material: 'white', hangs: true }
+  /** The parts that something of this material belongs to. */
+  const partsOf = (house: HouseBuilder, material: 'brass'): Set<number> => {
+    const part = house.surfaces.build(256).geometries.get(material)?.getAttribute('aPart')
+    return new Set(Array.from({ length: part?.count ?? 0 }, (_, i) => part?.getX(i) ?? -1))
+  }
+
+  it('takes along what stands on it when the wall sinks, but not what stands on the floor', () => {
+    const pot = { shape: 'box', at: [2, 0.3, 0.63], size: [0.2, 0.2, 0.2], material: 'brass' }
+    const onSill = build([sill, pot])
+    expect(partsOf(onSill, 'brass')).toEqual(new Set([onSill.result.walls[0]?.part]))
+    const loose = build([sill, { ...pot, at: [2, 0.3, 0] }])
+    expect(partsOf(loose, 'brass').has(loose.result.walls[0]?.part ?? -1)).toBe(false)
+  })
+
+  it('has an open and a closed form of blinds and curtains', () => {
+    const { shades } = build([
+      { shape: 'blinds', at: [1, 0.2, 0.7], size: [1, 0.06, 1.7], material: 'dark', hangs: true },
+      { shape: 'curtain', at: [3, 0.2, 0], size: [1.2, 0.1, 2.3], material: 'fabric', hangs: true, gather: 'left' },
+    ]).result
+    expect(new Set(shades.map((s) => s.open))).toEqual(new Set([true, false]))
+  })
+
+  it('draws a radiator and a bent pipe with finite geometry', () => {
+    const house = build([
+      { shape: 'radiator', at: [1, 0.2, 0.1], size: [1, 0.1, 0.6], material: 'white', hangs: true },
+      { shape: 'tube', at: [3, 0.3, 1], size: [0.04, 0.04, 0.04], material: 'iron', path: [[0, 0, 0], [0.2, 0, 0], [0.2, 0, 0.4]], hangs: true },
+    ])
+    const { geometries } = house.surfaces.build(256)
+    for (const name of ['white', 'iron'] as const) {
+      const places = [...(geometries.get(name)?.getAttribute('position').array ?? [])]
+      expect(places.length).toBeGreaterThan(0)
+      expect(places.every(Number.isFinite)).toBe(true)
+    }
+  })
+})
+
 describe('winder stairs', () => {
   const stairs = { x: [1, 2] as [number, number], y: [0, 2] as [number, number], z: [0, 2.6] as [number, number], steps: 12, material: 'white' as const, shape: 'winder' as const }
 
@@ -150,13 +205,13 @@ describe('pack', () => {
 })
 
 describe('wallpaper with leaves', () => {
-  it('has green leaves on a light ground', () => {
+  it('has muted green leaves on a light ground', () => {
     const pixels = drawSurface('jungle', defaultColours.jungle, 1)?.map.image.data ?? []
     let [green, light] = [0, 0]
     for (let i = 0; i < pixels.length; i += 4) {
       const [r = 0, g = 0, b = 0] = [pixels[i], pixels[i + 1], pixels[i + 2]]
-      if (g > r * 1.2 && g > b * 1.2) green++
-      if (r > 200 && g > 200) light++
+      if (g > r && g > b && r < 170) green++
+      if (r > 190 && g > 190) light++
     }
     expect(green / (pixels.length / 4)).toBeGreaterThan(0.2)
     expect(light / (pixels.length / 4)).toBeGreaterThan(0.2)

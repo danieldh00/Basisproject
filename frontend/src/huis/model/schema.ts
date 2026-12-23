@@ -19,15 +19,19 @@ const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loop
 
 export const materialNames = [
   'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
-  'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
+  'clinkers', 'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
   'paint', 'paint-low', 'leather', 'cognac', 'mahogany', 'wenge', 'rug',
   'cream', 'wallpaper', 'panelling', 'zebrano', 'rust', 'slate', 'marble', 'stone', 'pine', 'brass',
-  'lacquer', 'navy', 'moss', 'sage', 'taupe', 'lime', 'jungle', 'tiles-wall', 'tiles-blue',
+  'lacquer', 'iron', 'navy', 'moss', 'sage', 'taupe', 'lime', 'jungle', 'tiles-wall', 'tiles-blue',
   // Only for what stands around the plot: quieter than the house itself.
   'asphalt', 'far-brick', 'far-roof', 'far-glass', 'far-wood',
 ] as const
 export const materialName = z.enum(materialNames)
 export type MaterialName = z.infer<typeof materialName>
+
+/** Colours a flower can have. */
+export const bloomNames = ['white', 'pink', 'crimson', 'red', 'orange', 'yellow', 'lime', 'purple'] as const
+export type Bloom = (typeof bloomNames)[number]
 
 /** A part of a door leaf, as fractions of its width and height. */
 const part = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.')
@@ -71,7 +75,7 @@ const wall = z.object({
 
 const item = z.object({
   /** Furniture has its back or head end at y+ before turning. */
-  shape: z.enum(['box', 'cylinder', 'dome', 'bowl', 'toilet', 'basin', 'sofa', 'chesterfield', 'table', 'antique-table', 'steel-table', 'chair', 'steel-chair', 'folding-chair', 'blinds', 'bed', 'plant']),
+  shape: z.enum(['box', 'cylinder', 'dome', 'bowl', 'toilet', 'basin', 'sofa', 'chesterfield', 'table', 'antique-table', 'steel-table', 'chair', 'steel-chair', 'folding-chair', 'blinds', 'radiator', 'bed', 'pillow', 'duvet', 'curtain', 'plant', 'tube']),
   /** Middle of the underside. */
   at: point3,
   /** Width (x), depth (y) and height. */
@@ -80,6 +84,10 @@ const item = z.object({
   material: materialName.default('white'),
   /** Hangs on or stands against the nearest wall of its level, and disappears with it when that wall sinks. */
   hangs: z.boolean().default(false),
+  /** Course of a bent `tube`, from `at`; its width is the first number of `size`. */
+  path: z.array(point3).min(2).max(12).optional(),
+  /** Where a curtain goes when it is open: it and blinds open at sunrise and close at sunset, only in the picture. */
+  gather: z.enum(['both', 'left', 'right']).default('both'),
 })
 
 const stairs = z.object({
@@ -123,7 +131,7 @@ const level = z.object({
   walls: z.array(wall).max(60),
   rooms: z.array(room).min(1).max(30),
   stairs: z.array(stairs).max(4).default([]),
-  items: z.array(item).max(400).default([]),
+  items: z.array(item).max(600).default([]),
   spots: z.array(spots).max(20).default([]),
 })
 
@@ -200,11 +208,35 @@ export const houseModelSchema = z.object({
   outside: z.object({
     ground: z.object({ x: range, y: range }),
     patches: z.array(z.object({ x: range, y: range, z: metre.default(0), material: materialName })).max(40).default([]),
-    fences: z.array(z.object({ from: point2, to: point2, height: size, material: materialName.default('wood') })).max(20).default([]),
-    items: z.array(item).max(120).default([]),
+    fences: z.array(z.object({ from: point2, to: point2, height: size, material: materialName.default('wood'),
+      /** Boards between posts, or an edging of round posts side by side. */
+      kind: z.enum(['boards', 'palisade']).default('boards'),
+    })).max(20).default([]),
+    /** Paths that bend: a line through the middle. The stones are laid along it. */
+    paths: z.array(z.object({ line: z.array(point2).min(2).max(30), width: size, z: metre.default(0.02), material: materialName.default('pavers') })).max(10).default([]),
+    items: z.array(item).max(160).default([]),
     /** Attached houses, drawn as plain volumes. The profile is [y, z], going round. */
     neighbours: z.array(z.object({ x: range, profile: z.array(point2).min(3).max(12) })).max(6).default([]),
-    plants: z.array(z.object({ kind: z.enum(['shrub', 'tree']), at: point2, radius: size, height: size, blossom: z.boolean().default(false) })).max(40).default([]),
+    plants: z.array(z.object({
+      kind: z.enum(['shrub', 'tree', 'stems', 'dahlia', 'hydrangea', 'rose', 'lavender', 'cover']),
+      at: point2, radius: size, height: size, blossom: z.boolean().default(false),
+      /** Colour of the flowers in their season. */
+      bloom: z.enum(bloomNames).optional(),
+      evergreen: z.boolean().optional(),
+      /** Height of the soil it grows in, such as a pot. */
+      floor: metre.default(0),
+    })).max(120).default([]),
+    /** Ground where fallen leaves stay lying from October until the spring; `amount` is how thick. */
+    litter: z.array(z.object({ x: range, y: range, z: metre.default(0.02), amount: z.number().min(0).max(4).default(1) })).max(10).default([]),
+    /** Cars of the people who live here. Each is only there while its `person`, as Home Assistant calls them, is at home. */
+    cars: z.array(z.object({
+      model: z.enum(['hatchback', 'city']),
+      paint: colour,
+      /** The middle of the car, and which way it stands: 0 has its nose to x-. */
+      at: point2,
+      turn: z.number().min(-360).max(360).default(0),
+      person: z.string().regex(/^person\.[a-z0-9_]{1,200}$/),
+    })).max(4).default([]),
     /** Compass direction the front looks at, in degrees clockwise from the north; for the sun and the wind. */
     facing: z.number().min(0).max(360).default(0),
     /** Latitude and longitude, for the course of the sun. One decimal is enough. */

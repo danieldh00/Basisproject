@@ -1,7 +1,7 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, SRGBColorSpace } from 'three'
 
 /** Small cards with a drawing of leaves, needles or twigs on them; what is not leaf is see-through. */
-export const cardNames = ['foliage', 'twigs', 'needles', 'tuft', 'litter'] as const
+export const cardNames = ['foliage', 'foliage-fresh', 'foliage-gold', 'foliage-rust', 'twigs', 'needles', 'tuft', 'litter', 'litter-fresh'] as const
 export type CardName = (typeof cardNames)[number]
 
 type Pen = CanvasRenderingContext2D
@@ -11,8 +11,7 @@ const SIZE = 512
 const pick = (rnd: Random, list: string[]): string => list[Math.floor(rnd() * list.length)] ?? '#556b2f'
 
 /** Loose leaves around thin stems, densest in the middle. */
-function foliage(pen: Pen, rnd: Random): void {
-  const greens = ['#3f5429', '#4b6330', '#587238', '#667f41', '#74894a', '#34471f']
+const foliage = (greens: string[]) => (pen: Pen, rnd: Random): void => {
   pen.lineCap = 'round'
   for (let i = 0; i < 14; i++) {
     const a = rnd() * Math.PI * 2
@@ -122,7 +121,7 @@ function tuft(pen: Pen, rnd: Random): void {
 }
 
 /** Fallen leaves, lying loose. */
-function litter(pen: Pen, rnd: Random): void {
+const litter = (browns: string[]) => (pen: Pen, rnd: Random): void => {
   for (let i = 0; i < 190; i++) {
     const a = rnd() * Math.PI * 2
     const r = Math.sqrt(rnd()) * 235
@@ -130,7 +129,7 @@ function litter(pen: Pen, rnd: Random): void {
     pen.save()
     pen.translate(256 + Math.cos(a) * r, 256 + Math.sin(a) * r)
     pen.rotate(rnd() * 6.3)
-    pen.fillStyle = pick(rnd, ['#7a5a38', '#8f6c42', '#a37f4e', '#66492f', '#9a6a3a', '#b08d5c'])
+    pen.fillStyle = pick(rnd, browns)
     pen.beginPath()
     pen.moveTo(-long, 0)
     pen.quadraticCurveTo(0, -long * 0.8, long, 0)
@@ -140,7 +139,18 @@ function litter(pen: Pen, rnd: Random): void {
   }
 }
 
-const painters: Record<CardName, (pen: Pen, rnd: Random) => void> = { foliage, twigs, needles, tuft, litter }
+const painters: Record<CardName, (pen: Pen, rnd: Random) => void> = {
+  foliage: foliage(['#3f5429', '#4b6330', '#587238', '#667f41', '#74894a', '#34471f']),
+  // The darkest three come first: those lie at the back.
+  'foliage-fresh': foliage(['#5a7a30', '#688a38', '#789a44', '#8bac52', '#9cba62', '#547330']),
+  'foliage-gold': foliage(['#8a6a22', '#a07c28', '#b58d30', '#c79f3c', '#d6b14e', '#7f8a3a']),
+  'foliage-rust': foliage(['#6e3a1e', '#864a22', '#9c5a28', '#b06c30', '#bf8038', '#7a6a2c']),
+  twigs,
+  needles,
+  tuft,
+  litter: litter(['#6e5236', '#80613e', '#927149', '#5c432d', '#865c36', '#9c7c54']),
+  'litter-fresh': litter(['#b5832f', '#c99a3a', '#a4622b', '#8c4a24', '#d1ab4c', '#8f6c42', '#98893e']),
+}
 
 /** Null where nothing can be drawn, as in a test. */
 export function drawCard(name: CardName, rnd: Random, anisotropy: number): DataTexture | null {

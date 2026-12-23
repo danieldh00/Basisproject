@@ -1,4 +1,4 @@
-import { Vector2, Vector3, Vector4 } from 'three'
+import { Box3, Vector2, Vector3, Vector4, type BufferAttribute, type BufferGeometry } from 'three'
 import { describe, expect, it } from 'vitest'
 
 import type { HouseContext } from '../context'
@@ -7,8 +7,12 @@ import { marks } from '../marks'
 import type { DeviceNow } from '../model/live'
 import { houseModelSchema } from '../model/schema'
 import { isBehind } from '../scene/devices'
-import { seasonOf } from '../scene/plants'
+import { HouseBuilder } from '../scene/house'
+import { isLittered, plant, seasonOf, type Season } from '../scene/plants'
+import { seeded } from '../scene/random'
+import { curtain, duvet, pillow } from '../scene/soft'
 import { MAX_SPOTS, Spots, type SpotUniforms } from '../scene/spots'
+import { SurfaceBuilder, type SurfaceName } from '../scene/surfaces'
 
 const uniforms = (): SpotUniforms => ({
   uSpotCount: { value: 0 },
@@ -68,9 +72,57 @@ describe('spots', () => {
 })
 
 describe('surroundings', () => {
-  it('has bare trees in winter only', () => {
-    expect(seasonOf(new Date(2026, 0, 15))).toBe('bare')
-    expect(seasonOf(new Date(2026, 6, 15))).toBe('leaf')
+  it('follows the seasons, with fallen leaves from October until the spring', () => {
+    const seasons = [0, 3, 6, 9, 11].map((month) => seasonOf(new Date(2026, month, 15)))
+    expect(seasons).toEqual(['winter', 'spring', 'summer', 'autumn', 'winter'])
+    expect(seasons.map(isLittered)).toEqual([true, false, false, true, true])
+  })
+
+  it('has flowers in summer, a cut back dahlia in winter and a low plant that stays green', () => {
+    const drawn = (kind: 'dahlia' | 'cover' | 'stems', season: Season): SurfaceName[] => {
+      const surfaces = new SurfaceBuilder()
+      plant(surfaces, seeded(1), { kind, at: [0, 0], radius: 0.4, height: 0.8, blossom: false, bloom: 'orange' }, { part: 0, level: 0, receives: 0 }, 1, 0, season)
+      return [...surfaces.build(64).geometries.keys()]
+    }
+    expect(drawn('dahlia', 'summer')).toContain('petals')
+    expect(drawn('dahlia', 'winter')).toEqual([])
+    expect(drawn('cover', 'winter')).toEqual(['foliage'])
+    expect(drawn('stems', 'winter')).toEqual(['bark', 'twigs'])
+  })
+
+  it('covers the ground with leaves in autumn and lays a bent path and an edging', () => {
+    const house = exampleHouse()
+    house.outside.paths = [{ line: [[0, 4], [0.5, 5], [0, 6]], width: 1, z: 0.02, material: 'clinkers' }]
+    house.outside.fences = [{ from: [1, 6], to: [3, 6], height: 0.3, material: 'asphalt', kind: 'palisade' }]
+    house.outside.litter = [{ x: [-3, 3], y: [4, 7], z: 0.03, amount: 1 }]
+    const model = houseModelSchema.parse(house)
+    const names = (season: Season): SurfaceName[] => [...new HouseBuilder(model, 0.5, season).surfaces.build(1024).geometries.keys()]
+    expect(names('autumn')).toEqual(expect.arrayContaining(['clinkers', 'asphalt', 'litter-fresh']))
+    expect(names('summer')).not.toContain('litter-fresh')
+  })
+
+  it('keeps a path free of fallen leaves', () => {
+    const house = exampleHouse()
+    house.outside.paths = [{ line: [[0, 4], [0, 7]], width: 1, z: 0.02, material: 'clinkers' }]
+    house.outside.litter = [{ x: [-3, 3], y: [4, 7], z: 0.03, amount: 2 }]
+    house.outside.plants = []
+    house.outside.around = { land: [], houses: [], trees: [], borders: [] }
+    const { geometries } = new HouseBuilder(houseModelSchema.parse(house), 1, 'winter').surfaces.build(1024)
+    const p = geometries.get('litter')?.getAttribute('position')
+    const at = Array.from({ length: p?.count ?? 0 }, (_, i) => Math.abs(p?.getX(i) ?? 0))
+    expect(at.length).toBeGreaterThan(0)
+    expect(Math.min(...at)).toBeGreaterThan(0.49)
+  })
+
+  it('draws bedding and curtains that stay within their size', () => {
+    const wide = (parts: BufferGeometry[]): number => {
+      const box = new Box3()
+      for (const part of parts) box.union(new Box3().setFromBufferAttribute(part.getAttribute('position') as BufferAttribute))
+      return box.max.x - box.min.x
+    }
+    expect(wide(pillow(0.6, 0.4, 0.15, 1, 1))).toBeCloseTo(0.6, 1)
+    expect(wide(duvet(1.6, 1.4, 0.3, 1, 1))).toBeLessThan(1.8)
+    expect(wide(curtain(1, 0.1, 2.4, 1, 1))).toBeLessThan(1.1)
   })
 
   it('accepts a tree that always stays in view', () => {
