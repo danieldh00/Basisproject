@@ -196,7 +196,7 @@ for stack in $BP_STACKS; do
   esac
   # ADR 0013: without these the origin JWT check is off and the app logs an error every 10 minutes.
   if ! grep -Eq '^CF_ACCESS_TEAM_DOMAIN=.+' "$stack_dir/.env" || ! grep -Eq '^CF_ACCESS_AUD=.+' "$stack_dir/.env"; then
-    log "$stack: LET OP: vul CF_ACCESS_TEAM_DOMAIN en CF_ACCESS_AUD in $stack_dir/.env in (Access-applicatie, ADR 0013) en draai daarna 0002 $stack --force"
+    log "$stack: zonder Cloudflare Access (ADR 0027) is dit goed. Gebruik je Access wel, vul dan CF_ACCESS_TEAM_DOMAIN en CF_ACCESS_AUD in $stack_dir/.env in (ADR 0013) en draai daarna 0002 $stack --force"
   fi
 done
 

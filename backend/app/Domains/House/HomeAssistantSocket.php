@@ -199,8 +199,9 @@ final class HomeAssistantSocket
      */
     private static function open(string $baseUrl)
     {
-        if (! MonitorUrl::safeToCall($baseUrl)) {
-            throw new HouseFailure('blocked_url');
+        $addresses = MonitorUrl::addresses($baseUrl);
+        if ($addresses === null || $addresses === []) {
+            throw new HouseFailure($addresses === null ? 'blocked_url' : 'unreachable');
         }
         $host = (string) parse_url($baseUrl, PHP_URL_HOST);
         $port = parse_url($baseUrl, PHP_URL_PORT) ?: 443;
@@ -209,7 +210,7 @@ final class HomeAssistantSocket
         } else {
             $context = stream_context_create(['ssl' => ['peer_name' => $host, 'SNI_enabled' => true]]);
             try {
-                $stream = stream_socket_client("tls://{$host}:{$port}", $code, $message, 5, STREAM_CLIENT_CONNECT, $context);
+                $stream = stream_socket_client('tls://'.MonitorUrl::bracketed($addresses[0]).":{$port}", $code, $message, 5, STREAM_CLIENT_CONNECT, $context);
             } catch (Throwable) {
                 $stream = false;
             }

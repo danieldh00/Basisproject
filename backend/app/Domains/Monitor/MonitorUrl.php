@@ -44,23 +44,54 @@ final class MonitorUrl
         return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_RES_RANGE) === false;
     }
 
-    /** Checked right before a call: no address behind the name may be blocked. A name that does not resolve fails in the call itself. */
-    public static function safeToCall(string $url): bool
+    /**
+     * Checked right before a call: the addresses behind the URL, or null when it may not be called (one of them is
+     * blocked). Empty when the name does not resolve. The caller connects to these addresses and not to the name, so
+     * the answer cannot change between the check and the call.
+     *
+     * @return list<string>|null
+     */
+    public static function addresses(string $url): ?array
     {
         if (! self::acceptable($url)) {
-            return false;
+            return null;
         }
         $host = trim((string) parse_url($url, PHP_URL_HOST), '[]');
         if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            return true;
+            return [$host];
         }
-        foreach (self::resolve($host) as $ip) {
+        $addresses = self::resolve($host);
+        foreach ($addresses as $ip) {
             if (self::blocked($ip)) {
-                return false;
+                return null;
             }
         }
 
-        return true;
+        return $addresses;
+    }
+
+    /**
+     * Options for the HTTP client that tie the name in the URL to the checked addresses (none for a typed address).
+     *
+     * @param  non-empty-list<string>  $addresses
+     * @return array<string, mixed>
+     */
+    public static function pinned(string $url, array $addresses): array
+    {
+        $parts = parse_url($url);
+        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
+        if (filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false) {
+            return [];
+        }
+        $port = is_array($parts) ? ($parts['port'] ?? (strtolower($parts['scheme'] ?? '') === 'http' ? 80 : 443)) : 443;
+
+        return ['curl' => [CURLOPT_RESOLVE => [$host.':'.$port.':'.implode(',', array_map(self::bracketed(...), $addresses))]]];
+    }
+
+    /** An IPv6 address as it is written in front of a port. */
+    public static function bracketed(string $address): string
+    {
+        return str_contains($address, ':') ? '['.$address.']' : $address;
     }
 
     /** @return list<string> */

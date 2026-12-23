@@ -65,15 +65,26 @@ final class InboundMessage
             return false;
         }
         $results = self::header($headers, 'Authentication-Results');
-        if ($results !== null && preg_match('/\bdmarc=pass\b/i', $results) === 1) {
-            $headerFrom = preg_match('/\bheader\.from=([^\s;]+)/i', $results, $match) === 1 ? strtolower($match[1]) : null;
-            if ($headerFrom === null || $headerFrom === $domain) {
-                return true;
-            }
+        if ($results !== null && self::dmarcPassedFor($results) === $domain) {
+            return true;
         }
 
         return $domain === strtolower($mailboxDomain)
             && strtolower(trim(self::header($headers, 'X-MS-Exchange-Organization-AuthAs') ?? '')) === 'internal';
+    }
+
+    /**
+     * The domain DMARC passed for, or null. The header is a list of results separated by `;` (RFC 8601): only the
+     * result that starts with "dmarc=" counts, and it must name the domain itself. Two DMARC results are no verdict.
+     */
+    private static function dmarcPassedFor(string $results): ?string
+    {
+        $dmarc = array_values(array_filter(array_map(trim(...), explode(';', $results)), static fn (string $part): bool => preg_match('/^dmarc\s*=/i', $part) === 1));
+        if (count($dmarc) !== 1 || preg_match('/^dmarc\s*=\s*pass(?=\s|$)/i', $dmarc[0]) !== 1) {
+            return null;
+        }
+
+        return preg_match('/\sheader\.from=([^\s;]+)/i', $dmarc[0], $match) === 1 ? strtolower($match[1]) : null;
     }
 
     /**

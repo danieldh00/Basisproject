@@ -8,6 +8,7 @@ use App\Domains\Report\Reports;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\PendingCommand;
@@ -329,5 +330,22 @@ final class McpOAuthTest extends TestCase
         $this->assertInstanceOf(PendingCommand::class, $command);
         $command->assertSuccessful()->run();
         $this->assertSame(1, DB::table('oauth_clients')->count());
+    }
+
+    public function test_prune_keeps_a_client_that_was_connected_once_for_half_a_year(): void
+    {
+        $owner = User::factory()->withTwoFactor()->create();
+        $this->connect($owner);
+        // Revoked, and the tokens themselves already purged.
+        DB::table('oauth_access_tokens')->delete();
+        DB::table('oauth_auth_codes')->delete();
+
+        $this->travel(30)->days();
+        $this->assertSame(0, Artisan::call('mcp:prune-clients'));
+        $this->assertSame(1, DB::table('oauth_clients')->count());
+
+        $this->travel(160)->days();
+        $this->assertSame(0, Artisan::call('mcp:prune-clients'));
+        $this->assertSame(0, DB::table('oauth_clients')->count());
     }
 }

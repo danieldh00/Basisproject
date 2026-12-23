@@ -136,11 +136,13 @@ final class HomeAssistantClient
     private static function call(HouseConnection $connection, string $method, string $path, array $body = []): mixed
     {
         $url = $connection->base_url.$path;
-        if (! MonitorUrl::safeToCall($url)) {
-            throw new HouseFailure('blocked_url');
+        $addresses = MonitorUrl::addresses($url);
+        if ($addresses === null || $addresses === []) {
+            throw new HouseFailure($addresses === null ? 'blocked_url' : 'unreachable');
         }
         try {
-            $request = Http::withToken($connection->token)->acceptJson()->connectTimeout(4)->timeout(8)->withoutRedirecting();
+            $request = Http::withToken($connection->token)->acceptJson()->connectTimeout(4)->timeout(8)->withoutRedirecting()
+                ->withOptions(MonitorUrl::pinned($url, $addresses));
             $response = $method === 'POST' ? $request->post($url, $body) : $request->get($url);
         } catch (Throwable) {
             throw new HouseFailure('unreachable');

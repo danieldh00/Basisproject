@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\Validator;
  */
 final class ListWriter
 {
+    /** Closest two positions may be before the list is renumbered. */
+    private const float MIN_GAP = 0.001;
+
     /** @var array<string, array{added: int, completed: int, reopened: int, removed: int, edited: int}> */
     private array $changes = [];
 
@@ -215,7 +218,8 @@ final class ListWriter
     }
 
     /**
-     * Puts the item behind `after_id` (or first when null). The position is the middle of its new neighbours, so nothing is renumbered.
+     * Puts the item behind `after_id` (or first when null). The position is the middle of its new neighbours; only when
+     * those are too close together (after many moves to the same place) the list is renumbered first.
      *
      * @param  array<string, mixed>  $data
      * @return array{status: string, reason?: string}
@@ -231,6 +235,11 @@ final class ListWriter
         $after = $afterId !== null ? (clone $others)->whereKey($afterId)->first() : null;
         if ($after !== null) {
             $next = (clone $others)->where('position', '>', $after->position)->min('position');
+            if ($next !== null && Cast::float($next) - $after->position < self::MIN_GAP) {
+                $this->renumber($item->list_id);
+                $after = (clone $others)->whereKey($after->id)->firstOrFail();
+                $next = (clone $others)->where('position', '>', $after->position)->min('position');
+            }
             $position = $next === null ? $after->position + 1000 : ($after->position + Cast::float($next)) / 2;
         } else {
             $first = (clone $others)->min('position');
@@ -239,6 +248,15 @@ final class ListWriter
         $item->update(['position' => $position, 'version' => $item->version + 1]);
 
         return ['status' => 'ok'];
+    }
+
+    /** Spreads the positions of a list again, 1000 apart, in the order they have now. */
+    private function renumber(string $listId): void
+    {
+        DB::update(
+            'UPDATE list_items SET position = ranked.place * 1000 FROM (SELECT id, row_number() OVER (ORDER BY position, created_at, id) AS place FROM list_items WHERE list_id = ?) AS ranked WHERE list_items.id = ranked.id',
+            [$listId],
+        );
     }
 
     private function item(User $user, string $id): ?ListItem

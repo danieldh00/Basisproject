@@ -175,7 +175,7 @@ function step(by: number): void {
     </p>
     <template v-else>
       <p
-        v-if="totals?.use == null && status !== 'loading'"
+        v-if="totals?.fromGrid == null && status !== 'loading'"
         role="status"
       >
         Voor deze periode heeft Home Assistant geen meting.

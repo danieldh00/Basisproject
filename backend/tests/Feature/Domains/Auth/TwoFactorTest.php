@@ -3,8 +3,10 @@
 namespace Tests\Feature\Domains\Auth;
 
 use App\Domains\Audit\AuditEntry;
+use App\Domains\Auth\SecurityChangeMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Mail;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -134,5 +136,24 @@ final class TwoFactorTest extends TestCase
         $secret = decrypt((string) $user->fresh()?->two_factor_secret);
 
         return (new Google2FA)->getCurrentOtp(is_string($secret) ? $secret : '');
+    }
+
+    public function test_many_codes_in_an_hour_block_the_account_and_mail_it_once(): void
+    {
+        Mail::fake();
+        $user = $this->userWithConfirmed2fa();
+        $this->postJson('/api/auth/login', ['email' => $user->email, 'password' => 'password'])->assertOk();
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->travel(13)->seconds();
+            $this->postJson('/api/auth/two-factor-challenge', ['code' => '000000'])->assertUnprocessable();
+        }
+        $this->travel(2)->minutes();
+        $this->postJson('/api/auth/two-factor-challenge', ['code' => $this->otp($user)])->assertTooManyRequests();
+        $this->postJson('/api/auth/two-factor-challenge', ['code' => $this->otp($user)])->assertTooManyRequests();
+
+        $this->assertGuest();
+        Mail::assertQueuedCount(1);
+        Mail::assertQueued(SecurityChangeMail::class, static fn (SecurityChangeMail $mail): bool => $mail->hasTo($user->email) && str_contains($mail->change, 'geblokkeerd'));
     }
 }

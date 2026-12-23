@@ -12,6 +12,8 @@ import { clientFor } from '../client'
 export interface TimerState {
   endsAt: number | null
   left: number | null
+  /** The end of this timer was signalled already; coming back must not do it again. */
+  alarmed?: boolean
 }
 
 export interface CookSession {
@@ -82,6 +84,18 @@ export function beginCook(recipeId: string, amount: number | null): CookSession 
 export function endCook(): void {
   void cancelPushes(state.session)
   state.session = null
+}
+
+/** Signed out, or someone else signed in: the recipe on the stove is not for the next person. */
+export function forgetCook(): void {
+  state.session = null
+}
+
+/** Whether this recipe may start now: another one that is still open ends only after a yes. */
+export function mayBeginCook(recipeId: string): boolean {
+  const current = state.session
+  if (current === null || current.recipeId === recipeId) return true
+  return window.confirm(`Je kookt nog "${current.title || 'een ander recept'}". Daarmee stoppen en dit recept starten? De timers stoppen ook.`)
 }
 
 async function cancelPushes(session: CookSession | null): Promise<void> {

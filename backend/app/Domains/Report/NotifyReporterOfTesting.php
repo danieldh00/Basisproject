@@ -52,10 +52,13 @@ final class NotifyReporterOfTesting implements ShouldBeUnique, ShouldQueue
         if (! $reports->canSeeProject($user, $report->project_id) || ! $reports->mayJudge($user, $report)) {
             return;
         }
-        try {
-            $push->testing($report, $user);
-        } catch (Throwable $error) {
-            Log::warning('Push voor te testen mislukt', ['error' => $error::class]);
+        // Only on the first try: a retry is for the mail and must not make the phone buzz again.
+        if ($this->attempts() <= 1) {
+            try {
+                $push->testing($report, $user);
+            } catch (Throwable $error) {
+                Log::warning('Push voor te testen mislukt', ['error' => $error::class]);
+            }
         }
         if ($user->email === '' || ! $user->notify_questions) {
             return;

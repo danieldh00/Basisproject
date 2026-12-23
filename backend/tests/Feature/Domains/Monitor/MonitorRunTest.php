@@ -354,4 +354,37 @@ final class MonitorRunTest extends TestCase
 
         return substr($description, $start, (int) strpos($description, '--- end of text from the application ---') - $start);
     }
+
+    public function test_a_call_goes_to_the_checked_address_and_stops_at_the_size_limit(): void
+    {
+        $seen = [];
+        MonitorUrl::$resolver = static fn (string $host): array => ['93.184.216.34', '2001:db8:1::1'];
+        $this->fakeHttp(['site.example/*' => static function (Request $request, array $options) use (&$seen) {
+            $seen = $options;
+
+            return Http::response('ok');
+        }]);
+        $this->assertSame('up', $this->run_($this->monitor('http'))->state);
+
+        $this->assertSame([CURLOPT_RESOLVE => ['site.example:443:93.184.216.34,[2001:db8:1::1]']], $seen['curl'] ?? null);
+
+        // An answer without Content-Length: the download is cut off at the limit.
+        $this->fakeHttp(['site.example/*' => static function (Request $request, array $options): never {
+            $progress = $options['progress'] ?? null;
+            self::assertIsCallable($progress);
+            self::assertFalse($progress(0, 1000, 0, 0));
+            self::assertTrue($progress(0, 6_000_000, 0, 0));
+            throw new ConnectionException('aborted');
+        }]);
+        $this->assertSame('invalid_response', $this->run_($this->monitor('http', ['name' => 'Groot']))->last_error);
+    }
+
+    public function test_a_name_that_does_not_resolve_is_unreachable(): void
+    {
+        MonitorUrl::$resolver = static fn (string $host): array => [];
+        $this->fakeHttp([]);
+
+        $this->assertSame('unreachable', $this->run_($this->monitor('http'))->last_error);
+        Http::assertNothingSent();
+    }
 }

@@ -152,12 +152,14 @@ final class ProjectWork
      */
     public function setTaskDone(string $projectId, string $taskId, bool $done): array
     {
-        $task = Task::findForApi($projectId, $taskId);
-        self::refuseGithubTask($task, 'done');
-        self::applyDone($task, $done);
-        $task->save();
+        return DB::transaction(static function () use ($projectId, $taskId, $done): array {
+            $task = Task::lockForApi($projectId, $taskId);
+            self::refuseGithubTask($task, 'done');
+            self::applyDone($task, $done);
+            $task->save();
 
-        return TaskResource::make($task);
+            return TaskResource::make($task);
+        });
     }
 
     /**
@@ -169,14 +171,16 @@ final class ProjectWork
      */
     public function setTaskStatus(string $projectId, string $taskId, TaskStatus $status): array
     {
-        $task = Task::findForApi($projectId, $taskId);
-        if ($status === TaskStatus::Done || $task->done_at !== null || $task->reporter_id !== null) {
-            self::refuseGithubTask($task, 'status');
-        }
-        $status->applyTo($task);
-        $task->save();
+        return DB::transaction(static function () use ($projectId, $taskId, $status): array {
+            $task = Task::lockForApi($projectId, $taskId);
+            if ($status === TaskStatus::Done || $task->done_at !== null || $task->reporter_id !== null) {
+                self::refuseGithubTask($task, 'status');
+            }
+            $status->applyTo($task);
+            $task->save();
 
-        return TaskResource::make($task);
+            return TaskResource::make($task);
+        });
     }
 
     /**
@@ -227,6 +231,19 @@ final class ProjectWork
     public function lockActive(string $projectId): bool
     {
         return Project::query()->whereKey($projectId)->whereNull('archived_at')->lockForUpdate()->value('id') !== null;
+    }
+
+    /**
+     * Ids of the archived projects: their tasks are no open work (lists and counters leave them out).
+     *
+     * @return list<string>
+     */
+    public function archivedIds(): array
+    {
+        /** @var list<string> $ids */
+        $ids = Project::query()->whereNotNull('archived_at')->pluck('id')->all();
+
+        return $ids;
     }
 
     /** Whether the project exists and is not archived: a ticket made by the status monitor needs a live board (ADR 0071). */

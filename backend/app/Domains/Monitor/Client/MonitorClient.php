@@ -25,19 +25,26 @@ final class MonitorClient
 
     private const int HTTP_MAX_BYTES = 5242880;
 
+    /** Whether the running call was cut off at the size limit. */
+    private bool $tooLarge = false;
+
     public function check(Monitor $monitor, ?MonitorCredential $credential): CheckResult
     {
-        if (! MonitorUrl::safeToCall($monitor->url)) {
+        $addresses = MonitorUrl::addresses($monitor->url);
+        if ($addresses === null) {
             return new CheckResult('down', error: 'blocked_url');
         }
         if ($monitor->kind === 'health' && $credential === null) {
             return new CheckResult('down', error: 'no_secret');
         }
+        if ($addresses === []) {
+            return new CheckResult('down', error: 'unreachable');
+        }
         $started = hrtime(true);
         try {
-            $response = $this->request($monitor, $credential, $monitor->kind === 'health' ? self::HEALTH_MAX_BYTES : self::HTTP_MAX_BYTES)->get($monitor->url);
+            $response = $this->request($monitor, $credential, $addresses, $monitor->kind === 'health' ? self::HEALTH_MAX_BYTES : self::HTTP_MAX_BYTES)->get($monitor->url);
         } catch (Throwable $e) {
-            return new CheckResult('down', latencyMs: self::since($started), error: self::transportError($e));
+            return new CheckResult('down', latencyMs: self::since($started), error: $this->transportError($e));
         }
         $latency = self::since($started);
         $status = $response->status();
@@ -70,8 +77,9 @@ final class MonitorClient
     public function logs(Monitor $monitor, MonitorCredential $credential): LogPage
     {
         $url = rtrim($monitor->url, '/').'/logs';
-        if (! MonitorUrl::safeToCall($url)) {
-            throw new MonitorFailure('blocked_url');
+        $addresses = MonitorUrl::addresses($url);
+        if ($addresses === null || $addresses === []) {
+            throw new MonitorFailure($addresses === null ? 'blocked_url' : 'unreachable');
         }
         $query = ['min_level' => $monitor->min_level, 'limit' => 100];
         if ($monitor->log_cursor !== null && $monitor->log_cursor !== '') {
@@ -80,9 +88,9 @@ final class MonitorClient
             $query['since_time'] = CarbonImmutable::now()->subHour()->utc()->format('Y-m-d\TH:i:s\Z');
         }
         try {
-            $response = $this->request($monitor, $credential, self::HEALTH_MAX_BYTES)->get($url, $query);
+            $response = $this->request($monitor, $credential, $addresses, self::HEALTH_MAX_BYTES)->get($url, $query);
         } catch (Throwable $e) {
-            throw new MonitorFailure(self::transportError($e));
+            throw new MonitorFailure($this->transportError($e));
         }
         if ($response->status() !== 200) {
             throw new MonitorFailure(self::statusError($response->status()));
@@ -91,17 +99,26 @@ final class MonitorClient
         return HealthParser::logs($this->json($response), $monitor->min_level, $monitor->log_cursor ?? '');
     }
 
-    private function request(Monitor $monitor, ?MonitorCredential $credential, int $maxBytes): PendingRequest
+    /**
+     * @param  non-empty-list<string>  $addresses  the checked addresses of the monitor's host
+     */
+    private function request(Monitor $monitor, ?MonitorCredential $credential, array $addresses, int $maxBytes): PendingRequest
     {
+        $this->tooLarge = false;
         $request = Http::withHeaders(['Accept' => $monitor->kind === 'health' ? 'application/json' : '*/*', 'User-Agent' => 'Dashboard-Status-Monitor/1'])
             ->connectTimeout(5)
             ->timeout(10)
             ->withoutRedirecting()
-            ->withOptions(['on_headers' => static function (ResponseInterface $response) use ($maxBytes): void {
-                if ((int) $response->getHeaderLine('Content-Length') > $maxBytes) {
-                    throw new RuntimeException('too_large');
-                }
-            }]);
+            ->withOptions([
+                ...MonitorUrl::pinned($monitor->url, $addresses),
+                'on_headers' => static function (ResponseInterface $response) use ($maxBytes): void {
+                    if ((int) $response->getHeaderLine('Content-Length') > $maxBytes) {
+                        throw new RuntimeException('too_large');
+                    }
+                },
+                // An answer without a length is cut off as soon as it passes the limit.
+                'progress' => fn (int $total, int $downloaded): bool => $this->tooLarge = $downloaded > $maxBytes,
+            ]);
         if ($monitor->kind === 'health' && $credential !== null) {
             $request = $request->withToken($credential->token);
             if ($credential->access_client_id !== null && $credential->access_client_secret !== null) {
@@ -144,12 +161,12 @@ final class MonitorClient
         };
     }
 
-    private static function transportError(Throwable $e): string
+    private function transportError(Throwable $e): string
     {
         $message = $e->getMessage();
 
         return match (true) {
-            str_contains($message, 'too_large') => 'invalid_response',
+            $this->tooLarge, str_contains($message, 'too_large') => 'invalid_response',
             str_contains($message, 'cURL error 28') => 'timeout',
             preg_match('/cURL error (35|51|58|60|77|80|82|83|90|91)\b/', $message) === 1 => 'tls_error',
             default => 'unreachable',
