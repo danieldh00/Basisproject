@@ -191,7 +191,7 @@ async function signOut(): Promise<void> {
   flex-direction: column;
   gap: 6px;
   min-width: 220px;
-  max-width: calc(100vw - 24px);
+  max-width: calc(100% - 24px);
   padding: 14px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
