@@ -1,26 +1,34 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import { attachmentUrl, authorNote, commentOnReport, fetchReport, statusLabel } from '@/api/reports'
+import { attachmentUrl, authorNote, commentOnReport, fetchReport } from '@/api/reports'
 import MentionField from '@/components/common/MentionField.vue'
 import TaggedText from '@/components/common/TaggedText.vue'
+import ImageLightbox from '@/components/reports/ImageLightbox.vue'
+import ReportFacts from '@/components/reports/ReportFacts.vue'
 import ReportTesting from '@/components/reports/ReportTesting.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
+import { session } from '@/session'
 
 import ClampText from '../components/ClampText.vue'
+import TaskStatusPicker from '../components/TaskStatusPicker.vue'
 import { clientFor } from '../client'
 import { useLive } from '../live'
-import { offline, useDirty } from '../state'
+import { hasPart, offline, useDirty } from '../state'
 
 /**
- * Melding (ADR 0053): the report, an open question highlighted, the conversation, and a reply bar above the tab bar.
- * Choosing an option or changing the status stays on the desktop.
+ * Taak (ADR 0053): where a tap on a task lands, from every list, a push or the board. The same facts as on the desktop, an open
+ * question highlighted, the conversation, and a reply bar above the tab bar. The owner can move the task to another column.
+ * Choosing an option stays on the desktop.
  */
 const props = defineProps<{ id: string }>()
 const client = clientFor('reports')
 const report = useLive(() => fetchReport(props.id, client), 30_000)
 const { busy, error, run } = useSubmit()
+
+const canMove = computed(() => session.user?.role === 'owner' && hasPart('projects'))
+const options = computed(() => report.data.value?.attachments.filter((attachment) => attachment.kind === 'option') ?? [])
 
 const reply = ref('')
 useDirty(() => reply.value.trim() !== '')
@@ -47,22 +55,27 @@ async function send(): Promise<void> {
     <template v-if="report.data.value">
       <div>
         <p class="hint">
-          {{ report.data.value.code }} · {{ statusLabel(report.data.value.status, report.data.value.approval?.state === 'approved') }}
+          {{ report.data.value.code }}
         </p>
         <h1>{{ report.data.value.title }}</h1>
       </div>
+      <TaskStatusPicker
+        v-if="canMove && report.data.value.task_id"
+        :project-id="report.data.value.project_id"
+        :task-id="report.data.value.task_id"
+        :report-status="report.data.value.status"
+        @changed="report.reload()"
+      />
+      <ReportFacts
+        class="facts copyable"
+        :report="report.data.value"
+      />
       <ReportTesting
         :report="report.data.value"
         :client="client"
         :disabled="offline"
         @changed="report.reload()"
       />
-      <ClampText
-        class="bubble"
-        :lines="8"
-      >
-        {{ report.data.value.body }}
-      </ClampText>
       <section
         v-if="report.data.value.open_question"
         class="bubble question"
@@ -72,16 +85,24 @@ async function send(): Promise<void> {
           {{ report.data.value.open_question.body ?? 'Kies een optie op de computer.' }}
         </ClampText>
       </section>
-      <img
-        v-for="attachment in report.data.value.attachments"
-        :key="attachment.id"
-        class="shot"
-        :src="attachmentUrl(report.data.value.id, attachment.id)"
-        :alt="attachment.title ?? attachment.label ?? 'Bijlage'"
-        :width="attachment.width"
-        :height="attachment.height"
-        loading="lazy"
+      <ul
+        v-if="options.length > 0"
+        class="options"
+        aria-label="Opties"
       >
+        <li
+          v-for="option in options"
+          :key="option.id"
+        >
+          <ImageLightbox
+            :src="attachmentUrl(report.data.value.id, option.id)"
+            :alt="[option.label, option.title].filter((part) => part !== null).join(' · ') || 'Optie'"
+            :width="option.width"
+            :height="option.height"
+          />
+          <span class="hint">{{ [option.label, option.title].filter((part) => part !== null).join(' · ') }}</span>
+        </li>
+      </ul>
       <ul class="list">
         <li
           v-for="comment in report.data.value.comments"
@@ -129,10 +150,30 @@ async function send(): Promise<void> {
 </template>
 
 <style scoped>
-.shot {
-  max-width: 100%;
-  height: auto;
+/* Screenshots as small pictures (a tap opens them full size), so the conversation stays in view. */
+.facts :deep(.shots) {
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+}
+
+.facts :deep(.thumb img) {
+  height: 96px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+
+.facts :deep(summary)::after {
+  margin-left: 6px;
+  color: var(--color-text-muted);
+  content: '▾';
+}
+
+.options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 </style>

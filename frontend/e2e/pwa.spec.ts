@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 import { findLayoutProblems } from './support/layout'
+import { reportCards, reportIds, reportProjectId } from './support/reports-mock'
 
 /** The mobile app under /pwa (ADR 0053): own screens, app-like layout, parts that follow the server. */
 const PROJECT = '0193a1c2-7d4e-7f00-8b00-000000000001'
@@ -192,4 +193,48 @@ test('layout and accessibility of the app screens', async ({ page }) => {
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`), path).toEqual([])
   }
+})
+
+test('shows that an approved task waits for the release on the board', async ({ page }) => {
+  const state = await mockApi(page)
+  const approved = { status: 'te testen', waiting_on: null }
+  await page.route(`**/api/projects/${reportProjectId}/tasks`, (route) => {
+    const cards = reportCards()
+    const card = cards[reportIds.waiting]
+    return route.fulfill({
+      json: { data: state.tasks[reportProjectId], sections: [], reports: { ...cards, [reportIds.waiting]: { ...card, ...approved, approved: true } } },
+    })
+  })
+  await page.goto(`/pwa/projecten/${reportProjectId}`)
+  await page.getByRole('button', { name: /^Wacht/ }).click()
+  await expect(page.locator('.taskrow').getByText('goedgekeurd · wacht op release')).toBeVisible()
+  await expect(page.locator('.taskrow').getByText('Vraag', { exact: true })).toHaveCount(0)
+  expect(await findLayoutProblems(page)).toEqual([])
+})
+
+test('a tap on a task opens the conversation with the reply bar, and back returns to the same column', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/pwa/projecten/${reportProjectId}`)
+  await page.getByRole('button', { name: /^Wacht/ }).click()
+  await page.getByRole('link', { name: /Offerte versturen/ }).click()
+
+  await expect(page).toHaveURL(new RegExp(`/pwa/meldingen/${reportIds.waiting}$`))
+  await expect(page.locator('.bubble.question')).toContainText('Welke variant heeft je voorkeur?')
+  await expect(page.getByLabel('Antwoord')).toBeVisible()
+  expect(await noSidewaysScroll(page)).toBe(true)
+  expect(await findLayoutProblems(page)).toEqual([])
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
+
+  await page.getByRole('button', { name: 'Terug' }).click()
+  await expect(page.getByRole('button', { name: /^Wacht/ })).toHaveAttribute('aria-pressed', 'true')
+})
+
+test('without the Taken part a tap on a task still shows its text', async ({ page }) => {
+  const state = await mockApi(page)
+  state.pwaParts = ['start', 'projects']
+  await page.goto(`/pwa/projecten/${reportProjectId}`)
+  await page.getByRole('button', { name: /^Wacht/ }).click()
+  await page.getByRole('button', { name: /Offerte versturen/ }).last().click()
+  await expect(page.getByRole('dialog')).toBeVisible()
 })
