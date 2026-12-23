@@ -7,6 +7,9 @@ import { Devices } from '../scene/devices'
 import { paintAll, type Answer, type Order } from '../scene/dressing'
 import type { Painting } from '../scene/textures'
 
+// Who paints is tested here, not what: a real surface takes seconds on a slow machine.
+vi.mock('../scene/textures', async (original) => ({ ...await original<object>(), paintSurface: () => null }))
+
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('lights', () => {
