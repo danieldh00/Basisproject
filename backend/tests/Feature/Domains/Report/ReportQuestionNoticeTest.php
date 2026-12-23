@@ -126,6 +126,7 @@ final class ReportQuestionNoticeTest extends TestCase
             'client_secret' => 'x', 'mailbox' => 'box@dashboard.example', 'admin_address' => 'a@dashboard.example', 'stage' => MicrosoftConnection::STAGE_VERIFIED,
         ]);
         Mail::fake();
+        $this->travel(2)->hours(); // past the bundling window (ADR 0091)
         $this->ask($this->file($this->member));
         Mail::assertSent(OpenQuestionMail::class, fn (OpenQuestionMail $mail): bool => $mail->canReplyByMail && str_contains($mail->render(), 'op deze mail antwoorden') && ! str_contains($mail->render(), 'alleen in het dashboard'));
     }

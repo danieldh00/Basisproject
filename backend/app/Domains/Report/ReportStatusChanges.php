@@ -202,15 +202,19 @@ final class ReportStatusChanges
     /**
      * Who may approve or refuse this task: the owner, or a member who filed it or is tester of its project (ADR 0076);
      * never a builder. Says nothing about the connection: lockForVerdict() refuses every token.
+     *
+     * @param  list<string>|null  $testerOf  the user's tester projects, when the caller has them already (a list of tasks)
      */
-    public function mayJudge(User $user, Report $report): bool
+    public function mayJudge(User $user, Report $report, ?array $testerOf = null): bool
     {
         if ($user->isOwner()) {
             return true;
         }
 
         return $user->role === UserRole::Member
-            && ($report->reporter_id === $user->id || $this->members->isTester($user->id, $report->project_id));
+            && ($report->reporter_id === $user->id || ($testerOf === null
+                ? $this->members->isTester($user->id, $report->project_id)
+                : in_array($report->project_id, $testerOf, true)));
     }
 
     /**

@@ -3,9 +3,12 @@
 namespace App\Domains\Report;
 
 use App\Domains\Push\PushNotifier;
+use App\Domains\Push\PushPreferences;
 use App\Domains\Push\PushTopic;
 use App\Domains\Team\UserRole;
 use App\Models\User;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * Push notifications for reports (ADR 0053), on top of the mails: a new report for the owner, and an open question for
@@ -14,7 +17,7 @@ use App\Models\User;
  */
 class ReportPush
 {
-    public function __construct(private readonly PushNotifier $push) {}
+    public function __construct(private readonly PushNotifier $push, private readonly PushPreferences $preferences) {}
 
     public function newReport(Report $report, User $filedBy): void
     {
@@ -39,5 +42,28 @@ class ReportPush
     public function question(Report $report, User $recipient, ?string $question): void
     {
         $this->push->notify($recipient, PushTopic::Questions, 'Open vraag', $report->code.' · '.($question ?? $report->title), '/meldingen/'.$report->id, 'question-'.$report->id);
+    }
+
+    /**
+     * One notification for everything that waited (ADR 0091), without the kinds this person switched off. Each bundle
+     * has its own tag: a newer one does not silently replace one that was not read yet.
+     *
+     * @param  Collection<int, array{report: Report, kind: NoticeKind}>  $items
+     */
+    public function bundle(User $recipient, Collection $items): void
+    {
+        $kinds = array_filter(NoticeKind::cases(), fn (NoticeKind $kind): bool => $this->preferences->wants($recipient, $kind->topic()));
+        $wanted = $items->filter(fn (array $item): bool => in_array($item['kind'], $kinds, true))->values();
+        $first = $wanted->first();
+        if ($first === null) {
+            return;
+        }
+        $lines = $wanted->take(3)->map(fn (array $item): string => $item['report']->code.' · '.Str::limit($item['report']->title, 40))->all();
+        if ($wanted->count() > 3) {
+            $lines[] = 'en nog '.($wanted->count() - 3);
+        }
+        $title = ReportBundleMail::summary(array_values($wanted->map(fn (array $item): NoticeKind => $item['kind'])->all()));
+        $path = $wanted->count() === 1 ? '/meldingen/'.$first['report']->id : '/meldingen';
+        $this->push->notify($recipient, $first['kind']->topic(), $title, implode("\n", $lines), $path, 'bundle-'.now()->getTimestamp());
     }
 }
