@@ -11,6 +11,7 @@ use App\Domains\Push\SendPushJob;
 use App\Domains\Report\OpenQuestionMail;
 use App\Domains\Report\Report;
 use App\Domains\Report\ReportBundleMail;
+use App\Domains\Report\ReportNotices;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Domains\Report\TestRequestMail;
@@ -185,6 +186,21 @@ final class ReportNoticesTest extends TestCase
         $this->release();
         Mail::assertSentCount(1);
         $this->assertSame(0, $this->waiting());
+    }
+
+    public function test_a_longer_bundle_takes_no_more_queries(): void
+    {
+        $items = [];
+        $counts = [];
+        foreach (range(1, 6) as $number) {
+            $items[] = ['report_id' => $this->toTest('Taak '.$number)->id, 'kind' => 'testing'];
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->assertCount($number, app(ReportNotices::class)->open($this->member, $items));
+            $counts[] = count(DB::getQueryLog());
+            DB::disableQueryLog();
+        }
+        $this->assertSame($counts[0], $counts[5]);
     }
 
     public function test_the_push_of_a_bundle_leaves_out_a_kind_that_is_switched_off(): void

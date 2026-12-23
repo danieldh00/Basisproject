@@ -52,7 +52,8 @@ class ReportPush
      */
     public function bundle(User $recipient, Collection $items): void
     {
-        $wanted = $items->filter(fn (array $item): bool => $this->preferences->wants($recipient, $item['kind']->topic()))->values();
+        $kinds = array_filter(NoticeKind::cases(), fn (NoticeKind $kind): bool => $this->preferences->wants($recipient, $kind->topic()));
+        $wanted = $items->filter(fn (array $item): bool => in_array($item['kind'], $kinds, true))->values();
         $first = $wanted->first();
         if ($first === null) {
             return;

@@ -17,7 +17,7 @@ final class ReportNotices
 {
     public const int WINDOW_MINUTES = 120;
 
-    public function __construct(private readonly Reports $reports) {}
+    public function __construct(private readonly Reports $reports, private readonly ReportTasks $tasks) {}
 
     /** True: send it now. False: it is kept for the next bundle. */
     public function sendsNow(User $user, Report $report, NoticeKind $kind): bool
@@ -56,30 +56,28 @@ final class ReportNotices
      */
     public function open(User $user, array $items): Collection
     {
-        $reports = Report::query()->select(Report::COLUMNS)->whereIn('id', array_column($items, 'report_id'))->get()->keyBy('id');
         /** @var Collection<int, array{report: Report, kind: NoticeKind}> $open */
         $open = new Collection;
+        if ($user->blocked_at !== null || $user->deleted_at !== null) {
+            return $open;
+        }
+        // Read once for the whole list, not per task.
+        $visible = $this->reports->visibleProjectIds($user);
+        $testerOf = $this->tasks->testerProjectIds($user);
+        $reports = Report::query()->select(Report::COLUMNS)->whereIn('id', array_column($items, 'report_id'))->get()->keyBy('id');
         foreach ($items as $item) {
             $report = $reports->get($item['report_id']);
             $kind = NoticeKind::from($item['kind']);
-            if ($report !== null && $this->isOpen($user, $report, $kind)) {
-                $open->push(['report' => $report, 'kind' => $kind]);
+            if ($report === null || $report->status !== $kind->status() || ($visible !== null && ! in_array($report->project_id, $visible, true))) {
+                continue;
             }
+            if ($kind === NoticeKind::Testing && ($report->approved_at !== null || ! $this->reports->mayJudge($user, $report, $testerOf))) {
+                continue;
+            }
+            $open->push(['report' => $report, 'kind' => $kind]);
         }
 
         return $open;
-    }
-
-    public function isOpen(User $user, Report $report, NoticeKind $kind): bool
-    {
-        if ($user->blocked_at !== null || $user->deleted_at !== null || $report->status !== $kind->status()) {
-            return false;
-        }
-        if (! $this->reports->canSeeProject($user, $report->project_id)) {
-            return false;
-        }
-
-        return $kind === NoticeKind::Question || ($report->approved_at === null && $this->reports->mayJudge($user, $report));
     }
 
     private function releaseFor(string $userId): void
