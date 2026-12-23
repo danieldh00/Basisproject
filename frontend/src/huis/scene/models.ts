@@ -1,4 +1,4 @@
-import { BoxGeometry, CylinderGeometry, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three'
+import { BoxGeometry, CylinderGeometry, ExtrudeGeometry, Shape, SphereGeometry, TorusGeometry, type BufferGeometry } from 'three'
 
 import type { DeviceKind } from '../model/devices'
 
@@ -37,6 +37,23 @@ export function deviceModel(kind: DeviceKind, half: -1 | 0 | 1 = 0): { pieces: P
   }
   const ring = (x: number, y: number, z: number, r: number, t: number, finish: Finish): void => {
     put(new TorusGeometry(r, t, 10, 36), x, y, z, finish)
+  }
+
+  /** A plate with round corners and a soft edge; `y` is its back. */
+  const slab = (x: number, y: number, z: number, w: number, d: number, h: number, r: number, finish: Finish): void => {
+    const edge = Math.min(0.012, d / 3)
+    const [a, b, c] = [w / 2 - edge, h / 2 - edge, r - edge]
+    const outline = new Shape()
+    outline.moveTo(c - a, -b).lineTo(a - c, -b).absarc(a - c, c - b, c, -Math.PI / 2, 0, false)
+    outline.lineTo(a, b - c).absarc(a - c, b - c, c, 0, Math.PI / 2, false)
+    outline.lineTo(c - a, b).absarc(c - a, b - c, c, Math.PI / 2, Math.PI, false)
+    outline.lineTo(-a, c - b).absarc(c - a, c - b, c, Math.PI, Math.PI * 1.5, false)
+    const g = new ExtrudeGeometry(outline, { depth: d - edge * 2, bevelSize: edge, bevelThickness: edge, bevelSegments: 3, curveSegments: 10 })
+    g.translate(0, 0, edge)
+    // Every other shape here has an index; only then they can be merged.
+    g.setIndex([...Array(g.getAttribute('position').count).keys()])
+    g.clearGroups()
+    put(g, x, y, z + h / 2, finish)
   }
 
   switch (kind) {
@@ -160,9 +177,11 @@ export function deviceModel(kind: DeviceKind, half: -1 | 0 | 1 = 0): { pieces: P
       box(0, 0, 0.045, 0.24, 0.03, 0.03, 'brass')
       return { pieces, height: 0.13 }
     case 'inverter':
-      box(0, 0, 0, 0.37, 0.15, 0.4, 'white')
-      box(0, -0.077, 0.24, 0.12, 0.006, 0.06, 'dark')
-      box(0.12, -0.078, 0.255, 0.03, 0.006, 0.012, 'sign')
+      box(0, 0.05, 0.03, 0.3, 0.05, 0.34, 'grey')
+      slab(0, 0.025, 0, 0.37, 0.09, 0.4, 0.07, 'white')
+      slab(0, -0.064, 0.07, 0.14, 0.004, 0.11, 0.045, 'dark')
+      box(0, -0.0685, 0.14, 0.03, 0.003, 0.008, 'sign')
+      box(0, -0.0655, 0.25, 0.075, 0.003, 0.05, 'brass')
       return { pieces, height: 0.42 }
     case 'solar-panels':
       return { pieces, height: 0.2 }

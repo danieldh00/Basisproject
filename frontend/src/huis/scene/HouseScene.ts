@@ -63,6 +63,8 @@ export interface HouseNow {
   ghost: boolean
   /** Sun, moon and weather of the moment that is shown. */
   sky: Sky
+  /** The curtains and blinds are drawn open. */
+  open: boolean
 }
 export interface Label {
   id: string
@@ -1333,7 +1335,7 @@ export class HouseScene {
       return facing(w) ? { cut: Math.min(w.top, w.floor + LOW_WALL) } : {}
     }
     for (const w of result.walls) parts.aim(w.part, stands(w), w.top)
-    for (const s of result.shades) parts.aim(s.part, { ...stands(s.wall), ...(s.open === this.firmament.day ? {} : { fade: 0 }) }, s.wall.top)
+    for (const s of result.shades) parts.aim(s.part, { ...stands(s.wall), ...(s.open === (this.now?.open ?? true) ? {} : { fade: 0 }) }, s.wall.top)
     result.levels.forEach((part, i) => {
       parts.aim(part, level !== null && i > level ? { fade: 0, lift: 2.2 } : {}, 0)
     })

@@ -81,8 +81,8 @@ final class HouseModelTest extends TestCase
         $level = ['id' => 'begane-grond', 'name' => 'Begane grond', 'floor' => 0.05];
 
         $this->confirmedOwner();
-        $this->putJson('/api/house/model', ['model' => self::model(['levels' => [[...$level, 'items' => array_fill(0, 400, $chair)]]])])->assertOk();
-        $this->putJson('/api/house/model', ['model' => self::model(['levels' => [[...$level, 'items' => array_fill(0, 401, $chair)]]])])->assertStatus(422);
+        $this->putJson('/api/house/model', ['model' => self::model(['levels' => [[...$level, 'items' => array_fill(0, 600, $chair)]]])])->assertOk();
+        $this->putJson('/api/house/model', ['model' => self::model(['levels' => [[...$level, 'items' => array_fill(0, 601, $chair)]]])])->assertStatus(422);
     }
 
     /**
@@ -115,7 +115,7 @@ final class HouseModelTest extends TestCase
             'number out of range' => [['outside' => ['ground' => ['x' => [0, 5000]]]]],
             'strange key' => [['outside' => ['<b>' => 1]]],
             'too deep' => [['outside' => ['ground' => $deep]]],
-            'too many' => [['flatRoofs' => array_fill(0, 401, 1)]],
+            'too many' => [['flatRoofs' => array_fill(0, 601, 1)]],
         ];
     }
 

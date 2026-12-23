@@ -86,7 +86,7 @@ const item = z.object({
   hangs: z.boolean().default(false),
   /** Course of a bent `tube`, from `at`; its width is the first number of `size`. */
   path: z.array(point3).min(2).max(12).optional(),
-  /** Where a curtain goes when it is open: it and blinds open at sunrise and close at sunset, only in the picture. */
+  /** Where a curtain goes when it is open: it and blinds open in the morning (`curtains`) and close at sunset, only in the picture. */
   gather: z.enum(['both', 'left', 'right']).default('both'),
 })
 
@@ -203,6 +203,8 @@ export const houseModelSchema = z.object({
   unmeasured: z.object({ level: id, at: point3 }).optional(),
   /** The corners of a power stream whose real course is known, by stream; the ends stay with what they belong to. */
   routes: z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.array(point3).min(1).max(16)).default({}),
+  /** From what time the curtains and blinds are open on Monday to Friday; without it, and at the weekend, from sunrise. */
+  curtains: z.object({ workdays: z.string().regex(/^(0\d|1[01]):[0-5]\d$/) }).optional(),
   roof: gableRoof.optional(),
   flatRoofs: z.array(flatRoof).max(10).default([]),
   outside: z.object({

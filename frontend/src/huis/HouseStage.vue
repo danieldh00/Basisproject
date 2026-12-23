@@ -309,7 +309,7 @@ watch(edit.scene, (next) => {
 const toward = (x: number, y: number): [number, number] => scene.value?.toward(x, y) ?? [x, y]
 const now = computed<HouseNow | null>(() => {
   if (data.value === null) return null
-  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, home: data.value.home.value, tint: tint.value, ghost: energyView.value, sky: data.value.sky.value }
+  return { devices: data.value.devices.value, rooms: data.value.rooms.value, streams: flowing.value, home: data.value.home.value, tint: tint.value, ghost: energyView.value, sky: data.value.sky.value, open: data.value.open.value }
 })
 watch(now, (next) => {
   if (next !== null) scene.value?.update(next)
