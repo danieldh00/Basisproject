@@ -136,7 +136,8 @@ export function energyHistory(file: HouseDevices, history: HouseHistory, period:
   const means = outside.flatMap((r) => (r.mean === null ? [] : [r.mean]))
   return {
     bars,
-    use: fromGrid === null ? null : fromGrid + (fromSun ?? 0),
+    // With solar panels but no reading of them the power from the grid is only a part: unknown, not a lower total.
+    use: fromGrid === null || (roles?.solarEnergy !== undefined && fromSun === null) ? null : fromGrid + (fromSun ?? 0),
     fromSun,
     solar,
     fromGrid,

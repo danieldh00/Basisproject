@@ -6,7 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { fetchRecipe, startCookTimer, stopCookTimer, type Recipe, type RecipeSummary } from '@/api/recipes'
 
 import CookBanner from '../components/CookBanner.vue'
-import { activeCookSession, endCook } from '../recipes/cookSession'
+import { activeCookSession, beginCook, endCook, mayBeginCook } from '../recipes/cookSession'
+import { clearCachedData } from '../updates'
 import CookView from '../views/CookView.vue'
 import RecipeListView from '../views/RecipeListView.vue'
 import RecipeView from '../views/RecipeView.vue'
@@ -214,6 +215,56 @@ describe('recipe screens', () => {
     await banner.wrapper.get('button.stop').trigger('click')
     expect(activeCookSession()).toBeNull()
     expect(stopCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2 }, expect.anything())
+  })
+
+  it('signals the end of a timer once, also after coming back', async () => {
+    const vibrate = vi.fn()
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { vibrate }))
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      beginCook(recipe.id, null).timers[2] = { endsAt: Date.now() + 1000, left: null }
+      for (let visit = 0; visit < 2; visit++) {
+        const { wrapper } = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1`, { id: recipe.id })
+        vi.advanceTimersByTime(3000)
+        await flushPromises()
+        wrapper.unmount()
+      }
+      expect(vibrate).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('asks before another recipe ends the one on the stove', () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    expect(mayBeginCook(recipe.id)).toBe(true)
+    beginCook(recipe.id, null)
+    expect(mayBeginCook(recipe.id)).toBe(true)
+    expect(confirm).not.toHaveBeenCalled()
+    expect(mayBeginCook('55555555-5555-4555-8555-555555555555')).toBe(false)
+    expect(confirm).toHaveBeenCalledTimes(1)
+    confirm.mockRestore()
+  })
+
+  it('does not keep the screen on when the view closed before the browser answered', async () => {
+    const release = vi.fn(() => Promise.resolve())
+    let answer: (lock: { release: typeof release }) => void = () => undefined
+    const request = vi.fn(() => new Promise((resolve) => { answer = resolve }))
+    vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { wakeLock: { request } }))
+    const { wrapper } = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1`, { id: recipe.id })
+    expect(request).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+    answer({ release })
+    await flushPromises()
+    expect(release).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('forgets the cooking session at sign-out', async () => {
+    beginCook(recipe.id, null)
+    await clearCachedData()
+    expect(activeCookSession()).toBeNull()
   })
 
   it('shows the ingredients that a step names when the recipe has no step links', async () => {

@@ -11,12 +11,14 @@ use App\Domains\Report\ReportComment;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
+use ArrayObject;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -226,5 +228,27 @@ final class InboundMailPollerTest extends TestCase
         $this->poll();
 
         $this->assertSame(0, InboundMail::query()->count());
+    }
+
+    public function test_a_mail_that_fails_does_not_hold_up_the_rest_and_leaves_nothing_half(): void
+    {
+        $this->inbox = [$this->mail('m1'), $this->mail('m2')];
+        $broken = new ArrayObject(['<m1@example>' => true]);
+        InboundMail::creating(static function (InboundMail $mail) use ($broken): void {
+            if (isset($broken[$mail->message_id])) {
+                throw new RuntimeException('database');
+            }
+        });
+
+        $this->poll();
+        // The first mail left no reaction and is still unread; the second one is done.
+        $this->assertSame(1, $this->lines());
+        $this->assertSame(['m2'], $this->read);
+
+        $broken->exchangeArray([]);
+        $this->inbox = [$this->mail('m1')];
+        $this->poll();
+        $this->assertSame(2, $this->lines());
+        $this->assertSame(['m2', 'm1'], $this->read);
     }
 }

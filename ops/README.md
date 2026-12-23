@@ -8,9 +8,12 @@ Twee stacks op dezelfde host, elk met een eigen database, geheimen en Cloudflare
 | `dashboard-prod` | releases | `:stable` | automatisch, timer elke 15 min (verandert alleen bij een release) |
 
 ```
-Cloudflare Access ─ Tunnel ─ cloudflared ─ web (Caddy :8080) ─ app (PHP-FPM :9000) ─ db (PostgreSQL)
-                                                               queue, scheduler ──┘
+Cloudflare Tunnel ─ cloudflared ─ web (Caddy :8080) ─ app (PHP-FPM :9000) ─ db (PostgreSQL)
+                                                      queue, scheduler ──┘
 ```
+
+De inlogpagina is openbaar bereikbaar; de eigen login met verplichte 2FA is de poort. Cloudflare Access ervoor is
+optioneel en staat sinds ADR 0027 uit. Stappen met "(alleen met Access)" sla je dan over.
 
 Netwerken: `data` (db + Laravel-services), `web` (Caddy + app), `tunnel` (cloudflared + Caddy) zijn
 intern; alleen `egress` (cloudflared, queue, scheduler) heeft internet, voor de tunnel en mail
@@ -35,7 +38,7 @@ eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `maste
 
 - [ ] In de VM: `qemu-guest-agent` geïnstalleerd en "QEMU Guest Agent" aan in de VM-opties
       (of gebruik `--ssh root@<adres>`).
-- [ ] Cloudflare Access: applicatie op de hostname, alleen Daniël, met verplichte 2FA bij de IdP.
+- [ ] (alleen met Access) Cloudflare Access: applicatie op de hostname, alleen Daniël, met verplichte 2FA bij de IdP.
 - [ ] GHCR-packages `basisproject-app` en `basisproject-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`).
 - [ ] Op de PVE-host als root:
       ```sh
@@ -49,7 +52,7 @@ eerste start, update-timer en controle van `/up`. `<sha>` is de commit op `maste
 - [ ] In je bestaande tunnel: public hostname → de route die het script aan het eind toont:
       `http://dashboard-test-web:8080`, of `http://localhost:18080` met `--loopback`
       (web luistert dan alleen op 127.0.0.1, `TUNNEL_MODE=loopback`; vereist Docker Engine 28+).
-- [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access.
+- [ ] Controle: `https://<hostnaam>/up` geeft 200.
 
 Nogmaals draaien met een nieuwere SHA is veilig (idempotent). Via de agent zie je de uitvoer pas aan het
 eind; live meekijken kan in de VM met `tail -f /var/log/dashboard-inrichten.log`.
@@ -64,17 +67,18 @@ Wissel je later van modus (`TUNNEL_MODE` in `.env`), draai dan `0002-stack-bijwe
 
 - [ ] Cloudflare Zero Trust: maak een tunnel (remote-managed) per stack en kopieer het token.
       Public hostname van de tunnel → service `http://web:8080`.
-- [ ] Cloudflare Access: applicatie op die hostname, alleen Daniël, met verplichte 2FA bij de IdP.
+- [ ] (alleen met Access) Cloudflare Access: applicatie op die hostname, alleen Daniël, met verplichte 2FA bij de IdP.
 - [ ] GHCR-packages `basisproject-app` en `basisproject-web` publiek (zie `docs/GITHUB-INSTELLINGEN.md`),
       of `docker login ghcr.io` op de server met een token met alleen `read:packages`.
 - [ ] `sudo git clone https://github.com/danieldh00/Basisproject.git /tmp/bp && sudo git -C /tmp/bp checkout <sha> && sudo /tmp/bp/ops/servertaken/0001-stack-aanmaken.sh dashboard-test <sha>`
-- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL`, `APP_DOMAIN`, en uit de Access-applicatie
-      `CF_ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) en `CF_ACCESS_AUD` (Application Audience Tag), ADR 0013.
+- [ ] Vul in `/opt/dashboard/dashboard-test/.env`: `APP_URL` en `APP_DOMAIN`. Alleen met Access ook, uit de Access-applicatie,
+      `CF_ACCESS_TEAM_DOMAIN` (`<team>.cloudflareaccess.com`) en `CF_ACCESS_AUD` (Application Audience Tag), ADR 0013;
+      zonder Access blijven ze leeg.
 - [ ] Tunneltoken als geheim (plak het token, Enter, Ctrl-D):
       `sudo sh -c 'umask 077; cat > /opt/dashboard/dashboard-test/secrets/tunnel_token && chmod 0444 /opt/dashboard/dashboard-test/secrets/tunnel_token'`
 - [ ] `sudo /opt/dashboard/dashboard-test/repo/ops/servertaken/0002-stack-bijwerken.sh dashboard-test`
 - [ ] Timer: `sudo cp /opt/dashboard/dashboard-test/repo/ops/systemd/dashboard-update@.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now dashboard-update@dashboard-test.timer`
-- [ ] Controle: `https://<hostnaam>/up` geeft 200 achter Access; `systemctl list-timers 'dashboard-update@*'`.
+- [ ] Controle: `https://<hostnaam>/up` geeft 200; `systemctl list-timers 'dashboard-update@*'`.
 - [ ] Account aanmaken (eenmalig; vraagt het wachtwoord twee keer, min. 12 tekens, gecontroleerd tegen HIBP):
       `sudo docker compose -p dashboard-test exec queue php artisan auth:create-owner <jouw adres> --name=Daniël`.
       Log daarna in via `https://<hostnaam>/inloggen` en stel direct 2FA in (verplicht).
@@ -136,18 +140,18 @@ geheimnaam die bij de bron is ingevuld. Een token in de app gaat voor het bestan
 
 ## MCP-koppeling (ADR 0019)
 
-Claude (claude.ai) praat via `/mcp` met het dashboard. De machinepaden staan buiten Cloudflare Access; toestemming geven
-blijft achter Access, je eigen login en 2FA. De tokensleutel maakt de app bij de eerste start zelf aan
+Claude (claude.ai) praat via `/mcp` met het dashboard. Toestemming geven zit achter je eigen login en 2FA; met Access ook
+daarachter, terwijl de machinepaden erbuiten staan. De tokensleutel maakt de app bij de eerste start zelf aan
 (storage-volume); daarvoor is geen servertaak nodig. Afvinklijst per stack:
 
-- [ ] Zero Trust → Access → Applications → Add → Self-hosted, naam bijv. "Dashboard MCP". Voeg dezelfde hostname toe
+- [ ] (alleen met Access) Zero Trust → Access → Applications → Add → Self-hosted, naam bijv. "Dashboard MCP". Voeg dezelfde hostname toe
       met elk van deze paden: `mcp`, `oauth/token`, `oauth/register`, `.well-known/oauth-protected-resource*` en
       `.well-known/oauth-authorization-server*`. Policy: actie **Bypass**, include **Everyone**. Een specifieker pad wint van de
       bestaande applicatie op de hostname; verder blijft alles achter Access.
-- [ ] Controle: `https://<host>/.well-known/oauth-authorization-server` geeft JSON zonder Access-login, en
-      `https://<host>/oauth/authorize` en `https://<host>/` vragen nog wel om de Access-login.
+- [ ] Controle: `https://<host>/.well-known/oauth-authorization-server` geeft JSON zonder login. Met Access
+      vragen `https://<host>/oauth/authorize` en `https://<host>/` nog wel om de Access-login.
 - [ ] claude.ai → Settings → Connectors → Add custom connector: naam "Dashboard", URL `https://<host>/mcp`, geen
-      client-id of -secret invullen. Klik Connect, log in (Access, wachtwoord, 2FA) en kies Toestaan.
+      client-id of -secret invullen. Klik Connect, log in (wachtwoord, 2FA) en kies Toestaan.
 - [ ] Intrekken: Instellingen → AI-koppeling → Intrekken (per app); alles tegelijk: wachtwoord wijzigen, of de noodrem `auth:revoke-sessions` (trekt ook alle koppeltokens in).
 - [ ] Bouwer met eigen Claude (geplande taak): Instellingen → Gebruikers → gebruiker met rol bouwer en zijn projecten;
       dan Instellingen → Koppelingen → Bouwtokens → Bouwtoken aanmaken en de getoonde MCP-configuratie in de taak zetten

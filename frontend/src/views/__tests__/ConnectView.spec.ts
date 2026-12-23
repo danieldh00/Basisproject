@@ -1,7 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { stubFetch } from '@/__tests__/fake-api'
+import { owner, stubFetch } from '@/__tests__/fake-api'
+import { refreshSession, resetSessionForTests } from '@/session'
 
 import ConnectView from '../ConnectView.vue'
 
@@ -39,6 +40,16 @@ describe('ConnectView', () => {
     expect(forms[1]?.get('input[name="_method"]').element).toHaveProperty('value', 'DELETE')
     expect(forms[0]?.text()).toContain('Toestaan')
     expect(forms[1]?.text()).toContain('Weigeren')
+  })
+
+  it.each([[owner, 'per app bij Instellingen'], [{ ...owner, role: 'member' }, 'door je wachtwoord te wijzigen']])('says how to revoke it (%#)', async (user, text) => {
+    resetSessionForTests()
+    stubFetch({ 'GET /api/me': [200, user], 'GET /api/oauth/pending': [200, { data: pending }] })
+    await refreshSession()
+    const wrapper = mount(ConnectView)
+    await flushPromises()
+    expect(wrapper.text()).toContain(text)
+    resetSessionForTests()
   })
 
   it('explains that nothing is pending', async () => {

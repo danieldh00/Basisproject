@@ -51,8 +51,8 @@ final class ConnectedClients
     }
 
     /**
-     * Ends every grant of one client for the user (via OAuthGrants). The client registration itself stays, so
-     * connecting again later only needs a new consent.
+     * Ends every grant of one client for the user (via OAuthGrants). The client registration itself stays (half a
+     * year, mcp:prune-clients), so connecting again later only needs a new consent.
      *
      * @return string|null the client's name, or null when the user has no working grant for this client
      */

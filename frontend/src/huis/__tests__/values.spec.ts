@@ -123,6 +123,16 @@ describe('history', () => {
     expect(day.temperature).toBeNull()
   })
 
+  it('leaves the use unknown when the solar meter says nothing', () => {
+    const history: HouseHistory = {
+      status: 'ready', fetched_at: null, readings: {}, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z',
+      series: { [s('net_totaal')]: [row(start, 1)], [s('terug_totaal')]: [row(start, 0)] },
+    }
+    const day = energyHistory(file, history, 'day')
+    expect(day.fromGrid).toBe(1)
+    expect(day.use).toBeNull()
+  })
+
   it('adds the running hour from the live meters, and never a guess after a reset', () => {
     const day: HouseHistory = { status: 'ready', fetched_at: null, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z', readings: { a: 100, b: 100, gone: 5 }, series: { a: [row(start, 1)] } }
     const live = withThisHour(day, (id) => ({ a: 100.4, b: 2 })[id] ?? null, (start + 3600 + 1800) * 1000)

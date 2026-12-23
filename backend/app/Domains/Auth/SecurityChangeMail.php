@@ -42,8 +42,8 @@ final class SecurityChangeMail extends Mailable implements ShouldQueue
         $time = e($this->changedAt);
 
         return new Content(htmlString: MailLayout::wrap(
-            heading: 'Wijziging in je account',
-            bodyHtml: "<p style=\"margin:0 0 12px\">Op je dashboard is zojuist het volgende gewijzigd: <strong>{$change}</strong> ({$time}).</p>"
+            heading: 'Beveiliging van je account',
+            bodyHtml: "<p style=\"margin:0 0 12px\">Op je dashboard is zojuist het volgende gebeurd: <strong>{$change}</strong> ({$time}).</p>"
                 .'<p style="margin:0">Was jij dit niet? Draai de noodrem (<code>auth:revoke-sessions</code>) en volg docs/INCIDENT.md.</p>',
         ));
     }

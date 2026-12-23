@@ -417,4 +417,30 @@ final class GithubIssueSyncTest extends TestCase
         $this->assertIsString($context);
         $this->assertEquals(['project' => $project->id, 'tasks_kept' => 2, 'tasks_removed' => 1], json_decode($context, true));
     }
+
+    public function test_an_issue_that_changes_while_paging_hides_no_other_issue(): void
+    {
+        $issues = [];
+        foreach (range(1, 150) as $n) {
+            $issues[$n] = ['updated_at' => sprintf('2026-12-06T09:%02d:%02dZ', intdiv($n, 60), $n % 60)] + self::issue($n, "Issue {$n}");
+        }
+        $requests = 0;
+        // Answers like GitHub does: changed since, oldest change first, a page at a time. After the first page issue 5 changes.
+        Http::fake([self::ISSUES_URL => static function (Request $request) use (&$issues, &$requests) {
+            $query = [];
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            $since = is_string($query['since'] ?? null) ? $query['since'] : '';
+            $page = is_numeric($query['page'] ?? null) ? (int) $query['page'] : 1;
+            $found = array_values(array_filter($issues, static fn (array $issue): bool => $issue['updated_at'] >= $since));
+            usort($found, static fn (array $a, array $b): int => $a['updated_at'] <=> $b['updated_at']);
+            if (++$requests === 1) {
+                $issues[5]['updated_at'] = '2026-12-06T09:59:00Z';
+            }
+
+            return Http::response(array_slice($found, ($page - 1) * 100, 100));
+        }]);
+
+        $this->assertNull($this->sync($this->project()));
+        $this->assertSame(150, Task::query()->count());
+    }
 }

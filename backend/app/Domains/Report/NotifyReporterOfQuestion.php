@@ -58,10 +58,13 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
         $body = is_array($question) && is_string($question['body'] ?? null) ? $question['body'] : null;
         $askedBy = is_array($question) && is_string($question['asked_by'] ?? null) ? $question['asked_by'] : null;
         // Push (ADR 0053) is opt-in by subscribing in the app, so it does not follow the mail switch.
-        try {
-            $push->question($report, $reporter, $body);
-        } catch (Throwable $error) {
-            Log::warning('Push voor open vraag mislukt', ['error' => $error::class]);
+        // Only on the first try: a retry is for the mail and must not make the phone buzz again.
+        if ($this->attempts() <= 1) {
+            try {
+                $push->question($report, $reporter, $body);
+            } catch (Throwable $error) {
+                Log::warning('Push voor open vraag mislukt', ['error' => $error::class]);
+            }
         }
         if ($reporter->email === '' || ! $reporter->notify_questions) {
             return;

@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 
 import { claimLists, clearLists } from './lists/store'
+import { forgetCook } from './recipes/cookSession'
 import { formOpen } from './state'
 
 /**
@@ -72,15 +73,18 @@ export async function registerServiceWorker(): Promise<void> {
   check()
 }
 
-/** Sign-out: wipes the lists and the cached API answers of this person. */
+/** Sign-out: wipes the lists, the cooking session and the cached API answers of this person. */
 export async function clearCachedData(): Promise<void> {
   clearLists()
+  forgetCook()
   await clearCachedAnswers()
 }
 
 /** Signed in: what someone else left on this device goes; the same person keeps their lists and waiting changes. */
 export async function claimCachedData(userId: string): Promise<void> {
-  if (claimLists(userId)) await clearCachedAnswers()
+  if (!claimLists(userId)) return
+  forgetCook()
+  await clearCachedAnswers()
 }
 
 /** Wipes only the API answers the service worker kept; the server has them all. */

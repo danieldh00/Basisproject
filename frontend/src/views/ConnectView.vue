@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
 import { fetchPendingAuthorization, type PendingAuthorization } from '@/api/oauth'
+import { session } from '@/session'
 
 /**
  * Consent screen of the MCP connector (ADR 0019): Claude asks for access, the owner allows or refuses.
@@ -12,6 +13,7 @@ import { fetchPendingAuthorization, type PendingAuthorization } from '@/api/oaut
 const pending = ref<PendingAuthorization | null>(null)
 const error = ref<string | null>(null)
 const loading = ref(true)
+const isOwner = computed(() => session.user?.role === 'owner')
 
 onMounted(async () => {
   try {
@@ -67,8 +69,14 @@ onMounted(async () => {
           </li>
         </ul>
         <p class="hint">
-          Verwijderen en archiveren kan Claude niet. Elke wijziging komt in het auditlog. Intrekken kan met een
-          wachtwoordwijziging of de noodrem.
+          Projecten, taken, ideeën en recepten verwijderen of archiveren kan Claude niet<template v-if="isOwner">; onderdelen van je huis
+            (/huis) aanpassen en weghalen wel</template>. Elke wijziging komt in het auditlog.
+          <template v-if="isOwner">
+            Intrekken kan per app bij Instellingen → AI-koppeling.
+          </template>
+          <template v-else>
+            Intrekken kan door je wachtwoord te wijzigen.
+          </template>
         </p>
         <div class="actions">
           <form

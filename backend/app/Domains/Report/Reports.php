@@ -72,7 +72,7 @@ final class Reports
     /** How many tasks still need work, in projects the user sees: the same tasks the Taken screen shows by default. */
     public function openCount(User $user): int
     {
-        $query = Report::query()->whereIn('status', ReportStatus::OPEN);
+        $query = Report::query()->whereIn('status', ReportStatus::OPEN)->whereNotIn('project_id', $this->projects->archivedIds());
         $projects = $this->visibleProjectIds($user);
         if ($projects !== null) {
             $query->whereIn('project_id', $projects);
@@ -88,7 +88,7 @@ final class Reports
     public function waitingCount(User $user): int
     {
         $testerOf = $this->tasks->testerProjectIds($user);
-        $query = Report::query()->where(static function (Builder $any) use ($user, $testerOf): void {
+        $query = Report::query()->whereNotIn('project_id', $this->projects->archivedIds())->where(static function (Builder $any) use ($user, $testerOf): void {
             $any->where(static fn (Builder $asked) => $asked->where('status', ReportStatus::Question->value)->where('reporter_id', $user->id))
                 ->orWhere(static function (Builder $test) use ($user, $testerOf): void {
                     $test->where('status', ReportStatus::Testing->value)->whereNull('approved_at')
@@ -132,12 +132,17 @@ final class Reports
         if ($projects !== null) {
             $query->whereIn('project_id', $projects);
         }
+        // Reading back stays possible for people; for a builder a stopped project has no work.
+        if ($user->role === UserRole::Builder) {
+            $query->whereNotIn('project_id', $this->projects->archivedIds());
+        }
 
         return $query->first();
     }
 
     /**
-     * Reports of the visible projects, most recently changed first.
+     * Reports of the visible projects, most recently changed first. An archived project only when asked for by id, and
+     * never for a builder.
      *
      * @param  list<ReportStatus>  $statuses  empty = the open statuses
      * @return list<array<string, mixed>>
@@ -152,6 +157,9 @@ final class Reports
         }
         if ($projectId !== null) {
             $query->where('project_id', $projectId);
+        }
+        if ($projectId === null || $user->role === UserRole::Builder) {
+            $query->whereNotIn('project_id', $this->projects->archivedIds());
         }
         if ($since !== null) {
             $query->where('updated_at', '>', $since);

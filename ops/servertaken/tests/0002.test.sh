@@ -204,10 +204,15 @@ touch "$FAKE_STATE/fail"; run || true; rm "$FAKE_STATE/fail"
 [ ! -e "$REQ" ] || fail "oversized request removed"; grep -q 'sha256:req5' "$STACK_DIR/images.failed.env" || fail "oversized request keeps force off"
 pass "oversized request is removed and never forces"
 
-n=0; echo req6 >"$FAKE_STATE/digest"; exec 8>"$STACK_DIR/.update.lock"; flock -n 8; req
-run || fail "locked run"; exec 8>&-
-[ ! -e "$REQ" ] || fail "request removed while another update runs"; grep -q 'andere update loopt al' "$WORK/out" || fail "lock message"
-pass "request during a running update is removed without a second run"
+echo req6 >"$FAKE_STATE/digest"; exec 8>"$STACK_DIR/.update.lock"; flock -n 8
+n=$(ups); run || fail "locked timer run"; [ "$(ups)" = "$n" ] || fail "a timer run must not wait"
+grep -q 'andere update loopt al' "$WORK/out" || fail "lock message"; pass "timer run during a running update stops"
+req; export LOCK_WAIT_SECONDS=1; if run; then fail "waiting too long must fail"; fi; unset LOCK_WAIT_SECONDS
+[ ! -e "$REQ" ] || fail "request removed while another update runs"; pass "request that waits too long fails visibly"
+req; exec 8>&-; flock "$STACK_DIR/.update.lock" sleep 2 & sleep 0.5
+run || fail "waiting request"; wait; [ ! -e "$REQ" ] || fail "waiting request removed"
+grep -q 'sha256:req6' "$STACK_DIR/images.env" || fail "waiting request updates"; grep -q '"trigger":"aanvraag"' "$RUN" || fail "waiting request reported"
+pass "request during a running update waits for it and then runs"
 rm -f "$STACK_DIR/images.failed.env"
 
 # Units uit de repo bijhouden en het aanvraag-path aanzetten.
