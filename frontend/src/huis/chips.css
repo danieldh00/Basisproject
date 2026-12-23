@@ -1,0 +1,41 @@
+/* The round buttons in the bars over the picture; read by `HouseHead.vue` and `HouseFoot.vue`. */
+.glass {
+  border: 1px solid var(--edge);
+  background: var(--glass);
+  box-shadow: 0 6px 24px rgb(60 45 30 / 14%);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--target-min);
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--color-inverse-bg);
+  background: var(--color-inverse-bg);
+  color: var(--color-inverse-text);
+}
+
+@media (width < 560px) {
+  .chip {
+    gap: 6px;
+    padding: 0 12px;
+    font-size: 0.875rem;
+  }
+}
+
+@media (width < 400px) {
+  .chip {
+    padding: 0 10px;
+  }
+}
