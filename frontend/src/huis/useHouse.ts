@@ -4,6 +4,7 @@ import { houseErrorLabel } from '@/api/house'
 
 import type { Sky } from './model/air'
 import { airOf, liveSample, liveSun, skyAt } from './model/atmosphere'
+import { curtainsOpen } from './model/curtains'
 import type { HouseDevices } from './model/devices'
 import { counted, withThisHour } from './model/history'
 import { consumes, deviceNow, energyNow, readNumber, roomNow, type DeviceNow, type EnergyNow, type RoomNow } from './model/live'
@@ -22,6 +23,8 @@ export interface HouseData {
   /** Everything below is about this moment; `live`, `value`, `today` and `persons` are always about now. */
   moment: Moment
   sky: ComputedRef<Sky>
+  /** The curtains and blinds are drawn open. */
+  open: ComputedRef<boolean>
   /** The recorded day of a past moment is still being fetched, or could not be. */
   record: ComputedRef<'loading' | 'ready' | 'failed'>
   devices: ComputedRef<Map<string, DeviceNow>>
@@ -98,6 +101,7 @@ export function useHouse(model: HouseModel, file: () => HouseDevices, source: Ho
   return {
     moment,
     sky,
+    open: computed(() => curtainsOpen(model, moment.live.value ? at.value : moment.at.value, sky.value.sun.elevation)),
     record: computed(() => (log.value !== null ? 'ready' : (elsewhere.value === null ? todayLog : thatLog).status.value === 'failed' ? 'failed' : 'loading')),
     devices,
     rooms,

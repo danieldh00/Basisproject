@@ -29,6 +29,6 @@ Staying up to date: an open page compares `house_at` in the device list with the
 
 Look: `scene/finish.ts` adds shade in corners, glow around lamps, a soft and darker surroundings behind an open floor, and a colour mood per time of day. It keeps the finished picture, so a phone that stands still only draws what moves. Without a graphics card it is skipped.
 
-Seasons and sun: `seasonOf()` in `scene/plants.ts` gives four seasons; leaves fall in autumn and stay until spring (`litter` in the house file). Blinds and curtains are open between sunrise and sunset of the moment that is shown. That is only in the picture: they are not devices.
+Seasons and sun: `seasonOf()` in `scene/plants.ts` gives four seasons; leaves fall in autumn and stay until spring (`litter` in the house file). Blinds and curtains are open between sunrise and sunset of the moment that is shown; with a time in `curtains.workdays` of the house file they open at that time on Monday to Friday (`model/curtains.ts`). That is only in the picture: they are not devices.
 
 Cars: `outside.cars` in the house file has a shape (`hatchback` or `city`), a colour, a place and a `person`. A car is only there while that person is at home, now or at the chosen past moment: the day log (`log:DATE`, `HouseDayLog::person()`) keeps home or not home per person, never another place. Without a record, and in the future, there are no cars.

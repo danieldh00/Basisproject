@@ -4,7 +4,7 @@ import { exampleDevices } from '../demo/example'
 import type { Device } from '../model/devices'
 import { half } from '../scene/devices'
 import { antiqueTable, blinds, chesterfield, foldingChair, steelChair, steelTable } from '../scene/furniture'
-import { HALF_SWITCH } from '../scene/models'
+import { deviceModel, HALF_SWITCH } from '../scene/models'
 
 const [base] = exampleDevices().devices
 if (base === undefined) throw new Error('The example has no device.')
@@ -21,6 +21,18 @@ describe('a double switch', () => {
     const a = wallSwitch('a', [1, 2, 1.05])
     expect(half(a, [a, wallSwitch('b', [1, 2.09, 1.05])])).toBe(0)
     expect(half(a, [a, wallSwitch('b', [1, 2, 1.2])])).toBe(0)
+  })
+})
+
+describe('an inverter', () => {
+  it('has only shapes with an index, so they can be merged, and hangs with its back against the wall', () => {
+    const { pieces } = deviceModel('inverter')
+    for (const { geometry } of pieces) {
+      expect(geometry.index).not.toBeNull()
+      geometry.computeBoundingBox()
+      expect(geometry.boundingBox?.min.z).toBeGreaterThanOrEqual(-0.076)
+      expect(geometry.boundingBox?.max.z).toBeLessThanOrEqual(0.08)
+    }
   })
 })
 

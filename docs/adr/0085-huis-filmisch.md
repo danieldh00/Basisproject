@@ -18,7 +18,7 @@ inhoud van het huis (indeling, meubels, kleuren) mocht niet veranderen, alleen h
   afgesneden (dit vervangt dat deel van ADR 0083). De aangebouwde buren worden bij een open verdieping nog wel op vloerhoogte afgesneden, en
   zijn in de doorsnede weg aan de open kant.
 - **Vier seizoenen voor planten** (`seasonOf`): in de herfst valt er blad, dat blijft bruin liggen tot het voorjaar.
-- **Jaloezieën en gordijnen volgen de zon**, ook met de tijdschuif. Alleen in beeld: het is geen apparaat en er staat geen toestand bij.
+- **Jaloezieën en gordijnen volgen de zon**, ook met de tijdschuif. Staat er een tijd in het huisbestand (`curtains.workdays`), dan gaan ze op maandag tot en met vrijdag op die tijd open, ook als het nog donker is. Alleen in beeld: het is geen apparaat en er staat geen toestand bij.
 - **Wat op iets staat dat aan een muur hangt, zakt mee met die muur.**
 - **Auto's volgen wie er thuis is** (`outside.cars` in het huisbestand). In code getekend, zonder merkteken of kenteken.
 - **Het dagboek (ADR 0082) bewaart ook wie er thuis was**, op verzoek van de eigenaar: per persoon alleen thuis of niet thuis, nooit waar iemand

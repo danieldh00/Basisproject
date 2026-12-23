@@ -1,4 +1,4 @@
-import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TubeGeometry, Vector2, Vector3, type BufferGeometry } from 'three'
+import { BoxGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, LatheGeometry, Matrix4, Quaternion, SphereGeometry, TubeGeometry, Vector2, Vector3, type BufferGeometry } from 'three'
 
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
 import { curtain, duvet, pillow } from './soft'
@@ -371,8 +371,19 @@ export class HouseBuilder {
     else if (item.shape === 'duvet') soft(duvet(w, d, h, seed, this.detail), 0, 0, 0, item.material)
     else if (item.shape === 'curtain') soft(curtain(w, d, h, seed, this.detail), 0, 0, 0, item.material)
     else if (item.shape === 'tube') {
-      const curve = new CatmullRomCurve3((item.path ?? [[0, 0, 0], [0, 0, h]]).map((p) => new Vector3(...p)), false, 'catmullrom', 0.4)
-      this.surfaces.shape(new TubeGeometry(curve, this.detail < 1 ? 16 : 32, w / 2, 12), new Matrix4().makeRotationZ(a).setPosition(...base), item.material, options)
+      const points = (item.path ?? [[0, 0, 0], [0, 0, h]]).map((p) => new Vector3(...p))
+      // Centripetal: a short bend after a long straight piece does not swing out.
+      const curve = new CatmullRomCurve3(points, false, 'centripetal')
+      const place = new Matrix4().makeRotationZ(a).setPosition(...base)
+      const sides = w > 0.06 ? 24 : 12
+      const steps = points.length === 2 ? 1 : (points.length - 1) * (this.detail < 1 ? 4 : 7)
+      this.surfaces.shape(new TubeGeometry(curve, steps, w / 2, sides), place, item.material, options)
+      // Both ends are closed, so a short thick tube is a round lid or knob.
+      for (const end of [0, 1]) {
+        const out = curve.getTangent(end).multiplyScalar(end === 0 ? -1 : 1)
+        const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), out)
+        this.surfaces.shape(new CircleGeometry(w / 2, sides), place.clone().multiply(new Matrix4().compose(curve.getPoint(end), turn, new Vector3(1, 1, 1))), item.material, options)
+      }
     }
     else if (item.shape === 'box') box(-w / 2, w / 2, -d / 2, d / 2, 0, h, item.material)
     else if (item.shape === 'cylinder') round(0, 0, 0, w, d, h, item.material, false)
