@@ -131,7 +131,7 @@ const showFragment = /* glsl */ `
     float depth = texture2D(uDepth, vUv).r;
     vec3 c = texture2D(uColour, vUv).rgb;
     // A lifelike room has its shade and its exposure of its own.
-    float ready = uTaken > 0.0 && depth < 1.0 && isTaken((uWorld * vec4(at(vUv), 1.0)).xyz) ? uTaken : 0.0;
+    float ready = uTakenCount > 0 && depth < 1.0 ? takenAt((uWorld * vec4(at(vUv), 1.0)).xyz) : 0.0;
     vec3 own = c;
     float shade = mix(1.0, sharp(), uSolid);
     // What gives light itself is not darkened, and shade keeps a little of the colour around it.

@@ -1,7 +1,7 @@
 import { DataTexture, HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector3, WebGLRenderTarget, type Texture, type WebGLRenderer } from 'three'
 
-/** Four lamps, the sky, the light from above and four places of the sun. */
-const PARTS = 10
+/** Six lamps, the sky, the light from above and four places of the sun. */
+const PARTS = 12
 
 /** Adds pictures of light up into one, each with its own strength and colour. Only when the light changes, not every frame. */
 export class LightMix {

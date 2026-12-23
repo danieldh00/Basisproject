@@ -3,10 +3,10 @@ import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshStandardMaterial, 
 import type { LifelikeRoom, RoomMaterial } from '../model/lifelike'
 import { GRAIN } from './taken'
 
-export const MAX_GROUPS = 32
+export const MAX_GROUPS = 48
 /** Lamps and windows the relief of a wall or a sofa is lit from. */
-export const MAX_SOURCES = 12
-const MAX_MIRRORS = 3
+export const MAX_SOURCES = 20
+const MAX_MIRRORS = 8
 
 export interface LifelikeUniforms {
   /** All light of the lamps, the sky and what the sun gives back, added up. */
@@ -20,10 +20,11 @@ export interface LifelikeUniforms {
   uMirrorHigh: IUniform<Vector3[]>
   uMirrorAt: IUniform<Vector3[]>
   uSeen: IUniform<number[]>
+  /** 0: the house draws this room, 1: this one is there. */
   uTaken: IUniform<number>
 }
 
-export function lifelikeUniforms(room: LifelikeRoom, uTaken: IUniform<number>): LifelikeUniforms {
+export function lifelikeUniforms(room: LifelikeRoom): LifelikeUniforms {
   const mirror = (pick: (m: LifelikeRoom['mirrors'][number]) => Vector3): Vector3[] => Array.from({ length: MAX_MIRRORS }, (_, i) => {
     const m = room.mirrors[Math.min(i, room.mirrors.length - 1)]
     return m === undefined ? new Vector3() : pick(m)
@@ -35,7 +36,7 @@ export function lifelikeUniforms(room: LifelikeRoom, uTaken: IUniform<number>): 
     uMirrorHigh: { value: mirror((m) => new Vector3(m.x[1], m.z[1], -m.y[0])) },
     uMirrorAt: { value: mirror((m) => new Vector3(m.centre[0], m.centre[2], -m.centre[1])) },
     uSeen: { value: Array.from({ length: MAX_GROUPS }, () => 1) },
-    uTaken,
+    uTaken: { value: 0 },
   }
 }
 

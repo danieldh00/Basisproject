@@ -36,4 +36,4 @@ echt licht niet zelf uitrekenen. De eigenaar koos na een proef voor één kamer 
 - Een ander meubel of een andere kleur in die kamer vraagt een nieuw kamerbestand. Verandert alleen het huisbestand, dan
   loopt de kamer achter.
 - De eerste keer openen haalt een paar MB extra op; daarna staat het op het apparaat, tot uitloggen.
-- Meer kamers tegelijk kan nog niet. Dat vraagt een tabel per kamer en laden per verdieping.
+- Meer kamers tegelijk kan nog niet. Dat vraagt een tabel per kamer en laden per verdieping (gedaan in ADR 0095).

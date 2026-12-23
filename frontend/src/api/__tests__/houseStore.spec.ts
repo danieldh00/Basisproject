@@ -21,6 +21,7 @@ function fakeIndexedDB(bases: Map<string, Map<string, unknown>>) {
       const table = bases.get(name) ?? new Map<string, unknown>()
       bases.set(name, table)
       return answer({
+        objectStoreNames: { contains: () => false },
         createObjectStore: vi.fn(),
         close: vi.fn(),
         transaction: () => ({ objectStore: () => ({ get: (key: string) => answer(table.get(key)), put: (value: unknown, key: string) => answer(table.set(key, value)) }) }),

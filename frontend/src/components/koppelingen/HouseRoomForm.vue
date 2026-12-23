@@ -2,24 +2,24 @@
 import { onMounted, ref, useTemplateRef } from 'vue'
 
 import { ApiError } from '@/api/errors'
-import { fetchStoredRoom, MAX_ROOM_BYTES, readRoomFile, removeRoom, saveRoom, type RoomFile, type StoredRoom } from '@/api/houseRoom'
+import { fetchStoredRooms, MAX_ROOM_BYTES, readRoomFile, removeRoom, saveRoom, type RoomFile, type StoredRoom } from '@/api/houseRoom'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { usePasswordGuard } from '@/composables/usePasswordGuard'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
-/** The lifelike room of the 3D page (ADR 0092): choose, replace or remove. It stays in the dashboard's own database. */
+/** The lifelike rooms of the 3D page (ADR 0092, ADR 0095): add, replace or remove. They stay in the dashboard's own database. */
 const picker = useTemplateRef<HTMLInputElement>('picker')
 const loaded = ref(false)
-const stored = ref<StoredRoom>(null)
+const stored = ref<StoredRoom[]>([])
 const problem = ref<string | null>(null)
-const confirmRemove = ref(false)
+const confirmRemove = ref<string | null>(null)
 const action = useSubmit()
 const { asking, guarded, confirmed } = usePasswordGuard(action)
 
 onMounted(async () => {
   try {
-    stored.value = await fetchStoredRoom()
+    stored.value = await fetchStoredRooms()
   } catch (e) {
     problem.value = e instanceof ApiError ? e.userMessage : 'Laden mislukt.'
   }
@@ -45,22 +45,23 @@ async function choose(): Promise<void> {
   })
 }
 
-async function remove(): Promise<void> {
-  confirmRemove.value = false
+async function remove(room: string): Promise<void> {
+  confirmRemove.value = null
   problem.value = null
   await guarded(async () => {
-    stored.value = await removeRoom()
+    stored.value = await removeRoom(room)
   })
 }
 
-const megabytes = (room: NonNullable<StoredRoom>): string => (Object.values(room.bytes).reduce((a, b) => a + b, 0) / 1e6).toLocaleString('nl-NL', { maximumFractionDigits: 1 })
+const megabytes = (room: StoredRoom): string => (Object.values(room.bytes).reduce((a, b) => a + b, 0) / 1e6).toLocaleString('nl-NL', { maximumFractionDigits: 1 })
+const named = (room: string): string => room.charAt(0).toUpperCase() + room.slice(1).replace(/-/g, ' ')
 </script>
 
 <template>
   <section class="model">
-    <h3>Fotorealistische kamer</h3>
+    <h3>Fotorealistische kamers</h3>
     <p class="hint">
-      Een kamer met echte materialen en vooraf berekend licht, voor de 3D-pagina. Alleen jij kunt hem zien, na inloggen.
+      Kamers met echte materialen en vooraf berekend licht, voor de 3D-pagina. Alleen jij kunt ze zien, na inloggen.
     </p>
     <p
       v-if="problem ?? action.error.value"
@@ -76,16 +77,56 @@ const megabytes = (room: NonNullable<StoredRoom>): string => (Object.values(room
     />
     <template v-else-if="loaded">
       <p
+        v-if="action.busy.value || stored.length === 0"
         class="status"
         role="status"
       >
-        {{ action.busy.value ? 'Bezig met plaatsen…' : stored === null ? 'Nog geen kamerbestand.' : `${megabytes(stored)} MB${stored.uploaded_at === null ? '' : `, geplaatst ${formatDateTime(stored.uploaded_at)}`}.` }}
+        {{ action.busy.value ? 'Bezig met plaatsen…' : 'Nog geen kamerbestand.' }}
       </p>
+      <ul
+        v-if="stored.length > 0"
+        class="rooms"
+      >
+        <li
+          v-for="room in stored"
+          :key="room.room"
+        >
+          <span>{{ named(room.room) }}: {{ megabytes(room) }} MB{{ room.uploaded_at === null ? '' : `, geplaatst ${formatDateTime(room.uploaded_at)}` }}.</span>
+          <span
+            v-if="confirmRemove === room.room"
+            class="buttons"
+          >
+            <button
+              type="button"
+              class="btn btn-primary"
+              @click="remove(room.room)"
+            >
+              Kamer verwijderen
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="confirmRemove = null"
+            >
+              Annuleren
+            </button>
+          </span>
+          <button
+            v-else
+            type="button"
+            class="btn-link"
+            :aria-label="`${named(room.room)} verwijderen`"
+            @click="confirmRemove = room.room"
+          >
+            Verwijderen
+          </button>
+        </li>
+      </ul>
       <label
         class="btn btn-secondary file"
         :class="{ busy: action.busy.value }"
       >
-        {{ stored === null ? 'Kamerbestand kiezen' : 'Ander kamerbestand kiezen' }}
+        Kamerbestand kiezen
         <input
           ref="picker"
           type="file"
@@ -95,35 +136,6 @@ const megabytes = (room: NonNullable<StoredRoom>): string => (Object.values(room
           @change="choose"
         >
       </label>
-      <template v-if="stored !== null">
-        <span
-          v-if="confirmRemove"
-          class="buttons"
-        >
-          <button
-            type="button"
-            class="btn btn-primary"
-            @click="remove"
-          >
-            Kamerbestand verwijderen
-          </button>
-          <button
-            type="button"
-            class="btn btn-secondary"
-            @click="confirmRemove = false"
-          >
-            Annuleren
-          </button>
-        </span>
-        <button
-          v-else
-          type="button"
-          class="btn-link"
-          @click="confirmRemove = true"
-        >
-          Kamerbestand verwijderen
-        </button>
-      </template>
     </template>
   </section>
 </template>
@@ -146,6 +158,24 @@ p {
 
 h3 {
   font-size: 1rem;
+}
+
+.rooms {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rooms li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
 }
 
 .file {
