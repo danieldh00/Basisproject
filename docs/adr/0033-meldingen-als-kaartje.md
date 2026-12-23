@@ -40,7 +40,7 @@ melder viel weg in het gesprek: niet te zien aan wie de vraag gesteld was, wie a
 - Modulegrens: het Report-domein raakt het `Task`-model niet aan; de taakkant staat in `ProjectWork`
   (`addReportCard`, `setReportCardStatus`, `reportCardId`).
 - De heuristiek voor de vraagtekst hangt af van de statusregel-tekst. Statusregel en zoekpatroon komen uit één plek
-  (`Reports::statusLine` en `Reports::statusLinePattern`, net als `Reports::OPTION_PREFIX`); `ReportCardsTest` bewaakt dat
+  (`ReportThread::statusLine` en `ReportThread::statusLinePattern`, net als `ReportThread::OPTION_PREFIX`); `ReportCardsTest` bewaakt dat
   ze bij elkaar passen.
 - Project en Report kennen elkaar in twee richtingen: Report roept `ProjectWork` aan voor het kaartje, en
   `ListTasksController` (Project) vraagt `ReportTasks` om de meldinggegevens per kaartje. Dat is bewust: het zijn twee
