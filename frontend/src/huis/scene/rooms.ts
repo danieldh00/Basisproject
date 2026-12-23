@@ -15,8 +15,8 @@ interface Known {
 }
 
 /**
- * The lifelike rooms of the house (ADR 0095). They come one after the other, those of the open floor first. A small screen
- * only keeps the floor that is open, because each room takes tens of megabytes on the graphics card.
+ * The lifelike rooms of the house (ADR 0095). They come one after the other, those of the open floor first. Each takes
+ * tens of megabytes on the graphics card: a small screen that ran out of it once only keeps the floor that is open.
  */
 export class Rooms {
   private known: Known[] | null = null
@@ -26,6 +26,10 @@ export class Rooms {
   private busy = false
   /** Rises when everything has to be built again. */
   private round = 0
+  /** The graphics card of this phone could not hold every floor. */
+  private lean = false
+  /** The floor that opens as soon as its rooms are there. */
+  private awaited: { level: number; done: () => void } | null = null
 
   constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly model: HouseModel, private readonly taken: TakenUniforms, private readonly small: boolean, private readonly list: (small: boolean) => Promise<RoomSource[]>, private readonly changed: () => void) {}
 
@@ -53,9 +57,10 @@ export class Rooms {
   private wanted = true
 
   private next(): Known | undefined {
-    const open = (k: Known): boolean => k.source.level === (typeof this.level === 'number' ? this.level : 0)
+    const first = this.awaited?.level ?? (typeof this.level === 'number' ? this.level : 0)
+    const open = (k: Known): boolean => k.source.level === first
     const waiting = (this.known ?? []).filter((k) => k.room === null && !k.failed)
-    return waiting.find(open) ?? (this.small ? undefined : waiting[0])
+    return waiting.find(open) ?? (this.lean ? undefined : waiting[0])
   }
 
   private async build(known: Known, round: number): Promise<void> {
@@ -78,6 +83,7 @@ export class Rooms {
       }
       known.room = room
       room.open(this.level)
+      room.awaited = this.awaited?.level === room.room.level
       room.update(this.devices, this.now)
       this.changed()
     } catch (e) {
@@ -85,6 +91,34 @@ export class Rooms {
       known.failed = true
       console.warn('Lifelike room left out:', e)
     }
+  }
+
+  /**
+   * Makes the rooms of a floor ready before it opens, so the house does not show its own version first. Done at once when
+   * there are none, and after `most` milliseconds in any case.
+   */
+  expect(level: number, most: number): Promise<void> | null {
+    this.settle()
+    if (this.known?.some((k) => k.source.level === level && !k.failed) !== true) return null
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { this.settle() }, most)
+      this.awaited = { level, done: () => { clearTimeout(timer); resolve() } }
+      for (const room of this.built) room.awaited = room.room.level === level
+      void this.load()
+      this.changed()
+    })
+  }
+
+  /** Nobody waits any more. */
+  private settle(): void {
+    const { awaited } = this
+    this.awaited = null
+    for (const room of this.built) room.awaited = false
+    awaited?.done()
+  }
+
+  private get complete(): boolean {
+    return (this.known ?? []).every(({ source, room, failed }) => source.level !== this.awaited?.level || failed || room?.fresh === true)
   }
 
   open(level: number | 'all' | null): void {
@@ -111,18 +145,19 @@ export class Rooms {
   step(seconds: number, jump: boolean, eye: { x: number; y: number; z: number }, above: Above, curtainsOpen: boolean): boolean {
     const moving = this.built.filter((room) => room.step(seconds, jump, eye, above, curtainsOpen)).length > 0
     if (moving) this.takeOver()
-    if (this.small && typeof this.level === 'number') this.shed(this.level)
+    if (this.awaited !== null && this.complete) this.settle()
+    if (this.lean && typeof this.level === 'number') this.shed(this.level)
     return moving
   }
 
   private takeOver(): void {
-    takeOver(this.taken, this.built.map((room) => ({ boxes: room.room.boxes, floor: room.floor, share: room.share })))
+    takeOver(this.taken, this.built.map((room) => ({ boxes: room.room.boxes, floor: room.floor, share: room.taken })))
   }
 
   /** Makes room on a small screen: another floor is open now. */
   private shed(level: number): void {
     for (const known of this.known ?? []) {
-      if (known.room === null || known.source.level === level || known.room.share > 0) continue
+      if (known.room === null || known.source.level === level || known.source.level === this.awaited?.level || known.room.share > 0) continue
       known.room.dispose()
       known.room = null
     }
@@ -131,6 +166,8 @@ export class Rooms {
   /** The memory of the graphics card is gone, and with it every picture; `load` builds them again. */
   drop(): void {
     this.round++
+    this.lean = this.small
+    this.settle()
     for (const known of this.known ?? []) {
       known.room?.dispose()
       known.room = null

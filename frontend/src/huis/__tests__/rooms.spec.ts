@@ -14,10 +14,11 @@ const eye = { x: 0, y: 0, z: 0 }
 function fakeRoom(level: number) {
   let open = false
   const room = {
-    group: {}, floor: level * 3, share: 0, dispose: vi.fn(), prepare: () => Promise.resolve(), update: vi.fn(),
+    group: {}, floor: level * 3, share: 0, awaited: false, fresh: false, get taken() { return room.share }, dispose: vi.fn(), prepare: () => Promise.resolve(), update: vi.fn(),
     room: { level, boxes: [{ x: [0, 1], y: [0, 2], z: [0, 2.5] }] },
     open: (l: unknown) => { open = l === level },
     step: () => {
+      if (room.awaited) room.fresh = true
       const goal = open ? 1 : 0
       const moved = room.share !== goal
       room.share = goal
@@ -70,8 +71,32 @@ describe('the lifelike rooms of the house', () => {
     expect(taken.uTakenCount.value).toBe(0)
   })
 
-  it('keeps only the open floor on a small screen', async () => {
+  it('makes the rooms of a floor ready before it opens', async () => {
+    const { rooms, step } = make(false)
+    rooms.open(0)
+    await rooms.load()
+    const done = vi.fn()
+    void rooms.expect(1, 60_000)?.then(done)
+    await Promise.resolve()
+    expect(done).not.toHaveBeenCalled()
+    step()
+    await vi.waitFor(() => { expect(done).toHaveBeenCalledOnce() })
+    expect(built.every((b) => !b.room.awaited)).toBe(true)
+  })
+
+  it('does not wait for a floor without rooms, and never longer than asked', async () => {
+    const { rooms } = make(false, [0, 1])
+    await rooms.load()
+    expect(rooms.expect(2, 60_000)).toBeNull()
+    await expect(rooms.expect(1, 1)).resolves.toBeUndefined()
+  })
+
+  it('keeps every floor on a small screen until its graphics card runs out of memory', async () => {
     const { rooms, step } = make(true)
+    await rooms.load()
+    expect(built.map((b) => b.level)).toEqual([0, 1, 1, 2])
+    rooms.drop()
+    built.length = 0
     rooms.open(0)
     await rooms.load()
     expect(built.map((b) => b.level)).toEqual([0])

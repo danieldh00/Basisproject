@@ -33,6 +33,8 @@ import { Daylight } from './windows'
 const SLOW_MS = 24
 /** Shadows of moving walls on a phone: every so many frames. */
 const SHADOW_FRAMES = 3
+/** A floor waits at most this long for its lifelike rooms before it opens, in milliseconds. */
+const ROOMS_WAIT = 1500
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 const CALM_FRAME_MS = 1000 / 31
 
@@ -91,6 +93,8 @@ export class HouseScene {
   /** Not on a computer that draws with its processor. */
   private readonly rooms: Rooms | null
   private frames = 0
+  /** Counts what was asked to be shown; only the last one counts. */
+  private asked = 0
   private ratio: number
 
   constructor(private readonly canvas: HTMLCanvasElement, names: HTMLElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null, lifelike: ((small: boolean) => Promise<RoomSource[]>) | null = null) {
@@ -106,6 +110,7 @@ export class HouseScene {
     const small = plain || Math.min(window.screen.width, window.screen.height) < 700
     this.small = small
     this.ratio = plain ? 0.5 : Math.min(window.devicePixelRatio, small ? 1.75 : 2)
+    this.renderer.setPixelRatio(this.ratio)
     const season = seasonOf(new Date())
     this.house = new HouseBuilder(model, small ? 0.5 : 1, season)
     const around = new Around3D(model, this.house.parts, plain ? 0.1 : small ? 0.45 : 1, season)
@@ -213,6 +218,20 @@ export class HouseScene {
 
   /** Shows another level or room; the camera flies there. */
   show(view: HouseView, from?: 'front' | 'back'): void {
+    const asked = ++this.asked
+    const { shown } = this.viewer
+    const waits = this.ready && view.cut == null && view.level !== null && view.level !== shown ? (this.rooms?.expect(view.level, ROOMS_WAIT) ?? null) : null
+    if (waits === null) {
+      this.turnTo(view, from)
+      return
+    }
+    void waits.then(() => {
+      // Something else was asked for in the meantime.
+      if (asked === this.asked && !this.disposed) this.turnTo(view, from)
+    })
+  }
+
+  private turnTo(view: HouseView, from?: 'front' | 'back'): void {
     if (!this.viewer.show(view, from, this.calm || !this.ready)) return
     this.slice(view.cut ?? null)
     this.open()
@@ -249,10 +268,12 @@ export class HouseScene {
 
   resize(width: number, height: number, insets: Insets): void {
     if (width < 1 || height < 1) return
-    this.renderer.setPixelRatio(this.ratio)
-    this.renderer.setSize(width, height, false)
+    // Another size empties the canvas, so that only happens when it is needed, and with a new picture right after it.
+    const other = width !== this.viewer.width || height !== this.viewer.height
+    if (other) this.renderer.setSize(width, height, false)
     this.viewer.resize(width, height, insets)
     this.contents.resize()
+    if (other && this.shown && !this.lost) this.draw(false)
   }
 
   dispose(): void {
@@ -472,7 +493,8 @@ export class HouseScene {
     this.slow = 0
     this.ratio = Math.max(least, this.ratio * 0.85)
     this.renderer.setPixelRatio(this.ratio)
-    this.renderer.setSize(this.viewer.width, this.viewer.height, false)
+    // This emptied the canvas: without a new picture the house would be gone for one frame.
+    this.draw(false)
   }
 
   private labels(): void {

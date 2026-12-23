@@ -74,7 +74,7 @@ export function lightOf(room: LifelikeRoom, now: RoomMoment): RoomLight {
   const warm = blend(LOW, HIGH, part(0, 1, elevation / 16) ** 0.6)
   const suns = power > 0 ? nearest(room.sun, azimuth, elevation) : []
   const lamps = room.lights.map((_, i) => Math.max(0, now.lamps[i] ?? 0) ** 1.8)
-  const top = now.opened ? 0.5 * (0.05 + 0.95 * day) : 0
+  const top = now.opened ? 0.5 * (0.09 + 0.91 * day) : 0
 
   const sunMean = suns.reduce((sum, n) => sum + n.share * (room.sun[n.index]?.mean ?? 0), 0) * (power / 10)
   const rest = sky * room.sky.mean + top * room.top.mean + sunMean + 0.0001
@@ -101,7 +101,7 @@ export function lightOf(room: LifelikeRoom, now: RoomMoment): RoomLight {
     level,
     // The eye adapts, but not all the way: the evening stays the evening.
     exposure: (0.62 / Math.max(NIGHT, adapted) ** 0.74) * (now.opened ? part(1.1, 1.45, day) : 1),
-    least: now.opened ? level * 0.16 : 0,
+    least: now.opened ? level * 0.22 : 0,
     lamps,
     windows: room.sky.windows.map((w) => sky * 24 + (azimuth >= w.sun[0] && azimuth < w.sun[1] ? sunMean * 60 : 0)),
     day,

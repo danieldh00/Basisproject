@@ -8,6 +8,7 @@ import { corners, directions, leftOut, readRoom, readShapes, words, type Files, 
 import { lightOf, type RoomLight, type RoomMoment } from '../model/lifelikeLight'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point2 } from '../model/schema'
+import { coreMesh } from './core'
 import { dress, lifelikeUniforms, MAX_SOURCES, shadowOf, type LifelikeUniforms } from './lifelikeSkin'
 import { LightMix } from './mix'
 
@@ -40,11 +41,20 @@ export class Lifelike {
   private readonly suns = new Map<string, Texture>()
   private readonly halos: { lamp: number; sprite: Sprite }[] = []
   private readonly shine = soft()
+  private core: ReturnType<typeof coreMesh> | null = null
   private readonly mix: LightMix
   private readonly mirror: LightMix
   private readonly blur: PMREMGenerator
   private around: WebGLRenderTarget | null = null
   private wanted = false
+  /** It came while its floor was open already: only then the house and the room pass into each other. */
+  private late = false
+  /** The stairs to the next floor stand here, so from there one looks down into it. */
+  private stairwell = false
+  /** It only shows through the stairwell now. */
+  private below = false
+  /** Its floor opens in a moment: the light is made ready for it. */
+  awaited = false
   private out: boolean[] = []
   private lamps: number[]
   private moment: RoomMoment | null = null
@@ -79,6 +89,10 @@ export class Lifelike {
     try {
       await result.load(small ? 4 : 8)
       result.shape(shapes)
+      const core = coreMesh(level, house.roof)
+      result.stairwell = level.stairs.some(({ x, y }) => room.boxes.some((b) => between((x[0] + x[1]) / 2, b.x) && between((y[0] + y[1]) / 2, b.y)))
+      result.group.add(core)
+      result.core = core
     } catch (e) {
       result.dispose()
       throw e
@@ -180,6 +194,17 @@ export class Lifelike {
     return this.uniforms.uTaken.value
   }
 
+  /** How much of the house it takes over. On a floor that opens or closes the house never shows its own version in between. */
+  get taken(): number {
+    if (this.late) return this.share
+    return this.share > 0 || (this.wanted && this.lit) ? 1 : 0
+  }
+
+  /** Whether its light is that of now. */
+  get fresh(): boolean {
+    return this.lit && !this.working && this.moment === null
+  }
+
   /** Works out the light and prepares the programs, so the room is complete the first time it shows. */
   async prepare(scene: Scene, camera: Camera): Promise<void> {
     this.group.visible = true
@@ -189,7 +214,10 @@ export class Lifelike {
 
   /** Which level is open; the closed and the cut house stay as they are. */
   open(level: number | 'all' | null): void {
-    this.wanted = level === this.room.level
+    this.below = this.stairwell && level === this.room.level + 1
+    const wanted = level === this.room.level || this.below
+    if (wanted !== this.wanted) this.late = wanted && !this.lit
+    this.wanted = wanted
   }
 
   /** How bright its lamps are now. */
@@ -217,14 +245,16 @@ export class Lifelike {
   /** Follows the viewer, the sky and the curtains; true while something moves. */
   step(seconds: number, jump: boolean, eye: { x: number; y: number; z: number }, above: Above, curtainsOpen: boolean): boolean {
     const { uTaken } = this.uniforms
-    const spot: [number, number, number] = [eye.x, -eye.z, eye.y - this.floor]
+    // Through a stairwell all walls are seen from the inside, wherever the viewer is.
+    const spot: [number, number, number] = this.below ? [...middle(this.room.boxes[0]), eye.y - this.floor] : [eye.x, -eye.z, eye.y - this.floor]
     this.out = leftOut(this.room, spot, curtainsOpen)
     const opened = this.room.groups.some((g, i) => g.curtains === undefined && this.out[i] === true)
-    if (this.wanted) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, lamps: this.lamps })
+    if (this.wanted || this.awaited) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, lamps: this.lamps })
     const towards = (from: number, to: number): number => (jump || Math.abs(to - from) < 0.01 ? to : from + (to - from) * (1 - Math.exp(-seconds * PACE)))
     const goal = this.wanted && this.lit ? 1 : 0
     let moving = uTaken.value !== goal
     uTaken.value = towards(uTaken.value, goal)
+    if (uTaken.value === 1) this.late = false
     this.group.visible = uTaken.value > 0
     this.room.groups.forEach((g, i) => {
       const now = this.uniforms.uSeen.value[i] ?? 1
@@ -337,6 +367,8 @@ export class Lifelike {
     for (const { sprite } of this.halos) sprite.material.dispose()
     this.shine.dispose()
     this.shadow.dispose()
+    this.core?.geometry.dispose()
+    this.core?.material.dispose()
     this.mix.dispose()
     this.mirror.dispose()
     this.around?.dispose()
@@ -345,6 +377,9 @@ export class Lifelike {
 }
 
 const keyOf = (name: string, coloured: boolean, repeat?: [number, number]): string => `${coloured ? 'colour' : 'data'}:${name}:${repeat?.join() ?? ''}`
+
+const between = (v: number, [a, b]: readonly [number, number]): boolean => v > a && v < b
+const middle = (box: LifelikeRoom['boxes'][number] | undefined): Point2 => (box === undefined ? [0, 0] : [(box.x[0] + box.x[1]) / 2, (box.y[0] + box.y[1]) / 2])
 
 /** How far a spot is from a line on the floor. */
 function beside([x, y]: Point2, [ax, ay]: Point2, [bx, by]: Point2): number {
