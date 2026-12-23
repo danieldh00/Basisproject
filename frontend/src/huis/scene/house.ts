@@ -43,8 +43,29 @@ const ROOF = 90
 const add = (p: Point3, q: Point3, k = 1): Point3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]
 const times = (p: Point3, k: number): Point3 => [p[0] * k, p[1] * k, p[2] * k]
 
+/** A shelf with a hole for a cable is drawn in pieces around it: they hang where the largest piece hangs. */
+function whole(item: Item, all: Item[]): Item {
+  if (item.shape !== 'box' || item.size[2] > 0.05) return item
+  const left = new Set(all.filter((q) => q !== item && q.hangs && q.shape === 'box' && q.material === item.material && q.at[2] === item.at[2] && q.size[2] === item.size[2]))
+  const touch = (a: Item, b: Item): boolean => [0, 1].every((k) => Math.abs((a.at[k] ?? 0) - (b.at[k] ?? 0)) < ((a.size[k] ?? 0) + (b.size[k] ?? 0)) / 2 + 0.001)
+  const pieces = [item]
+  for (const piece of pieces) {
+    for (const other of left) {
+      if (!touch(piece, other)) continue
+      left.delete(other)
+      pieces.push(other)
+    }
+  }
+  const size = (q: Item): number => q.size[0] * q.size[1]
+  return pieces.reduce((a, b) => (size(b) > size(a) ? b : a))
+}
+
 /** Half the gap around a door of a cupboard. */
-const SEAM = 0.004
+const SEAM = 0.005
+/** Two faces closer than this flicker, so nothing ends exactly where its neighbour does. */
+const FREE = 0.0016
+/** Thinner than this, something against a wall is part of that wall. */
+const CLAD = 0.015
 /** Thickness of the boards around the window of a dormer. */
 const PLATE = 0.01
 /** Thickness of the sides of a dormer. */
@@ -126,7 +147,7 @@ export class HouseBuilder {
       }
     }
     for (const item of level.items) {
-      const hung = item.hangs ? item : level.items.find((other) => other.hangs && stands(item, other))
+      const hung = item.hangs ? whole(item, level.items) : level.items.find((other) => other.hangs && stands(item, other))
       const wall = hung === undefined ? undefined : this.behind(hung.at, index)
       if (wall !== undefined && (item.shape === 'curtain' || item.shape === 'blinds')) {
         for (const open of [false, true]) {
@@ -156,13 +177,14 @@ export class HouseBuilder {
     const { newel, treads, edge } = winder(s)
     const bottom = floor + s.z[0]
     const climb = s.z[1] - s.z[0]
+    const middle: Point2 = [(s.x[0] + s.x[1]) / 2, (s.y[0] + s.y[1]) / 2]
+    const inward = ([x, y]: Point2, by = 0.03): Point2 => [x + Math.sign(middle[0] - x) * by, y + Math.sign(middle[1] - y) * by]
     treads.forEach((outline, i) => {
       const z = bottom + ((i + 1) * climb) / s.steps
-      this.slab(outline, z - 0.04, z, s.material, options)
+      // The ends of the treads stay inside the boards.
+      this.slab(outline.map((q, k) => (k === 0 ? q : inward(q, 0.015))), z - 0.04, z, s.material, options)
     })
     // The boards on the outside carry the treads and rise with them.
-    const middle: Point2 = [(s.x[0] + s.x[1]) / 2, (s.y[0] + s.y[1]) / 2]
-    const inward = ([x, y]: Point2): Point2 => [x + Math.sign(middle[0] - x) * 0.03, y + Math.sign(middle[1] - y) * 0.03]
     for (let i = 0; i + 1 < edge.length; i++) {
       const [p, q] = [edge[i], edge[i + 1]]
       if (p === undefined || q === undefined) continue
@@ -349,12 +371,27 @@ export class HouseBuilder {
     glass(s0, s1, z0, z1)
   }
 
+  /** Paper, tiles or boards against a wall: a thin sheet that lies on the face of one. */
+  private clads({ at: [x, y], size: [w, d, h], turn }: Item, level: number): boolean {
+    const thin = Math.min(w, d)
+    if (turn % 90 !== 0 || thin >= CLAD || Math.max(w, d) < 0.3 || h < 0.3) return false
+    const acrossX = (w < d) === (turn % 180 === 0)
+    return (this.model.levels[level]?.walls ?? []).some(({ from, to, thickness }) => {
+      const [i, k] = acrossX ? [0, 1] as const : [1, 0] as const
+      const spot = [x, y]
+      if (Math.abs(from[i] - to[i]) > 0.01) return false
+      const off = Math.abs((spot[i] ?? 0) - from[i]) - thickness / 2
+      return off > 0 && off < thin / 2 + 0.012 && (spot[k] ?? 0) > Math.min(from[k], to[k]) - 0.1 && (spot[k] ?? 0) < Math.max(from[k], to[k]) + 0.1
+    })
+  }
+
   private item(item: Item, floor: number, options: SurfaceOptions): void {
     const [w, d, h] = item.size
     const a = (item.turn * Math.PI) / 180
     const x: Point3 = [Math.cos(a), Math.sin(a), 0]
     const y: Point3 = [-Math.sin(a), Math.cos(a), 0]
     const base: Point3 = [item.at[0], item.at[1], floor + item.at[2]]
+    const clad = item.shape === 'box' && this.clads(item, options.level)
     const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material: MaterialName): void => {
       const corner = add(add([base[0], base[1], base[2] + z0], x, x0), y, y0)
       const [a1, b1] = [times(x, x1 - x0), times(y, y1 - y0)]
@@ -362,13 +399,20 @@ export class HouseBuilder {
       const least = Math.min(x1 - x0, y1 - y0, z1 - z0)
       // On something thin nobody sees it.
       const panel = z1 - z0 > 0.3 && Math.max(x1 - x0, y1 - y0) > 0.3 && least >= 0.01 && least < 0.031 && least < z1 - z0
-      if (panel) {
+      if (clad) {
+        // Only its two sides: a rim of a few millimetres is thinner than a pixel and glitters.
+        const up: Point3 = [0, 0, z1 - z0]
+        const sides: [Point3, Point3][] = x1 - x0 < y1 - y0
+          ? [[add(corner, b1), times(b1, -1)], [add(corner, a1), b1]]
+          : [[corner, a1], [add(add(corner, a1), b1), times(a1, -1)]]
+        for (const [from, along] of sides) this.surfaces.polygon([from, add(from, along), add(add(from, along), up), add(from, up)], material, options)
+      } else if (panel) {
         // A door or a front: fine round edges, and a dark seam between it and what it hangs in.
         const [thinX, thinY] = [x1 - x0 < 0.031, y1 - y0 < 0.031]
         const [sx, sy] = [thinX ? 0 : SEAM, thinY ? 0 : SEAM]
         this.surfaces.rounded(add(add(add(corner, x, sx), y, sy), [0, 0, 1], SEAM), times(x, x1 - x0 - 2 * sx), times(y, y1 - y0 - 2 * sy), [0, 0, z1 - z0 - 2 * SEAM], least * 0.3, 1, material, options)
-        const [ix, iy] = [thinX ? least * 0.3 : 0, thinY ? least * 0.3 : 0]
-        this.surfaces.box(add(add(corner, x, ix), y, iy), times(x, x1 - x0 - 2 * ix), times(y, y1 - y0 - 2 * iy), [0, 0, z1 - z0], 'dark', options)
+        const [ix, iy] = [thinX ? least * 0.3 : FREE, thinY ? least * 0.3 : FREE]
+        this.surfaces.box(add(add(add(corner, x, ix), y, iy), [0, 0, 1], FREE), times(x, x1 - x0 - 2 * ix), times(y, y1 - y0 - 2 * iy), [0, 0, z1 - z0 - 2 * FREE], 'dark', options)
       } else if (least < 0.024) this.surfaces.box(corner, a1, b1, [0, 0, z1 - z0], material, options)
       else this.surfaces.rounded(corner, a1, b1, [0, 0, z1 - z0], Math.min(round, least * 0.4), round > 0.02 && this.detail >= 1 ? 3 : round > 0.02 ? 2 : 1, material, options)
       this.surfaces.polygon([corner, add(corner, a1), add(add(corner, a1), b1), add(corner, b1)], material, { ...options, lid: [corner[2], corner[2] + z1 - z0] })

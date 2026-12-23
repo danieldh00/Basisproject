@@ -52,3 +52,13 @@ export function settle(box: Box, taken: Box[], free: Free): Box {
   })
   return options.reduce((best, o) => (o.hidden < best.hidden || (o.hidden === best.hidden && o.far < best.far) ? o : best)).spot
 }
+
+/** How far the picture has to move aside so that a spot on the screen is not under a panel. No farther than needed, and not at all when it is free. */
+export function slideFree(aside: { x: number; y: number }, at: { x: number; y: number; visible: boolean }, size: { width: number; height: number }, edges: { top: number; right: number; bottom: number; left: number }): { x: number; y: number } {
+  if (!at.visible) return aside
+  const slide = (p: number, low: number, high: number): number => (p > high ? p - high : p < low ? p - low : 0)
+  return {
+    x: aside.x + slide(at.x, edges.left + CLEAR, size.width - edges.right - CLEAR),
+    y: aside.y + slide(at.y, edges.top + CLEAR, size.height - edges.bottom - CLEAR),
+  }
+}

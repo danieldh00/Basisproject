@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { exampleHouse } from '../demo/example'
-import type { HouseModel } from '../model/schema'
+import { houseModelSchema, type HouseModel } from '../model/schema'
 import { Around3D } from '../scene/around'
 import { HouseBuilder } from '../scene/house'
 import { Parts } from '../scene/parts'
@@ -77,9 +77,52 @@ export function fights(built: Built): string[] {
   return [...found].sort((a, b) => b[1] - a[1]).map(([where, size]) => `${where}: ${size.toFixed(4)} m²`)
 }
 
+/** One room of six by six metres with turning stairs. */
+function small(items: object[]): HouseModel {
+  const wall = (from: P, to: P) => ({ from, to, thickness: 0.1, outer: true })
+  return houseModelSchema.parse({
+    ...exampleHouse(), roof: undefined, flatRoofs: [], places: [], unmeasured: undefined,
+    levels: [{
+      ...exampleHouse().levels[0], slab: undefined, items, spots: [],
+      walls: [wall([3, -3], [3, 3]), wall([-3, -3], [3, -3])],
+      rooms: [{ id: 'kamer', name: 'Kamer', outline: [[-2.95, -2.95], [2.95, -2.95], [2.95, 2.95], [-2.95, 2.95]] }],
+      stairs: [{ x: [-2, -1], y: [0, 2], z: [0, 2.6], steps: 13, up: 'front', shape: 'winder', material: 'carpet' }],
+    }],
+  })
+}
+
 describe('faces', () => {
   it('never puts two different surfaces in exactly the same place', () => {
     expect(fights(house(exampleHouse()))).toEqual([])
     expect(fights(around(exampleHouse()))).toEqual([])
+  })
+
+  it('keeps stairs between boards, paper on a wall and doors next to each other apart', () => {
+    const item = (at: number[], size: number[], material: string) => ({ shape: 'box', at, size, material, hangs: true })
+    const model = small([
+      // Paper on the wall at x = 3, and two doors that touch, with a side panel in line with them.
+      item([2.945, 0.5, 0], [0.01, 2, 2.4], 'wallpaper'),
+      item([0.5, -2.7, 0], [0.5, 0.02, 1], 'lacquer'), item([1, -2.7, 0], [0.5, 0.02, 1], 'lacquer'), item([1.26, -2.8, 0], [0.02, 0.22, 1], 'white'),
+    ])
+    const built = house(model)
+    expect(fights(built)).toEqual([])
+    // The paper has no rim: thinner than a pixel, it would glitter.
+    const paper = built.get('wallpaper')
+    const [normal, part] = [paper?.getAttribute('normal'), paper?.getAttribute('aPart')]
+    // Without the lid, which only shows where the wall is cut.
+    const sides = Array.from({ length: normal?.count ?? 0 }, (_, i) => i).filter((i) => (part?.getY(i) ?? 0) <= -999)
+    expect(sides).toHaveLength(12)
+    expect(sides.every((i) => Math.abs(normal?.getX(i) ?? 0) === 1)).toBe(true)
+  })
+
+  it('hangs all pieces of a shelf with a cable hole on the same wall', () => {
+    const piece = (at: number[], size: number[]) => ({ shape: 'box', at, size, material: 'white', hangs: true })
+    // In the corner of two walls; the small pieces are nearer to the side wall.
+    const model = small([piece([2.78, -2.82, 1], [0.34, 0.14, 0.02]), piece([2.78, -2.66, 1], [0.34, 0.03, 0.02]), piece([2.735, -2.7125, 1], [0.25, 0.075, 0.02]), piece([2.94, -2.7125, 1], [0.02, 0.075, 0.02])])
+    const built = house(model).get('white')
+    const [p, part] = [built?.getAttribute('position'), built?.getAttribute('aPart')]
+    const parts = new Set<number>()
+    for (let i = 0; i < (p?.count ?? 0); i++) if (Math.abs((p?.getY(i) ?? 0) - (model.levels[0]?.floor ?? 0) - 1.02) < 0.001) parts.add(part?.getX(i) ?? -1)
+    expect(parts.size).toBe(1)
   })
 })

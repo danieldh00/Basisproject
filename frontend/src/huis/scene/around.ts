@@ -48,6 +48,9 @@ function touch(a: Point2[], b: Point2[]): boolean {
   }))
 }
 
+/** Top of doors and windows downstairs. Heights in the file have two decimals, so this never lies in the plane of a roof edge next to it. */
+const HEAD = 2.3055
+
 /** The street, houses and trees around the plot. It has its own surfaces, because it is not in the light map of the house. */
 export class Around3D {
   readonly surfaces = new SurfaceBuilder(false)
@@ -217,8 +220,8 @@ export class Around3D {
         block([a, b], out(0.04), [z0 + 0.07, z1 - 0.07], 'far-glass')
         // A curtain drawn aside, or a blind halfway down.
         const kind = rnd()
-        if (kind < 0.35) block(i === 0 ? [a - 0.002, a + 0.18] : [b - 0.18, b + 0.002], out(0.043), [z0 + 0.068, z1 - 0.068], 'fabric')
-        else if (kind < 0.6) block([a - 0.002, b + 0.002], out(0.043), [z1 - 0.07 - (z1 - z0) * (0.15 + rnd() * 0.3), z1 - 0.068], 'fabric')
+        if (kind < 0.35) block(i === 0 ? [a - 0.002, a + 0.18] : [b - 0.18, b + 0.002], out(0.046), [z0 + 0.068, z1 - 0.068], 'fabric')
+        else if (kind < 0.6) block([a - 0.002, b + 0.002], out(0.046), [z1 - 0.07 - (z1 - z0) * (0.15 + rnd() * 0.3), z1 - 0.068], 'fabric')
       }
       block([x0 - 0.05, x1 + 0.05], out(0.1), [z0 - 0.07, z0], 'dark')
       block([x0 - 0.05, x1 + 0.05], out(0.008), [z1, z1 + 0.1], 'dark')
@@ -228,12 +231,12 @@ export class Around3D {
       const [a, b] = [x + wide * 0.1, x + wide * 0.9]
       if (eave > 2.4) {
         const doors: MaterialName[] = ['trim', 'dark', 'wood', 'white', 'cabinet']
-        block([a, a + 1], out(0.03), [0.05, 2.3], 'white')
+        block([a, a + 1], out(0.03), [0.05, HEAD], 'white')
         block([a + 0.07, a + 0.93], out(0.05), [0.08, 2.23], doors[Math.floor(rnd() * doors.length)] ?? 'trim')
         block([a + 0.27, a + 0.73], out(0.058), [1.25, 1.95], 'far-glass')
         block([a - 0.1, a + 1.1], out(0.5), [-0.03, 0.05], 'concrete')
-        if (s > 0 || rnd() < 0.5) pane(a + 1.5, b, 0.75, 2.3, 3)
-        else pane(a + 1.5, b, 0.12, 2.3, 2)
+        if (s > 0 || rnd() < 0.5) pane(a + 1.5, b, 0.75, HEAD, 3)
+        else pane(a + 1.5, b, 0.12, HEAD, 2)
       }
       if (eave > PITCH + 2) {
         const top = Math.min(PITCH + 2.3, eave - 0.25)
@@ -241,7 +244,7 @@ export class Around3D {
         pane(b - wide * 0.33, b, PITCH + 0.95, top, 2)
       }
       // The rain pipe between two homes.
-      block([x + 0.1, x + 0.18], out(0.1), [GROUND, eave - 0.1], 'metal')
+      block([x + 0.1, x + 0.18], out(0.094), [GROUND, eave - 0.1], 'metal')
     }
   }
 }

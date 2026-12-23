@@ -23,7 +23,7 @@ Materials: `materialNames` in `model/schema.ts`, with a default colour and a dra
 
 Names outside: a device in the garden (`isOutdoors()`) always has its name and state while the house is closed, because no room leads to it. The name is gone when the camera is behind its wall (`isBehind()`).
 
-Camera: `goal()` in `HouseScene` fits what `focus()` returns into the space that panels leave free. A floor opens at `mainRooms()` (`model/rooms.ts`), a chosen device gets 1.5 m around it, and the camera never moves away from a device (`nearest`). Once the visitor turned the house themselves (`own`), a panel that opens or closes no longer moves the camera. In the evening an open floor has soft light of its own (`MODEL_LIGHT` in `scene/parts.ts`); lamps come on top of it.
+Camera: `goal()` in `HouseScene` fits what `focus()` returns into the space that panels leave free. A floor opens at `mainRooms()` (`model/rooms.ts`), a device chosen in the list gets 1.5 m around it, and the camera never moves away from a device (`nearest`). Once the visitor turned the house themselves (`own`), a panel that opens or closes no longer moves the camera. In the evening an open floor has soft light of its own (`MODEL_LIGHT` in `scene/parts.ts`); lamps come on top of it.
 
 Staying up to date: an open page compares `house_at` in the device list with the file it shows and fetches the new file; every 5 minutes, or when it cannot read the new file, it compares its own script name with the page on the server and reloads (`useFresh.ts`). Both wait until nobody touched the page for 20 seconds.
 
@@ -34,5 +34,9 @@ Seasons and sun: `seasonOf()` in `scene/plants.ts` gives four seasons; leaves fa
 Cars: `outside.cars` in the house file has a shape (`hatchback` or `city`), a colour, a place and a `person`. A car is only there while that person is at home, now or at the chosen past moment: the day log (`log:DATE`, `HouseDayLog::person()`) keeps home or not home per person, never another place. Without a record, and in the future, there are no cars.
 
 Daylight indoors: on an open floor by day `scene/windows.ts` treats every window as a lamp: bright beside the glass, darker at the back, per room (`blocksOf()`) and on into an open room without a wall in between. The sky light from above is turned down (`BOUNCED` in `scene/parts.ts`). The shadow table (`Parts.stay()`) keeps walls, floors and roof whole, so the sun only comes in through the windows. `scene/finish.ts` keeps white neutral by day; the evening stays warm.
+
+Tapping in the picture: a device tapped in the house opens its panel and nothing moves (`openHere()` in `HouseStage.vue`, `stay()` in `HouseScene`). Only when the panel would cover the device the picture slides just far enough (`slideFree()` in `model/placing.ts`).
+
+No flicker: `__tests__/flicker.spec.ts` finds faces of different materials in the same plane. Cladding (`clads()` in `scene/house.ts`, thinner than 15 mm against a wall) has no rim. A shelf with a cable hole is a few boxes around the hole; `whole()` hangs them on one wall.
 
 Dormers: with a window in an outer wall of the attic right behind its front (up to 0.35 m), that window is the only one and the roof only draws the boards around it (`windowInDormer()` in `model/dormer.ts`). Without such a wall the dormer draws its own window (`windows` is the number of panes).
