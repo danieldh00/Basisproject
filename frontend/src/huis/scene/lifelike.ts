@@ -1,6 +1,6 @@
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, EquirectangularReflectionMapping, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, PMREMGenerator, RepeatWrapping, Sprite, SpriteMaterial, SRGBColorSpace, Texture,
-  type Camera, type MeshDepthMaterial, type MeshStandardMaterial, type Scene, type WebGLRenderer, type WebGLRenderTarget,
+  type Camera, type IUniform, type MeshDepthMaterial, type MeshStandardMaterial, type Scene, type Vector2, type WebGLRenderer, type WebGLRenderTarget,
 } from 'three'
 
 import type { Device } from '../model/devices'
@@ -64,8 +64,8 @@ export class Lifelike {
   private gone = false
   private sun: RoomLight['sun'] = [0, 0, 0]
 
-  private constructor(private readonly renderer: WebGLRenderer, readonly room: LifelikeRoom, private readonly files: Files, readonly floor: number, size: number, private readonly changed: () => void) {
-    this.uniforms = lifelikeUniforms(room)
+  private constructor(private readonly renderer: WebGLRenderer, readonly room: LifelikeRoom, private readonly files: Files, readonly floor: number, size: number, private readonly changed: () => void, uCut: IUniform<Vector2>) {
+    this.uniforms = lifelikeUniforms(room, uCut)
     this.cast = { value: this.uniforms.uSeen.value.map(() => 1) }
     this.shadow = shadowOf(this.cast)
     this.mix = new LightMix(renderer, size, size)
@@ -79,13 +79,13 @@ export class Lifelike {
   }
 
   /** Builds the room from its files; null when it is not wanted any more by then. */
-  static async build(renderer: WebGLRenderer, files: Files, house: HouseModel, small: boolean, changed: () => void, gone: () => boolean): Promise<Lifelike | null> {
+  static async build(renderer: WebGLRenderer, files: Files, house: HouseModel, small: boolean, changed: () => void, gone: () => boolean, uCut: IUniform<Vector2>): Promise<Lifelike | null> {
     const room = readRoom(files)
     const level = house.levels[room.level]
     if (level === undefined || typeof DecompressionStream === 'undefined') return null
     const shapes = await readShapes(files)
     if (gone()) return null
-    const result = new Lifelike(renderer, room, files, level.floor, small ? 1024 : 2048, changed)
+    const result = new Lifelike(renderer, room, files, level.floor, small ? 1024 : 2048, changed, uCut)
     try {
       await result.load(small ? 4 : 8)
       result.shape(shapes)
@@ -217,10 +217,10 @@ export class Lifelike {
     this.group.visible = this.share > 0
   }
 
-  /** Which level is open; the closed and the cut house stay as they are. */
+  /** Which level is open; in the cut house all of them are, and the closed house stays as it is. */
   open(level: number | 'all' | null): void {
     this.below = this.stairwell && level === this.room.level + 1
-    const wanted = level === this.room.level || this.below
+    const wanted = level === 'all' || level === this.room.level || this.below
     if (wanted !== this.wanted) this.late = wanted && !this.lit
     this.wanted = wanted
   }

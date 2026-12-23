@@ -31,7 +31,7 @@ export class Skin {
   house(geometries: Iterable<[SurfaceName, BufferGeometry]>): void {
     for (const [name, geometry] of geometries) {
       this.solid(geometry, this.material(name), name)
-      if (name !== 'glass') this.shell(geometry, name)
+      if (name !== 'glass' && !isCard(name)) this.shell(geometry, name)
     }
   }
 
@@ -102,10 +102,22 @@ export class Skin {
     this.scene.add(mesh)
   }
 
+  /**
+   * Builds the programs of the see-through house in the background (`compile`), so it does not hold up the page the first
+   * time. A material keeps the programs it had, so the solid house is not built again.
+   */
+  warm(compile: () => void): void {
+    if ([...this.materials.values()].some((m) => m !== this.materials.get('glass') && m.transparent)) return
+    this.fade(1)
+    compile()
+    this.fade(0)
+  }
+
   /** How see-through the house is, from 0 (solid) to 1. */
   fade(clear: number): void {
     for (const [name, material] of this.materials) {
-      if (name === 'glass') continue
+      // Leaves on cards are only outside, and fainter their holes would close.
+      if (name === 'glass' || isCard(name)) continue
       const through = clear > 0
       if (material.transparent !== through) {
         material.transparent = through

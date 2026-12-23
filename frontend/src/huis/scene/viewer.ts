@@ -40,6 +40,7 @@ export class Viewer {
   turned = false
   /** The camera comes no farther away than this while it goes to a device. */
   private nearest = Infinity
+  private farthest = 30
   /** The visitor turned or moved the camera since the last flight: it stays where they put it. */
   private own = false
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
@@ -115,6 +116,7 @@ export class Viewer {
     this.controls.maxPolarAngle = view.level === null ? 1.5 : 1.12
     if (from !== undefined) this.controls.object.userData.side = from
     const goal = this.goal()
+    this.allow(goal)
     if (jump) {
       this.place(goal.target, goal.at)
     } else {
@@ -141,6 +143,7 @@ export class Viewer {
     else if (this.flight !== null && this.standing === null) {
       const goal = this.goal()
       goal.at.theta = turn(this.flight.from.at.theta, goal.at.theta)
+      this.allow(goal)
       this.flight.to = goal
     }
     this.request()
@@ -314,8 +317,10 @@ export class Viewer {
     }
     const { ground } = this.model.outside
     if (this.view.cut != null) {
-      const all = this.model.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline))
-      for (const [x, y] of all) push(x, y, 0)
+      // On an upright screen the house with its shed would be a thin strip: only the part with floors above it fills that.
+      const [ground, upper] = this.model.levels
+      const rooms = this.width < this.height && ground !== undefined ? mainRooms(ground, upper) : this.model.levels.flatMap((l) => l.rooms)
+      for (const [x, y] of rooms.flatMap((r) => r.outline)) push(x, y, 0)
     } else {
       for (const x of ground.x) for (const y of ground.y) push(x, y, -0.5)
     }
@@ -386,10 +391,18 @@ export class Viewer {
   /** Goes to where the view asks for at once. */
   jump(): void {
     const goal = this.goal()
+    this.allow(goal)
     this.place(goal.target, goal.at)
-    const far = goal.at.radius
+  }
+
+  /**
+   * How far away the visitor may go. Never less than before: a limit that came from an open floor pulled the camera in as
+   * soon as it arrived at the whole house.
+   */
+  private allow(goal: Stand): void {
+    this.farthest = Math.max(this.farthest, goal.at.radius * 1.7)
     this.controls.minDistance = 2
-    this.controls.maxDistance = Math.max(30, far * 1.7)
+    this.controls.maxDistance = this.farthest
   }
 
   /** Turns and tilts around the middle of the picture. */
