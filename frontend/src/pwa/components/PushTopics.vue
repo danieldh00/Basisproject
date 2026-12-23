@@ -11,6 +11,7 @@ import { offline } from '../state'
 const LABELS: Record<string, { name: string; hint: string }> = {
   questions: { name: 'Open vragen', hint: 'Er wacht een vraag op jouw antwoord' },
   testing: { name: 'Te testen', hint: 'Een taak wacht op jouw akkoord' },
+  mentions: { name: 'Getagd', hint: 'Iemand noemt je met @ in een reactie' },
   new_reports: { name: 'Nieuwe taken', hint: 'Iemand anders maakt een taak of melding' },
   monitors: { name: 'Storingen', hint: 'Een app is onbereikbaar of weer hersteld' },
   cook_timers: { name: 'Kooktimers', hint: 'Een timer in een recept is afgelopen' },

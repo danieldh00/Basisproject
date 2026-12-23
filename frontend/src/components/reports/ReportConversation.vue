@@ -149,6 +149,7 @@ async function onChoose(option: ReportAttachment): Promise<void> {
       <ReportComposer
         v-if="!answersAbove"
         :report-id="report.id"
+        :people="report.people"
         :answers-question="questionOpen && (report.mine || ownerAnswers)"
         @changed="onChanged"
       />

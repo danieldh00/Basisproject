@@ -51,6 +51,7 @@ const rows = computed(() => {
         <MarkdownText
           class="body"
           :text="comment.body"
+          :tags="comment.mentions"
         />
       </template>
       <p

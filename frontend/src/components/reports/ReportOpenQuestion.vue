@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import MarkdownText from '@/components/common/MarkdownText.vue'
+import MentionField from '@/components/common/MentionField.vue'
 import { computed, ref } from 'vue'
 
 import { authorNote, commentOnReport, type ReportDetail } from '@/api/reports'
@@ -72,10 +73,10 @@ async function onSubmit(): Promise<void> {
       @submit.prevent="onSubmit"
     >
       <label for="open-question-answer">Je antwoord</label>
-      <textarea
+      <MentionField
         id="open-question-answer"
         v-model="answer"
-        class="input"
+        :people="report.people"
         rows="3"
         maxlength="10000"
         aria-describedby="open-question-answer-hint"
@@ -162,12 +163,6 @@ h3 {
 
 .answer {
   margin-top: 4px;
-}
-
-textarea.input {
-  padding: 10px 12px;
-  resize: vertical;
-  background: var(--color-surface);
 }
 
 .waiting {

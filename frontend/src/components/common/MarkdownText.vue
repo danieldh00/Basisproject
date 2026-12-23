@@ -3,15 +3,17 @@ import { computed, h, type VNode } from 'vue'
 
 import { parseMarkdown, type Inline } from '@/markdown'
 
-/** Renders report/task text as markdown. Output is built from VNodes (text only): no v-html, no raw HTML (ADR 0042). */
-const props = defineProps<{ text: string }>()
+import TaggedText from './TaggedText.vue'
+
+/** Renders report/task text as markdown. Output is built from VNodes (text only): no v-html, no raw HTML (ADR 0042). `tags` (@name, ADR 0088) are highlighted. */
+const props = withDefaults(defineProps<{ text: string; tags?: readonly string[] }>(), { tags: () => [] })
 
 const blocks = computed(() => parseMarkdown(props.text))
 
 function inline(nodes: Inline[]): (VNode | string)[] {
   return nodes.map((node) => {
     switch (node.type) {
-      case 'text': return node.text
+      case 'text': return props.tags.length === 0 ? node.text : h(TaggedText, { text: node.text, tags: props.tags })
       case 'code': return h('code', node.text)
       case 'strong': return h('strong', inline(node.children))
       case 'em': return h('em', inline(node.children))

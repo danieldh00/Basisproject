@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
-import { commentOnReport, type ReportDetail } from '@/api/reports'
+import { commentOnReport, type ReportDetail, type ReportPerson } from '@/api/reports'
+import MentionField from '@/components/common/MentionField.vue'
 import { useSubmit } from '@/composables/useSubmit'
 
 /** Reply box under the conversation. A reply of the reporter on an open question answers it (back to akkoord). */
-const props = defineProps<{ reportId: string; answersQuestion: boolean }>()
+const props = defineProps<{ reportId: string; answersQuestion: boolean; people: readonly ReportPerson[] }>()
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
 
 const body = ref('')
+const canTag = computed(() => props.people.some((person) => !person.you))
+const describedBy = computed(() => [canTag.value ? 'report-reply-tag' : '', props.answersQuestion ? 'report-reply-hint' : ''].filter((id) => id !== '').join(' ') || undefined)
 const { busy, error, fieldError, attempt } = useSubmit()
 
 async function onSubmit(): Promise<void> {
@@ -28,14 +31,21 @@ async function onSubmit(): Promise<void> {
     @submit.prevent="onSubmit"
   >
     <label for="report-reply">Reageren</label>
-    <textarea
+    <MentionField
       id="report-reply"
       v-model="body"
-      class="input"
+      :people="props.people"
       rows="3"
       maxlength="10000"
-      :aria-describedby="props.answersQuestion ? 'report-reply-hint' : undefined"
+      :aria-describedby="describedBy"
     />
+    <p
+      v-if="canTag"
+      id="report-reply-tag"
+      class="hint"
+    >
+      Typ @ om iemand te taggen; diegene krijgt een melding en een mail.
+    </p>
     <p
       v-if="props.answersQuestion"
       id="report-reply-hint"
@@ -61,10 +71,3 @@ async function onSubmit(): Promise<void> {
     </div>
   </form>
 </template>
-
-<style scoped>
-textarea.input {
-  padding: 10px 12px;
-  resize: vertical;
-}
-</style>

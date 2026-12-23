@@ -164,11 +164,11 @@ final class PushTest extends TestCase
         $this->actingAs($this->owner)->putJson('/api/pwa/push/topics', ['topic' => 'monitors', 'enabled' => false])->assertOk();
 
         $this->assertSame(
-            ['questions' => true, 'testing' => true, 'new_reports' => true, 'monitors' => false, 'cook_timers' => true, 'lists' => false],
+            ['questions' => true, 'testing' => true, 'mentions' => true, 'new_reports' => true, 'monitors' => false, 'cook_timers' => true, 'lists' => false],
             $this->topics($this->owner),
         );
         // New reports go to the owner, and a member has no recipes by default.
-        $this->assertSame(['questions' => true, 'testing' => true, 'monitors' => true, 'lists' => false], $this->topics($member));
+        $this->assertSame(['questions' => true, 'testing' => true, 'mentions' => true, 'monitors' => true, 'lists' => false], $this->topics($member));
         $this->actingAs($member)->putJson('/api/pwa/push/topics', ['topic' => 'new_reports', 'enabled' => true])->assertForbidden();
     }
 
