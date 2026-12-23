@@ -11,7 +11,7 @@ use Illuminate\Http\UploadedFile;
  * One part of a lifelike room (ADR 0092). The page reads every field with its own schema before it draws; here only the
  * size and the first bytes are checked, and it is never served as anything but plain bytes.
  */
-final class StoreHouseRoomRequest extends FormRequest
+class StoreHouseRoomRequest extends FormRequest
 {
     protected function prepareForValidation(): void
     {

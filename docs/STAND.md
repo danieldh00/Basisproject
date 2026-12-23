@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Huispagina, kamerbestand zonder bestand kiezen (ADR 0093, geen migratie, MCP-server 1.24.0): de eigen Claude van de eigenaar vraagt met `prepare-house-room-upload` een uploadcode (15 minuten, één versie) en stuurt de drie delen naar `POST /api/house/room-upload/{part}`. Kiezen in Instellingen kan ook nog.
 - Huispagina, fotorealistische kamer (ADR 0092, migratie 0058): `/huis` tekent een kamer uit een privé kamerbestand (`.kamer`) met echte materialen en vooraf berekend licht per lamp, voor de hemel en per zonnestand (`scene/lifelike.ts`, `model/lifelike.ts`). De eigenaar kiest het bestand in Instellingen → Koppelingen → Home Assistant; de server bewaart het in drie delen (`house_room_files`, `/api/house/room`). Zonder bestand, bij tekenen zonder grafische kaart of bij een fout blijft de kamer zoals hij was. Niet getest: echte iPhone en iPad, Safari, snelheid op een echte videokaart.
 - Huispagina, eigen icoon (geen migratie): `/huis` heeft een eigen favicon en een eigen manifest (`frontend/public/house-app`), en staat als aparte app "Huis" op het beginscherm van een telefoon, zonder adresbalk. Insluiten in Home Assistant verandert niet. Niet getest: echte iPhone.
 - Meldingen gebundeld (ADR 0091, migratie 0057): push en mail over open vragen en "te testen" komen per persoon hooguit één keer per twee uur. De eerste komt meteen, de rest als één bericht met een link per taak. Tags, storingen, kooktimers en beveiligingsmails blijven direct. Niet getest: push op een echte telefoon.
