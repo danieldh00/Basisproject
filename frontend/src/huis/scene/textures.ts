@@ -364,6 +364,8 @@ export const defaultColours: Record<MaterialName, string> = {
   iron: '#8f8a80',
   navy: '#474d5e',
   moss: '#75855f',
+  forest: '#66715f',
+  anthracite: '#5b5c61',
   sage: '#8f8d79',
   taupe: '#a59b97',
   lime: '#b3c28f',
@@ -471,6 +473,8 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
     case 'clay':
     case 'navy':
     case 'moss':
+    case 'forest':
+    case 'anthracite':
     case 'sage':
     case 'taupe':
       return rough(c, 1.2, 8, 0.035, 0.0006)
