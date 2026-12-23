@@ -3,9 +3,7 @@ import { BoxGeometry, CatmullRomCurve3, CircleGeometry, CylinderGeometry, LatheG
 import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2, Point3, Wall } from '../model/schema'
 import { curtain, cushion, duvet, pillow } from './soft'
 import { antiqueTable, blinds, chesterfield, foldingChair, furniture, officeChair, radiator, steelChair, steelTable } from './furniture'
-import { ceilingOf, wellEdges, dormerCeiling, dormerDepth, flatStrip, spotHeight, underside } from '../model/ceiling'
 import { windowInDormer } from '../model/dormer'
-import { doorsOf, leafOf, uprights, type Door } from '../model/doors'
 import { Parts } from './parts'
 import { fallen, isLittered, plant, type Season } from './plants'
 import { seeded } from './random'
@@ -36,8 +34,6 @@ export interface HouseParts {
   fences: WallPart[]
   /** Loose items outside, such as a rain pipe or canopy, which are cut off with the walls. */
   tall: { part: number; top: number }[]
-  /** All ceilings, only drawn for someone who walks through the house: from above they would hide the rooms. */
-  ceiling: number
 }
 
 /** How round the edges of furniture are, in metres; everything else has the small edge of planed wood. */
@@ -81,92 +77,17 @@ export class HouseBuilder {
   readonly surfaces = new SurfaceBuilder()
   readonly parts = new Parts()
   readonly result: HouseParts
-  readonly doors: Door[]
   private readonly random = seeded(7)
 
   constructor(private readonly model: HouseModel, private readonly detail: number, private readonly season: Season = 'summer') {
     const still = this.parts.add()
-    this.result = { walls: [], levels: [], covers: [], shades: [], neighbours: this.parts.add(), fences: [], tall: [], ceiling: this.parts.add() }
-    this.doors = doorsOf(model)
+    this.result = { walls: [], levels: [], covers: [], shades: [], neighbours: this.parts.add(), fences: [], tall: [] }
     model.levels.forEach((level, i) => {
       this.level(level, i)
     })
     if (model.roof !== undefined) this.gable(model.roof)
     for (const roof of model.flatRoofs) this.flat(roof)
     this.outside(still)
-    this.ceilings()
-  }
-
-  /** What is over your head in every room, with the rims of the spots in it. */
-  private ceilings(): void {
-    const { model, surfaces } = this
-    const { roof } = model
-    const face = (points: Point3[], level: number): void => {
-      surfaces.polygon(points, 'white', { part: this.result.ceiling, level: NO_OCCLUDER, receives: level, bare: true })
-    }
-    const flat = (x: [number, number], y: [number, number], z: number, level: number): void => {
-      face([[x[0], y[0], z], [x[0], y[1], z], [x[1], y[1], z], [x[1], y[0], z]], level)
-    }
-    model.levels.forEach((level, i) => {
-      const z = level.floor + ceilingOf(level) - APART
-      const over = model.levels[i + 1]
-      const top = i === model.levels.length - 1
-      if (over?.slab !== undefined) {
-        const ring = ccw(over.slab.outline)
-        face([...ring].reverse().map(([x, y]) => [x, y, z]), i)
-        // Beside the stairs you look at the edge of the floor above, down to this ceiling.
-        const low = over.floor - 0.012 - over.slab.thickness
-        if (low > z) ring.forEach(([x, y], k) => {
-          const [nx, ny] = ring[(k + 1) % ring.length] ?? [x, y]
-          face([[x, y, z], [nx, ny, z], [nx, ny, low], [x, y, low]], i)
-        })
-        // Around the stairwell a white board covers that edge, and the strip of wall between the two storeys.
-        for (const [[x, y], [nx, ny]] of wellEdges(ring)) face([[x, y, z], [nx, ny, z], [nx, ny, over.floor], [x, y, over.floor]], i)
-      } else if (top && roof !== undefined) {
-        const [x0, x1] = [roof.x[0] + 0.02, roof.x[1] - 0.02]
-        const strip = flatStrip(roof, z)
-        if (strip !== null) flat([x0, x1], strip, z, i)
-        for (const side of ['back', 'front'] as const) {
-          const eave = roof[side]
-          const long = Math.hypot(roof.ridge[0] - eave[0], roof.ridge[1] - eave[1])
-          const to = (along: number): number => eave[0] + ((roof.ridge[0] - eave[0]) * along) / long
-          for (const q of around([x0, x1], [0, long], openings(roof, side, long, (x) => x, z))) {
-            const at = (x: number, along: number): Point3 => [x, to(along), underside(roof, to(along), side) - APART]
-            const ring = [at(q.x[0], q.y[0]), at(q.x[0], q.y[1]), at(q.x[1], q.y[1]), at(q.x[1], q.y[0])]
-            face(side === 'back' ? ring : ring.reverse(), i)
-          }
-          // The board around a roof window, through the whole roof.
-          const deep = (roof.thickness * Math.hypot(roof.ridge[0] - eave[0], roof.ridge[1] - eave[1])) / Math.abs(roof.ridge[0] - eave[0])
-          for (const { x: [a, b], y: [low, up] } of openings({ ...roof, dormers: [] }, side, long, (x) => x)) {
-            const corner = (x: number, along: number, top: boolean): Point3 => [x, to(along), underside(roof, to(along), side) - APART + (top ? deep : 0)]
-            const ring: [number, number][] = [[a + APART, low + APART], [b - APART, low + APART], [b - APART, up - APART], [a + APART, up - APART]]
-            ring.forEach(([x, along], k) => {
-              const [nx, next] = ring[(k + 1) % 4] ?? [x, along]
-              const board = [corner(nx, next, false), corner(x, along, false), corner(x, along, true), corner(nx, next, true)]
-              face(side === 'back' ? board : board.reverse(), i)
-            })
-          }
-          for (const d of roof.dormers.filter((q) => q.side === side)) {
-            const high = Math.min(dormerCeiling(d) - APART, z)
-            const [from, to] = dormerDepth(roof, d, high)
-            flat(d.x, [from, to], high, i)
-            // The sides are plastered from the sloping ceiling up; what you see outside stays outside.
-            const slope = (y: number): number => Math.min(high, underside(roof, y))
-            for (const [x, out] of [[d.x[0] + CHEEK + APART, 1], [d.x[1] - CHEEK - APART, -1]] as const) {
-              const ring: Point3[] = side === 'front' ? [[x, from, high], [x, to, slope(to)], [x, to, high]] : [[x, from, high], [x, from, slope(from)], [x, to, high]]
-              face(out > 0 ? ring : ring.reverse(), i)
-            }
-          }
-        }
-      } else for (const room of level.rooms) face(ccw(room.outline).reverse().map(([x, y]) => [x, y, z]), i)
-      for (const { at } of level.spots) for (const spot of at) {
-        const high = spotHeight(model, i, spot)
-        if (high === null) continue
-        const rim = new Matrix4().makeRotationX(Math.PI / 2).setPosition(spot[0], spot[1], high - 0.006)
-        surfaces.shape(new CylinderGeometry(0.046, 0.046, 0.012, 24), rim, 'metal', { part: this.result.ceiling, level: NO_OCCLUDER, receives: i })
-      }
-    })
-    for (const f of model.flatRoofs) flat(f.x, f.y, f.z - APART, Math.max(0, model.levels.findIndex((l) => l.id === f.level)))
   }
 
   private level(level: Level, index: number): void {
@@ -210,7 +131,7 @@ export class HouseBuilder {
           if (shade === undefined) this.result.shades.push(shade = { part: this.parts.add(), wall, open })
           for (const piece of open ? opened(item) : [item]) this.item(piece, level.floor, { ...inside, part: shade.part })
         }
-      } else this.item(item, level.floor, { ...inside, part: wall?.part ?? part, own: leafOf(this.doors, index, item)?.id })
+      } else this.item(item, level.floor, wall === undefined ? inside : { ...inside, part: wall.part })
     }
   }
 
@@ -373,41 +294,30 @@ export class HouseBuilder {
     leaf(from, from + w, sill, head, deep, o.frame)
     leaf(to - w, to, sill, head, deep, o.frame)
     leaf(from + w, to - w, head - w, head, deep, o.frame)
-    const pane = (s0: number, s1: number, z0: number, z1: number): void => {
-      this.surfaces.polygon([at(s0, middle, z0), at(s1, middle, z0), at(s1, middle, z1), at(s0, middle, z1)], 'glass', { ...right, level: NO_OCCLUDER })
-      this.surfaces.polygon([at(s1, middle, z0), at(s0, middle, z0), at(s0, middle, z1), at(s1, middle, z1)], 'glass', { ...inside, level: NO_OCCLUDER })
-    }
-    const doors = this.doors.filter((d) => d.opening === o)
-    /** What follows belongs to this leaf and turns with it. */
-    const hang = (door: Door | undefined): void => {
-      inside = { ...inside, own: door?.id }
-      right = { ...right, own: door?.id }
-    }
     if (o.kind === 'door') {
-      hang(doors[0])
-      this.door(o, [from + w, to - w], [sill + 0.01, head - w], leaf, pane)
+      this.door(o, [from + w, to - w], [sill + 0.01, head - w], leaf, (s0, s1, z0, z1) => {
+        const glass: SurfaceOptions = { ...right, level: NO_OCCLUDER }
+        this.surfaces.polygon([at(s0, middle, z0), at(s1, middle, z0), at(s1, middle, z1), at(s0, middle, z1)], 'glass', glass)
+        this.surfaces.polygon([at(s1, middle, z0), at(s0, middle, z0), at(s0, middle, z1), at(s1, middle, z1)], 'glass', { ...inside, level: NO_OCCLUDER })
+      })
       const grip = o.handle === 'to' ? to - w - 0.17 : from + w + 0.05
       bar(grip, grip + 0.12, sill + 1.02, sill + 1.045, 'metal', 0.13)
       return
     }
     leaf(from + w, to - w, sill, sill + w, deep, o.frame)
     const apart = o.kind === 'glass-door' && o.leaf !== o.frame
-    // A glass door falls apart in its leaves; the upright in the middle goes along with the first one.
-    const { between, sides } = o.kind === 'glass-door' ? uprights(o) : { between: [], sides: o.mullions.map((m) => from + (to - from) * m) }
-    const stops = [from + w, ...between, to - w]
-    for (let i = 0; i + 1 < stops.length; i++) {
-      const [s0, s1] = [stops[i] ?? from, stops[i + 1] ?? to]
-      hang(doors.find((d) => d.part === i))
-      if (apart) {
-        leaf(s0, s1, sill + w, sill + w + 0.07, deep)
-        leaf(s0, s1, head - w - 0.07, head - w, deep)
-      }
-      pane(s0, s1, sill + w, head - w)
-      for (const m of [...sides.filter((q) => q >= s0 && q <= s1), ...(i + 2 < stops.length ? [s1] : [])]) {
-        if (apart) leaf(m - 0.03, m + 0.03, sill + w, head - w, deep)
-        else leaf(m - 0.03, m + 0.03, sill + w, head - w, deep, o.frame)
-      }
+    for (const m of o.mullions) {
+      const [m0, m1] = [from + (to - from) * m - 0.03, from + (to - from) * m + 0.03]
+      if (apart) leaf(m0, m1, sill + w, head - w, deep)
+      else leaf(m0, m1, sill + w, head - w, deep, o.frame)
     }
+    if (apart) {
+      leaf(from + w, to - w, sill + w, sill + w + 0.07, deep)
+      leaf(from + w, to - w, head - w - 0.07, head - w, deep)
+    }
+    const glass: SurfaceOptions = { ...right, level: NO_OCCLUDER }
+    this.surfaces.polygon([at(from + w, middle, sill + w), at(to - w, middle, sill + w), at(to - w, middle, head - w), at(from + w, middle, head - w)], 'glass', glass)
+    this.surfaces.polygon([at(to - w, middle, sill + w), at(from + w, middle, sill + w), at(from + w, middle, head - w), at(to - w, middle, head - w)], 'glass', { ...inside, level: NO_OCCLUDER })
     if (o.kind === 'window' && wall.outer) {
       this.surfaces.box(at(from - 0.04, wall.thickness / 2 + 0.05, sill - 0.05), times(t, to - from + 0.08), times(r, -0.16), [0, 0, 0.05 + APART], 'dark', right)
       this.surfaces.box(at(from - 0.03, -wall.thickness / 2 + 0.05, sill), times(t, to - from + 0.06), times(r, -0.2), [0, 0, 0.03], 'white', inside)
@@ -595,8 +505,8 @@ export class HouseBuilder {
         const at = (x: number, along: number, high: number): Point3 => add(on(left, along, high), u, x)
         this.surfaces.polygon([at(q.x[0], q.y[0], 0), at(q.x[1], q.y[0], 0), at(q.x[1], q.y[1], 0), at(q.x[0], q.y[1], 0)], roof.material, o)
       }
-      // Inside, the hole of a dormer runs on to where its ceiling meets the sloping one.
-      for (const q of around([0, wide], [0, long], openings(roof, side, long, (x) => (x - left) * s, Infinity))) {
+      // Inside, the hole of a dormer runs on to where its ceiling meets the sloping one; the cross-section shows it.
+      for (const q of around([0, wide], [0, long], openings(roof, side, long, (x) => (x - left) * s, true))) {
         const at = (x: number, along: number, high: number): Point3 => add(on(left, along, high), u, x)
         this.surfaces.box(at(q.x[0], q.y[0], -roof.thickness), times(u, q.x[1] - q.x[0]), times(d, q.y[1] - q.y[0] - (q.y[1] === long ? 0.01 : 0)), times(n, roof.thickness - 0.02), 'white', o)
       }
@@ -789,9 +699,9 @@ interface Patch { x: [number, number]; y: [number, number] }
 
 /**
  * Holes in one slope, in metres from its left edge and up from the eave. On the outside a dormer ends where its lid meets
- * the tiles; with `ceiling`, the height of the flat ceiling, where its own ceiling meets the sloping one.
+ * the tiles; on the `inside` where its own ceiling meets the sloping one.
  */
-function openings(roof: GableRoof, side: 'back' | 'front', long: number, across: (x: number) => number, ceiling?: number): Patch[] {
+function openings(roof: GableRoof, side: 'back' | 'front', long: number, across: (x: number) => number, inside = false): Patch[] {
   const eave = roof[side]
   const sort = (a: number, b: number): [number, number] => (a < b ? [a, b] : [b, a])
   const windows = roof.windows.filter((w) => w.side === side).map((w): Patch => ({
@@ -801,9 +711,10 @@ function openings(roof: GableRoof, side: 'back' | 'front', long: number, across:
     const byDepth = (y: number): number => ((y - eave[0]) / (roof.ridge[0] - eave[0])) * long
     const byHeight = (z: number): number => ((z - eave[1]) / (roof.ridge[1] - eave[1])) * long
     const [near, far] = sort(byDepth(d.y[0]), byDepth(d.y[1]))
-    if (ceiling !== undefined) {
-      const [from, to] = dormerDepth(roof, d, Math.min(dormerCeiling(d), ceiling))
-      return { x: sort(across(d.x[0] + CHEEK - APART), across(d.x[1] - CHEEK + APART)), y: sort(Math.max(near, byHeight(d.z[0])), byDepth(side === 'back' ? to : from)) }
+    if (inside) {
+      // The slab is as thick everywhere, so its underside is as high as the lid a bit further up.
+      const down = roof.thickness * Math.hypot(1, (roof.ridge[1] - eave[1]) / (roof.ridge[0] - eave[0]))
+      return { x: sort(across(d.x[0] + CHEEK - APART), across(d.x[1] - CHEEK + APART)), y: [Math.max(near, byHeight(d.z[0])), Math.min(long, byHeight(d.z[1] + down))] }
     }
     return { x: sort(across(d.x[0] + CHEEK - APART), across(d.x[1] - CHEEK + APART)), y: [Math.max(near, byHeight(d.z[0])), Math.min(far, byHeight(d.z[1]))] }
   })
@@ -826,6 +737,15 @@ export function around(x: [number, number], y: [number, number], holes: Patch[])
     if (from < x[1]) result.push({ x: [from, x[1]], y: [low, high] })
     return result
   })
+}
+
+/** Height of the underside of the roof at a depth y. */
+export function underside(roof: GableRoof, y: number): number {
+  const [ry, rz] = roof.ridge
+  const [ey, ez] = y < ry ? roof.back : roof.front
+  const slope = (rz - ez) / (ry - ey)
+  const flatThickness = roof.thickness * Math.hypot(1, slope)
+  return ez + (y - ey) * slope - flatThickness
 }
 
 /** Where the top edge of a wall changes direction: under the ridge, and where the roof meets its full height. */

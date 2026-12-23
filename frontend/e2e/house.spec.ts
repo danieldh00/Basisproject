@@ -124,23 +124,6 @@ test('keeps the house in the picture on a phone when nobody turns it', async ({ 
   expect(failures).toEqual([])
 })
 
-test('walks through the front door into the hall and stops again', async ({ page }) => {
-  test.setTimeout(150_000)
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await mockApi(page)
-  await page.goto('/huis/voorbeeld')
-  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
-  await page.getByRole('button', { name: /^(Rondlopen|Lopen)$/ }).click()
-  const title = page.getByRole('heading', { level: 1 })
-  await expect(title).toHaveText('Buiten')
-  await page.keyboard.down('KeyW')
-  await expect(title).toHaveText('Hal', { timeout: 60_000 })
-  await page.keyboard.up('KeyW')
-  await page.getByRole('button', { name: 'Stoppen' }).click()
-  await expect(title).toHaveText('Begane grond')
-  await expect(page.getByRole('navigation', { name: 'Verdieping' })).toBeVisible()
-})
-
 test('refuses an owner without 2FA', async ({ page }) => {
   await mockApi(page, 'owner-without-2fa')
   await page.goto('/huis/')
