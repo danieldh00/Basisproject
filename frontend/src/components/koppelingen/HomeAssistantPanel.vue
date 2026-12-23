@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import { ApiError } from '@/api/errors'
 import { fetchHouseConnection, houseErrorLabel, removeHouseConnection, saveHouseConnection, type HouseConnection } from '@/api/house'
 import HouseModelForm from '@/components/koppelingen/HouseModelForm.vue'
+import HouseRoomForm from '@/components/koppelingen/HouseRoomForm.vue'
 import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
@@ -336,6 +337,7 @@ async function remove(): Promise<void> {
         </button>
       </template>
       <HouseModelForm />
+      <HouseRoomForm />
     </template>
   </aside>
 </template>

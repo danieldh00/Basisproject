@@ -3,6 +3,8 @@
  * Private, so it goes away when somebody signs out. Everything here may fail: then the house is simply built again.
  */
 const NAME = 'house'
+/** The parts of the lifelike room (ADR 0092) are kept as they came. */
+type Kept = 'light' | 'picture' | 'room-shared' | 'room-phone' | 'room-desktop'
 const TABLE = 'kept'
 
 function open(): Promise<IDBDatabase | null> {
@@ -53,13 +55,13 @@ async function run(mode: IDBTransactionMode, work: (table: IDBObjectStore) => ID
 }
 
 /** The bytes kept under a name, only when they belong to this key. */
-export async function readKept(name: 'light' | 'picture', key: string): Promise<Uint8Array<ArrayBuffer> | null> {
+export async function readKept(name: Kept, key: string): Promise<Uint8Array<ArrayBuffer> | null> {
   const kept = await run('readonly', (table) => table.get(name))
   if (typeof kept !== 'object' || kept === null || !('key' in kept) || kept.key !== key || !('bytes' in kept) || !(kept.bytes instanceof ArrayBuffer)) return null
   return new Uint8Array(kept.bytes)
 }
 
-export async function keep(name: 'light' | 'picture', key: string, bytes: ArrayBuffer): Promise<void> {
+export async function keep(name: Kept, key: string, bytes: ArrayBuffer): Promise<void> {
   await run('readwrite', (table) => table.put({ key, bytes }, name))
 }
 
@@ -67,9 +69,9 @@ export function forgetHouse(): void {
   if (typeof indexedDB !== 'undefined') indexedDB.deleteDatabase(NAME)
 }
 
-/** A short name for a large piece of text; null where the browser cannot make one. */
-export async function fingerprint(text: string): Promise<string | null> {
+/** A short name for a large piece of text or a file; null where the browser cannot make one. */
+export async function fingerprint(content: string | Uint8Array<ArrayBuffer>): Promise<string | null> {
   if (typeof crypto === 'undefined' || !('subtle' in crypto)) return null
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  const hash = await crypto.subtle.digest('SHA-256', typeof content === 'string' ? new TextEncoder().encode(content) : content)
   return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('')
 }

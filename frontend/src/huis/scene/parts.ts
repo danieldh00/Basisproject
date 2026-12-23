@@ -1,6 +1,7 @@
 import { Vector2, Vector3, Vector4, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three'
 
 import { MAX_SPOTS, spotLight, type SpotUniforms } from './spots'
+import { GRAIN, takenHead, takenUniforms, type TakenUniforms } from './taken'
 import { daylightHead, daylightUniforms, type DaylightUniforms } from './windows'
 
 /**
@@ -23,7 +24,7 @@ export interface WeatherUniforms {
   uNight: IUniform<number>
 }
 /** The house cut through from the side, and the light of the spots inside it. */
-export interface CutUniforms extends SpotUniforms, DaylightUniforms {
+export interface CutUniforms extends SpotUniforms, DaylightUniforms, TakenUniforms {
   /** Which side is taken away (-1, 0 or 1) and where the cut is. */
   uCut: IUniform<Vector2>
   /** 1 with an open floor in the dark: then what is outside steps back. */
@@ -94,6 +95,7 @@ export class Parts {
     uCut: { value: new Vector2() }, uOpen: { value: 0 }, uSpotCount: { value: 0 },
     uSpotAt: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotRoom: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotLight: { value: Array.from({ length: MAX_SPOTS }, () => new Vector3()) },
     ...daylightUniforms(),
+    ...takenUniforms(),
   }
   private readonly uncut: CutUniforms = { ...this.cut, uCut: { value: new Vector2() } }
   private readonly goals: Part[] = []
@@ -152,6 +154,7 @@ export class Parts {
         transformed.xz += uWind * (0.5 + 0.5 * gust) * ${loose};`
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
       const shadow = surface.endsWith('shade')
+      const grain = shadow ? '0.5' : GRAIN
       shader.uniforms.uParts = shadow ? this.casting : this.uniform
       Object.assign(shader.uniforms, this.weather, shadow ? this.uncut : this.cut)
       shader.vertexShader = `attribute vec4 aPart;\nuniform vec4 uParts[${String(MAX_PARTS)}];\nuniform float uTime;\nuniform vec2 uWind;\nvarying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\n${shader.vertexShader}`.replace(
@@ -169,9 +172,11 @@ export class Parts {
         // What is gone altogether does not have to be filled in.
         if (vPart.y <= 0.0) transformed = vec3(0.0);`,
       )
-      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uOpen;\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${surface === 'solid' ? daylightHead : ''}\n${shader.fragmentShader}`.replace(
+      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uOpen;\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${surface === 'solid' ? daylightHead : ''}\n${takenHead}\n${shader.fragmentShader}`.replace(
         '#include <clipping_planes_fragment>',
-        `if (vPart.z > vPart.x || fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vPart.y) discard;
+        `if (vPart.z > vPart.x || ${GRAIN} >= vPart.y) discard;
+        // A lifelike room draws this part itself.
+        if (uTaken > ${grain} && isTaken(vSpot)) discard;
         if (uCut.x != 0.0 && (vSpot.x - uCut.y) * uCut.x > 0.0 && vSpot.y > ${CUT_FLOOR}) discard;
         // Of what is around the plot nothing stays standing there, not even the foot of a fence.
         if (uCut.x != 0.0 && vPart.w > 1.5 && (${surface === 'solid' ? '!gl_FrontFacing || ' : ''}vUp < 0.5 && (vSpot.x - uCut.y) * uCut.x > -0.4)) discard;

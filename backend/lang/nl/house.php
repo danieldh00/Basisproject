@@ -8,4 +8,5 @@ return [
     'confirm' => 'Bevestig eerst dat je dit wilt.',
     'unavailable' => 'Dit apparaat is nu niet bereikbaar.',
     'model' => 'Dit is geen geldig huisbestand.',
+    'room' => 'Dit is geen geldig kamerbestand.',
 ];

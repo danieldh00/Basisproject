@@ -18,7 +18,7 @@ export class Clearing {
   private readonly checked = new Vector3(Infinity, 0, 0)
 
   /** `walls`: points of the house that nothing around it may hide, close together: a narrow tree in front of it is in the way too. */
-  constructor(private readonly model: HouseModel, private readonly house: HouseBuilder, private readonly around: Around3D, private readonly walls: Point3[], private readonly viewer: Viewer, private readonly calm: boolean) {}
+  constructor(private readonly model: HouseModel, private readonly house: HouseBuilder, private readonly around: Around3D, private readonly walls: Point3[], private readonly viewer: Viewer, private readonly calm: boolean, private readonly stands: (wall: WallPart) => boolean = () => false) {}
 
   /** Rises above the houses across the street when they come between the viewer and the house. They stay whole. */
   rise(): boolean {
@@ -74,6 +74,7 @@ export class Clearing {
     const stands = (w: WallPart): Partial<Part> => {
       if (level === null || w.level < level) return {}
       if (w.level > level) return { fade: 0, lift: 2.2 }
+      if (w.out === null && this.stands(w)) return {}
       if (w.out === null) return { cut: Math.min(w.top, w.floor + INNER_WALL) }
       return facing(w) ? { cut: Math.min(w.top, w.floor + LOW_WALL) } : {}
     }

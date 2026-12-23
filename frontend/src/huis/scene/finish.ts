@@ -3,6 +3,8 @@ import {
   type PerspectiveCamera, type WebGLRenderer,
 } from 'three'
 
+import { takenHead, takenUniforms, type TakenUniforms } from './taken'
+
 /** What moves by itself while the camera stands still: running lights, rain and the pulse of a room. */
 export const LIVE = 1
 
@@ -111,6 +113,7 @@ const showFragment = /* glsl */ `
   uniform float uSolid;
   ${place}
   ${focus}
+  ${takenHead}
   /** The shade is worked out at half the size; along an edge only what is as far away counts, so it stays as straight as the edge. */
   float sharp() {
     vec2 size = vec2(textureSize(uShade, 0));
@@ -127,6 +130,9 @@ const showFragment = /* glsl */ `
   void main() {
     float depth = texture2D(uDepth, vUv).r;
     vec3 c = texture2D(uColour, vUv).rgb;
+    // A lifelike room has its shade and its exposure of its own.
+    float ready = uTaken > 0.0 && depth < 1.0 && isTaken((uWorld * vec4(at(vUv), 1.0)).xyz) ? uTaken : 0.0;
+    vec3 own = c;
     float shade = mix(1.0, sharp(), uSolid);
     // What gives light itself is not darkened, and shade keeps a little of the colour around it.
     float lamp = smoothstep(0.8, 1.0, max(c.r, max(c.g, c.b))) * uNight;
@@ -145,7 +151,9 @@ const showFragment = /* glsl */ `
     c = mix(c, pow(c, vec3(0.71)) * vec3(0.99, 1.0, 1.02), inside);
     // That lift makes colours pale; paint and carpet keep theirs.
     c = max(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + 0.16 * inside), 0.0);
-    c += texture2D(uShine, vUv).rgb * mix(0.10, 0.5, uNight);
+    c = mix(c, own, ready);
+    c += texture2D(uShine, vUv).rgb * mix(0.10, 0.5, uNight) * (1.0 - 0.6 * ready);
+    own = c;
     // The look of a film: cool in the shade, warm in the light, and a little more depth in between.
     float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
     float light = smoothstep(0.0, 0.75, grey);
@@ -153,6 +161,7 @@ const showFragment = /* glsl */ `
     c *= mix(mix(vec3(0.95, 0.99, 1.06), vec3(1.05, 1.0, 0.93), light), vec3(1.0), max(0.25, inside));
     c = mix(vec3(grey), c, 0.93);
     c = mix(c, c * c * (3.0 - 2.0 * c), 0.24 * (1.0 - uNight * 0.6));
+    c = mix(c, own, ready);
     vec2 q = vUv - 0.5;
     c *= 1.0 - smoothstep(0.35, 0.95, length(q * vec2(1.0, 0.9)) * 1.3) * mix(0.22, 0.4, uNight);
     // Fine grain hides the steps in a dark, smooth sky.
@@ -190,7 +199,7 @@ export class Finish {
   private readonly house = new Vector4()
 
   /** `house` is the ground the house stands on: from and to in x, and from and to in depth of the scene. */
-  constructor(private readonly renderer: WebGLRenderer, [x0, x1]: [number, number], [z0, z1]: [number, number]) {
+  constructor(private readonly renderer: WebGLRenderer, [x0, x1]: [number, number], [z0, z1]: [number, number], taken: TakenUniforms = takenUniforms()) {
     this.house.set(x0, z0, x1, z1)
     this.target = new WebGLRenderTarget(1, 1, { samples: 4, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: SRGBColorSpace })
     // Three gives the smooth copy and the picture itself different formats for this kind of target, and copying between
@@ -214,7 +223,7 @@ export class Finish {
       less: make(lessFragment, { uFrom: { value: this.target.texture }, uPixel: { value: new Vector2() }, uFar: { value: 0 } }),
       blur: make(blurFragment, { uFrom: { value: null }, uStep: { value: new Vector2() } }),
       show: make(showFragment, {
-        uColour: { value: this.target.texture }, uShade: { value: this.shade[0].texture }, uShine: { value: this.shine[0].texture }, uSoft: { value: this.soft[0].texture }, uNight: { value: 0 }, uSolid: { value: 1 },
+        uColour: { value: this.target.texture }, uShade: { value: this.shade[0].texture }, uShine: { value: this.shine[0].texture }, uSoft: { value: this.soft[0].texture }, uNight: { value: 0 }, uSolid: { value: 1 }, ...taken,
       }),
     }
     this.passes.show.depthTest = this.passes.show.depthWrite = true

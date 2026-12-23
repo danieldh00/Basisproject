@@ -9,14 +9,17 @@ use App\Domains\House\Http\HouseHistoryController;
 use App\Domains\House\Http\HouseLiveController;
 use App\Domains\House\Http\HouseModelController;
 use App\Domains\House\Http\HousePlacingController;
+use App\Domains\House\Http\HouseRoomController;
 use App\Domains\House\Http\HouseStatesController;
 use Illuminate\Support\Facades\Route;
 
-// Live house page (ADR 0077, 0078, 0080, 0081, 0082). Owner only: these names are not in the allow-lists of RestrictMembers.
+// Live house page (ADR 0077, 0078, 0080, 0081, 0082, 0092). Owner only: these names are not in the allow-lists of RestrictMembers.
 Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(function (): void {
     Route::get('/live', HouseLiveController::class)->middleware('throttle:300,1,house-live')->name('live');
     Route::get('/connection', [HouseConnectionController::class, 'show'])->middleware('throttle:120,1,house-read')->name('connection.show');
     Route::get('/model', [HouseModelController::class, 'show'])->middleware('throttle:60,1,house-model')->name('model.show');
+    Route::get('/room', [HouseRoomController::class, 'show'])->middleware('throttle:60,1,house-room')->name('room.show');
+    Route::get('/room/{part}', [HouseRoomController::class, 'part'])->where('part', '[a-z]{1,20}')->middleware('throttle:60,1,house-room-part')->name('room.part');
     Route::get('/devices', HouseDevicesController::class)->middleware('throttle:120,1,house-devices')->name('devices');
     Route::get('/states', HouseStatesController::class)->middleware('throttle:300,1,house-states')->name('states');
     Route::get('/history', HouseHistoryController::class)->middleware('throttle:180,1,house-history')->name('history');
@@ -30,6 +33,8 @@ Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(func
         Route::delete('/connection', [HouseConnectionController::class, 'destroy'])->name('connection.destroy');
         Route::put('/model', [HouseModelController::class, 'store'])->name('model.store');
         Route::delete('/model', [HouseModelController::class, 'destroy'])->name('model.destroy');
+        Route::post('/room/{part}', [HouseRoomController::class, 'store'])->where('part', '[a-z]{1,20}')->name('room.store');
+        Route::delete('/room', [HouseRoomController::class, 'destroy'])->name('room.destroy');
     });
 });
 
