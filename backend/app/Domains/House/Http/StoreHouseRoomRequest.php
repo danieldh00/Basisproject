@@ -13,6 +13,11 @@ use Illuminate\Http\UploadedFile;
  */
 final class StoreHouseRoomRequest extends FormRequest
 {
+    protected function prepareForValidation(): void
+    {
+        abort_unless(in_array($this->route('part'), HouseRoom::PARTS, true), 404);
+    }
+
     /**
      * @return array<string, array<int, mixed>>
      */
