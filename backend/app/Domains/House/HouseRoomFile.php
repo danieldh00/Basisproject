@@ -7,9 +7,11 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * One part of the lifelike room (ADR 0092), encrypted with APP_KEY.
+ * One part of a lifelike room (ADR 0092, ADR 0095), encrypted with APP_KEY.
  *
  * @property string $id
+ * @property string $room
+ * @property int $level
  * @property string $revision
  * @property string $part
  * @property int $bytes
@@ -21,7 +23,7 @@ final class HouseRoomFile extends Model
     use HasUuids;
 
     /** @var list<string> */
-    protected $fillable = ['revision', 'part', 'bytes', 'content'];
+    protected $fillable = ['room', 'level', 'revision', 'part', 'bytes', 'content'];
 
     /** @var list<string> */
     protected $hidden = ['content'];
@@ -31,6 +33,6 @@ final class HouseRoomFile extends Model
      */
     protected function casts(): array
     {
-        return ['bytes' => 'integer', 'content' => 'encrypted', 'created_at' => 'immutable_datetime'];
+        return ['level' => 'integer', 'bytes' => 'integer', 'content' => 'encrypted', 'created_at' => 'immutable_datetime'];
     }
 }

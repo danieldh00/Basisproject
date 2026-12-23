@@ -32,11 +32,12 @@ final class HouseRoomUploadTest extends TestCase
     public function test_only_the_owner_gets_a_ticket_and_only_for_a_real_revision(): void
     {
         foreach ([User::factory()->member(), User::factory()->builder()] as $factory) {
-            DashboardServer::actingAs($factory->withTwoFactor()->create())->tool(PrepareHouseRoomUploadTool::class, ['revision' => $this->revision])->assertNotRegistered();
+            DashboardServer::actingAs($factory->withTwoFactor()->create())->tool(PrepareHouseRoomUploadTool::class, ['room' => 'boven', 'level' => 1, 'revision' => $this->revision])->assertNotRegistered();
         }
-        DashboardServer::actingAs($this->owner)->tool(PrepareHouseRoomUploadTool::class, ['revision' => 'nee'])->assertHasErrors();
-        DashboardServer::actingAs($this->owner)->tool(PrepareHouseRoomUploadTool::class, ['revision' => $this->revision])
+        DashboardServer::actingAs($this->owner)->tool(PrepareHouseRoomUploadTool::class, ['room' => 'boven', 'level' => 1, 'revision' => 'nee'])->assertHasErrors();
+        DashboardServer::actingAs($this->owner)->tool(PrepareHouseRoomUploadTool::class, ['room' => 'boven', 'level' => 1, 'revision' => $this->revision])
             ->assertOk()->assertSee(['room-upload', HouseRoomTicket::HEADER, 'desktop']);
+        DashboardServer::actingAs($this->owner)->tool(PrepareHouseRoomUploadTool::class, ['room' => 'Boven!', 'level' => 1, 'revision' => $this->revision])->assertHasErrors();
         $this->assertDatabaseHas('audit_log', ['event' => 'mcp.house_room_ticket_given', 'user_id' => $this->owner->id]);
     }
 
@@ -47,8 +48,9 @@ final class HouseRoomUploadTest extends TestCase
         $this->send($ticket, 'phone')->assertOk()->assertExactJson(['data' => ['complete' => false]]);
         $this->send($ticket, 'desktop')->assertOk()->assertExactJson(['data' => ['complete' => true]]);
 
-        $this->assertSame($this->revision, app(HouseRoom::class)->current()['revision'] ?? null);
+        $this->assertSame($this->revision, app(HouseRoom::class)->revision('boven'));
         $this->assertDatabaseHas('audit_log', ['event' => 'house.room_saved', 'user_id' => $this->owner->id]);
+        $this->assertSame([1], array_column(app(HouseRoom::class)->all(), 'level'));
         $this->send($ticket, 'shared')->assertForbidden();
     }
 
@@ -81,7 +83,7 @@ final class HouseRoomUploadTest extends TestCase
 
     private function ticket(): string
     {
-        return app(HouseRoomTicket::class)->issue($this->owner, $this->revision);
+        return app(HouseRoomTicket::class)->issue($this->owner, 'boven', 1, $this->revision);
     }
 
     /**

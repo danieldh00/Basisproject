@@ -176,7 +176,7 @@ export class Parts {
         '#include <clipping_planes_fragment>',
         `if (vPart.z > vPart.x || ${GRAIN} >= vPart.y) discard;
         // A lifelike room draws this part itself.
-        if (uTaken > ${grain} && isTaken(vSpot)) discard;
+        if (uTakenCount > 0 && takenAt(vSpot) > ${grain}) discard;
         if (uCut.x != 0.0 && (vSpot.x - uCut.y) * uCut.x > 0.0 && vSpot.y > ${CUT_FLOOR}) discard;
         // Of what is around the plot nothing stays standing there, not even the foot of a fence.
         if (uCut.x != 0.0 && vPart.w > 1.5 && (${surface === 'solid' ? '!gl_FrontFacing || ' : ''}vUp < 0.5 && (vSpot.x - uCut.y) * uCut.x > -0.4)) discard;

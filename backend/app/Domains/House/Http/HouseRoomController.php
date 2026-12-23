@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * The lifelike room of the 3D house (ADR 0092): read by the page, replaced or removed from Instellingen → Koppelingen →
+ * The lifelike rooms of the 3D house (ADR 0092, ADR 0095): read by the page, replaced or removed from Instellingen → Koppelingen →
  * Home Assistant. Owner only and never cached by the browser itself.
  */
 final class HouseRoomController
@@ -34,25 +34,25 @@ final class HouseRoomController
 
     public function store(StoreHouseRoomRequest $request, string $part, HouseRoom $room, AuditLog $audit): JsonResponse
     {
-        $room->keep($request->revision(), $part, $request->bytes());
-        if (($room->current()['revision'] ?? null) === $request->revision()) {
-            $audit->record('house.room_saved', self::userId($request), []);
+        $room->keep($request->room(), $request->level(), $request->revision(), $part, $request->bytes());
+        if ($room->revision($request->room()) === $request->revision()) {
+            $audit->record('house.room_saved', self::userId($request), ['room' => $request->room()]);
         }
 
         return self::answer($room);
     }
 
-    public function destroy(Request $request, HouseRoom $room, AuditLog $audit): JsonResponse
+    public function destroy(DestroyHouseRoomRequest $request, HouseRoom $room, AuditLog $audit): JsonResponse
     {
-        $room->remove();
-        $audit->record('house.room_removed', self::userId($request), []);
+        $room->remove($request->room());
+        $audit->record('house.room_removed', self::userId($request), ['room' => $request->room()]);
 
         return self::answer($room);
     }
 
     private static function answer(HouseRoom $room): JsonResponse
     {
-        return new JsonResponse(['data' => $room->current()], headers: ['Cache-Control' => 'no-store, private']);
+        return new JsonResponse(['data' => $room->all()], headers: ['Cache-Control' => 'no-store, private']);
     }
 
     private static function userId(Request $request): ?string
