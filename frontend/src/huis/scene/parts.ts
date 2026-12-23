@@ -1,6 +1,7 @@
 import { Vector2, Vector3, Vector4, type IUniform, type Material, type WebGLProgramParametersWithUniforms } from 'three'
 
 import { MAX_SPOTS, spotLight, type SpotUniforms } from './spots'
+import { daylightHead, daylightUniforms, type DaylightUniforms } from './windows'
 
 /**
  * Everything that moves when the house opens is a "part": a wall that sinks, a roof that lifts. All parts share one
@@ -22,7 +23,7 @@ export interface WeatherUniforms {
   uNight: IUniform<number>
 }
 /** The house cut through from the side, and the light of the spots inside it. */
-export interface CutUniforms extends SpotUniforms {
+export interface CutUniforms extends SpotUniforms, DaylightUniforms {
   /** Which side is taken away (-1, 0 or 1) and where the cut is. */
   uCut: IUniform<Vector2>
   /** 1 with an open floor in the dark: then what is outside steps back. */
@@ -77,16 +78,24 @@ export interface Part {
  * White gets a third of it, otherwise a fridge or a window sill looks like a lamp.
  */
 const MODEL_LIGHT = 0.62
+/** By day on an open floor: what is left of the sky light from above, and how strong the windows are. */
+const BOUNCED = 0.62
+const WINDOW_LIGHT = 9
 /** How much darker the surroundings get around an open floor in the evening. */
 const STEP_BACK = 0.3
 
 export class Parts {
   readonly uniform: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
+  /** The same table for the shadows: there the house stays whole, so the sun only comes in through the windows. */
+  private readonly casting: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
+  private readonly standing = new Set<number>()
   readonly weather: WeatherUniforms = { uTime: { value: 0 }, uWind: { value: new Vector2() }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 } }
   readonly cut: CutUniforms = {
     uCut: { value: new Vector2() }, uOpen: { value: 0 }, uSpotCount: { value: 0 },
     uSpotAt: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotRoom: { value: Array.from({ length: MAX_SPOTS }, () => new Vector4()) }, uSpotLight: { value: Array.from({ length: MAX_SPOTS }, () => new Vector3()) },
+    ...daylightUniforms(),
   }
+  private readonly uncut: CutUniforms = { ...this.cut, uCut: { value: new Vector2() } }
   private readonly goals: Part[] = []
 
   get free(): number {
@@ -96,6 +105,11 @@ export class Parts {
   add(): number {
     if (this.goals.length >= MAX_PARTS) throw new Error('Te veel onderdelen in het huisbestand.')
     return this.goals.push({ cut: OPEN, fade: 1, lift: 0, shade: false }) - 1
+  }
+
+  /** This part keeps throwing its whole shadow when it makes way for the view. */
+  stay(part: number): void {
+    this.standing.add(part)
   }
 
   /** `from` is the top of the part, so a wall sinks from there instead of from the clouds. */
@@ -124,6 +138,7 @@ export class Parts {
         return Math.abs(to - from) < 0.004 ? to : from + (to - from) * t
       }
       now.set(next(now.x, goal.cut), next(now.y, goal.fade), next(now.z, goal.lift), goal.shade ? 1 : 0)
+      if (!this.standing.has(i)) this.casting.value[i]?.copy(now)
     })
     return moving
   }
@@ -136,8 +151,9 @@ export class Parts {
         float gust = sin(uTime * 1.3 + position.x * 0.35 + position.z * 0.28) + 0.45 * sin(uTime * 3.7 + position.x * 2.1 + position.y * 1.7) + 0.25 * sin(uTime * 7.3 + position.z * 5.0);
         transformed.xz += uWind * (0.5 + 0.5 * gust) * ${loose};`
     material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-      shader.uniforms.uParts = this.uniform
-      Object.assign(shader.uniforms, this.weather, this.cut)
+      const shadow = surface.endsWith('shade')
+      shader.uniforms.uParts = shadow ? this.casting : this.uniform
+      Object.assign(shader.uniforms, this.weather, shadow ? this.uncut : this.cut)
       shader.vertexShader = `attribute vec4 aPart;\nuniform vec4 uParts[${String(MAX_PARTS)}];\nuniform float uTime;\nuniform vec2 uWind;\nvarying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\n${shader.vertexShader}`.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -153,7 +169,7 @@ export class Parts {
         // What is gone altogether does not have to be filled in.
         if (vPart.y <= 0.0) transformed = vec3(0.0);`,
       )
-      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uOpen;\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${shader.fragmentShader}`.replace(
+      shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uOpen;\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${surface === 'solid' ? daylightHead : ''}\n${shader.fragmentShader}`.replace(
         '#include <clipping_planes_fragment>',
         `if (vPart.z > vPart.x || fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vPart.y) discard;
         if (uCut.x != 0.0 && (vSpot.x - uCut.y) * uCut.x > 0.0 && vSpot.y > ${CUT_FLOOR}) discard;
@@ -166,6 +182,8 @@ export class Parts {
         shader.fragmentShader = shader.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
         #if defined(RE_IndirectDiffuse) && defined(USE_ENVMAP)
           irradiance = mix(mix(vec3(dot(irradiance, vec3(0.3, 0.5, 0.2))), irradiance, 0.35), irradiance, outdoors);
+          // By day the storeys above keep the sky out: what is left is what the walls pass on, and the windows give the rest.
+          if (outdoors < 0.5 && uRoofed > 0.0) irradiance = irradiance * mix(1.0, ${BOUNCED.toFixed(2)}, uRoofed) + uDay * uRoofed * ${WINDOW_LIGHT.toFixed(2)} * daylight(vSpot, inverseTransformDirection(normal, viewMatrix));
           // Right under a lamp white keeps its drawing, as in a photo that is exposed for the lamp.
           float strong = max(irradiance.r, max(irradiance.g, irradiance.b));
           if (outdoors < 0.5 && strong > 1.5) irradiance *= (1.5 + (strong - 1.5) / (1.0 + (strong - 1.5) / 1.1)) / strong;

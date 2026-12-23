@@ -23,6 +23,7 @@ import { HouseBuilder, type WallPart } from './house'
 import { Firmament } from './firmament'
 import { Rain } from './rain'
 import { Spots } from './spots'
+import { Daylight } from './windows'
 import { Streams, type StreamNow } from './streams'
 import { OUTSIDE } from './surfaces'
 import type { Part, Surface } from './parts'
@@ -179,6 +180,7 @@ export class HouseScene {
   private devices: Devices | null = null
   private streams: Streams | null = null
   private readonly spots: Spots
+  private readonly daylight: Daylight
   private file: HouseDevices | null = null
   private routes: Route[] = []
   private readonly handles = new Handles()
@@ -281,6 +283,7 @@ export class HouseScene {
     this.walls = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
     this.spots = new Spots(model, this.house.parts.cut)
+    this.daylight = new Daylight(model, this.house.parts.cut)
     this.scene.add(this.handles.group, this.spots.beams, this.spots.lamps)
     for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
     this.camera.layers.enable(LIVE)
@@ -397,6 +400,7 @@ export class HouseScene {
   private between(): void {
     const { level: at } = this.view
     this.spots.open(this.walking?.where.level ?? this.shownLevel())
+    this.daylight.open(this.walking?.where.level ?? this.shownLevel())
     const level = at === null ? undefined : this.model.levels[at]
     // The ground floor also shows what lies in the crawl space.
     this.streams?.between(level === undefined ? null : [at === 0 ? -100 : level.floor - 0.1, level.floor + level.ceiling + 0.2])
@@ -1467,6 +1471,7 @@ export class HouseScene {
     // Around an open floor the evening stays dark, so the floor itself stands out.
     this.house.parts.cut.uOpen.value = this.firmament.night * (this.walking !== null ? MOONLIT * this.indoors : this.opened() ? 1 : 0)
     this.spots.night(this.firmament.night)
+    this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, this.opened())
     this.glow.night(this.opened() ? 0 : this.firmament.night * (this.walking === null ? 1 : PANE))
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, this.controls.target, this.camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
