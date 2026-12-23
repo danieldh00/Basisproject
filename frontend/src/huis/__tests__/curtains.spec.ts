@@ -3,6 +3,14 @@ import { describe, expect, it } from 'vitest'
 import { exampleHouse } from '../demo/example'
 import { curtainsOpen } from '../model/curtains'
 import { momentOf } from '../model/moment'
+import { houseModelSchema } from '../model/schema'
+
+describe('the house file', () => {
+  it('has every part of the format in the example, which the server checks too', () => {
+    const raw = Object.keys(exampleHouse())
+    expect(Object.keys(houseModelSchema.shape).filter((key) => !raw.includes(key))).toEqual([])
+  })
+})
 
 describe('curtains and blinds', () => {
   const house = { ...exampleHouse(), curtains: { workdays: '06:30' } }
@@ -25,6 +33,6 @@ describe('curtains and blinds', () => {
   it('follow the sun at the weekend, and always without a time in the house file', () => {
     expect(curtainsOpen(house, momentOf(saturday, 8 * 60), -5)).toBe(false)
     expect(curtainsOpen(house, momentOf(saturday, 9 * 60), 1)).toBe(true)
-    expect(curtainsOpen(exampleHouse(), momentOf(wednesday, 7 * 60), -10)).toBe(false)
+    expect(curtainsOpen({ ...exampleHouse(), curtains: undefined }, momentOf(wednesday, 7 * 60), -10)).toBe(false)
   })
 })
