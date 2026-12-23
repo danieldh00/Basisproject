@@ -251,7 +251,6 @@ export class HouseScene {
     if (uCut.value.x === (side ?? 0)) return
     const xs = this.model.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline.map((p) => p[0])))
     uCut.value.set(side ?? 0, side === 1 ? Math.min(...xs.filter((x) => x > Math.max(...xs) - 0.15)) - 0.023 : Math.max(...xs.filter((x) => x < Math.min(...xs) + 0.15)) + 0.023)
-    this.skin.cut(side !== null)
     this.shadowsDue = true
   }
 

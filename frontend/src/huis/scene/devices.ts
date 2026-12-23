@@ -10,8 +10,8 @@ import type { HouseModel, Point3 } from '../model/schema'
 import { deviceModel, HALF_SWITCH, type Finish } from './models'
 import { LIVE } from './finish'
 
-/** More lamps than this share the light of the nearest one; every light costs time on every pixel. */
-const MAX_LIGHTS = 6
+/** The strongest lamps in the picture shine on what is around them, up to this many; every light costs time on every pixel. */
+const MAX_LIGHTS = 4
 const finishes: Record<Exclude<Finish, 'shine' | 'sign'>, { color: string; roughness: number; metalness: number }> = {
   white: { color: '#f1efea', roughness: 0.42, metalness: 0 },
   dark: { color: '#24272a', roughness: 0.4, metalness: 0.1 },
@@ -29,7 +29,10 @@ interface Shown {
   shine: MeshStandardMaterial | null
   sign: MeshBasicMaterial | null
   halo: Sprite | null
-  light: PointLight | null
+  /** How it shines now; null when it is off or gives no light. */
+  glow: { colour: Color; strength: number } | null
+  /** Where its light comes from, seen from the device. */
+  bulb: Vector3
   /** Middle of the device, for its label and for a tap. */
   middle: Point3
 }
@@ -87,6 +90,11 @@ export class Devices {
   private readonly shared = new Map<Finish, MeshStandardMaterial>()
   private readonly gone = new MeshStandardMaterial({ color: '#a7a39c', roughness: 1, transparent: true, opacity: 0.5 })
   private readonly haloMap: CanvasTexture
+  /**
+   * Always all of them, whatever is open. Three builds every material again for another number of lights, which holds up
+   * a phone for seconds; so a light that is not needed stays and gives nothing.
+   */
+  private readonly lights: PointLight[]
   private level: number | 'all' | null = null
   private editing = false
   /** Drawn by something else, such as a lifelike room. */
@@ -94,7 +102,8 @@ export class Devices {
 
   constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
     this.haloMap = halo()
-    let lights = 0
+    this.lights = Array.from({ length: MAX_LIGHTS }, () => new PointLight('#ffd9a0', 0, 5, 1.6))
+    this.group.add(...this.lights)
     for (const device of file.devices.filter((d) => d.placed)) {
       const level = Math.max(0, house.levels.findIndex((l) => l.id === device.level))
       const floor = house.levels[level]?.floor ?? 0
@@ -102,7 +111,7 @@ export class Devices {
       const group = new Group()
       group.position.set(device.at[0], floor + device.at[2], -device.at[1])
       group.rotation.y = (device.turn * Math.PI) / 180
-      const item: Shown = { device, level, group, meshes: [], shine: null, sign: null, halo: null, light: null, middle: [device.at[0], device.at[1], floor + device.at[2] + (height > 0 ? height * 0.6 : -0.1)] }
+      const item: Shown = { device, level, group, meshes: [], shine: null, sign: null, halo: null, glow: null, bulb: new Vector3(), middle: [device.at[0], device.at[1], floor + device.at[2] + (height > 0 ? height * 0.6 : -0.1)] }
       for (const finish of new Set(pieces.map((p) => p.finish))) {
         const parts = pieces.filter((p) => p.finish === finish).map((p) => p.geometry)
         const geometry = mergeGeometries(parts)
@@ -121,12 +130,7 @@ export class Devices {
         item.halo.scale.setScalar(1.7)
         item.halo.visible = false
         group.add(item.halo)
-        if (lights < MAX_LIGHTS) {
-          lights++
-          item.light = new PointLight('#ffd9a0', 0, 5, 1.6)
-          item.light.position.set(0, at, device.kind === 'outdoor-lamp' ? 0.2 : 0)
-          group.add(item.light)
-        }
+        item.bulb.set(0, at, device.kind === 'outdoor-lamp' ? 0.2 : 0)
       }
       this.shown.push(item)
       this.group.add(group)
@@ -164,6 +168,20 @@ export class Devices {
     for (const s of this.shown) s.group.visible = (level === 'all' || (isOutdoors(s.device) ? level === null : level === s.level)) && (this.editing || !s.device.hidden)
     this.leave(this.elsewhere)
     this.rooms()
+    this.shine()
+  }
+
+  /** Gives the lights to the strongest lamps that are in the picture. */
+  private shine(): void {
+    const on = this.shown.filter((s) => s.group.visible && s.glow !== null).sort((a, b) => (b.glow?.strength ?? 0) - (a.glow?.strength ?? 0))
+    this.lights.forEach((light, i) => {
+      const lamp = on[i]
+      light.intensity = lamp?.glow?.strength ?? 0
+      if (lamp?.glow == null) return
+      light.color.copy(lamp.glow.colour)
+      lamp.group.updateMatrix()
+      light.position.copy(lamp.bulb).applyMatrix4(lamp.group.matrix)
+    })
   }
 
   /** These devices are drawn elsewhere: only their name and place stay, except in the edit mode. */
@@ -193,10 +211,7 @@ export class Devices {
           s.halo.material.color.copy(colour)
           s.halo.material.opacity = glow === null ? 0 : 0.3 + 0.5 * glow.level
         }
-        if (s.light !== null) {
-          s.light.color.copy(colour)
-          s.light.intensity = glow === null ? 0 : 1.2 + 6.5 * glow.level
-        }
+        s.glow = glow === null ? null : { colour, strength: 1.2 + 6.5 * glow.level }
       }
       if (s.sign !== null) {
         const warning = (state?.warnings.length ?? 0) > 0
@@ -212,6 +227,7 @@ export class Devices {
       t.mesh.material.opacity = 0.42
     }
     this.rooms()
+    this.shine()
   }
 
   /** Soft rings on the floor where someone moves; false when there is nothing to animate. */
@@ -242,6 +258,7 @@ export class Devices {
     item.group.position.set(at[0], floor + at[2], -at[1])
     item.group.rotation.y = (turn * Math.PI) / 180
     item.middle = [at[0], at[1], floor + at[2] + lift]
+    this.shine()
   }
 
   /** Middle of every visible device, for labels and taps. */
@@ -255,13 +272,13 @@ export class Devices {
       s.shine?.dispose()
       s.sign?.dispose()
       s.halo?.material.dispose()
-      s.light?.dispose()
     }
     for (const mesh of [...this.tints.map((t) => t.mesh), ...this.pulses.map((p) => p.ring)]) {
       mesh.geometry.dispose()
       mesh.material.dispose()
     }
     for (const m of this.shared.values()) m.dispose()
+    for (const light of this.lights) light.dispose()
     this.gone.dispose()
     this.haloMap.dispose()
   }

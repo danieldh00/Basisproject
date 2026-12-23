@@ -8,7 +8,7 @@ import { HouseBuilder, underside } from '../scene/house'
 import { Parts } from '../scene/parts'
 import { winder } from '../scene/stairs'
 import { pack } from '../scene/surfaces'
-import { defaultColours, drawSurface } from '../scene/textures'
+import { defaultColours, paintSurface } from '../scene/textures'
 
 describe('rooms', () => {
   it('opens a floor at the rooms under the next one, and at all of them without', () => {
@@ -249,7 +249,7 @@ describe('pack', () => {
 
 describe('wallpaper with leaves', () => {
   it('has muted green leaves on a light ground', () => {
-    const pixels = drawSurface('jungle', defaultColours.jungle, 1)?.map.image.data ?? []
+    const pixels = paintSurface('jungle', defaultColours.jungle)?.colour ?? []
     let [green, light] = [0, 0]
     for (let i = 0; i < pixels.length; i += 4) {
       const [r = 0, g = 0, b = 0] = [pixels[i], pixels[i + 1], pixels[i + 2]]

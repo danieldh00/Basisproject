@@ -1,9 +1,11 @@
-import { CylinderGeometry, Matrix4, Quaternion, Vector3 } from 'three'
+import { CylinderGeometry, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
 
 import type { Bloom, Point2 } from '../model/schema'
 import type { CardName } from './foliage'
 import type { SurfaceBuilder, SurfaceOptions } from './surfaces'
 import { bloomCell } from './textures'
+
+const cell = (...of: Parameters<typeof bloomCell>): Vector2 => new Vector2(...bloomCell(...of))
 
 export interface Plant {
   kind: 'shrub' | 'tree' | 'conifer' | 'stems' | 'dahlia' | 'hydrangea' | 'rose' | 'lavender' | 'cover'
@@ -169,7 +171,7 @@ function bloom(surfaces: SurfaceBuilder, rnd: Random, c: Vector3, up: Vector3, s
       const wide = side.clone().cross(up).multiplyScalar(size * 0.3)
       const [foot, tip] = [c.clone().addScaledVector(out, size * 0.35), c.clone().addScaledVector(out, size * (0.92 + rnd() * 0.16))]
       const mid = foot.clone().lerp(tip, 0.6)
-      surfaces.leaf([foot, mid.clone().sub(wide), tip, mid.add(wide)], out, 'petals', o, bloomCell(colour, ring === rings - 1 || rnd() < 0.3))
+      surfaces.leaf([foot, mid.clone().sub(wide), tip, mid.add(wide)], out, 'petals', o, cell(colour, ring === rings - 1 || rnd() < 0.3))
     }
   }
 }
@@ -257,8 +259,8 @@ function perennial(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOp
     const c = foot.clone().add(new Vector3(Math.cos(a) * r, Math.sin(a) * r, p.height * (0.98 - 0.3 * (r / p.radius) ** 2 - rnd() * 0.08)))
     const n = new Vector3(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.8).normalize()
     if (kind === 'lavender') {
-      surfaces.leaf([c, c.clone().add(new Vector3(0.012, 0, 0.05)), c.clone().add(new Vector3(0, 0, 0.12)), c.clone().add(new Vector3(-0.012, 0, 0.05))], n, 'petals', o, bloomCell(p.bloom, false))
-      surfaces.leaf([c, c.clone().add(new Vector3(0, 0.012, 0.05)), c.clone().add(new Vector3(0, 0, 0.12)), c.clone().add(new Vector3(0, -0.012, 0.05))], n, 'petals', o, bloomCell(p.bloom, true))
+      surfaces.leaf([c, c.clone().add(new Vector3(0.012, 0, 0.05)), c.clone().add(new Vector3(0, 0, 0.12)), c.clone().add(new Vector3(-0.012, 0, 0.05))], n, 'petals', o, cell(p.bloom, false))
+      surfaces.leaf([c, c.clone().add(new Vector3(0, 0.012, 0.05)), c.clone().add(new Vector3(0, 0, 0.12)), c.clone().add(new Vector3(0, -0.012, 0.05))], n, 'petals', o, cell(p.bloom, true))
       continue
     }
     branch(surfaces, foot.clone().lerp(c, 0.4), c, 0.006, 0.005, o, 4)

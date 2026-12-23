@@ -1,11 +1,12 @@
-import { BackSide, DoubleSide, FrontSide, Mesh, MeshDepthMaterial, MeshStandardMaterial, type BufferGeometry, type DataTexture, type Scene, type Texture } from 'three'
+import { BackSide, DoubleSide, Mesh, MeshDepthMaterial, MeshStandardMaterial, type BufferGeometry, type DataTexture, type Scene, type Texture } from 'three'
 
 import type { HouseModel, MaterialName } from '../model/schema'
+import { paintAll, texturesOf, type SurfaceTextures } from './dressing'
 import { cardNames, drawCard, type CardName } from './foliage'
 import type { Parts, Surface } from './parts'
 import { seeded } from './random'
 import type { InnerName, SurfaceName } from './surfaces'
-import { defaultColours, drawSurface } from './textures'
+import { defaultColours } from './textures'
 
 const roughness: Partial<Record<MaterialName, number>> = {
   brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, clinkers: 0.9, corrugated: 0.7,
@@ -77,6 +78,13 @@ export class Skin {
       material.envMapIntensity = 1.7
     }
     if (isCard(name) || name === 'leaves' || name === 'blossom' || name === 'petals' || name === 'grass') material.side = DoubleSide
+    if (surfaceOf(name) === 'solid') {
+      // A wall that is cut through is seen from the inside too. Changing the side then would build every program again,
+      // which takes a phone seconds: both sides are always drawn, and `parts.ts` leaves the inside out of a whole house.
+      material.side = DoubleSide
+      material.shadowSide = BackSide
+      material.forceSinglePass = true
+    }
     this.parts.attach(material, surfaceOf(name))
     set.set(name, material)
     return material
@@ -108,34 +116,28 @@ export class Skin {
     for (const shell of this.shells) shell.visible = clear > 0
   }
 
-  /** A wall that is cut through is seen from the inside too. */
-  cut(open: boolean): void {
-    for (const [name, material] of [...this.materials, ...this.outer]) {
-      if (surfaceOf(name) !== 'solid') continue
-      material.side = open ? DoubleSide : FrontSide
-      material.needsUpdate = true
-    }
-  }
-
-  /** Draws the materials in small pieces, so the page keeps responding; stops when `gone` says so. */
+  /** Draws the materials without holding up the page; stops when `gone` says so. */
   async draw(anisotropy: number, gone: () => boolean): Promise<void> {
-    for (const name of new Set([...this.materials.keys(), ...this.outer.keys()])) {
+    const names = [...new Set([...this.materials.keys(), ...this.outer.keys()])]
+    const painted = paintAll(names.filter((name) => !isCard(name)).map((name) => ({ name, colour: this.colour(name) })), (name, painting) => {
+      if (painting !== null) this.clothe(name, texturesOf(painting, anisotropy))
+    }, gone)
+    for (const name of names.filter(isCard)) {
       await new Promise((resolve) => setTimeout(resolve))
       if (gone()) return
-      if (isCard(name)) {
-        this.dress(name, drawCard(name, seeded(cardNames.indexOf(name) + 3), anisotropy))
-        continue
-      }
-      const textures = drawSurface(name, this.colour(name), anisotropy)
-      if (textures === null) continue
-      for (const material of [this.materials.get(name), this.outer.get(name)]) {
-        if (material === undefined) continue
-        material.map = textures.map
-        material.normalMap = textures.normalMap
-        // The colour is in the texture now.
-        material.color.set('#ffffff')
-        material.needsUpdate = true
-      }
+      this.dress(name, drawCard(name, seeded(cardNames.indexOf(name) + 3), anisotropy))
+    }
+    await painted
+  }
+
+  private clothe(name: SurfaceName, { map, normalMap }: SurfaceTextures): void {
+    for (const material of [this.materials.get(name), this.outer.get(name)]) {
+      if (material === undefined) continue
+      material.map = map
+      material.normalMap = normalMap
+      // The colour is in the texture now.
+      material.color.set('#ffffff')
+      material.needsUpdate = true
     }
   }
 

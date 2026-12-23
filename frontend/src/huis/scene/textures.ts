@@ -1,7 +1,6 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, SRGBColorSpace, Vector2 } from 'three'
-
 import type { InnerName } from './surfaces'
-import { bloomNames, type Bloom, type MaterialName } from '../model/schema'
+import { bloomNames, type Bloom } from '../model/blooms'
+import type { MaterialName } from '../model/schema'
 
 /**
  * Materials drawn in code: a colour map and a matching normal map per surface, repeating at real size. Nothing is
@@ -439,8 +438,8 @@ const petals: Record<Bloom | 'dry', [string, string]> = {
   dry: ['#a08663', '#7d6547'],
 }
 const cellNames: (Bloom | 'dry')[] = [...bloomNames, 'dry']
-/** Where a colour lies in that picture. */
-export const bloomCell = (name: Bloom | 'dry', heart: boolean): Vector2 => new Vector2(cellNames.indexOf(name) + 0.5, heart ? 1.5 : 0.5)
+/** Where a colour stands in the drawing of the petals, in cells. */
+export const bloomCell = (name: Bloom | 'dry', heart: boolean): [number, number] => [cellNames.indexOf(name) + 0.5, heart ? 1.5 : 0.5]
 
 function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
   switch (name) {
@@ -549,13 +548,17 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
   }
 }
 
-export interface SurfaceTextures {
-  map: DataTexture
-  normalMap: DataTexture
+/** The pixels of a surface; plain data, so a worker can make it. */
+export interface Painting {
+  colour: Uint8Array<ArrayBuffer>
+  normal: Uint8Array<ArrayBuffer>
+  size: [number, number]
+  /** Size in metres of one repeat. */
+  period: [number, number]
 }
 
 /** Null for a plain surface, which only needs its colour. */
-export function drawSurface(name: MaterialName | InnerName, colour: string, anisotropy: number): SurfaceTextures | null {
+export function paintSurface(name: MaterialName | InnerName, colour: string): Painting | null {
   const chosen = recipe(name, parseColour(colour))
   if (chosen === null) return null
   const [w, h] = chosen.pixels
@@ -583,18 +586,5 @@ export function drawSurface(name: MaterialName | InnerName, colour: string, anis
       normals[i + 3] = 255
     }
   }
-  const make = (data: Uint8Array): DataTexture => {
-    const texture = new DataTexture(data, w, h, RGBAFormat)
-    texture.wrapS = texture.wrapT = RepeatWrapping
-    texture.repeat.set(1 / pw, 1 / ph)
-    texture.magFilter = LinearFilter
-    texture.minFilter = LinearMipmapLinearFilter
-    texture.generateMipmaps = true
-    texture.anisotropy = anisotropy
-    texture.needsUpdate = true
-    return texture
-  }
-  const map = make(pixels)
-  map.colorSpace = SRGBColorSpace
-  return { map, normalMap: make(normals) }
+  return { colour: pixels, normal: normals, size: [w, h], period: [pw, ph] }
 }

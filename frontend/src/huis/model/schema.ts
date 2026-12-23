@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { bloomNames } from './blooms'
 import { deviceKinds } from './devices'
 
 /**
@@ -30,8 +31,7 @@ export const materialName = z.enum(materialNames)
 export type MaterialName = z.infer<typeof materialName>
 
 /** Colours a flower can have. */
-export const bloomNames = ['white', 'pink', 'crimson', 'red', 'orange', 'yellow', 'lime', 'purple'] as const
-export type Bloom = (typeof bloomNames)[number]
+export type { Bloom } from './blooms'
 
 /** A part of a door leaf, as fractions of its width and height. */
 const part = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.')

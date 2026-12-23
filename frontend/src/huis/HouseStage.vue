@@ -203,7 +203,7 @@ onMounted(async () => {
         haze: (colour) => stage.value?.style.setProperty('--haze', colour),
         ready: () => {
           status.value = 'ready'
-          later = setTimeout(() => void takePicture(), 5000)
+          later = setTimeout(() => void takePicture(), 600)
         },
         labels: onLabels,
         tap: visit.tap,

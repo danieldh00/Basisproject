@@ -78,7 +78,7 @@ describe('what the house keeps on this device', () => {
     signedIn.user = { id: 'user-a' }
     await keepPicture(picture)
     await loadPicture()
-    expect(lastPicture.value).toBe('blob:picture')
+    expect(lastPicture.value).toMatch(/^data:image\/jpeg;base64,/)
 
     signedIn.user = { id: 'user-b' }
     await loadPicture()
