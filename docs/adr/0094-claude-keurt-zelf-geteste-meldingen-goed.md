@@ -49,3 +49,10 @@ in door hem gekozen projecten zelf mag goedkeuren, met een verslag van wat wel e
 
 - Aparte status "goedgekeurd door Claude": breekt de releasepoort, die `approval.state` leest.
 - De instelling voor alle projecten tegelijk: te ruim, want niet elk project heeft een testomgeving.
+
+## Aanvulling 2026-12-23: testen in een sandbox is genoeg
+
+Claude hoeft niet op de testomgeving te testen. Een sandbox waarin de wijziging draait is ook genoeg (keuze van de eigenaar), als het testverslag duidelijk
+"sandbox" vermeldt. De andere voorwaarden blijven gelijk. Een sandbox kan fouten missen die alleen op de testomgeving optreden, zoals in echte data,
+instellingen, koppelingen, rechten en de server; het verslag noemt daarom wat anders was. De server controleert dit niet, het is een werkregel in de skill
+en de beschrijving van de tool.

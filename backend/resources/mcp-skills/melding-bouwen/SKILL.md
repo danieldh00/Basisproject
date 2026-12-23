@@ -35,12 +35,12 @@ Statuses: accepted, question, building, pr_open, testing, done, rejected.
 
 Only with `approve-request`, and only if `test.claude_may_approve` in `get-request` is true. If it is false, the tool refuses: leave the approval to a person and do not ask for the setting in a comment. Only the owner switches it, in the dashboard.
 
-1. The request is in `testing`. Note `test.round` from `get-request` and the commit that runs on the test environment.
-2. Test it yourself on the test environment, now: every step of `test_instructions` and every "done when" of the request. Reading the code, green CI or somebody else's report is not a test.
+1. The request is in `testing`. Note `test.round` from `get-request` and the commit that runs where you test.
+2. Test it yourself, now, on the test environment or in a sandbox that runs that commit: every step of `test_instructions` and every "done when" of the request. Reading the code, green CI or somebody else's report is not a test. The test environment is better when you can reach it: a sandbox can miss faults in real data, settings, integrations, rights and the server.
 3. Something fails or you are not sure: do not approve. Fix it, or leave it to the reporter or a tester.
 4. Call `approve-request` with:
-   - `test_report`: what you tested, where (environment, screen, device or width) and the result per step.
-   - `not_tested`: honestly what you did not test or only with a stand-in (mock, emulator, test data). Write "nothing" only if that is true.
+   - `test_report`: what you tested, where (environment, screen, device or width) and the result per step. Tested in a sandbox? Say "sandbox" clearly in the first sentence.
+   - `not_tested`: honestly what you did not test or only with a stand-in (mock, emulator, test data). After a sandbox test, name what differs from the test environment. Write "nothing" only if that is true.
    - `tested_commit` and `round`: what you noted in step 1. With `round`, a newer build refuses the approval.
 5. Your report becomes a comment, and the reporter and testers are notified. Do not post it again yourself.
 
