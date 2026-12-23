@@ -26,3 +26,9 @@ Volgens ADR 0074 keurt alleen de melder of de eigenaar een melding goed. Melding
 
 - Een tester kan een release vrijgeven zonder de eigenaar. Dat is de bedoeling, maar geef het vinkje dus alleen aan wie dat mag.
 - Een tester mag ook eigen meldingen goedkeuren; dat mocht als melder al.
+
+## Aanvulling 2026-12-23: de eigenaar krijgt geen bericht als er een tester is
+
+Heeft het project een actieve tester, dan krijgt de eigenaar geen push of mail meer over "te testen", ook niet bij een
+eigen melding. Zonder actieve tester (of als die geblokkeerd is) krijgt de eigenaar het bericht nog wel, bij een eigen
+melding of een taak zonder melder. Goedkeuren en de teller "wacht op jou" blijven voor de eigenaar zoals ze waren.
