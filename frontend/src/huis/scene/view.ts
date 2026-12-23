@@ -61,4 +61,6 @@ export interface HouseSceneEvents {
   moved: (move: Move) => void
   /** The browser dropped the 3D context (true), or gave it back (false). */
   lost: (lost: boolean) => void
+  /** A floor was asked for, and its rooms are still being made ready. */
+  waiting: (waiting: boolean) => void
 }

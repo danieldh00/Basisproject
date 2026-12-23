@@ -48,6 +48,8 @@ export class Viewer {
   private aside = { x: 0, y: 0 }
   /** After a tap on a device the picture stays as it was, also when its panel opens. */
   private standing: { id: string; aside: { x: number; y: number } } | null = null
+  /** Where the camera already goes while the rooms there are made ready; the house opens a moment later. */
+  private ahead: HouseView | null = null
   private flight: { from: Stand; to: Stand; start: number; length: number } | null = null
   /** How the house still turns after a swipe, in radians per second. */
   private readonly spin = { theta: 0, phi: 0 }
@@ -93,10 +95,46 @@ export class Viewer {
     return [x * cos - y * sin, x * sin + y * cos].map((v) => Math.round(v) + 0) as [number, number]
   }
 
+  /** Starts for a view that is not open yet, so a tap is answered at once. */
+  approach(view: HouseView): void {
+    this.ahead = view
+    this.own = false
+    if (this.standing !== null) {
+      this.standing = null
+      this.makeWay()
+    }
+    this.controls.minAzimuthAngle = -Infinity
+    this.controls.maxAzimuthAngle = Infinity
+    this.controls.maxPolarAngle = 1.5
+    this.head(this.aim())
+  }
+
+  /** What the picture should become, also when the house does not open for it yet. */
+  private aim(): Stand {
+    const { view } = this
+    this.view = this.ahead ?? view
+    const goal = this.goal()
+    this.view = view
+    this.allow(goal)
+    return goal
+  }
+
+  /** Flies there, unless it is there or on its way. */
+  private head(goal: Stand): void {
+    const now = this.spherical()
+    const same = ({ target, at }: Stand): boolean => target.distanceTo(goal.target) < 0.02 && Math.abs(at.radius - goal.at.radius) < 0.05 && Math.abs(at.phi - goal.at.phi) < 0.004 && Math.abs(turn(goal.at.theta, at.theta) - goal.at.theta) < 0.004
+    if (this.flight === null ? !same(now) : !same(this.flight.to)) {
+      goal.at.theta = turn(now.at.theta, goal.at.theta)
+      this.flight = { from: now, to: goal, start: performance.now(), length: 1100 }
+    }
+    this.request()
+  }
+
   /** Goes to another level or room, in a flight unless `jump`; false when the camera stays because only a panel closed. */
   show(view: HouseView, from: 'front' | 'back' | undefined, jump: boolean): boolean {
     const before = this.view
     this.view = view
+    this.ahead = null
     // Closing the panel of a device moves nothing.
     if (before.device != null && view.device == null && before.level === view.level && before.room === view.room && (before.cut ?? null) === (view.cut ?? null) && from === undefined) {
       this.own = true
@@ -115,15 +153,9 @@ export class Viewer {
     // An open floor is only readable from above.
     this.controls.maxPolarAngle = view.level === null ? 1.5 : 1.12
     if (from !== undefined) this.controls.object.userData.side = from
-    const goal = this.goal()
-    this.allow(goal)
-    if (jump) {
-      this.place(goal.target, goal.at)
-    } else {
-      const now = this.spherical()
-      goal.at.theta = turn(now.at.theta, goal.at.theta)
-      this.flight = { from: now, to: goal, start: performance.now(), length: 1100 }
-    }
+    const goal = this.aim()
+    if (jump) this.place(goal.target, goal.at)
+    else this.head(goal)
     this.request()
     return true
   }
@@ -141,9 +173,8 @@ export class Viewer {
     if (first || turned || (this.flight === null && !this.own)) this.jump()
     // A panel that opens during a flight changes where it ends.
     else if (this.flight !== null && this.standing === null) {
-      const goal = this.goal()
+      const goal = this.aim()
       goal.at.theta = turn(this.flight.from.at.theta, goal.at.theta)
-      this.allow(goal)
       this.flight.to = goal
     }
     this.request()

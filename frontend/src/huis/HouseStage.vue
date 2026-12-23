@@ -35,6 +35,8 @@ const head = useTemplateRef<{ root: HTMLElement | null; covers: () => Element[] 
 const foot = useTemplateRef<{ root: HTMLElement | null }>('foot')
 const layer = useTemplateRef('layer')
 const status = ref<'loading' | 'ready' | 'lost' | 'none'>('loading')
+/** A floor was asked for that is not ready yet; said only when it takes a while. */
+const waiting = ref(false)
 const place = newPlace()
 const { level, room, cut, side, energy, filter } = place
 const streams = ref(true)
@@ -209,6 +211,7 @@ onMounted(async () => {
         tap: visit.tap,
         moved: edit.moved,
         lost: (lost) => (status.value = lost ? 'lost' : 'loading'),
+        waiting: (on) => (waiting.value = on),
       },
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       context.value?.file ?? null,
@@ -328,6 +331,14 @@ onBeforeUnmount(() => {
       role="status"
     >
       {{ status === 'lost' ? 'Het 3D-beeld is even weg en komt vanzelf terug…' : 'Huis wordt opgebouwd…' }}
+    </p>
+
+    <p
+      v-if="waiting"
+      class="waiting"
+      role="status"
+    >
+      Kamers laden…
     </p>
 
     <PanelLayer
@@ -506,6 +517,29 @@ p {
   inset: 50% 0 auto;
   color: var(--color-text-muted);
   text-align: center;
+}
+
+/* Only seen when it takes longer than the flight of the camera. */
+.waiting {
+  position: absolute;
+  z-index: 1;
+  inset: 46% auto auto 50%;
+  padding: 8px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  background: var(--glass);
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: appear 200ms ease 700ms forwards;
+}
+
+@keyframes appear {
+  to {
+    opacity: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

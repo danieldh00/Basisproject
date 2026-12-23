@@ -58,11 +58,11 @@ describe('the lifelike rooms of the house', () => {
     expect(built.map((b) => b.level)).toEqual([1, 1, 0, 2])
   })
 
-  it('asks for the files of the first floor ahead of time, and only once', async () => {
+  it('asks for the files ahead of time, those of the first floor first, and only once', async () => {
     const asked: number[] = []
     const { rooms } = make(false, [0, 1, 0], asked)
     rooms.fetch()
-    await vi.waitFor(() => { expect(asked).toEqual([0, 0]) })
+    await vi.waitFor(() => { expect(asked).toEqual([0, 0, 1]) })
     expect(built).toHaveLength(0)
     await rooms.load()
     expect(asked).toEqual([0, 0, 1])
@@ -93,6 +93,20 @@ describe('the lifelike rooms of the house', () => {
     step()
     await vi.waitFor(() => { expect(done).toHaveBeenCalledOnce() })
     expect(built.every((b) => !b.room.awaited)).toBe(true)
+  })
+
+  it('waits for the rooms of every floor before the house is cut through', async () => {
+    const { rooms, step } = make(false)
+    const done = vi.fn()
+    // Not known yet whether there are any rooms.
+    expect(rooms.expect('all', 60_000)).toBeNull()
+    await rooms.load()
+    void rooms.expect('all', 60_000)?.then(done)
+    expect(rooms.waiting).toBe(true)
+    expect(built.every((b) => b.room.awaited)).toBe(true)
+    step()
+    await vi.waitFor(() => { expect(done).toHaveBeenCalledOnce() })
+    expect(rooms.waiting).toBe(false)
   })
 
   it('does not wait for a floor without rooms, and never longer than asked', async () => {

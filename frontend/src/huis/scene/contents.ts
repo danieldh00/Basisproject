@@ -19,7 +19,7 @@ export class Contents {
   streams: Streams | null = null
   editing: Editing = { on: false, device: null, stream: null }
 
-  constructor(private readonly scene: Scene, private readonly model: HouseModel, private readonly viewer: Viewer, private readonly calm: boolean) {
+  constructor(private readonly scene: Scene, private readonly model: HouseModel, private readonly viewer: Viewer, private readonly calm: boolean, private readonly indoors: number[]) {
     scene.add(this.handles.group)
   }
 
@@ -32,7 +32,7 @@ export class Contents {
       part.dispose()
     }
     this.routes = routes(this.model, file)
-    this.devices = new Devices(this.model, file, this.calm)
+    this.devices = new Devices(this.model, file, this.calm, this.indoors)
     this.streams = new Streams(this.routes)
     this.scene.add(this.devices.group, this.streams.group)
     this.streams.group.traverse((o) => {
