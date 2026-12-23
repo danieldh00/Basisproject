@@ -1,7 +1,7 @@
-import type { Camera, Scene, WebGLRenderer } from 'three'
+import type { Camera, IUniform, Scene, Vector2, WebGLRenderer } from 'three'
 
 import type { Device } from '../model/devices'
-import type { RoomSource } from '../model/lifelike'
+import type { Files, RoomSource } from '../model/lifelike'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point2 } from '../model/schema'
 import { Lifelike, type Above } from './lifelike'
@@ -9,6 +9,8 @@ import { takeOver, type TakenUniforms } from './taken'
 
 interface Known {
   source: RoomSource
+  /** Its files, once they are on their way. */
+  files: Promise<Files> | null
   room: Lifelike | null
   /** Something is wrong with it: the house keeps showing that room. */
   failed: boolean
@@ -20,6 +22,7 @@ interface Known {
  */
 export class Rooms {
   private known: Known[] | null = null
+  private asked: Promise<Known[]> | null = null
   private level: number | 'all' | null = null
   private devices: Device[] = []
   private now = new Map<string, DeviceNow>()
@@ -31,10 +34,29 @@ export class Rooms {
   /** The floor that opens as soon as its rooms are there. */
   private awaited: { level: number; done: () => void } | null = null
 
-  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly model: HouseModel, private readonly taken: TakenUniforms, private readonly small: boolean, private readonly list: (small: boolean) => Promise<RoomSource[]>, private readonly changed: () => void) {}
+  constructor(private readonly renderer: WebGLRenderer, private readonly scene: Scene, private readonly camera: Camera, private readonly model: HouseModel, private readonly taken: TakenUniforms & { uCut: IUniform<Vector2> }, private readonly small: boolean, private readonly list: (small: boolean) => Promise<RoomSource[]>, private readonly changed: () => void) {}
 
   private get built(): Lifelike[] {
     return (this.known ?? []).flatMap(({ room }) => (room === null ? [] : [room]))
+  }
+
+  /** Asks for the files of the open floor while the house itself is still being made, so its rooms are there sooner. */
+  fetch(): void {
+    void this.sources().then((known) => {
+      for (const k of known) if (k.source.level === this.first) void this.filesOf(k).catch(() => undefined)
+    }, () => undefined)
+  }
+
+  private sources(): Promise<Known[]> {
+    this.asked ??= this.list(this.small).then((list) => (this.known = list.map((source) => ({ source, files: null, room: null, failed: false }))))
+    // Without contact it is asked again the next time.
+    this.asked.catch(() => { this.asked = null })
+    return this.asked
+  }
+
+  private filesOf(known: Known): Promise<Files> {
+    known.files ??= known.source.load()
+    return known.files
   }
 
   /** Fetches and builds what is wanted now. Called once the house itself is there, so it never holds up the first picture. */
@@ -43,7 +65,7 @@ export class Rooms {
     this.busy = true
     const { round } = this
     try {
-      this.known ??= (await this.list(this.small)).map((source) => ({ source, room: null, failed: false }))
+      await this.sources()
       for (let next = this.next(); next !== undefined && this.round === round; next = this.next()) await this.build(next, round)
     } catch (e) {
       console.warn('Lifelike rooms left out:', e)
@@ -56,10 +78,15 @@ export class Rooms {
 
   private wanted = true
 
-  private next(): Known | undefined {
-    const first = this.awaited?.level ?? (typeof this.level === 'number' ? this.level : 0)
+  /** The floor whose rooms come first. */
+  private get first(): number {
+    return this.awaited?.level ?? (typeof this.level === 'number' ? this.level : 0)
+  }
+
+  private next(besides?: Known): Known | undefined {
+    const { first } = this
     const open = (k: Known): boolean => k.source.level === first
-    const waiting = (this.known ?? []).filter((k) => k.room === null && !k.failed)
+    const waiting = (this.known ?? []).filter((k) => k.room === null && !k.failed && k !== besides)
     return waiting.find(open) ?? (this.lean ? undefined : waiting[0])
   }
 
@@ -67,9 +94,14 @@ export class Rooms {
     const gone = (): boolean => this.round !== round
     let room: Lifelike | null = null
     try {
-      const files = await known.source.load()
+      const files = await this.filesOf(known)
+      // Built once: the memory is needed for something else.
+      known.files = null
+      // The next one comes in while this one is being built.
+      const after = this.next(known)
+      if (after !== undefined) void this.filesOf(after).catch(() => undefined)
       if (gone()) return
-      room = await Lifelike.build(this.renderer, files, this.model, this.small, this.changed, gone)
+      room = await Lifelike.build(this.renderer, files, this.model, this.small, this.changed, gone, this.taken.uCut)
       if (gone()) return
       if (room === null) {
         known.failed = true

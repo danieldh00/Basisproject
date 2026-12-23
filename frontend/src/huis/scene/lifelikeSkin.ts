@@ -1,4 +1,4 @@
-import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshStandardMaterial, ShaderChunk, Vector3, Vector4, type IUniform, type Texture } from 'three'
+import { Color, DoubleSide, FrontSide, MeshDepthMaterial, MeshStandardMaterial, ShaderChunk, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three'
 
 import type { LifelikeRoom, RoomMaterial } from '../model/lifelike'
 import { GRAIN } from './taken'
@@ -22,9 +22,11 @@ export interface LifelikeUniforms {
   uSeen: IUniform<number[]>
   /** 0: the house draws this room, 1: this one is there. */
   uTaken: IUniform<number>
+  /** Where the house is cut through; the same one as for the house itself. */
+  uCut: IUniform<Vector2>
 }
 
-export function lifelikeUniforms(room: LifelikeRoom): LifelikeUniforms {
+export function lifelikeUniforms(room: LifelikeRoom, uCut: IUniform<Vector2> = { value: new Vector2() }): LifelikeUniforms {
   const mirror = (pick: (m: LifelikeRoom['mirrors'][number]) => Vector3): Vector3[] => Array.from({ length: MAX_MIRRORS }, (_, i) => {
     const m = room.mirrors[Math.min(i, room.mirrors.length - 1)]
     return m === undefined ? new Vector3() : pick(m)
@@ -37,6 +39,7 @@ export function lifelikeUniforms(room: LifelikeRoom): LifelikeUniforms {
     uMirrorAt: { value: mirror((m) => new Vector3(m.centre[0], m.centre[2], -m.centre[1])) },
     uSeen: { value: Array.from({ length: MAX_GROUPS }, () => 1) },
     uTaken: { value: 0 },
+    uCut,
   }
 }
 
@@ -46,6 +49,14 @@ const onlySun = ShaderChunk.lights_fragment_begin
   .replace('NUM_POINT_LIGHTS > 0', '0 > 1').replace('NUM_SPOT_LIGHTS > 0', '0 > 1')
   .replace(/getDirectionalLightInfo\([^;]*;/, (line) => `${line}\n directLight.color *= uSun;`)
 const film = ShaderChunk.tonemapping_pars_fragment.replace(/toneMappingExposure/g, 'uExposure')
+
+/**
+ * In the cut house a kitchen or a cupboard against the wall that is gone is seen from behind. Its back is taken off, and so
+ * is what is then seen from the inside, or it would hide the room.
+ */
+const opened = /* glsl */ `
+  float past = (vAt.x - uCut.y) * uCut.x;
+  if (uCut.x != 0.0 && (past > -0.06 || (past > -0.75 && !gl_FrontFacing))) discard;`
 
 const received = /* glsl */ `
   vec3 lit = texture2D(uLight, vLight).rgb;
@@ -105,8 +116,8 @@ export function dress(name: string, m: RoomMaterial, shared: LifelikeUniforms, p
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         vLight = aLight; vAt = position; vSeen = uSeen[int(aGroup + 0.5)];
         if (vSeen <= 0.0) transformed = vec3(0.0);`)
-    shader.fragmentShader = `uniform sampler2D uLight;\nuniform float uLevel;\nuniform float uLeast;\nuniform float uTaken;\nuniform vec3 uSun;\nuniform vec4 uSource[${String(MAX_SOURCES)}];\nuniform vec3 uMirrorLow[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorHigh[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorAt[${String(MAX_MIRRORS)}];\nvarying vec2 vLight;\nvarying vec3 vAt;\nvarying float vSeen;\n${film}\n${shader.fragmentShader}`
-      .replace('#include <clipping_planes_fragment>', `if (${GRAIN} >= min(vSeen, uTaken)) discard;\n#include <clipping_planes_fragment>`)
+    shader.fragmentShader = `uniform sampler2D uLight;\nuniform float uLevel;\nuniform float uLeast;\nuniform float uTaken;\nuniform vec2 uCut;\nuniform vec3 uSun;\nuniform vec4 uSource[${String(MAX_SOURCES)}];\nuniform vec3 uMirrorLow[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorHigh[${String(MAX_MIRRORS)}];\nuniform vec3 uMirrorAt[${String(MAX_MIRRORS)}];\nvarying vec2 vLight;\nvarying vec3 vAt;\nvarying float vSeen;\n${film}\n${shader.fragmentShader}`
+      .replace('#include <clipping_planes_fragment>', `if (${GRAIN} >= min(vSeen, uTaken)) discard;\n${opened}\n#include <clipping_planes_fragment>`)
       .replace('#include <lights_fragment_begin>', onlySun)
       .replace('#include <lights_fragment_maps>', received)
       .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = AgXToneMapping(gl_FragColor.rgb);')

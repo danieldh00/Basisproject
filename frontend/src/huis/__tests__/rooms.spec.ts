@@ -1,4 +1,4 @@
-import type { Camera, Scene, WebGLRenderer } from 'three'
+import { Vector2, type Camera, type Scene, type WebGLRenderer } from 'three'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { RoomSource } from '../model/lifelike'
@@ -44,9 +44,9 @@ describe('the lifelike rooms of the house', () => {
     })
   })
 
-  function make(small: boolean, levels = [0, 1, 1, 2]) {
-    const taken = takenUniforms()
-    const list = levels.map((level): RoomSource => ({ level, load: () => load(level) }))
+  function make(small: boolean, levels = [0, 1, 1, 2], asked: number[] = []) {
+    const taken = { ...takenUniforms(), uCut: { value: new Vector2() } }
+    const list = levels.map((level): RoomSource => ({ level, load: () => { asked.push(level); return load(level) } }))
     const rooms = new Rooms({} as unknown as WebGLRenderer, { add: vi.fn() } as unknown as Scene, {} as unknown as Camera, {} as HouseModel, taken, small, () => Promise.resolve(list), () => undefined)
     return { rooms, taken, step: () => rooms.step(0.1, true, eye, above, true) }
   }
@@ -56,6 +56,17 @@ describe('the lifelike rooms of the house', () => {
     rooms.open(1)
     await rooms.load()
     expect(built.map((b) => b.level)).toEqual([1, 1, 0, 2])
+  })
+
+  it('asks for the files of the first floor ahead of time, and only once', async () => {
+    const asked: number[] = []
+    const { rooms } = make(false, [0, 1, 0], asked)
+    rooms.fetch()
+    await vi.waitFor(() => { expect(asked).toEqual([0, 0]) })
+    expect(built).toHaveLength(0)
+    await rooms.load()
+    expect(asked).toEqual([0, 0, 1])
+    expect(built.map((b) => b.level)).toEqual([0, 0, 1])
   })
 
   it('leaves out of the house what the rooms of the open floor draw', async () => {
@@ -98,8 +109,7 @@ describe('the lifelike rooms of the house', () => {
     rooms.drop()
     built.length = 0
     rooms.open(0)
-    await rooms.load()
-    expect(built.map((b) => b.level)).toEqual([0])
+    await vi.waitFor(() => { expect(built.map((b) => b.level)).toEqual([0]) })
     step()
     rooms.open(2)
     await vi.waitFor(() => { expect(built).toHaveLength(2) })

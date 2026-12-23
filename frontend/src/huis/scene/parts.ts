@@ -82,8 +82,11 @@ const MODEL_LIGHT = 0.62
 /** By day on an open floor: what is left of the sky light from above, and how strong the windows are. */
 const BOUNCED = 0.42
 const WINDOW_LIGHT = 34
-/** How much darker the surroundings get around an open floor in the evening. */
-const STEP_BACK = 0.3
+/**
+ * An open floor gets neutral light in the evening (`Firmament.paint`), so its rooms can be read. Outside it stays night: this
+ * takes that light back to what the garden has around the closed house.
+ */
+const OUTSIDE = 'vec3(0.3, 0.47, 0.93)'
 
 export class Parts {
   readonly uniform: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
@@ -204,7 +207,7 @@ export class Parts {
       if (surface === 'card') shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', 'normal = normalize(vNormal);')
       // No two leaves are the same green.
       const tint = surface === 'card' ? 'diffuseColor.rgb *= 0.78 + 0.44 * patches(vSpot.xz * 1.3 + vSpot.y);' : surface === 'leaf' ? 'diffuseColor.rgb *= 0.72 + 0.5 * speck(floor(vSpot.xz * 9.0) + floor(vSpot.y * 9.0) * 3.1);' : ''
-      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= 1.0 - ${STEP_BACK.toFixed(2)} * uOpen * outdoors;\nfloat nook = 1.0;\n#ifdef USE_AOMAP\n  nook = texture2D(aoMap, vAoMapUv).r;\n#endif\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.87, 0.7) * ${MODEL_LIGHT.toFixed(2)} * uOpen * (1.0 - outdoors) * (1.0 - 0.68 * smoothstep(0.25, 0.75, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)))) * (0.3 + 0.7 * nook * nook) * (0.5 + 0.35 * max(vUp, 0.0) + 0.25 * max(dot(normal, normalize(vec3(0.5, 0.35, 0.8))), 0.0));\n#include <lights_physical_fragment>`)
+      if (surface !== 'plain' && surface !== 'glass' && !surface.endsWith('shade')) shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_fragment>', `${tint}\n${weathered(!moves, surface === 'blade')}\n${surface === 'solid' ? `if (vPart.w < 0.5 && uSpotCount > 0) {${spotLight}}` : ''}\ndiffuseColor.rgb *= mix(vec3(1.0), ${OUTSIDE}, uOpen * outdoors);\n// The see-through house stands on solid ground.\ndiffuseColor.a = max(diffuseColor.a, outdoors * step(0.9, vUp) * step(vSpot.y, 0.35));\nfloat nook = 1.0;\n#ifdef USE_AOMAP\n  nook = texture2D(aoMap, vAoMapUv).r;\n#endif\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.87, 0.7) * ${MODEL_LIGHT.toFixed(2)} * uOpen * (1.0 - outdoors) * (1.0 - 0.68 * smoothstep(0.25, 0.75, dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1)))) * (0.3 + 0.7 * nook * nook) * (0.5 + 0.35 * max(vUp, 0.0) + 0.25 * max(dot(normal, normalize(vec3(0.5, 0.35, 0.8))), 0.0));\n#include <lights_physical_fragment>`)
     }
     material.customProgramCacheKey = () => `house-parts-${surface}`
   }

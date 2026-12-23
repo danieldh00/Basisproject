@@ -34,7 +34,7 @@ const SLOW_MS = 24
 /** Shadows of moving walls on a phone: every so many frames. */
 const SHADOW_FRAMES = 3
 /** A floor waits at most this long for its lifelike rooms before it opens, in milliseconds. */
-const ROOMS_WAIT = 1500
+const ROOMS_WAIT = 4000
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 const CALM_FRAME_MS = 1000 / 31
 
@@ -132,7 +132,7 @@ export class HouseScene {
     const span = (list: number[], or: [number, number]): [number, number] => (list.length === 0 ? or : [Math.min(...list), Math.max(...list)])
     const [wx, wy] = [span(xs, model.outside.ground.x), span(ys, model.outside.ground.y)]
     const top = model.roof?.ridge[1] ?? 6
-    this.finish = plain ? null : new Finish(this.renderer, wx, [-wy[1], -wy[0]], this.house.parts.cut)
+    this.finish = plain ? null : new Finish(this.renderer, model.outside.ground.x, [-model.outside.ground.y[1], -model.outside.ground.y[0]], this.house.parts.cut)
     const along = ([a, b]: [number, number], steps: number): number[] => Array.from({ length: steps + 1 }, (_, i) => a + ((b - a) * i) / steps)
     const points = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
@@ -170,6 +170,7 @@ export class HouseScene {
     this.listen()
     this.viewer.jump()
     void this.prepare()
+    this.rooms?.fetch()
   }
 
   /** New live values. Draws once, and keeps drawing only while something runs or pulses. */
@@ -461,6 +462,7 @@ export class HouseScene {
       this.request()
       this.events.ready()
       void this.rooms?.load()
+      this.skin.warm(() => { this.renderer.compile(this.scene, camera) })
     }
     this.pace(now, busy || turned)
     this.moving = busy || turned

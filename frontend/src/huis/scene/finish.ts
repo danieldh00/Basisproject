@@ -70,14 +70,14 @@ const smoothFragment = /* glsl */ `
   }`
 const focus = /* glsl */ `
   uniform mat4 uWorld;
-  uniform vec4 uHouse;
+  uniform vec4 uPlot;
   uniform float uOpen;
-  /** 0 in the house, 1 well away from it. */
+  /** 0 on the plot, 1 well away from it. */
   float away(vec2 uv) {
     if (uOpen <= 0.0) return 0.0;
     vec4 p = uWorld * vec4(at(uv), 1.0);
-    vec2 d = max(max(uHouse.xy - p.xz, p.xz - uHouse.zw), 0.0);
-    return smoothstep(0.3, 7.0, length(d)) * uOpen;
+    vec2 d = max(max(uPlot.xy - p.xz, p.xz - uPlot.zw), 0.0);
+    return smoothstep(0.5, 14.0, length(d)) * uOpen;
   }`
 /** A quarter of the size, with in alpha how far away it is, so the house itself never smears into its surroundings. */
 const lessFragment = /* glsl */ `
@@ -142,7 +142,7 @@ const showFragment = /* glsl */ `
     if (far > 0.0) {
       vec4 soft = texture2D(uSoft, vUv);
       c = mix(c, soft.rgb / max(soft.a, 0.001), smoothstep(0.05, 0.6, far));
-      vec3 dim = mix(vec3(0.80, 0.82, 0.86), vec3(0.24, 0.31, 0.46), uNight);
+      vec3 dim = mix(vec3(0.88, 0.9, 0.93), vec3(0.6, 0.66, 0.78), uNight);
       c *= mix(vec3(1.0), dim, far);
     }
     // By day an open floor is under a roof that is not drawn: lift it, as a camera does with its
@@ -173,7 +173,7 @@ const showFragment = /* glsl */ `
 export interface Mood {
   /** 0 by day, 1 in the dark. */
   night: number
-  /** An open floor: what lies around the house steps back and gets out of focus. */
+  /** An open floor: what lies around the plot steps back and gets out of focus. */
   open: boolean
   /** A see-through house has no shade of its own. */
   solid: number
@@ -196,11 +196,11 @@ export class Finish {
   private readonly passes: Record<'shade' | 'smooth' | 'less' | 'blur' | 'show', ShaderMaterial>
   private readonly size = new Vector2()
   private readonly back = new Matrix4()
-  private readonly house = new Vector4()
+  private readonly plot = new Vector4()
 
-  /** `house` is the ground the house stands on: from and to in x, and from and to in depth of the scene. */
+  /** `plot` is the ground around the house: from and to in x, and from and to in depth of the scene. */
   constructor(private readonly renderer: WebGLRenderer, [x0, x1]: [number, number], [z0, z1]: [number, number], taken: TakenUniforms = takenUniforms()) {
-    this.house.set(x0, z0, x1, z1)
+    this.plot.set(x0, z0, x1, z1)
     this.target = new WebGLRenderTarget(1, 1, { samples: 4, minFilter: LinearFilter, magFilter: LinearFilter, colorSpace: SRGBColorSpace })
     // Three gives the smooth copy and the picture itself different formats for this kind of target, and copying between
     // the two then fails: the house was gone as soon as it stood still. A named format is the same for both.
@@ -214,7 +214,7 @@ export class Finish {
     this.shine = pair()
     this.soft = pair()
     const depth = { value: this.target.depthTexture }
-    const shared = { uDepth: depth, uBack: { value: this.back }, uWorld: { value: new Matrix4() }, uHouse: { value: this.house }, uOpen: { value: 0 } }
+    const shared = { uDepth: depth, uBack: { value: this.back }, uWorld: { value: new Matrix4() }, uPlot: { value: this.plot }, uOpen: { value: 0 } }
     const make = (fragmentShader: string, own: Record<string, { value: unknown }>): ShaderMaterial =>
       new ShaderMaterial({ vertexShader: vertex, fragmentShader, uniforms: { ...shared, ...own }, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false })
     this.passes = {
