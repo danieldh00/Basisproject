@@ -1,21 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { onBeforeRouteLeave, RouterLink } from 'vue-router'
 
 import { fetchProject } from '@/api/projects'
-import { createTask, listTasks, taskStatusLabels, taskStatuses, updateTask, type Task, type TaskStatus } from '@/api/tasks'
+import { createTask, listTasks, taskStatusLabels, taskStatuses, updateTask, type ReportCard, type Task, type TaskStatus } from '@/api/tasks'
 import { useSubmit } from '@/composables/useSubmit'
 import { session } from '@/session'
 
 import ClampText from '../components/ClampText.vue'
+import TaskLabels from '../components/TaskLabels.vue'
 import { clientFor } from '../client'
 import { useLive } from '../live'
-import { offline, useDirty } from '../state'
-import { taskSections, taskSummary } from '../taskText'
+import { lastBoard, rememberBoard } from '../board'
+import { scrollPosition, scrollToPosition } from '../scroll'
+import { hasPart, offline, useDirty } from '../state'
+import { taskDetails, taskSections, taskStatusToShow, taskSummary } from '../taskText'
 
 /**
  * Project (ADR 0053): the task board one status at a time. The owner ticks tasks off and moves them; a member can read
- * and add tasks, as on the desktop. The action bar above the tab bar adds a task to the status you are looking at.
+ * and add tasks, as on the desktop. A tap on a task opens its conversation; the sheet with only the text is for who may not
+ * open the Taken part. The action bar above the tab bar adds a task to the status you are looking at.
  */
 const props = defineProps<{ id: string }>()
 const client = clientFor('projects')
@@ -24,11 +28,27 @@ const board = useLive(() => listTasks(props.id, client), 30_000)
 const { busy, error, run } = useSubmit()
 
 const canEdit = computed(() => session.user?.role === 'owner')
-const status = ref<TaskStatus>('todo')
+// Back from a conversation: the same column and place in the list as before.
+const returned = lastBoard(props.id)
+const status = ref<TaskStatus>(returned?.status ?? 'todo')
+onBeforeRouteLeave((to) => {
+  if (to.name === 'report') rememberBoard({ projectId: props.id, status: status.value, top: scrollPosition() })
+})
+if (returned !== null) {
+  const stop = watch(board.data, (data) => {
+    if (data === null) return
+    stop()
+    void nextTick(() => {
+      scrollToPosition(returned.top)
+    })
+  })
+}
 const title = ref('')
 useDirty(() => title.value.trim() !== '')
 
 const tasks = computed(() => (board.data.value?.tasks ?? []).filter((task) => task.status === status.value && task.archived_at === null))
+const cardOf = (task: Task): ReportCard | null => (task.report_id === null ? null : (board.data.value?.reports[task.report_id] ?? null))
+const sectionOf = (task: Task): string | null => board.data.value?.sections.find((section) => section.id === task.section_id)?.name ?? null
 const counts = computed(() => {
   const result: Record<TaskStatus, number> = { todo: 0, doing: 0, waiting: 0, done: 0 }
   for (const task of board.data.value?.tasks ?? []) if (task.archived_at === null) result[task.status] += 1
@@ -51,7 +71,7 @@ async function change(task: Task, input: { done: boolean } | { status: TaskStatu
   if (ok) await Promise.all([board.reload(), project.reload()])
 }
 
-// The detail sheet: the full text, the status and "Melding bekijken" of one task. Found by id, so a live refresh updates it.
+// The detail sheet, only without the Taken part: the full text and the status of one task. Found by id, so a live refresh updates it.
 const openId = ref<string | null>(null)
 const closeButton = ref<HTMLButtonElement | null>(null)
 const opened = computed(() => (board.data.value?.tasks ?? []).find((task) => task.id === openId.value) ?? null)
@@ -63,6 +83,11 @@ const percent = computed(() => (totalCount.value === 0 ? 0 : Math.round((doneCou
 watch(opened, (task) => {
   if (task !== null) void nextTick(() => closeButton.value?.focus())
 })
+
+/** With the Taken part the row is a link to the conversation. */
+function onOpen(task: Task): void {
+  if (task.report_id === null || !hasPart('reports')) openId.value = task.id
+}
 
 function onKey(event: KeyboardEvent): void {
   if (event.key === 'Escape') openId.value = null
@@ -158,22 +183,24 @@ function setStatus(task: Task, next: TaskStatus): void {
             :class="{ on: task.done }"
           />
         </button>
-        <button
-          type="button"
+        <component
+          :is="task.report_id !== null && hasPart('reports') ? RouterLink : 'button'"
+          v-bind="task.report_id !== null && hasPart('reports') ? { to: { name: 'report', params: { id: task.report_id } } } : { type: 'button' }"
           class="open"
-          :aria-label="`Open ${task.title}`"
-          @click="openId = task.id"
+          @click="onOpen(task)"
         >
           <span class="title">{{ task.title }}</span>
           <span
             v-if="task.description"
             class="summary"
           >{{ taskSummary(task.description) }}</span>
-        </button>
-        <span
-          v-if="task.report_id && task.status === 'waiting'"
-          class="pill hot"
-        >Vraag</span>
+          <TaskLabels
+            :status="taskStatusToShow(cardOf(task)?.status ?? null)"
+            :approved="cardOf(task)?.approved === true"
+            :waiting="cardOf(task) ?? { waiting_on: null, reporter: null }"
+            :details="taskDetails(task, cardOf(task)?.code ?? null, sectionOf(task))"
+          />
+        </component>
         <span
           class="chev"
           aria-hidden="true"
@@ -262,13 +289,6 @@ function setStatus(task: Task, next: TaskStatus): void {
               </button>
             </div>
           </template>
-          <RouterLink
-            v-if="opened.report_id"
-            class="btn"
-            :to="{ name: 'report', params: { id: opened.report_id } }"
-          >
-            Melding bekijken
-          </RouterLink>
         </div>
       </div>
     </Teleport>
@@ -362,6 +382,7 @@ function setStatus(task: Task, next: TaskStatus): void {
   color: inherit;
   font: inherit;
   text-align: left;
+  text-decoration: none;
 }
 
 .open .title {

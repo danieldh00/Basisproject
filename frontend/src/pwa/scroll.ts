@@ -6,6 +6,14 @@ export function scrollToTop(): void {
   document.querySelector('.app-scroll')?.scrollTo(0, 0)
 }
 
+export function scrollPosition(): number {
+  return document.querySelector('.app-scroll')?.scrollTop ?? 0
+}
+
+export function scrollToPosition(top: number): void {
+  document.querySelector('.app-scroll')?.scrollTo(0, top)
+}
+
 /** iOS pushes the page up to show a field above the keyboard and may leave it there: put it back when typing ends. */
 export function resetPageAfterKeyboard(): void {
   document.addEventListener('focusout', () => {
