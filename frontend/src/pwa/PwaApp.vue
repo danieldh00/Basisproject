@@ -5,6 +5,7 @@ import CookBanner from './components/CookBanner.vue'
 import PwaHeader from './components/PwaHeader.vue'
 import StatusNotices from './components/StatusNotices.vue'
 import TabBar from './components/TabBar.vue'
+import { useUpright } from './upright'
 
 /**
  * Shell of the mobile app (ADR 0053): fixed header, the screen, a floating tab bar. Only `.app-scroll`
@@ -12,6 +13,9 @@ import TabBar from './components/TabBar.vue'
  * page have no tab bar. Nothing here links to the desktop app.
  */
 const route = useRoute()
+
+// Lijstjes are used while walking through a shop: they never turn along with the phone.
+useUpright(() => route.meta.part === 'lists')
 </script>
 
 <template>

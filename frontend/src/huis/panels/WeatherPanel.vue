@@ -155,6 +155,8 @@ h3 {
 }
 
 ol {
+  /* Holds the hidden texts of the hours too: otherwise they stick out of the scrolling row and widen the page. */
+  position: relative;
   display: flex;
   overflow-x: auto;
   gap: 4px;

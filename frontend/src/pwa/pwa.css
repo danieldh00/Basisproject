@@ -69,6 +69,40 @@ body {
   overflow: hidden;
 }
 
+/*
+ * Phone tilted on a screen that stays upright (upright.ts): the frame gets the portrait size and is turned back.
+ * The notch is then at the top of the frame again; iOS reports it on both sides, so the bottom is capped.
+ */
+:root.tilted-left {
+  --safe-top: env(safe-area-inset-left, 0px);
+  --safe-bottom: min(env(safe-area-inset-right, 0px), 34px);
+}
+
+:root.tilted-right {
+  --safe-top: env(safe-area-inset-right, 0px);
+  --safe-bottom: min(env(safe-area-inset-left, 0px), 34px);
+}
+
+.tilted-left #app,
+.tilted-right #app {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: 0 0;
+}
+
+.tilted-left #app {
+  transform: translateY(100vh) rotate(-90deg);
+  transform: translateY(100dvh) rotate(-90deg);
+}
+
+.tilted-right #app {
+  transform: translateX(100vw) rotate(90deg);
+}
+
 .app-scroll {
   position: relative;
   height: 100%;

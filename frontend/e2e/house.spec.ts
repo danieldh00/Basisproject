@@ -63,6 +63,18 @@ test('switches and asks first where needed, from the list that also works withou
   await expect(fryer).toBeChecked({ timeout: 15_000 })
 })
 
+test('fits a phone in the morning, when the forecast has the most hours, in the list without 3D', async ({ page }) => {
+  await page.clock.setSystemTime(new Date('2026-12-22T06:00:00+01:00'))
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await mockApi(page)
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto('/huis/voorbeeld')
+  await expect(page.getByRole('switch', { name: /^Leeslamp/ })).toBeAttached()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375)
+})
+
 test('moves a device in the example house and takes it back', async ({ page }) => {
   test.setTimeout(120_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
