@@ -19,6 +19,8 @@ Cross-section: the button Doorsnede cuts one side off the house (`HouseScene.sli
 
 Touch: `scene/touch.ts` turns fingers into turn, tilt, slide, pinch and twist; one finger keeps the direction it started in, two fingers hold the floor between them. `HouseScene` turns around the middle of the picture (`centre()`) and keeps that middle over the open floor (`overHouse()`). A gesture may start on a name label. The mouse uses OrbitControls. Furniture with sloping parts comes from `scene/furniture.ts` (`Frame`: blocks and beams).
 
+Materials: `materialNames` in `model/schema.ts`, with a default colour and a drawn texture in `scene/textures.ts` and the shine in `HouseScene.ts`. A page older than a new material refuses a house file that uses it, so release first and change the house file afterwards.
+
 Names outside: a device in the garden (`isOutdoors()`) always has its name and state while the house is closed, because no room leads to it. The name is gone when the camera is behind its wall (`isBehind()`).
 
 Camera: `goal()` in `HouseScene` fits what `focus()` returns into the space that panels leave free. A floor opens at `mainRooms()` (`model/rooms.ts`), a chosen device gets 1.5 m around it, and the camera never moves away from a device (`nearest`). Once the visitor turned the house themselves (`own`), a panel that opens or closes no longer moves the camera. In the evening an open floor has soft light of its own (`MODEL_LIGHT` in `scene/parts.ts`); lamps come on top of it.

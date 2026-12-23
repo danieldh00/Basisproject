@@ -52,14 +52,14 @@ export function parseColour(hex: string): Rgb {
 }
 
 /** Stones in a running bond. */
-function bond(c: Rgb, joint: Rgb, w: number, h: number, cols: number, rows: number, gap: number, vary: number, depth: number, pixels: [number, number]): Recipe {
+function bond(c: Rgb, joint: Rgb, w: number, h: number, cols: number, rows: number, gap: number, vary: number, depth: number, pixels: [number, number], stagger = 0.5): Recipe {
   const period: [number, number] = [w * cols, h * rows]
   return {
     period,
     pixels,
     draw(x, y) {
       const row = Math.floor(y / h)
-      const sx = x + (row % 2) * w * 0.5
+      const sx = x + (row % 2) * w * stagger
       const col = Math.floor(sx / w)
       const lx = sx - col * w
       const ly = y - row * h
@@ -129,6 +129,37 @@ function foliage(c: Rgb, motif: Rgb): Recipe {
       const stem = Math.abs(mod(x + Math.sin((y / period) * Math.PI * 4) * 0.02, period / 2) - period / 4)
       drawn = Math.max(drawn, 1 - step(0.003, 0.005, stem))
       return { colour: blend(c, motif, drawn), height: drawn * 0.0003 }
+    },
+  }
+}
+
+/** Wallpaper with big split leaves and here and there a red flower. */
+function jungle(ground: Rgb): Recipe {
+  const [cell, cells] = [0.17, 6]
+  const period = cell * cells
+  return {
+    period: [period, period],
+    pixels: [1024, 1024],
+    draw(x, y) {
+      let colour = ground
+      const [cx, cy] = [Math.floor(x / cell), Math.floor(y / cell)]
+      for (let i = -1; i <= 1; i++) {
+        for (let j = -1; j <= 1; j++) {
+          const [a, b] = [mod(cx + i, cells), mod(cy + j, cells)]
+          const angle = (0.15 + hash(a, b, 94) * 0.7) * Math.PI
+          const dx = x - (cx + i + 0.3 + hash(a, b, 95) * 0.4) * cell
+          const dy = y - (cy + j + 0.3 + hash(a, b, 96) * 0.4) * cell
+          const [along, across] = [dx * Math.cos(angle) + dy * Math.sin(angle), dy * Math.cos(angle) - dx * Math.sin(angle)]
+          const flower = hash(a, b, 97) > 0.82
+          const leaf = 1 - Math.hypot(along / (flower ? 0.05 : 0.1), across / ((flower ? 0.012 : 0.062) * (1 - along / 0.2)))
+          // Slits run from the edge towards the vein.
+          const slit = flower ? 1 : step(0.0015, 0.006, Math.abs(mod(along + Math.abs(across) * 0.6, 0.034) - 0.017) + Math.max(0, 0.02 - Math.abs(across)))
+          const drawn = step(0, 0.08, leaf) * slit * step(0.0006, 0.002, Math.abs(across))
+          const tone = 0.75 + hash(a, b, 98) * 0.6
+          colour = blend(colour, flower ? [0.6, 0.24, 0.2] : [0.24 * tone, 0.36 * tone, 0.2 * tone], drawn)
+        }
+      }
+      return { colour, height: 0 }
     },
   }
 }
@@ -286,6 +317,15 @@ export const defaultColours: Record<MaterialName, string> = {
   stone: '#8b8172',
   pine: '#7a4a28',
   brass: '#b0904f',
+  lacquer: '#6f8688',
+  navy: '#474d5e',
+  moss: '#75855f',
+  sage: '#8f8d79',
+  taupe: '#a59b97',
+  lime: '#b3c28f',
+  jungle: '#dcd8c9',
+  'tiles-wall': '#c4c6c8',
+  'tiles-blue': '#5f7188',
   rug: '#9c8568',
   asphalt: '#8b898a',
   'far-brick': '#c4b2a4',
@@ -326,6 +366,12 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
       return veins(c, [0.78, 0.72, 0.63])
     case 'rust':
       return bond(c, [0.32, 0.25, 0.2], 0.6, 0.3, 4, 6, 0.003, 0.25, 0.001, [512, 512])
+    case 'jungle':
+      return jungle(c)
+    case 'tiles-wall':
+      return bond(c, [0.62, 0.62, 0.61], 0.2, 0.25, 4, 4, 0.003, 0.05, 0.0008, [512, 512], 0)
+    case 'tiles-blue':
+      return bond(c, [0.55, 0.58, 0.62], 0.3, 0.3, 4, 4, 0.004, 0.12, 0.0008, [512, 512], 0)
     case 'slate':
       return rough(c, 1.3, 7, 0.5, 0.004)
     case 'stone':
@@ -352,6 +398,10 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
     case 'paint':
     case 'paint-low':
     case 'clay':
+    case 'navy':
+    case 'moss':
+    case 'sage':
+    case 'taupe':
       return rough(c, 1.2, 8, 0.035, 0.0006)
     case 'fabric':
       return rough(c, 0.35, 40, 0.09, 0.003)
