@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 
 import type { HouseContext } from './context'
-import { marks } from './marks'
+import { marks, nearby } from './marks'
 import { filterNames, isOutdoors, type Filter } from './model/devices'
 import { flows, type FlowView } from './model/flow'
 import { periodName } from './model/history'
@@ -10,10 +10,12 @@ import { degrees, time, watts } from './model/live'
 import { labelNames } from './model/moment'
 import type { Box, Free } from './model/placing'
 import type { HouseModel } from './model/schema'
+import type { Where } from './model/walk'
 import DaySlider from './panels/DaySlider.vue'
 import PanelBody from './panels/PanelBody.vue'
 import PanelLayer from './panels/PanelLayer.vue'
 import PlacePanel from './panels/PlacePanel.vue'
+import WalkStick from './panels/WalkStick.vue'
 import WeatherIcon from './panels/WeatherIcon.vue'
 import RoomList from './RoomList.vue'
 import type { HouseNow, HouseScene, Label } from './scene/HouseScene'
@@ -46,6 +48,12 @@ const energyView = ref(false)
 const streams = ref(true)
 const tint = ref(false)
 const filter = ref<Filter | null>(null)
+/** Where someone walks through the house; null when looking at it from above. */
+const walking = shallowRef<Where | null>(null)
+/** The first seconds of a walk: how to walk. */
+const hint = ref(false)
+let hintTimer: ReturnType<typeof setTimeout> | null = null
+const coarse = window.matchMedia('(pointer: coarse)').matches
 /** The device shown in the list for a screen without 3D. */
 const listed = ref<string | null>(null)
 const screen = ref<Screen>(screenKind())
@@ -71,11 +79,17 @@ const panels = usePanels(screen, (id) => {
 })
 const edit = useEditing(() => context.value, () => ({ level: level.value, room: room.value }))
 const open = computed(() => (level.value === null ? null : (props.model.levels[level.value] ?? null)))
-const title = computed(() => open.value?.name ?? props.model.name)
+const spot = computed(() => {
+  if (walking.value === null) return null
+  const { level: at, room: id, inside } = walking.value
+  const here = props.model.levels[at]
+  return inside ? (here?.rooms.find((r) => r.id === id)?.name ?? here?.name ?? props.model.name) : 'Buiten'
+})
+const title = computed(() => spot.value ?? open.value?.name ?? props.model.name)
 const view = computed<FlowView>(() => ({ level: level.value, room: room.value, energy: energyView.value, shown: streams.value }))
 const flowing = computed(() => (data.value === null || context.value === null ? new Map() : flows(props.model, context.value.file, view.value, data.value.energy.value, data.value.devices.value)))
 // The corners of a chosen stream must not lie behind the names of devices.
-const labels = computed(() => (edit.route.value !== null ? [] : marks(props.model, context.value, view.value, filter.value, [...flowing.value.keys()], edit.on.value, cut.value !== null)))
+const labels = computed(() => (walking.value !== null ? nearby(context.value) : edit.route.value !== null ? [] : marks(props.model, context.value, view.value, filter.value, [...flowing.value.keys()], edit.on.value, cut.value !== null)))
 const isOpen = (id: string): boolean => (edit.on.value ? edit.chosen.value === id : false) || panels.open.value.includes(id)
 const weather = computed(() => data.value?.weather.value ?? null)
 const use = computed(() => data.value?.energy.value.use ?? null)
@@ -94,7 +108,7 @@ const connection = computed(() => {
 const moment = computed(() => data.value?.moment ?? null)
 /** On a phone the time slider waits behind a button. */
 const timing = ref(false)
-const sliding = computed(() => moment.value !== null && !edit.on.value && (!sheet.value || ((screen.value === 'tall' || timing.value || !moment.value.live.value) && panels.open.value.length === 0)))
+const sliding = computed(() => moment.value !== null && walking.value === null && !edit.on.value && (!sheet.value || ((screen.value === 'tall' || timing.value || !moment.value.live.value) && panels.open.value.length === 0)))
 /** Closing the slider on a phone goes back to the present, so an old moment never stays unnoticed. */
 function toggleTime(): void {
   timing.value = !sliding.value
@@ -111,7 +125,7 @@ const note = computed(() => {
 const dark = computed(() => (now.value?.sky.sun.elevation ?? 20) < -2)
 
 /** From outside: what asks for attention, what uses the most and what is on. */
-const facts = computed(() => (level.value !== null || cut.value !== null || edit.on.value || data.value === null || context.value === null ? [] : summary(context.value.file.devices, data.value.devices.value)))
+const facts = computed(() => (walking.value !== null || level.value !== null || cut.value !== null || edit.on.value || data.value === null || context.value === null ? [] : summary(context.value.file.devices, data.value.devices.value)))
 function openFact(id: string): void {
   if (id !== 'lights') {
     openDevice(id)
@@ -148,7 +162,31 @@ function toggleCut(): void {
   room.value = null
   cut.value = cut.value === null ? -1 : null
 }
+/** Through the house on foot, from the chosen room or from the front door. */
+function walk(): void {
+  if (scene.value === null) return
+  for (const id of panels.open.value) panels.hide(id)
+  cut.value = null
+  near.value = null
+  filter.value = null
+  energyView.value = false
+  scene.value.walk()
+  hint.value = true
+  hintTimer = setTimeout(() => (hint.value = false), 9000)
+  canvas.value?.focus({ preventScroll: true })
+}
+function stopWalking(): void {
+  const where = walking.value
+  if (where === null) return
+  leave()
+  if (hintTimer !== null) clearTimeout(hintTimer)
+  walking.value = null
+  level.value = where.inside ? where.level : null
+  room.value = null
+  scene.value?.leave({ level: level.value, room: null, cut: null, device: null })
+}
 function openRoom(at: number, id: string): void {
+  if (walking.value !== null) return
   cut.value = null
   level.value = at
   room.value = id
@@ -158,6 +196,11 @@ function openRoom(at: number, id: string): void {
 function openDevice(id: string): void {
   const device = context.value?.file.devices.find((d) => d.id === id)
   if (device === undefined) return
+  // Someone who walks stays where they are.
+  if (walking.value !== null) {
+    panels.show(`device:${id}`)
+    return
+  }
   const at = props.model.levels.findIndex((l) => l.id === device.level)
   const inside = props.model.levels[at]?.rooms.some((r) => r.id === device.room) ?? false
   // In the energy view of the whole house the picture stays: the stream is what was tapped.
@@ -191,11 +234,11 @@ function startEditing(): void {
 watch(() => panels.open.value.includes('place'), (there) => {
   if (!there) edit.stop()
 })
-/** A lamp in the picture: the first tap opens its panel, the next ones switch it. */
+/** A lamp in the picture: the first tap opens its panel, the next ones switch it. Someone who walks up to it switches it at once. */
 function tap(id: string | null): void {
   const device = id?.startsWith('device:') === true ? id.slice(7) : null
   const control = data.value?.control
-  if (!edit.on.value && device !== null && control !== undefined && isOpen(id ?? '') && control.enabled.value) {
+  if (!edit.on.value && device !== null && control !== undefined && (walking.value !== null || isOpen(id ?? '')) && control.enabled.value) {
     const ability = control.ability(device)
     if (ability !== null && ability.on !== null && !ability.confirm && ability.ready) {
       if (!control.busy(device)) void control.send({ device, action: 'power', value: !ability.on })
@@ -203,6 +246,15 @@ function tap(id: string | null): void {
     }
   }
   pick(id)
+}
+/** A name in the picture; for someone who walks it is the device itself. */
+function choose(id: string): void {
+  if (walking.value === null) {
+    pick(id)
+    return
+  }
+  tap(id)
+  canvas.value?.focus({ preventScroll: true })
 }
 function pick(id: string | null): void {
   if (edit.on.value) {
@@ -232,6 +284,10 @@ function back(): void {
     return
   }
   if (panels.back()) return
+  if (walking.value !== null) {
+    stopWalking()
+    return
+  }
   if (room.value !== null) room.value = null
   else {
     cut.value = null
@@ -241,6 +297,7 @@ function back(): void {
 
 const visited = computed(() => (near.value !== null && isOpen(`device:${near.value}`) ? near.value : null))
 watch([level, room, side, cut, visited], ([l, r, s, c, d], [, , before]) => {
+  if (walking.value !== null) return
   scene.value?.show({ level: l, room: r, cut: c, device: d }, s === before ? undefined : s)
 })
 watch(() => context.value?.file, (file) => {
@@ -279,9 +336,11 @@ function place(next: Label[]): void {
   const [across, down] = [root.clientWidth, root.clientHeight]
   for (const [el, [width, height]] of sizes) {
     const id = el.dataset.mark ?? ''
-    const label = spots.get(id)
     const w = width + 8
     const h = height
+    const at = spots.get(id)
+    // At eye level things are often half outside the picture: then the name moves to the edge.
+    const label = walking.value === null || at === undefined || at.x < 0 || at.x > across ? at : { ...at, x: Math.max(w / 2, Math.min(across - w / 2, at.x)) }
     // A device keeps its own picture free: its text hangs above it.
     const up = id.startsWith('room:') ? 0 : 26
     const box = label === undefined ? null : { l: label.x - w / 2, t: label.y - up - h / 2, w, h }
@@ -336,7 +395,8 @@ function onEditKey(e: KeyboardEvent): boolean {
   return true
 }
 function onKey(e: KeyboardEvent): void {
-  if (onEditKey(e)) return
+  // The walk listens to the keys itself.
+  if (walking.value !== null || onEditKey(e)) return
   const steps: Record<string, [number, number, number]> = {
     ArrowLeft: [-0.12, 0, 1], ArrowRight: [0.12, 0, 1], ArrowUp: [0, -0.08, 1], ArrowDown: [0, 0.08, 1], '+': [0, 0, 0.9], '=': [0, 0, 0.9], '-': [0, 0, 1.1],
   }
@@ -350,7 +410,7 @@ function onKey(e: KeyboardEvent): void {
 let later: ReturnType<typeof setTimeout> | null = null
 const PICTURE_MS = 300_000
 async function takePicture(): Promise<void> {
-  const plain = level.value === null && cut.value === null && side.value === 'back' && !energyView.value && !edit.on.value && moment.value?.live.value !== false
+  const plain = walking.value === null && level.value === null && cut.value === null && side.value === 'back' && !energyView.value && !edit.on.value && moment.value?.live.value !== false
   if (!props.example && plain && status.value === 'ready' && document.visibilityState === 'visible') await keepPicture((await scene.value?.picture()) ?? null)
   if (!gone) later = setTimeout(() => void takePicture(), PICTURE_MS)
 }
@@ -373,6 +433,7 @@ onMounted(async () => {
         labels: place,
         tap,
         moved: edit.moved,
+        walked: (where) => (walking.value = where),
         lost: (lost) => (status.value = lost ? 'lost' : 'loading'),
       },
       window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -391,6 +452,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   gone = true
   if (later !== null) clearTimeout(later)
+  if (hintTimer !== null) clearTimeout(hintTimer)
   observer?.disconnect()
   scene.value?.dispose()
   scene.value = null
@@ -435,7 +497,7 @@ onBeforeUnmount(() => {
     v-else
     ref="stage"
     class="stage"
-    :class="[screen, { night: dark }]"
+    :class="[screen, { night: dark, afoot: walking !== null }]"
     @keydown.esc="back"
   >
     <img
@@ -450,7 +512,7 @@ onBeforeUnmount(() => {
       :class="{ shown: status === 'ready' }"
       tabindex="0"
       role="application"
-      :aria-label="`${title} in 3D. Draai met de pijltjestoetsen, zoom met plus en min.`"
+      :aria-label="walking === null ? `${title} in 3D. Draai met de pijltjestoetsen, zoom met plus en min.` : `Rondlopen door het huis. Loop met de pijltjestoetsen of W A S D, stop met Escape.`"
       @keydown="onKey"
     />
     <div
@@ -466,7 +528,7 @@ onBeforeUnmount(() => {
         :class="[m.tone, { chosen: isOpen(m.id), off: m.off }]"
         :data-mark="m.id"
         :aria-pressed="isOpen(m.id)"
-        @click="pick(m.id)"
+        @click="choose(m.id)"
       >
         <span>{{ m.name }}<small v-if="m.detail !== null">{{ m.detail }}</small></span>
       </button>
@@ -511,7 +573,7 @@ onBeforeUnmount(() => {
       </div>
       <slot />
       <div
-        v-if="context !== null"
+        v-if="context !== null && walking === null"
         class="tools"
       >
         <button
@@ -600,8 +662,30 @@ onBeforeUnmount(() => {
     <div
       ref="foot"
       class="foot"
+      :class="{ walk: walking !== null }"
     >
+      <WalkStick
+        v-if="walking !== null && coarse && !(sheet && panels.open.value.length > 0)"
+        @steer="(x, y) => scene?.steerWalk(x, y)"
+      />
+      <p
+        v-if="walking !== null && hint"
+        class="glass hint"
+        role="status"
+      >
+        {{ coarse ? 'Loop met de joystick, kijk rond met je vinger. Tik op een lamp om hem te schakelen.' : 'Loop met W A S D of de pijltjes, kijk rond door te slepen. Klik op een lamp om hem te schakelen.' }}
+      </p>
+      <button
+        v-if="walking !== null"
+        v-show="!sheet || panels.open.value.length === 0"
+        type="button"
+        class="glass chip stop"
+        @click="stopWalking"
+      >
+        Stoppen
+      </button>
       <div
+        v-if="walking === null"
         v-show="!sheet || panels.open.value.length === 0"
         class="extra"
         :class="{ only: sliding && screen === 'phone' }"
@@ -658,6 +742,14 @@ onBeforeUnmount(() => {
           Doorsnede
         </button>
         <button
+          v-if="!edit.on.value && status === 'ready'"
+          type="button"
+          class="glass chip"
+          @click="walk"
+        >
+          <span class="long">Rondlopen</span><span class="short">Lopen</span>
+        </button>
+        <button
           v-if="context !== null || model.estimates.length > 0"
           type="button"
           class="glass chip"
@@ -685,6 +777,7 @@ onBeforeUnmount(() => {
       />
 
       <nav
+        v-if="walking === null"
         class="glass levels"
         aria-label="Verdieping"
       >
@@ -883,6 +976,27 @@ h1 {
   box-shadow: 0 6px 24px rgb(60 45 30 / 14%);
 }
 
+.foot.walk {
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.hint {
+  max-width: 44ch;
+  margin-inline: auto;
+  padding: 10px 16px;
+  border-radius: 18px;
+  font-size: 0.875rem;
+}
+
+.stop {
+  margin-left: auto;
+}
+
+.hint + .stop {
+  margin-left: 0;
+}
+
 .time {
   flex: 0 100 430px;
   min-width: 320px;
@@ -942,6 +1056,20 @@ h1 {
   background: linear-gradient(var(--haze) 55%, transparent);
   opacity: 0.88;
   content: '';
+}
+
+/* At eye level the ceiling and the sky stay in sight: the texts have a card of their own. */
+.afoot .head::before {
+  content: none;
+}
+
+.afoot .title {
+  display: block;
+  width: fit-content;
+  padding: 8px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+  background: var(--glass);
 }
 
 .head > * {
@@ -1100,6 +1228,22 @@ h1 {
 }
 
 @media (width < 560px) {
+  /* The hint goes above the joystick. */
+  .foot.walk {
+    flex-wrap: wrap;
+  }
+
+  .hint {
+    order: -1;
+    flex: 1 0 100%;
+    max-width: none;
+  }
+
+  .stop,
+  .hint + .stop {
+    margin-left: auto;
+  }
+
   .levels button {
     font-size: 0.8125rem;
   }

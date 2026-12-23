@@ -27,6 +27,10 @@ export interface SurfaceOptions {
   receives: number
   /** For the lid on a wall that is cut open: visible while the cut is between these heights. */
   lid?: [number, number]
+  /** A piece that moves by itself, such as a door leaf: it gets geometries of its own (`Built.pieces`). */
+  own?: string
+  /** Takes no part in the baked light: a ceiling, which is only there for someone who walks through the house. */
+  bare?: boolean
 }
 
 interface Group {
@@ -56,6 +60,8 @@ const up = new Vector3(0, 0, 1)
 
 export interface Built {
   geometries: Map<SurfaceName, BufferGeometry>
+  /** The same for every piece that moves by itself, by its name. */
+  pieces: Map<string, Map<SurfaceName, BufferGeometry>>
   /** All baked surfaces together, for the light map. */
   bake: BufferGeometry
   atlas: number
@@ -63,6 +69,7 @@ export interface Built {
 
 export class SurfaceBuilder {
   private readonly groups = new Map<SurfaceName, Group>()
+  private readonly pieces = new Map<string, Map<SurfaceName, Group>>()
   /** Without a light map there are no rectangles to pack. */
   constructor(private readonly baked = true) {}
 
@@ -88,8 +95,8 @@ export class SurfaceBuilder {
     const minV = Math.min(...uv.map((q) => q.y))
     const width = Math.max(...uv.map((q) => q.x)) - minU
     const height = Math.max(...uv.map((q) => q.y)) - minV
-    const rect = this.baked ? this.rects.push({ width, height, x: 0, y: 0, w: 0, h: 0 }) - 1 : 0
-    const group = this.group(material)
+    const rect = this.baked && options.bare !== true ? this.rects.push({ width, height, x: 0, y: 0, w: 0, h: 0 }) - 1 : 0
+    const group = this.group(material, options)
     const faces = p.length === 4 && !flat ? [[0, 1, 2], [0, 2, 3]] : ShapeUtils.triangulateShape(uv, [])
     for (const face of faces) {
       for (const i of face) {
@@ -125,7 +132,7 @@ export class SurfaceBuilder {
     ]
     const out = [nb.clone().negate(), na, nb, na.clone().negate()]
     const inner: [number, number][] = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
-    const group = this.group(material)
+    const group = this.group(material, options)
     const put = (middle: Vector3, n: Vector3, from: Face | null): void => {
       const q = middle.clone().addScaledVector(n, r)
       const t = from === null ? new Vector2() : new Vector2(q.dot(from.u), q.dot(from.v))
@@ -187,7 +194,7 @@ export class SurfaceBuilder {
     g.applyMatrix4(matrix)
     const position = g.getAttribute('position')
     const normal = g.getAttribute('normal')
-    const group = this.group(material)
+    const group = this.group(material, options)
     for (let i = 0; i < position.count; i++) {
       const q = new Vector3().fromBufferAttribute(position, i)
       this.vertex(group, q, new Vector3().fromBufferAttribute(normal, i), cloth ? new Vector2(q.x + q.z * 0.5, q.y + q.z) : new Vector2(q.x, q.z), 0, [0.5, 0.5], options)
@@ -198,7 +205,7 @@ export class SurfaceBuilder {
 
   /** One leaf or blade: a small face with a chosen normal, so foliage is lit as a soft whole. */
   leaf(points: Vector3[], normal: Vector3, material: SurfaceName, options: SurfaceOptions, colour?: Vector2): void {
-    const group = this.group(material)
+    const group = this.group(material, options)
     for (let i = 1; i + 1 < points.length; i++) {
       for (const q of [points[0], points[i], points[i + 1]]) {
         if (q !== undefined) this.vertex(group, q, normal, colour ?? new Vector2(q.x, q.y), 0, [0.5, 0.5], options)
@@ -208,7 +215,7 @@ export class SurfaceBuilder {
 
   /** A flat card with a drawing on it: foot left, foot right, top right, top left. */
   card(points: [Vector3, Vector3, Vector3, Vector3], normal: Vector3, material: CardName, options: SurfaceOptions): void {
-    const group = this.group(material)
+    const group = this.group(material, options)
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const q = points[i]
       if (q !== undefined) this.vertex(group, q, normal, new Vector2(i === 1 || i === 2 ? 1 : 0, i > 1 ? 1 : 0), 0, [0.5, 0.5], options)
@@ -219,7 +226,9 @@ export class SurfaceBuilder {
     const atlas = pack(this.rects, maxAtlas)
     const geometries = new Map<SurfaceName, BufferGeometry>()
     const all: { position: number[]; normal: number[]; uv1: number[]; light: number[] } = { position: [], normal: [], uv1: [], light: [] }
-    for (const [material, g] of this.groups) {
+    const pieces: Built['pieces'] = new Map([...this.pieces.keys()].map((own) => [own, new Map()]))
+    const lists = [{ groups: this.groups, into: geometries }, ...[...this.pieces].map(([own, groups]) => ({ groups, into: pieces.get(own) ?? geometries }))]
+    for (const { into, material, g } of lists.flatMap(({ groups, into }) => [...groups].map(([material, g]) => ({ into, material, g })))) {
       const count = g.rect.length
       const uv1 = new Float32Array(count * 2)
       for (let i = 0; i < count; i++) {
@@ -243,21 +252,23 @@ export class SurfaceBuilder {
       geometry.setAttribute('uv', new BufferAttribute(new Float32Array(g.uv), 2))
       geometry.setAttribute('uv1', new BufferAttribute(uv1, 2))
       geometry.setAttribute('aPart', new BufferAttribute(new Float32Array(g.part), 4))
-      geometries.set(material, geometry)
+      into.set(material, geometry)
     }
     const bake = new BufferGeometry()
     bake.setAttribute('position', new BufferAttribute(new Float32Array(all.position), 3))
     bake.setAttribute('normal', new BufferAttribute(new Float32Array(all.normal), 3))
     bake.setAttribute('uv1', new BufferAttribute(new Float32Array(all.uv1), 2))
     bake.setAttribute('aLight', new BufferAttribute(new Float32Array(all.light), 2))
-    return { geometries, bake, atlas }
+    return { geometries, pieces, bake, atlas }
   }
 
-  private group(material: SurfaceName): Group {
-    let group = this.groups.get(material)
+  private group(material: SurfaceName, { own }: SurfaceOptions): Group {
+    let groups = own === undefined ? this.groups : this.pieces.get(own)
+    if (groups === undefined) this.pieces.set(own ?? '', groups = new Map())
+    let group = groups.get(material)
     if (group === undefined) {
       group = { position: [], normal: [], uv: [], rect: [], local: [], part: [], level: [], receives: [] }
-      this.groups.set(material, group)
+      groups.set(material, group)
     }
     return group
   }
