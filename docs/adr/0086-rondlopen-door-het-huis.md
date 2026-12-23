@@ -1,6 +1,6 @@
 # ADR 0086: Rondlopen door het huis op ooghoogte
 
-- Status: voorgesteld (wacht op akkoord van de eigenaar op de beelden)
+- Status: geaccepteerd
 - Datum: 2026-12-23
 - Bouwt voort op: ADR 0078, ADR 0081 en ADR 0085
 
