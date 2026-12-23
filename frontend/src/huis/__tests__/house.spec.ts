@@ -4,8 +4,7 @@ import { exampleHouse } from '../demo/example'
 import { contains, mainRooms, roomSize } from '../model/rooms'
 import { houseModelSchema, type Room } from '../model/schema'
 import { Around3D, blocks } from '../scene/around'
-import { underside } from '../model/ceiling'
-import { HouseBuilder } from '../scene/house'
+import { HouseBuilder, underside } from '../scene/house'
 import { Parts } from '../scene/parts'
 import { winder } from '../scene/stairs'
 import { pack } from '../scene/surfaces'
@@ -83,7 +82,7 @@ describe('HouseBuilder', () => {
 })
 
 describe('a dormer', () => {
-  it.each(['back', 'front'] as const)('at the %s keeps its outside above the roof and has a plastered inside', (side) => {
+  it.each(['back', 'front'] as const)('at the %s keeps its outside above the roof', (side) => {
     const raw = exampleHouse()
     if (raw.roof === undefined) throw new Error('example has a roof')
     const y = side === 'front' ? [0.8, 3.1] : [-3.1, -0.8]
@@ -93,17 +92,10 @@ describe('a dormer', () => {
     if (roof === undefined) throw new Error('the roof is kept')
     const house = new HouseBuilder(next, 0.1)
     const { geometries } = house.surfaces.build(1024)
-    const corners = (name: 'moss' | 'white'): { x: number; y: number; z: number; across: number; part: number }[] => {
-      const [p, n, part] = ['position', 'normal', 'aPart'].map((key) => geometries.get(name)?.getAttribute(key))
-      return Array.from({ length: p?.count ?? 0 }, (_, i) => ({ x: p?.getX(i) ?? 0, y: -(p?.getZ(i) ?? 0), z: p?.getY(i) ?? 0, across: n?.getX(i) ?? 0, part: part?.getX(i) ?? -1 }))
-    }
-    const outside = corners('moss')
+    const position = geometries.get('moss')?.getAttribute('position')
+    const outside = Array.from({ length: position?.count ?? 0 }, (_, i) => ({ y: -(position?.getZ(i) ?? 0), z: position?.getY(i) ?? 0 }))
     expect(outside.length).toBeGreaterThan(0)
     expect(outside.filter((q) => q.z < underside(roof, q.y))).toEqual([])
-    const ways = corners('white').filter((q) => q.part === house.result.ceiling && Math.abs(q.across) > 0.99 && Math.abs(q.x) > 1.4 && Math.abs(q.x) < 1.6)
-    // Both sides look into the room.
-    expect(new Set(ways.map((q) => Math.sign(q.across) === -Math.sign(q.x)))).toEqual(new Set([true]))
-    expect(new Set(ways.map((q) => Math.sign(q.x)))).toEqual(new Set([-1, 1]))
   })
 })
 

@@ -70,14 +70,13 @@ const focus = /* glsl */ `
   uniform mat4 uWorld;
   uniform vec4 uHouse;
   uniform float uOpen;
-  /** Metres outside the house. */
-  float beyond(vec2 uv) {
+  /** 0 in the house, 1 well away from it. */
+  float away(vec2 uv) {
+    if (uOpen <= 0.0) return 0.0;
     vec4 p = uWorld * vec4(at(uv), 1.0);
     vec2 d = max(max(uHouse.xy - p.xz, p.xz - uHouse.zw), 0.0);
-    return length(d);
-  }
-  /** 0 in the house, 1 well away from it. */
-  float away(vec2 uv) { return uOpen <= 0.0 ? 0.0 : smoothstep(0.3, 7.0, beyond(uv)) * uOpen; }`
+    return smoothstep(0.3, 7.0, length(d)) * uOpen;
+  }`
 /** A quarter of the size, with in alpha how far away it is, so the house itself never smears into its surroundings. */
 const lessFragment = /* glsl */ `
   varying vec2 vUv;
@@ -110,7 +109,6 @@ const showFragment = /* glsl */ `
   uniform sampler2D uSoft;
   uniform float uNight;
   uniform float uSolid;
-  uniform float uIndoors;
   ${place}
   ${focus}
   /** The shade is worked out at half the size; along an edge only what is as far away counts, so it stays as straight as the edge. */
@@ -143,8 +141,8 @@ const showFragment = /* glsl */ `
     }
     // By day an open floor is under a roof that is not drawn: lift it, as a camera does with its
     // exposure, and take out the blue of the sky with its white balance.
-    float inside = max(uOpen * (1.0 - far), uIndoors > 0.0 && depth < 1.0 ? uIndoors * (1.0 - smoothstep(0.02, 0.3, beyond(vUv))) : 0.0) * (1.0 - uNight);
-    c = mix(c, pow(c, vec3(0.72, 0.71, 0.70)) * vec3(0.965, 1.0, 1.055), inside);
+    float inside = uOpen * (1.0 - uNight) * (1.0 - far);
+    c = mix(c, pow(c, vec3(0.72, 0.71, 0.70)) * vec3(0.985, 1.0, 1.025), inside);
     c += texture2D(uShine, vUv).rgb * mix(0.10, 0.5, uNight);
     // The look of a film: cool in the shade, warm in the light, and a little more depth in between.
     float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -166,8 +164,6 @@ export interface Mood {
   night: number
   /** An open floor: what lies around the house steps back and gets out of focus. */
   open: boolean
-  /** 1 for someone who stands in the house: the rooms get the same lift as an open floor, what is behind the windows does not. */
-  indoors: number
   /** A see-through house has no shade of its own. */
   solid: number
 }
@@ -216,7 +212,7 @@ export class Finish {
       less: make(lessFragment, { uFrom: { value: this.target.texture }, uPixel: { value: new Vector2() }, uFar: { value: 0 } }),
       blur: make(blurFragment, { uFrom: { value: null }, uStep: { value: new Vector2() } }),
       show: make(showFragment, {
-        uColour: { value: this.target.texture }, uShade: { value: this.shade[0].texture }, uShine: { value: this.shine[0].texture }, uSoft: { value: this.soft[0].texture }, uNight: { value: 0 }, uSolid: { value: 1 }, uIndoors: { value: 0 },
+        uColour: { value: this.target.texture }, uShade: { value: this.shade[0].texture }, uShine: { value: this.shine[0].texture }, uSoft: { value: this.soft[0].texture }, uNight: { value: 0 }, uSolid: { value: 1 },
       }),
     }
     this.passes.show.depthTest = this.passes.show.depthWrite = true
@@ -256,7 +252,7 @@ export class Finish {
     camera.layers.enable(LIVE)
     this.back.copy(camera.projectionMatrixInverse)
     for (const pass of Object.values(passes)) this.set(pass, { uWorld: camera.matrixWorld, uOpen: mood.open ? 1 : 0 })
-    this.set(passes.show, { uNight: mood.night, uSolid: mood.solid, uIndoors: mood.indoors })
+    this.set(passes.show, { uNight: mood.night, uSolid: mood.solid })
 
     const [a, b] = this.shade
     // Pixels per metre at one metre distance, in the half picture.

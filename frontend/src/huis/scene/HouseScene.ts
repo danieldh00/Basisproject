@@ -11,13 +11,11 @@ import type { DeviceNow } from '../model/live'
 import { snap } from '../model/arrange'
 import { corners, routes, type Route } from '../model/routes'
 import type { HouseModel, MaterialName, Point3, Room } from '../model/schema'
-import { WalkMap, type Where } from '../model/walk'
 import { Cars } from './cars'
 import { Around3D, blocks, type Aside } from './around'
 import { createBake, type Bake } from './bake'
 import { Devices, isBehind, toScene } from './devices'
 import { Glow } from './glow'
-import { Leaves } from './leaves'
 import { Handles, type Handle } from './handles'
 import { HouseBuilder, type WallPart } from './house'
 import { Firmament } from './firmament'
@@ -33,7 +31,6 @@ import { Finish, LIVE } from './finish'
 import { Touch } from './touch'
 import { cardNames, drawCard, type CardName } from './foliage'
 import { seasonOf } from './plants'
-import { eyeAngle, Walker } from './walker'
 import { seeded } from './random'
 import type { InnerName, SurfaceName } from './surfaces'
 import { defaultColours, drawSurface } from './textures'
@@ -98,33 +95,15 @@ export interface HouseSceneEvents {
   tap: (id: string | null) => void
   /** A device or a corner of a stream was dropped somewhere else in the edit mode. */
   moved: (move: Move) => void
-  /** Someone who walks through the house comes into another room. */
-  walked: (where: Where) => void
   /** The browser dropped the 3D context (true), or gave it back (false). */
   lost: (lost: boolean) => void
 }
-
-/** A walk through the house. Until the camera has come down (`landed`) the house stays open as it was. */
-interface Stroll { walker: Walker; landed: boolean; where: Where; from: { eye: Vector3; target: Vector3 }; start: number; length: number }
 
 const LOW_WALL = 0.28
 const INNER_WALL = 1.15
 const VIEW_ANGLE = 32
 /** This much around a chosen device stays in the picture, in metres. */
 const NEAR = 1.5
-/** At eye level a wall is close by: then what is right in front of the camera is drawn too. */
-const CLOSE = 0.05
-const CLIP = 0.4
-/** An arm's length and a bit: what someone can switch, and what is close enough to have its name. */
-const REACH = 3.5
-const NAMED = 1.6
-/** How well rooms without a lamp can be read at night, compared to an open floor. */
-const MOONLIT = 0.5
-/** From close by, the shine of a lit room on its windows is thinner: one looks inside. */
-const PANE = 0.25
-/** How much window glass covers: from outside it mirrors the sky, from inside you look through it. */
-const GLASS = 0.62
-const CLEAR = 0.12
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 /** A drawn frame that takes longer than this makes turning jerky. */
 const SLOW_MS = 24
@@ -186,10 +165,6 @@ export class HouseScene {
   private readonly handles = new Handles()
   private editing: Editing = { on: false, device: null, stream: null }
   private grip: Grip | null = null
-  private stroll: Stroll | null = null
-  private readonly leaves: Leaves
-  /** 0 outside, 1 for someone who stands in the house. */
-  private indoors = 0
   private now: HouseNow | null = null
   private readonly shells: Mesh[] = []
   private ghost = { now: 0, goal: 0 }
@@ -255,16 +230,6 @@ export class HouseScene {
       this.solid(geometry, this.material(name), name)
       if (name !== 'glass') this.shell(geometry, name)
     }
-    this.leaves = new Leaves(this.house.doors, model.levels.map((l) => l.floor))
-    for (const [id, geometries] of built.pieces) {
-      for (const [name, geometry] of geometries) {
-        const meshes = [this.solid(geometry, this.material(name), name), ...(name === 'glass' ? [] : [this.shell(geometry, name)])]
-        for (const mesh of meshes) {
-          const group = this.leaves.hang(id, mesh)
-          if (group !== null) this.scene.add(group)
-        }
-      }
-    }
     for (const [name, geometry] of this.around.surfaces.build(64).geometries) this.solid(geometry, this.material(name, this.outer), name)
     this.scene.fog = new Fog('#ffffff', 50, 120)
     this.firmament = new Firmament(this.renderer, this.scene, this.house.parts.weather, model, plain ? 1024 : small ? 2048 : 4096)
@@ -284,7 +249,7 @@ export class HouseScene {
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
     this.spots = new Spots(model, this.house.parts.cut)
     this.daylight = new Daylight(model, this.house.parts.cut)
-    this.scene.add(this.handles.group, this.spots.beams, this.spots.lamps)
+    this.scene.add(this.handles.group, this.spots.beams)
     for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
     this.camera.layers.enable(LIVE)
     if (file !== null) this.furnish(file)
@@ -365,7 +330,8 @@ export class HouseScene {
     })
     this.streams.resize(this.width, this.height)
     this.devices.arrange(this.editing.on)
-    this.reveal()
+    this.devices.open(this.shownLevel())
+    this.between()
     this.hold()
     this.shadowsDue = true
     if (this.now !== null) this.update(this.now)
@@ -379,28 +345,15 @@ export class HouseScene {
     this.request()
   }
 
-  /** Someone walks through the house and has landed on their feet. */
-  private get walking(): Stroll | null {
-    return this.stroll?.landed === true ? this.stroll : null
-  }
-
-  /** Shows the devices and lamps of what is open. */
-  private reveal(): void {
-    this.devices?.open(this.shownLevel(), this.walking?.where.level ?? null)
-    this.spots.lamps.visible = this.walking !== null
-    this.between()
-  }
-
-  /** The open level, or all of them in the cut house and for someone who walks. */
+  /** The open level, or all of them in the cut house. */
   private shownLevel(): number | 'all' | null {
-    if (this.walking !== null) return 'all'
     return this.view.cut != null ? 'all' : this.view.level
   }
 
   private between(): void {
     const { level: at } = this.view
-    this.spots.open(this.walking?.where.level ?? this.shownLevel())
-    this.daylight.open(this.walking?.where.level ?? this.shownLevel())
+    this.spots.open(this.shownLevel())
+    this.daylight.open(this.shownLevel())
     const level = at === null ? undefined : this.model.levels[at]
     // The ground floor also shows what lies in the crawl space.
     this.streams?.between(level === undefined ? null : [at === 0 ? -100 : level.floor - 0.1, level.floor + level.ceiling + 0.2])
@@ -504,131 +457,6 @@ export class HouseScene {
     return caster.ray
   }
 
-  /** Comes down to eye level: in the chosen room, or outside in front of the front door. */
-  walk(): void {
-    if (this.stroll !== null) return
-    const { target } = this.spherical()
-    this.view = { ...this.view, cut: null, device: null }
-    this.slice(null)
-    this.reveal()
-    const map = new WalkMap(this.model, this.file?.devices)
-    const start = map.start(this.view.level, this.view.room)
-    const walker = new Walker(map, start, () => {
-      this.turned = true
-      this.request()
-    })
-    this.flight = null
-    this.spin.theta = this.spin.phi = 0
-    this.controls.enabled = false
-    this.stroll = { walker, landed: false, where: map.where(start), from: { eye: this.camera.position.clone(), target }, start: performance.now(), length: 1700 }
-    this.camera.clearViewOffset()
-    walker.listen(this.canvas, this.names, (x, y) => {
-      this.reach(x, y)
-    })
-    this.events.walked(this.stroll.where)
-    this.request()
-  }
-
-  /** The joystick of someone who walks: right and ahead, from -1 to 1. */
-  steerWalk(x: number, y: number): void {
-    this.stroll?.walker.steer(x, y)
-  }
-
-  /** Back to the house from above, at the level where the walk ended. */
-  leave(view: HouseView): void {
-    if (this.stroll === null) return
-    this.stroll.walker.leave()
-    this.stroll = null
-    this.leaves.meet(null)
-    this.controls.enabled = true
-    this.shadowsDue = true
-    this.offset()
-    if (this.now !== null) this.update(this.now)
-    this.show(view)
-  }
-
-  /** One frame of a walk; true while the house itself moves. */
-  private stride(stroll: Stroll, seconds: number, now: number): boolean {
-    const { walker } = stroll
-    if (!stroll.landed) {
-      const t = this.calm ? 1 : Math.min(1, (now - stroll.start) / stroll.length)
-      walker.see(this.camera, this.controls.target)
-      const [eye, target] = [this.camera.position.clone(), this.controls.target.clone()]
-      const k = ease(t)
-      // From behind the house to the front door the way leads over the roof.
-      const roof = (this.model.roof?.ridge[1] ?? 6) + 5
-      const over = this.view.level === null ? stroll.from.eye.clone().add(eye).multiplyScalar(0.5).setY(Math.max(roof, stroll.from.eye.y) * 1.25) : stroll.from.eye.clone().lerp(eye, 0.5)
-      this.camera.position.copy(stroll.from.eye).multiplyScalar((1 - k) * (1 - k)).addScaledVector(over, 2 * k * (1 - k)).addScaledVector(eye, k * k)
-      this.controls.target.copy(stroll.from.target).lerp(target, k)
-      if (t >= 1) {
-        stroll.landed = true
-        this.reveal()
-        if (this.now !== null) this.update(this.now)
-      }
-      return true
-    }
-    if (walker.step(seconds)) this.turned = true
-    const where = walker.map.where(walker.feet)
-    const before = stroll.where
-    if (where.level !== before.level || where.inside !== before.inside || (where.room !== before.room && (where.room !== null || !where.inside))) {
-      stroll.where = where
-      if (where.level !== before.level) {
-        this.reveal()
-        if (this.now !== null) this.update(this.now)
-      }
-      this.events.walked(where)
-    }
-    this.leaves.meet({ ...walker.feet, yaw: walker.yaw })
-    walker.see(this.camera, this.controls.target)
-    return false
-  }
-
-  /** Glides to the wide view of someone who walks, or back; true while it changes. */
-  private focal(seconds: number): boolean {
-    const goal = this.stroll === null ? VIEW_ANGLE : eyeAngle(this.width / this.height)
-    const near = this.stroll === null && this.flight === null ? CLIP : CLOSE
-    if (this.camera.fov === goal && this.camera.near === near) return false
-    const next = this.calm ? goal : this.camera.fov + (goal - this.camera.fov) * (1 - Math.exp(-seconds * 4))
-    this.camera.fov = Math.abs(goal - next) < 0.05 ? goal : next
-    this.camera.near = near
-    this.camera.updateProjectionMatrix()
-    return true
-  }
-
-  /** What someone who walks can see and is close to. */
-  private nearby(): { id: string; at: Point3; size: number }[] {
-    const { walking: stroll } = this
-    if (stroll === null) return []
-    const { x, y, z } = this.camera.position
-    const eye: Point3 = [x, -z, y]
-    const { map } = stroll.walker
-    const open = this.leaves.open
-    const far = (at: Point3): number => Math.hypot(at[0] - eye[0], at[1] - eye[1], at[2] - eye[2])
-    return (this.devices?.visible() ?? []).flatMap(({ id, at, device }) => (far(at) < (device.control === undefined ? NAMED : REACH) && !(isOutdoors(device) && isBehind(device, eye)) && map.sees(eye, at, open) ? [{ id, at, size: device.kind in appliances ? 0.5 : 0.16 }] : []))
-  }
-
-  /** A tap of someone who walks: the device there, or the one that a lamp in the ceiling listens to. */
-  private reach(x: number, y: number): void {
-    const { walking: stroll } = this
-    if (stroll === null) return
-    const { x: ex, y: ey, z: ez } = this.camera.position
-    const eye: Point3 = [ex, -ez, ey]
-    const lamps = this.spots.hanging(stroll.where.level).flatMap(({ entity, at }) => {
-      const device = this.file?.devices.find((d) => d.entities.state === entity)
-      const below: Point3 = [at[0], at[1], at[2] - 0.05]
-      return device !== undefined && Math.hypot(at[0] - ex, at[1] + ez, at[2] - ey) < REACH && stroll.walker.map.sees(eye, below, this.leaves.open) ? [{ id: device.id, at: below, size: 0.12 }] : []
-    })
-    const pixels = this.height / (2 * Math.tan((this.camera.fov * Math.PI) / 360))
-    const hits = [...this.nearby(), ...lamps].flatMap(({ id, at, size }) => {
-      const q = this.onScreen(at)
-      const away = q.visible ? Math.hypot(q.x - x, q.y - y) : Infinity
-      const wide = Math.max(NEAR_DEVICE, (size * pixels) / Math.max(0.3, Math.hypot(at[0] - ex, at[1] + ez, at[2] - ey)))
-      return away < wide ? [{ id, off: away / wide }] : []
-    })
-    const hit = hits.sort((a, b) => a.off - b.off)[0]
-    this.events.tap(hit === undefined ? null : `device:${hit.id}`)
-  }
-
   /** Shows another level or room; the camera flies there. */
   show(view: HouseView, from?: 'front' | 'back'): void {
     const before = this.view
@@ -641,7 +469,8 @@ export class HouseScene {
     this.nearest = view.device == null ? Infinity : this.spherical().at.radius
     this.own = false
     this.slice(view.cut ?? null)
-    this.reveal()
+    this.devices?.open(this.shownLevel())
+    this.between()
     this.hold()
     // An open floor is only readable from above.
     this.controls.maxPolarAngle = view.level === null ? 1.5 : 1.12
@@ -698,12 +527,8 @@ export class HouseScene {
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.streams?.resize(width, height)
-    if (this.stroll !== null) {
-      this.camera.updateProjectionMatrix()
-      this.request()
-      return
-    }
-    this.offset()
+    // The house sits in the middle of the free space, not behind a panel.
+    this.camera.setViewOffset(width, height, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, width, height)
     if (first || turned || (this.flight === null && !this.own)) this.jump()
     // A panel that opens during a flight changes where it ends.
     else if (this.flight !== null) {
@@ -712,12 +537,6 @@ export class HouseScene {
       this.flight.to = goal
     }
     this.request()
-  }
-
-  /** The house sits in the middle of the free space, not behind a panel. */
-  private offset(): void {
-    const { width, height, insets } = this
-    this.camera.setViewOffset(width, height, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, width, height)
   }
 
   /** Rotates or zooms by a step, for the keyboard. */
@@ -734,7 +553,6 @@ export class HouseScene {
 
   dispose(): void {
     this.disposed = true
-    this.stroll?.walker.leave()
     cancelAnimationFrame(this.frame)
     this.cleanup.forEach((run) => {
       run()
@@ -767,7 +585,7 @@ export class HouseScene {
   }
 
   /** One mesh per material, with a shadow that follows the moving parts. */
-  private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: SurfaceName): Mesh {
+  private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: SurfaceName): void {
     const mesh = new Mesh(geometry, material)
     const foliage = isCard(name) || name === 'leaves' || name === 'blossom' || name === 'petals' || name === 'grass'
     mesh.frustumCulled = false
@@ -782,7 +600,6 @@ export class HouseScene {
     })
     this.geometries.push(geometry)
     this.scene.add(mesh)
-    return mesh
   }
 
   private colour(name: Exclude<SurfaceName, CardName>): string {
@@ -801,7 +618,7 @@ export class HouseScene {
     const material = new MeshStandardMaterial({ color: colour, roughness: isCard(name) || isInner(name) ? 0.9 : (roughness[name] ?? 0.85), metalness: isCard(name) || isInner(name) ? 0 : (metalness[name] ?? 0) })
     if (name === 'glass') {
       material.transparent = true
-      material.opacity = GLASS
+      material.opacity = 0.62
       material.depthWrite = false
       material.envMapIntensity = 1.7
     }
@@ -812,7 +629,7 @@ export class HouseScene {
   }
 
   /** A copy that only fills the depth, so a see-through house shows its nearest side and not every wall behind it. */
-  private shell(geometry: BufferGeometry, name: SurfaceName): Mesh {
+  private shell(geometry: BufferGeometry, name: SurfaceName): void {
     const material = new MeshDepthMaterial({ colorWrite: false })
     this.house.parts.attach(material, surfaceOf(name))
     const mesh = new Mesh(geometry, material)
@@ -821,7 +638,6 @@ export class HouseScene {
     mesh.visible = false
     this.shells.push(mesh)
     this.scene.add(mesh)
-    return mesh
   }
 
   /** Moves between a solid and a see-through house; false once it stands still. */
@@ -927,7 +743,7 @@ export class HouseScene {
     const { canvas, names } = this
     let down: { x: number; y: number; at: number; id: number } | null = null
     const press = (e: PointerEvent): void => {
-      down = e.isPrimary && this.stroll === null ? { x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId } : null
+      down = e.isPrimary ? { x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId } : null
     }
     const release = (e: PointerEvent): void => {
       if (down?.id !== e.pointerId) return
@@ -974,7 +790,7 @@ export class HouseScene {
       return [e.clientX - box.left, e.clientY - box.top]
     }
     const land = (e: PointerEvent): void => {
-      if (e.pointerType !== 'touch' || this.grip !== null || this.stroll !== null) return
+      if (e.pointerType !== 'touch' || this.grip !== null) return
       this.controls.enabled = false
       this.spin.theta = 0
       this.spin.phi = 0
@@ -987,7 +803,7 @@ export class HouseScene {
     const lift = (e: PointerEvent): void => {
       if (e.pointerType !== 'touch') return
       this.touch.up(e.pointerId, e.timeStamp)
-      if (!this.touch.busy) this.controls.enabled = this.stroll === null
+      if (!this.touch.busy) this.controls.enabled = true
     }
     const lost = (e: Event): void => {
       e.preventDefault()
@@ -1326,9 +1142,7 @@ export class HouseScene {
   /** Decides per part how it stands in this view: lifted, cut open or whole. */
   private aim(jump: boolean): boolean {
     const { parts, result } = this.house
-    // For someone who walks the house is whole, with its roof and ceilings.
-    const { walking } = this
-    const level = walking === null ? this.view.level : null
+    const { level } = this.view
     const gone = level !== null
     const eye = this.camera.position
     const facing = (w: WallPart): boolean => {
@@ -1347,7 +1161,6 @@ export class HouseScene {
       parts.aim(part, level !== null && i > level ? { fade: 0, lift: 2.2 } : {}, 0)
     })
     for (const c of result.covers) parts.aim(c.part, level !== null && c.level > level ? { fade: 0, lift: 3 } : {}, 0)
-    parts.aim(result.ceiling, walking === null ? { fade: 0 } : {}, 0)
     parts.aim(result.neighbours, gone ? { fade: 0 } : {}, 0)
     const tall = level === null ? undefined : this.model.levels[level]
     for (const item of result.tall) parts.aim(item.part, tall === undefined || item.top < tall.floor + 1.5 ? {} : { cut: tall.floor + LOW_WALL }, item.top)
@@ -1363,12 +1176,12 @@ export class HouseScene {
         continue
       }
       if (a.eave === null) {
-        const away = walking !== null ? false : a.keep && !gone ? this.within(a) : this.hides(a)
+        const away = a.keep && !gone ? this.within(a) : this.hides(a)
         parts.aim(a.part, { fade: away ? 0 : 1, shade: true }, 0)
         continue
       }
       // Houses always stay whole: the viewer rises above them. Only next door is cut open, at the height of the open floor.
-      const open = walking === null && a.attached && (tall !== undefined || this.within(a))
+      const open = a.attached && (tall !== undefined || this.within(a))
       parts.aim(a.part, open ? { cut: Math.min(a.eave, (tall?.floor ?? 0) + LOW_WALL) } : {}, a.eave)
     }
     return parts.step(jump ? 1 : Math.min(0.05, (performance.now() - this.last) / 1000), jump || this.calm)
@@ -1427,11 +1240,7 @@ export class HouseScene {
     }
     const seconds = Math.min(0.1, (now - this.last) / 1000)
     let busy = this.haunt(seconds, this.calm)
-    if (this.leaves.step(seconds, this.calm)) busy = true
-    if (this.stroll !== null) {
-      if (this.stride(this.stroll, seconds, now)) busy = true
-      this.camera.lookAt(this.controls.target)
-    } else if (this.flight !== null) {
+    if (this.flight !== null) {
       const { from, to, start, length } = this.flight
       const t = Math.min(1, (now - start) / length)
       const k = ease(t)
@@ -1451,28 +1260,20 @@ export class HouseScene {
       if (this.rise()) busy = true
       this.camera.lookAt(this.controls.target)
     }
-    if (this.focal(seconds)) this.turned = true
     if (this.aim(false)) busy = true
-    const inside = this.walking?.where.inside === true
-    if (this.indoors !== Number(inside)) {
-      const next = this.indoors + (Number(inside) - this.indoors) * (1 - Math.exp(-seconds * 5))
-      this.indoors = this.calm || Math.abs(Number(inside) - next) < 0.01 ? Number(inside) : next
-      this.material('glass').opacity = GLASS + (CLEAR - GLASS) * this.indoors
-      this.turned = true
-    }
     const { turned } = this
     this.turned = false
-    const sky = this.firmament.step(seconds, this.calm || !this.shown, this.opened())
+    const sky = this.firmament.step(seconds, this.calm || !this.shown, this.shownLevel() !== null)
     if (this.firmament.haze !== this.haze) {
       this.haze = this.firmament.haze
       this.events.haze(this.haze)
     }
     this.firmament.follow(this.camera, this.controls.target)
     // Around an open floor the evening stays dark, so the floor itself stands out.
-    this.house.parts.cut.uOpen.value = this.firmament.night * (this.walking !== null ? MOONLIT * this.indoors : this.opened() ? 1 : 0)
+    this.house.parts.cut.uOpen.value = this.shownLevel() === null ? 0 : this.firmament.night
     this.spots.night(this.firmament.night)
-    this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, this.opened())
-    this.glow.night(this.opened() ? 0 : this.firmament.night * (this.walking === null ? 1 : PANE))
+    this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, this.shownLevel() !== null)
+    this.glow.night(this.shownLevel() === null ? this.firmament.night : 0)
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, this.controls.target, this.camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
     this.frames++
@@ -1484,7 +1285,7 @@ export class HouseScene {
     const alive = this.alive(now)
     if (this.editing.on) this.handles.fit(this.camera)
     // The streams come once the house itself is drawn, never on their own.
-    if (this.streams !== null) this.streams.group.visible = this.shown && this.walking === null
+    if (this.streams !== null) this.streams.group.visible = this.shown
     // Nobody turns the house and no leaf moves: it is drawn once, and then only the running lights.
     const rests = this.finish !== null && !busy && !sky && !turned && (this.small || !this.firmament.moves(true))
     if (!rests || this.stale) {
@@ -1506,18 +1307,13 @@ export class HouseScene {
     if (busy || sky || turned || alive) this.again()
   }
 
-  /** The viewer looks into the rooms: on an open floor, in the cut house, or standing in one. */
-  private opened(): boolean {
-    return this.walking === null ? this.shownLevel() !== null : this.walking.where.inside
-  }
-
   /** The whole picture. */
   private draw(quick: boolean): void {
     if (this.finish === null) {
       this.renderer.render(this.scene, this.camera)
       return
     }
-    this.finish.take(this.scene, this.camera, { night: this.firmament.night, open: this.walking === null && this.opened(), indoors: this.indoors, solid: 1 - this.ghost.now }, quick)
+    this.finish.take(this.scene, this.camera, { night: this.firmament.night, open: this.shownLevel() !== null, solid: 1 - this.ghost.now }, quick)
     this.finish.show(this.scene, this.camera)
   }
 
@@ -1536,10 +1332,6 @@ export class HouseScene {
   }
 
   private labels(): void {
-    if (this.stroll !== null) {
-      this.events.labels(this.nearby().map(({ id, at }) => ({ id: `device:${id}`, ...this.onScreen(at) })))
-      return
-    }
     const level = this.view.level === null ? undefined : this.model.levels[this.view.level]
     const labels: Label[] = []
     for (const room of level?.rooms ?? []) {
@@ -1575,8 +1367,6 @@ const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || nam
 const ROOM_NEAR = 4.2
 /** How much of the house the houses across the street may cover before the viewer rises above them. */
 const MAY_HIDE = 0.2
-/** Large enough to be tapped anywhere. */
-const appliances = { fridge: 0, freezer: 0, washer: 0, dishwasher: 0, oven: 0, boiler: 0 }
 const isCard = (name: SurfaceName): name is CardName => (cardNames as readonly string[]).includes(name)
 
 function surfaceOf(name: SurfaceName): Surface {

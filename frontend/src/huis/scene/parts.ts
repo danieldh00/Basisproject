@@ -79,8 +79,8 @@ export interface Part {
  */
 const MODEL_LIGHT = 0.62
 /** By day on an open floor: what is left of the sky light from above, and how strong the windows are. */
-const BOUNCED = 0.62
-const WINDOW_LIGHT = 9
+const BOUNCED = 0.6
+const WINDOW_LIGHT = 22
 /** How much darker the surroundings get around an open floor in the evening. */
 const STEP_BACK = 0.3
 
