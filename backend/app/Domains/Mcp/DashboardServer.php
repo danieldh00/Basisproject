@@ -64,7 +64,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.25.0')]
+#[Version('1.25.1')]
 #[Instructions(<<<'MD'
     Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven, recept-maken for recipes and wijn-toevoegen for wines). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
