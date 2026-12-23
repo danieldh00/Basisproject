@@ -79,8 +79,8 @@ export interface Part {
  */
 const MODEL_LIGHT = 0.62
 /** By day on an open floor: what is left of the sky light from above, and how strong the windows are. */
-const BOUNCED = 0.55
-const WINDOW_LIGHT = 11
+const BOUNCED = 0.42
+const WINDOW_LIGHT = 34
 /** How much darker the surroundings get around an open floor in the evening. */
 const STEP_BACK = 0.3
 
@@ -186,7 +186,7 @@ export class Parts {
           if (outdoors < 0.5 && uRoofed > 0.0) irradiance = irradiance * mix(1.0, ${BOUNCED.toFixed(2)}, uRoofed) + uDay * uRoofed * ${WINDOW_LIGHT.toFixed(2)} * daylight(vSpot, inverseTransformDirection(normal, viewMatrix));
           // Right under a lamp white keeps its drawing, as in a photo that is exposed for the lamp.
           float strong = max(irradiance.r, max(irradiance.g, irradiance.b));
-          float knee = mix(1.5, 4.0, uRoofed);
+          float knee = mix(1.5, 5.5, uRoofed);
           if (outdoors < 0.5 && strong > knee) irradiance *= (knee + (strong - knee) / (1.0 + (strong - knee) / 1.1)) / strong;
         #endif
         #if defined(RE_IndirectSpecular) && defined(USE_ENVMAP)

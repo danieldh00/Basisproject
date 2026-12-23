@@ -106,6 +106,22 @@ function pile(c: Rgb): Recipe {
   }
 }
 
+/** The black cloth of an office chair: threads over and under each other, so it does not turn into one dark spot. */
+function woven(c: Rgb): Recipe {
+  const [period, count] = [0.24, 40]
+  return {
+    period: [period, period],
+    pixels: [512, 512],
+    draw(x, y) {
+      const [u, v] = [(x / period) * count, (y / period) * count]
+      const over = (Math.floor(u) + Math.floor(v)) % 2 === 0
+      const thread = Math.sin((over ? mod(v, 1) : mod(u, 1)) * Math.PI)
+      const tone = 0.62 + thread * 0.5 + (over ? 0.12 : 0) + (cloud(x / period, y / period, 6, 6, 121) - 0.5) * 0.12
+      return { colour: shade(c, tone), height: thread * 0.0009 }
+    },
+  }
+}
+
 /** Wall paint put on with a roller: an even colour with a very fine grain that only shows in light from the side. */
 function rolled(c: Rgb): Recipe {
   const period = 0.8
@@ -446,6 +462,8 @@ function recipe(name: MaterialName | InnerName, c: Rgb): Recipe | null {
         pixels: [cellNames.length * 8, 16],
         draw: (x, y) => ({ colour: parseColour(petals[cellNames[Math.floor(x)] ?? 'dry'][Math.floor(y)] ?? '#ffffff'), height: 0 }),
       }
+    case 'weave':
+      return woven(c)
     case 'bark':
       return rough(c, 0.5, 9, 0.7, 0.012)
     case 'asphalt':

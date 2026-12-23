@@ -607,6 +607,7 @@ export class HouseScene {
     // A wall that is cut through is dark, as on a drawing: then the rooms stand out and not the walls.
     if (name === 'cap') return '#47413d'
     if (name === 'petals') return '#ffffff'
+    if (name === 'weave') return '#3d3b38'
     const known = name === 'slabs' ? 'concrete' : name
     return this.model.colours[known] ?? defaultColours[known]
   }
@@ -1362,7 +1363,7 @@ export class HouseScene {
   }
 }
 
-const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals'
+const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals' || name === 'weave'
 /** Closer than this a small room no longer shows where it is. */
 const ROOM_NEAR = 4.2
 /** How much of the house the houses across the street may cover before the viewer rises above them. */

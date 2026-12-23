@@ -142,7 +142,7 @@ const showFragment = /* glsl */ `
     // By day an open floor is under a roof that is not drawn: lift it, as a camera does with its
     // exposure, and take out the blue of the sky with its white balance.
     float inside = uOpen * (1.0 - uNight) * (1.0 - far);
-    c = mix(c, pow(c, vec3(0.72, 0.71, 0.70)) * vec3(0.985, 1.0, 1.025), inside);
+    c = mix(c, pow(c, vec3(0.71)) * vec3(0.99, 1.0, 1.02), inside);
     c += texture2D(uShine, vUv).rgb * mix(0.10, 0.5, uNight);
     // The look of a film: cool in the shade, warm in the light, and a little more depth in between.
     float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));

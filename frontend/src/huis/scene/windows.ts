@@ -106,15 +106,21 @@ export class Daylight {
         if (outline === undefined) return
         const walls = level.walls.filter((w) => (w.height ?? level.ceiling) + w.base > 1.6)
         const others = level.rooms.filter((r) => r.outline !== outline).flatMap((r) => blocksOf(r.outline)).filter((b) => inSight(inside, b, walls))
-        for (const { x, y } of [...blocksOf(outline), ...others]) {
-          // The wall with the window itself belongs to the room too.
-          const [x0, x1] = [Math.min(x[0], Math.abs(at[0] - x[0]) < 0.4 ? at[0] : Infinity), Math.max(x[1], Math.abs(at[0] - x[1]) < 0.4 ? at[0] : -Infinity)]
-          const [y0, y1] = [Math.min(y[0], Math.abs(at[1] - y[0]) < 0.4 ? at[1] : Infinity), Math.max(y[1], Math.abs(at[1] - y[1]) < 0.4 ? at[1] : -Infinity)]
+        const lit = [...blocksOf(outline), ...others]
+        for (const block of lit) {
+          // Up to and with the walls, and up to the window itself; not over the edge of the next part.
+          const edge = (axis: 'x' | 'y', end: 0 | 1): number => {
+            const [value, glass, across] = [block[axis][end], at[axis === 'x' ? 0 : 1], axis === 'x' ? 'y' : 'x'] as const
+            if (lit.some((q) => q !== block && Math.abs(q[axis][end === 0 ? 1 : 0] - value) < 0.02 && q[across][0] < block[across][1] - 0.02 && q[across][1] > block[across][0] + 0.02)) return value
+            const facing = Math.abs(way[axis === 'x' ? 0 : 1]) > 0.7 && Math.abs(glass - value) < 0.4
+            const out = end === 0 ? -1 : 1
+            return Math.max(value * out + 0.03, facing ? glass * out : -Infinity) * out
+          }
           this.panes.push({
             level: index,
             at: new Vector4(at[0], at[2], -at[1], wide / 2),
             way: new Vector4(way[0], way[2], -way[1], high / 2),
-            room: new Vector4(x0, x1, -y1, -y0),
+            room: new Vector4(edge('x', 0), edge('x', 1), -edge('y', 1), -edge('y', 0)),
             tall: new Vector2(level.floor - 0.05, house.levels[index + 1]?.floor ?? 100),
           })
         }

@@ -8,7 +8,7 @@ import { Parts } from './parts'
 import { fallen, isLittered, plant, type Season } from './plants'
 import { seeded } from './random'
 import { winder } from './stairs'
-import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceOptions } from './surfaces'
+import { NO_OCCLUDER, OUTSIDE, SurfaceBuilder, type SurfaceName, type SurfaceOptions } from './surfaces'
 
 /** A wall that can sink: where it stands, which way is out, and its height range. */
 export interface WallPart {
@@ -382,7 +382,7 @@ export class HouseBuilder {
       else m.multiply(new Matrix4().makeTranslation(0, 0.5, 0))
       this.surfaces.shape(geometry, m, material, options)
     }
-    const soft = (parts: BufferGeometry[], cx: number, cy: number, z: number, material: MaterialName): void => {
+    const soft = (parts: BufferGeometry[], cx: number, cy: number, z: number, material: SurfaceName): void => {
       const c = add(add([base[0], base[1], base[2] + z], x, cx), y, cy)
       for (const part of parts) this.surfaces.shape(part, new Matrix4().makeRotationZ(a).setPosition(...c), material, options, true)
     }
@@ -422,7 +422,7 @@ export class HouseBuilder {
       plant(this.surfaces, this.random, { kind: 'shrub', at: [base[0], base[1]], radius: w / 2, height: h * 0.86, blossom: false }, options, this.detail, base[2] + h * 0.14)
     } else if (item.shape === 'office-chair') {
       const { cushions, tubes, wheels } = officeChair(w, d, h)
-      for (const c of cushions) soft([cushion(c.wide, c.thick, c.along, this.detail)], c.x, 0, 0, item.material)
+      for (const c of cushions) soft([cushion(c.wide, c.thick, c.along, this.detail)], c.x, 0, 0, item.material === 'dark' ? 'weave' : item.material)
       const place = new Matrix4().makeRotationZ(a).setPosition(...base)
       for (const { from, to, radius, material } of tubes) {
         const [p, q] = [new Vector3(...from), new Vector3(...to)]
