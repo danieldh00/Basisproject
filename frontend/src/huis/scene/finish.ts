@@ -12,6 +12,9 @@ const place = /* glsl */ `
   uniform mat4 uBack;
   /** The spot in front of the camera that this pixel shows, in metres. */
   vec3 at(vec2 uv) {
+    // The middle of the pixel that is measured; in between two pixels a wall seen from the side gets stripes.
+    vec2 size = vec2(textureSize(uDepth, 0));
+    uv = (floor(uv * size) + 0.5) / size;
     vec4 p = uBack * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0);
     return p.xyz / p.w;
   }`

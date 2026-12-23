@@ -9,27 +9,39 @@ import type { GableRoof, HouseModel, Level, Point2, Point3 } from './schema'
 /** Above the floor. Where the lamps hang tells it best. */
 export const ceilingOf = (level: Pick<Level, 'ceiling' | 'spots'>): number => Math.max(level.ceiling, ...level.spots.flatMap((s) => s.at.map(([, , z]) => z)))
 
-/** Height of the underside of the roof at a depth y. */
-export function underside(roof: GableRoof, y: number): number {
+/** Height of the underside of the roof at a depth y; right under the ridge `side` says which slope is meant. */
+export function underside(roof: GableRoof, y: number, side: 'back' | 'front' = y < roof.ridge[0] ? 'back' : 'front'): number {
   const [ry, rz] = roof.ridge
-  const [ey, ez] = y < ry ? roof.back : roof.front
+  const [ey, ez] = roof[side]
   const slope = (rz - ez) / (ry - ey)
   const flatThickness = roof.thickness * Math.hypot(1, slope)
   return ez + (y - ey) * slope - flatThickness
 }
 
+/** The depth y where the underside of one side of the roof is as high as `z`. */
+function depthAt(roof: GableRoof, side: 'back' | 'front', z: number): number {
+  const [ey, ez] = roof[side]
+  const slope = (roof.ridge[1] - ez) / (roof.ridge[0] - ey)
+  return ey + (z + roof.thickness * Math.hypot(1, slope) - ez) / slope
+}
+
 /** From and to in depth where the roof is higher than `z`: there the ceiling is flat. */
 export function flatStrip(roof: GableRoof, z: number): Point2 | null {
   if (underside(roof, roof.ridge[0]) <= z) return null
-  const [a, b] = ([roof.back, roof.front] as const).map(([ey, ez]) => {
-    const slope = (roof.ridge[1] - ez) / (roof.ridge[0] - ey)
-    return ey + (z + roof.thickness * Math.hypot(1, slope) - ez) / slope
-  }) as [number, number]
+  const [a, b] = [depthAt(roof, 'back', z), depthAt(roof, 'front', z)]
   return [Math.min(a, b), Math.max(a, b)]
 }
 
+type Dormer = GableRoof['dormers'][number]
+
 /** Underside of the lid of a dormer. */
-export const dormerCeiling = (dormer: GableRoof['dormers'][number]): number => dormer.z[1]
+export const dormerCeiling = (dormer: Dormer): number => dormer.z[1]
+
+/** From and to in depth of the ceiling of a dormer at height `z`: from its front to where it meets the sloping ceiling. */
+export function dormerDepth(roof: GableRoof, { side, y }: Dormer, z: number): Point2 {
+  const end = depthAt(roof, side, z)
+  return side === 'back' ? [y[0], Math.max(y[0], Math.min(end, roof.ridge[0]))] : [Math.min(y[1], Math.max(end, roof.ridge[0])), y[1]]
+}
 
 /** Height of the ceiling at one spot of a level, above the ground. */
 function ceilingAt(house: HouseModel, index: number, [x, y]: Point2): number {
@@ -40,7 +52,10 @@ function ceilingAt(house: HouseModel, index: number, [x, y]: Point2): number {
   const high = level.floor + ceilingOf(level)
   const { roof } = house
   if (roof === undefined || index < house.levels.length - 1) return high
-  const dormer = roof.dormers.find((d) => x > d.x[0] && x < d.x[1] && y > d.y[0] && y < d.y[1])
+  const dormer = roof.dormers.find((d) => {
+    const [from, to] = dormerDepth(roof, d, Math.min(high, dormerCeiling(d)))
+    return x > d.x[0] && x < d.x[1] && y > from && y < to
+  })
   return Math.min(high, Math.max(underside(roof, y), dormer === undefined ? 0 : dormerCeiling(dormer)))
 }
 

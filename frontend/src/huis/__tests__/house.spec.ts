@@ -82,6 +82,31 @@ describe('HouseBuilder', () => {
   })
 })
 
+describe('a dormer', () => {
+  it.each(['back', 'front'] as const)('at the %s keeps its outside above the roof and has a plastered inside', (side) => {
+    const raw = exampleHouse()
+    if (raw.roof === undefined) throw new Error('example has a roof')
+    const y = side === 'front' ? [0.8, 3.1] : [-3.1, -0.8]
+    const dormer = { side, x: [-1.6, 1.6], y, z: [4.4, 6.3], material: 'moss' }
+    const next = houseModelSchema.parse({ ...raw, roof: { ...raw.roof, dormers: [dormer] } })
+    const { roof } = next
+    if (roof === undefined) throw new Error('the roof is kept')
+    const house = new HouseBuilder(next, 0.1)
+    const { geometries } = house.surfaces.build(1024)
+    const corners = (name: 'moss' | 'white'): { x: number; y: number; z: number; across: number; part: number }[] => {
+      const [p, n, part] = ['position', 'normal', 'aPart'].map((key) => geometries.get(name)?.getAttribute(key))
+      return Array.from({ length: p?.count ?? 0 }, (_, i) => ({ x: p?.getX(i) ?? 0, y: -(p?.getZ(i) ?? 0), z: p?.getY(i) ?? 0, across: n?.getX(i) ?? 0, part: part?.getX(i) ?? -1 }))
+    }
+    const outside = corners('moss')
+    expect(outside.length).toBeGreaterThan(0)
+    expect(outside.filter((q) => q.z < underside(roof, q.y))).toEqual([])
+    const ways = corners('white').filter((q) => q.part === house.result.ceiling && Math.abs(q.across) > 0.99 && Math.abs(q.x) > 1.4 && Math.abs(q.x) < 1.6)
+    // Both sides look into the room.
+    expect(new Set(ways.map((q) => Math.sign(q.across) === -Math.sign(q.x)))).toEqual(new Set([true]))
+    expect(new Set(ways.map((q) => Math.sign(q.x)))).toEqual(new Set([-1, 1]))
+  })
+})
+
 describe('things that hang on a wall', () => {
   it('belong to the nearest wall, so they are cut along with it', () => {
     const raw = exampleHouse()

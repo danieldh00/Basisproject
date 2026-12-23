@@ -121,6 +121,9 @@ const NAMED = 1.6
 const MOONLIT = 0.5
 /** From close by, the shine of a lit room on its windows is thinner: one looks inside. */
 const PANE = 0.25
+/** How much window glass covers: from outside it mirrors the sky, from inside you look through it. */
+const GLASS = 0.62
+const CLEAR = 0.12
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 /** A drawn frame that takes longer than this makes turning jerky. */
 const SLOW_MS = 24
@@ -134,7 +137,7 @@ const NEAR_DEVICE = 28
 const NEAR_STREAM = 14
 const roughness: Partial<Record<MaterialName, number>> = {
   brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, clinkers: 0.9, corrugated: 0.7,
-  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, cognac: 0.4, mahogany: 0.24, wenge: 0.42, zebrano: 0.5, rust: 0.45, slate: 0.75, marble: 0.2, stone: 0.8, pine: 0.55, brass: 0.35, lacquer: 0.35, iron: 0.42, navy: 0.85, moss: 0.85, sage: 0.9, taupe: 0.9, lime: 0.4, jungle: 0.85, 'tiles-wall': 0.25, 'tiles-blue': 0.35, cream: 0.95, wallpaper: 0.85, panelling: 0.6, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
+  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, cognac: 0.4, mahogany: 0.24, wenge: 0.42, zebrano: 0.5, rust: 0.45, slate: 0.75, marble: 0.2, stone: 0.8, pine: 0.55, brass: 0.35, lacquer: 0.35, iron: 0.42, navy: 0.85, moss: 0.85, forest: 0.85, anthracite: 0.7, sage: 0.9, taupe: 0.9, lime: 0.4, jungle: 0.85, 'tiles-wall': 0.25, 'tiles-blue': 0.35, cream: 0.95, wallpaper: 0.85, panelling: 0.6, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
 }
 const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, brass: 0.8, iron: 0.45, corrugated: 0.15, solar: 0 }
 
@@ -794,7 +797,7 @@ export class HouseScene {
     const material = new MeshStandardMaterial({ color: colour, roughness: isCard(name) || isInner(name) ? 0.9 : (roughness[name] ?? 0.85), metalness: isCard(name) || isInner(name) ? 0 : (metalness[name] ?? 0) })
     if (name === 'glass') {
       material.transparent = true
-      material.opacity = 0.62
+      material.opacity = GLASS
       material.depthWrite = false
       material.envMapIntensity = 1.7
     }
@@ -1450,6 +1453,7 @@ export class HouseScene {
     if (this.indoors !== Number(inside)) {
       const next = this.indoors + (Number(inside) - this.indoors) * (1 - Math.exp(-seconds * 5))
       this.indoors = this.calm || Math.abs(Number(inside) - next) < 0.01 ? Number(inside) : next
+      this.material('glass').opacity = GLASS + (CLEAR - GLASS) * this.indoors
       this.turned = true
     }
     const { turned } = this

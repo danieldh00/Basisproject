@@ -221,6 +221,46 @@ export function foldingChair(w: number, d: number, h: number, material: Material
   return { blocks, beams }
 }
 
+/** A desk chair on a star with five castors: a high upholstered back that leans, a seat and two arms. The back is at y+. */
+export interface OfficeChair {
+  cushions: { x: number; wide: number; thick: number; along: [number, number][] }[]
+  tubes: { from: [number, number, number]; to: [number, number, number]; radius: [number, number]; material: MaterialName }[]
+  wheels: { at: [number, number, number]; radius: number; turn: number }[]
+}
+export function officeChair(w: number, d: number, h: number): OfficeChair {
+  const [f, b] = [-d / 2, d / 2]
+  const [seat, arm] = [h * 0.43, h * 0.6]
+  const thick = 0.09
+  const inner = w / 2 - 0.075
+  const castor = 0.028
+  const reach = Math.min(w, d) / 2 - castor
+  const cushions: OfficeChair['cushions'] = [
+    // The front edge of the seat rolls down a little.
+    { x: 0, wide: inner * 2 - 0.02, thick, along: [[f + 0.05, seat - 0.075], [f + 0.12, seat - 0.045], [b - 0.14, seat - 0.05]] },
+    { x: 0, wide: inner * 2, thick: thick * 0.95, along: [[b - 0.16, seat - 0.02], [b - 0.125, seat + (h - seat) * 0.35], [b - 0.095, seat + (h - seat) * 0.7], [b - 0.055, h - 0.004]] },
+  ]
+  const tubes: OfficeChair['tubes'] = [
+    { from: [0, 0, 0.075], to: [0, 0, seat * 0.6], radius: [0.03, 0.03], material: 'dark' },
+    { from: [0, 0, seat * 0.6], to: [0, 0, seat - 0.1], radius: [0.016, 0.016], material: 'metal' },
+    { from: [0, 0, seat - 0.125], to: [0, 0, seat - 0.085], radius: [0.09, 0.12], material: 'dark' },
+  ]
+  for (const side of [-1, 1]) {
+    const x = side * (w / 2 - 0.028)
+    cushions.push({ x, wide: 0.055, thick: 0.034, along: [[f + 0.14, arm - 0.022], [b - 0.2, arm - 0.017], [b - 0.15, arm - 0.017]] })
+    for (const [from, to] of [[[side * inner * 0.7, -0.06, seat - 0.1], [x, -0.05, seat - 0.06]], [[x, -0.05, seat - 0.06], [x, -0.03, arm - 0.03]]] as [[number, number, number], [number, number, number]][]) {
+      tubes.push({ from, to, radius: [0.015, 0.013], material: 'dark' })
+    }
+  }
+  const wheels: OfficeChair['wheels'] = []
+  for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + (i * Math.PI * 2) / 5
+    const [x, y] = [Math.cos(a) * reach, Math.sin(a) * reach]
+    tubes.push({ from: [0, 0, 0.1], to: [x, y, castor * 2 + 0.012], radius: [0.025, 0.014], material: 'metal' })
+    wheels.push({ at: [x, y, castor], radius: castor, turn: a })
+  }
+  return { cushions, tubes, wheels }
+}
+
 /** Venetian blinds, let down and half open, with a tape every half metre or so. */
 export function blinds(w: number, d: number, h: number, material: MaterialName): Frame {
   const blocks: Block[] = [

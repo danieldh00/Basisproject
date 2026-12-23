@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { exampleDevices } from '../demo/example'
 import type { Device } from '../model/devices'
 import { half } from '../scene/devices'
-import { antiqueTable, blinds, chesterfield, foldingChair, steelChair, steelTable } from '../scene/furniture'
+import { antiqueTable, blinds, chesterfield, foldingChair, officeChair, steelChair, steelTable } from '../scene/furniture'
 import { deviceModel, HALF_SWITCH } from '../scene/models'
+import { cushion } from '../scene/soft'
 
 const [base] = exampleDevices().devices
 if (base === undefined) throw new Error('The example has no device.')
@@ -65,6 +66,25 @@ describe('an antique table', () => {
     const top = leg[leg.length - 1]?.[1] ?? 0
     expect(blocks.some((b) => Math.abs(b.z[0] - top) < 1e-9)).toBe(true)
     expect(leg.every(([, z], i) => i === 0 || z > (leg[i - 1]?.[1] ?? 0))).toBe(true)
+  })
+})
+
+describe('an office chair', () => {
+  it('stays inside its size, on five castors', () => {
+    const [w, d, h] = [0.64, 0.66, 1.14]
+    const { cushions, tubes, wheels } = officeChair(w, d, h)
+    expect(wheels).toHaveLength(5)
+    expect(wheels.every(({ at, radius }) => at[2] === radius && Math.hypot(at[0], at[1]) + radius <= Math.min(w, d) / 2 + 1e-9)).toBe(true)
+    expect(tubes.every(({ from, to }) => [from, to].every((p) => Math.abs(p[0]) <= w / 2 && p[2] > 0 && p[2] < h))).toBe(true)
+    for (const c of cushions) {
+      const g = cushion(c.wide, c.thick, c.along, 1)
+      g.computeBoundingBox()
+      const { min, max } = g.boundingBox ?? {}
+      expect(Object.values(max ?? {}).every(Number.isFinite)).toBe(true)
+      expect(Math.max(c.x + (max?.x ?? 9), -c.x - (min?.x ?? -9))).toBeLessThanOrEqual(w / 2 + 0.001)
+      expect(Math.max(max?.y ?? 9, -(min?.y ?? -9))).toBeLessThanOrEqual(d / 2 + 0.001)
+      expect(max?.z).toBeLessThanOrEqual(h + 0.001)
+    }
   })
 })
 

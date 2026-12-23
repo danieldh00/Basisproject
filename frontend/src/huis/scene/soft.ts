@@ -74,3 +74,41 @@ export function curtain(w: number, d: number, h: number, seed: number, detail: n
   const steps = Math.round(pleats * (detail < 1 ? 8 : 14))
   return [net(steps, 10, at), net(steps, 10, at, true)]
 }
+
+/**
+ * An upholstered cushion, `thick` through and through and round at every edge, which follows a line of points (y, z), such as
+ * a back that leans and bends.
+ */
+export function cushion(wide: number, thick: number, along: [number, number][], detail: number): BufferGeometry {
+  const parts = along.slice(1).map(([y, z], i) => Math.hypot(y - (along[i]?.[0] ?? y), z - (along[i]?.[1] ?? z)))
+  const long = parts.reduce((sum, n) => sum + n, 0)
+  const spot = (at: number): [number, number] => {
+    let left = at
+    for (const [i, part] of parts.entries()) {
+      const [[y0, z0], [y1, z1]] = [along[i] ?? [0, 0], along[i + 1] ?? [0, 0]]
+      if (left <= part || i === parts.length - 1) return [y0 + ((y1 - y0) * left) / part, z0 + ((z1 - z0) * left) / part]
+      left -= part
+    }
+    return along[0] ?? [0, 0]
+  }
+  /** A softened line: the middle of a few points around it. */
+  const smooth = (at: number): [number, number] => {
+    const reach = Math.min(0.09, at, long - at)
+    const list = [-1, -0.5, 0, 0.5, 1].map((k) => spot(at + k * reach))
+    return [list.reduce((sum, p) => sum + p[0], 0) / 5, list.reduce((sum, p) => sum + p[1], 0) / 5]
+  }
+  const round = (v: number, power: number): number => Math.pow(Math.max(0, 1 - Math.abs(v) ** power), 1 / power)
+  const power = (v: number, p: number): number => Math.sign(v) * Math.abs(v) ** p
+  return net(Math.max(20, Math.round(36 * detail)), Math.max(16, Math.round(34 * detail)), (u, v) => {
+    // Closer together near both ends, where it bends most.
+    const t = Math.sin((v * Math.PI) / 2)
+    const at = ((t + 1) / 2) * long
+    const [[y, z], [ay, az], [by, bz]] = [smooth(at), smooth(Math.max(0, at - 0.01)), smooth(Math.min(long, at + 0.01))]
+    const size = Math.hypot(by - ay, bz - az) || 1
+    const [ny, nz] = [(az - bz) / size, (by - ay) / size]
+    const angle = u * Math.PI
+    const side = (power(Math.cos(angle), 0.45) * wide * round(t, 7)) / 2
+    const deep = (power(Math.sin(angle), 0.75) * thick * round(t, 4)) / 2
+    return [side, y + ny * deep, z + nz * deep]
+  })
+}
