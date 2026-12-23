@@ -217,7 +217,7 @@ Bijwerken na elke gemergde PR.
   Tools per rol: lid `create-request`, `list-open-requests`, `get-request`, `comment-request`; bouwer de leestools plus
   `set-request-status`, `link-pr`, `add-attachment`; eigenaar alles. Leden en bouwers koppelen hun eigen connector.
   Vervolg: leden en bouwers kunnen hun eigen koppeling nog niet
-  zien of intrekken (alleen via blokkeren of wachtwoord wijzigen); statusovergangen uit `Reports.php` in een eigen klasse.
+  zien of intrekken (alleen via blokkeren of wachtwoord wijzigen).
 - Scherm Meldingen (geen migratie, ADR 0029): `/meldingen` als inbox met "Wacht op jou" bovenaan en het gesprek ernaast,
   opties groot met "Kies deze optie", reageren, zelf melden (met schermafbeeldingen). Lid en eigenaar; de eigenaar wijst af
   of zet terug op akkoord. API `/api/reports` op dezelfde service als de MCP-tools.

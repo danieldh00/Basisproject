@@ -19,7 +19,7 @@ final class ReportTasks
     public function __construct(private readonly ProjectMembers $members) {}
 
     /**
-     * Ids of the projects this user is tester of (ADR 0076), for Reports::waitingOn(); empty for everyone but a member.
+     * Ids of the projects this user is tester of (ADR 0076), for ReportReader::waitingOn(); empty for everyone but a member.
      *
      * @return list<string>
      */
@@ -69,7 +69,7 @@ final class ReportTasks
                 'id' => $report->id,
                 'code' => $report->code,
                 'status' => $report->status->label(),
-                'waiting_on' => Reports::waitingOn($report, $viewer, $testerOf),
+                'waiting_on' => ReportReader::waitingOn($report, $viewer, $testerOf),
                 'reporter' => is_string($name) ? $name : null,
                 'reported' => $report->reporter_id !== null,
                 'mine' => $report->reporter_id === $viewer->id,
@@ -101,7 +101,7 @@ final class ReportTasks
         $testerOf = $this->testerProjectIds($viewer);
         foreach ($reports as $report) {
             $result['open'][$report->project_id] = ($result['open'][$report->project_id] ?? 0) + 1;
-            if (Reports::waitingOn($report, $viewer, $testerOf) === 'you') {
+            if (ReportReader::waitingOn($report, $viewer, $testerOf) === 'you') {
                 $result['waiting'][$report->project_id] = ($result['waiting'][$report->project_id] ?? 0) + 1;
                 $result['waiting_ids'][] = $report->id;
             }
