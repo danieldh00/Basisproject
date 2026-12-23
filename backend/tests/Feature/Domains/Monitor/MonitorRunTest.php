@@ -309,7 +309,7 @@ final class MonitorRunTest extends TestCase
         $this->assertInstanceOf(MonitorClient::class, app(MonitorClient::class));
     }
 
-    public function test_text_of_the_application_is_quoted_as_data_and_its_ticket_waits_for_the_owner(): void
+    public function test_text_of_the_application_is_quoted_as_data_and_its_ticket_is_work_right_away(): void
     {
         $project = $this->project();
         $monitor = $this->monitor('health', ['project_id' => $project->id]);
@@ -322,15 +322,14 @@ final class MonitorRunTest extends TestCase
         $this->run_($monitor);
 
         $ticket = $this->tickets($project->id)[0];
-        $this->assertSame('question', $ticket['status']);
+        $this->assertSame('accepted', $ticket['status']);
         $this->assertStringStartsWith("[Monitor] Site logged: \"Say 'hello'", $ticket['title']);
         $quote = self::quoted($ticket['description']);
         $this->assertStringContainsString('and more', $quote);
         $this->assertStringContainsString('/start', $quote);
-        $this->assertStringEndsWith(MonitorTickets::APPROVAL, $ticket['description']);
     }
 
-    public function test_an_outage_ticket_with_failing_checks_quotes_them_and_waits(): void
+    public function test_an_outage_ticket_with_failing_checks_quotes_them_and_is_work_right_away(): void
     {
         $project = $this->project();
         $monitor = $this->monitor('health', ['project_id' => $project->id]);
@@ -341,7 +340,7 @@ final class MonitorRunTest extends TestCase
         $this->run_($this->run_($monitor));
 
         $ticket = $this->tickets($project->id)[0];
-        $this->assertSame('question', $ticket['status']);
+        $this->assertSame('accepted', $ticket['status']);
         $this->assertStringContainsString('Failing check: queue (down): 14 jobs waiting', self::quoted($ticket['description']));
         $this->assertStringNotContainsString('database', $ticket['description']);
     }

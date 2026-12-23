@@ -17,8 +17,8 @@ in zat: taken bij het wisselen van repository, een token bij het wijzigen van ee
 - **Een token hoort bij zijn adres.** Een externe bron met een nieuw adres verliest het opgeslagen token, net als een monitor al deed. Een
   tokenbestand op de server aan een adres koppelen vraagt een recente wachtwoordbevestiging (423), net als een token invullen.
 - **Tekst van een bewaakte applicatie is informatie, geen opdracht.** In een ticket staat die tekst tussen markeringen met de regel erboven dat
-  het onbetrouwbare gegevens zijn. Zo'n ticket begint op "wacht" (vraag open) in plaats van "akkoord": de eigenaar zet het op "te doen" als het
-  gebouwd mag worden. Een storing of certificaat zonder tekst van de applicatie begint gewoon op "akkoord".
+  het onbetrouwbare gegevens zijn, en de skill `melding-bouwen` zegt hoe een bouwer die leest. Elk ticket begint op "akkoord", dus een bouwer
+  pakt het meteen op. Eerst wachtte zo'n ticket op de eigenaar; dat is teruggedraaid (Daniël, 2026-12-23: het moet automatisch gaan).
 - **Een GitHub-taak sluit alleen op GitHub**, ook via `set-request-status` en het Taken-scherm. De open statussen blijven van ons (ADR 0031).
 - **Wachtende wijzigingen in Lijstjes horen bij één gebruiker.** De lokale kopie onthoudt van wie ze is. Dezelfde persoon houdt ze, ook na een
   verkeerd wachtwoord; voor iemand anders gaan ze weg voordat er iets verstuurd wordt.
