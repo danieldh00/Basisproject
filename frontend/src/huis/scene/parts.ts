@@ -174,7 +174,7 @@ export class Parts {
       )
       shader.fragmentShader = `varying vec4 vPart;\nvarying vec3 vSpot;\nvarying float vUp;\nuniform float uWet;\nuniform float uSnow;\nuniform float uNight;\nuniform vec2 uCut;\nuniform float uOpen;\nuniform int uSpotCount;\nuniform vec4 uSpotAt[${String(MAX_SPOTS)}];\nuniform vec4 uSpotRoom[${String(MAX_SPOTS)}];\nuniform vec3 uSpotLight[${String(MAX_SPOTS)}];\n${patches}\n${surface === 'solid' ? daylightHead : ''}\n${takenHead}\n${shader.fragmentShader}`.replace(
         '#include <clipping_planes_fragment>',
-        `if (vPart.z > vPart.x || ${GRAIN} >= vPart.y) discard;
+        `${surface === 'solid' ? 'if (uCut.x == 0.0 && !gl_FrontFacing) discard;\n' : ''}if (vPart.z > vPart.x || ${GRAIN} >= vPart.y) discard;
         // A lifelike room draws this part itself.
         if (uTakenCount > 0 && takenAt(vSpot) > ${grain}) discard;
         if (uCut.x != 0.0 && (vSpot.x - uCut.y) * uCut.x > 0.0 && vSpot.y > ${CUT_FLOOR}) discard;
