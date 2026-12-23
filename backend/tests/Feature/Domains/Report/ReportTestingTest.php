@@ -177,15 +177,54 @@ final class ReportTestingTest extends TestCase
         return $this->toTest($reports->setStatus($this->builder, $report, ReportStatus::Building, null, null));
     }
 
+    /**
+     * @return list<string>
+     */
+    private function notified(): array
+    {
+        $ids = [];
+        Queue::assertPushed(NotifyReporterOfTesting::class, function (NotifyReporterOfTesting $job) use (&$ids): bool {
+            $ids[] = $job->recipientId;
+
+            return true;
+        });
+        sort($ids);
+
+        return $ids;
+    }
+
+    public function test_the_owner_is_notified_of_their_own_request_when_the_project_has_no_tester(): void
+    {
+        $this->filedByOwner();
+
+        $this->assertSame([$this->owner->id], $this->notified());
+    }
+
+    public function test_the_owner_is_notified_again_when_the_only_tester_is_blocked(): void
+    {
+        $tester = $this->tester($this->project);
+        $tester->forceFill(['blocked_at' => now()])->save();
+        $this->filedByOwner();
+
+        $this->assertSame([$this->owner->id], $this->notified());
+    }
+
+    public function test_a_request_of_a_member_notifies_the_member_and_the_tester_but_not_the_owner(): void
+    {
+        $tester = $this->tester($this->project);
+        $this->toTest();
+
+        $expected = [$this->member->id, $tester->id];
+        sort($expected);
+        $this->assertSame($expected, $this->notified());
+    }
+
     public function test_a_tester_approves_a_request_of_the_owner_under_their_own_name(): void
     {
         $tester = $this->tester($this->project);
         $report = $this->filedByOwner();
 
-        foreach ([$this->owner->id, $tester->id] as $recipient) {
-            Queue::assertPushed(NotifyReporterOfTesting::class, fn (NotifyReporterOfTesting $job): bool => $job->recipientId === $recipient);
-        }
-        Queue::assertPushed(NotifyReporterOfTesting::class, 2);
+        $this->assertSame([$tester->id], $this->notified());
         $this->actingAs($tester)->getJson('/api/reports/waiting')->assertExactJson(['data' => ['count' => 1]]);
         $this->actingAs($tester)->getJson('/api/reports/'.$report->id)->assertOk()
             ->assertJsonPath('data.may_judge', true)

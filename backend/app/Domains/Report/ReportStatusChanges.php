@@ -249,17 +249,10 @@ final class ReportStatusChanges
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.
         $this->thread->addComment($report, $user, 'status', $text, ! $to->isFinal());
         if ($to === ReportStatus::Testing) {
-            // Who has to test (ADR 0074): the reporter, or the owner for a task nobody filed, plus the testers of the
-            // project (ADR 0076). Also when that is the account that set the status (the owner's own connector does the
-            // building then).
             $reportId = $report->id;
             $round = $report->test_round;
-            $recipient = $report->reporter_id ?? User::query()->where('role', UserRole::Owner->value)->value('id');
-            $recipients = $this->members->testerIdsOf($report->project_id);
-            if (is_string($recipient)) {
-                $recipients[] = $recipient;
-            }
-            foreach (array_unique($recipients) as $recipientId) {
+            $recipients = $this->testRecipients($report);
+            foreach ($recipients as $recipientId) {
                 DB::afterCommit(fn () => NotifyReporterOfTesting::dispatch($reportId, $round, $recipientId));
             }
         }
@@ -281,6 +274,28 @@ final class ReportStatusChanges
                 }
             }
         }
+    }
+
+    /**
+     * Who has to test (ADR 0074): the reporter plus the testers of the project (ADR 0076), also when that is the account
+     * that set the status (the owner's own connector does the building then). The owner is told only when there is no
+     * tester to do it: for their own request, or for a task nobody filed. They may still judge every test.
+     *
+     * @return list<string>
+     */
+    private function testRecipients(Report $report): array
+    {
+        /** @var list<string> $recipients */
+        $recipients = User::query()->whereIn('id', $this->members->testerIdsOf($report->project_id))
+            ->where('role', UserRole::Member->value)->whereNull('blocked_at')->whereNull('deleted_at')
+            ->orderBy('id')->pluck('id')->all();
+        $ownerId = User::query()->where('role', UserRole::Owner->value)->value('id');
+        $reporterId = $report->reporter_id ?? $ownerId;
+        if (is_string($reporterId) && ($reporterId !== $ownerId || $recipients === [])) {
+            $recipients[] = $reporterId;
+        }
+
+        return array_values(array_unique($recipients));
     }
 
     /** A GitHub task follows its issue (ADR 0017): title, text and open or closed are changed there. */
