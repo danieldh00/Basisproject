@@ -4,6 +4,7 @@ import type { PwaPartName } from '@/api/pwa'
 import { refreshSession, session } from '@/session'
 
 import { clientFor } from './client'
+import { mayBeginCook } from './recipes/cookSession'
 import { scrollToTop } from './scroll'
 import { firstPart, hasPart, loadConfig, pwaConfig } from './state'
 
@@ -77,6 +78,7 @@ const router = createRouter({
       name: 'cook',
       component: () => import('./views/CookView.vue'),
       props: true,
+      beforeEnter: (to) => mayBeginCook(String(to.params.id)) || { name: 'recipe', params: { id: to.params.id }, query: { n: to.query.n } },
       meta: { part: 'recipes', detail: true, title: 'Koken' },
     },
     // Wijnkelder (ADR 0066) lives under the recipes part: same rights, owner only.

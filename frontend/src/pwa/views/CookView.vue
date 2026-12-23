@@ -91,7 +91,6 @@ function drawing(svg: string): string {
 }
 
 // Timers: one per step, an end time in the clock of the device, so they keep running while you move on (and in the session).
-const alarmed = new Set<number>()
 const now = ref(Date.now())
 let ticker: ReturnType<typeof setInterval> | null = null
 
@@ -120,14 +119,12 @@ function toggleTimer(position: number, total: number): void {
   } else {
     const seconds = left === 0 ? total : left
     timers[position] = { endsAt: Date.now() + seconds * 1000, left: null }
-    alarmed.delete(position)
     planPush(position, seconds)
   }
 }
 
 function resetTimer(position: number): void {
   Reflect.deleteProperty(timers, position)
-  alarmed.delete(position)
   cancelPush(position)
 }
 
@@ -138,9 +135,9 @@ const running = computed(() =>
 )
 
 watch(now, () => {
-  for (const [position, timer] of Object.entries(timers)) {
-    if (timer.endsAt !== null && timer.endsAt <= now.value && !alarmed.has(Number(position))) {
-      alarmed.add(Number(position))
+  for (const timer of Object.values(timers)) {
+    if (timer.endsAt !== null && timer.endsAt <= now.value && timer.alarmed !== true) {
+      timer.alarmed = true
       if ('vibrate' in navigator) navigator.vibrate([300, 150, 300, 150, 600])
     }
   }
@@ -148,9 +145,14 @@ watch(now, () => {
 
 // Keep the screen awake while cooking.
 let wake: WakeLockSentinel | null = null
+let left = false
 async function keepAwake(): Promise<void> {
   try {
-    if ('wakeLock' in navigator && document.visibilityState === 'visible') wake = await navigator.wakeLock.request('screen')
+    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return
+    const lock = await navigator.wakeLock.request('screen')
+    // The view closed while the browser was still answering: do not keep the screen on for nothing.
+    if (left) void lock.release()
+    else wake = lock
   } catch {
     wake = null // not allowed (low battery, unsupported): the view works without
   }
@@ -169,6 +171,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (ticker !== null) clearInterval(ticker)
   document.removeEventListener('visibilitychange', onVisible)
+  left = true
   void wake?.release()
 })
 </script>

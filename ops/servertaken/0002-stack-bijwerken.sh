@@ -43,7 +43,12 @@ if [ -e "$REQUEST_FILE" ] || [ -L "$REQUEST_FILE" ]; then
 fi
 
 exec 9>"$STACK_DIR/.update.lock"
-flock -n 9 || { log "andere update loopt al"; exit 0; }
+if ! flock -n 9; then
+  [ -n "$REQUESTED" ] || { log "andere update loopt al"; exit 0; }
+  # De aanvraag is al weg, dus hier stoppen zou de klik in de app verliezen: wacht tot de andere update klaar is.
+  log "andere update loopt al; de aanvraag wacht daarop"
+  flock -w "${LOCK_WAIT_SECONDS:-900}" 9 || die "andere update duurt te lang; vraag de update opnieuw aan"
+fi
 
 # Voortgang voor de app (update/status/run.json). Alleen vaste teksten, nooit invoer van buiten. Geschreven via een
 # tijdelijk bestand en mv, zodat de app nooit een half bestand leest. Een run zonder nieuwe images (timer) schrijft niets.

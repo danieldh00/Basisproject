@@ -14,6 +14,7 @@ use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Queue\Jobs\FakeJob;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Mockery;
@@ -114,5 +115,21 @@ final class ReportPushTest extends TestCase
         (new NotifyReporterOfQuestion($report->id, $this->member->id))->handle(app(Reports::class), $push);
 
         Mail::assertSent(OpenQuestionMail::class);
+    }
+
+    public function test_a_retry_for_the_mail_does_not_push_again(): void
+    {
+        Queue::fake();
+        Mail::fake();
+        $this->subscribe($this->member);
+        $report = $this->ask($this->file($this->member));
+        Queue::fake();
+
+        $second = new FakeJob;
+        $second->attempts = 2;
+        (new NotifyReporterOfQuestion($report->id, $this->member->id))->setJob($second)->handle(app(Reports::class));
+
+        Queue::assertNotPushed(SendPushJob::class);
+        Mail::assertSent(OpenQuestionMail::class, 1);
     }
 }

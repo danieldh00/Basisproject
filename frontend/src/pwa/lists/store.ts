@@ -18,12 +18,16 @@ import { project, suggestNames, suggestShop } from './project'
  *   the queue; only a failed request keeps the queue as it is.
  * - The copy belongs to one person (`KEY_USER`). The same person keeps their waiting changes when they sign in again;
  *   for someone else everything goes first, so changes are never sent under another name.
+ * - Two tabs share the storage: each writes the queue together with what the other one stored, and takes over the other's
+ *   changes as they come (`storage` event). The mutation id keeps a change that both send from counting twice.
+ * - A change the server refused is named in one short line that goes away by itself.
  * - Sync is invisible: no spinner. The status line only shows when the phone is offline or a sync failed with changes waiting.
  */
 const KEY_BASE = 'lijstjes:base'
 const KEY_QUEUE = 'lijstjes:queue'
 const KEY_USER = 'lijstjes:user'
 const FLUSH_DELAY_MS = 400
+const NOTICE_MS = 8_000
 const POLL_MS = 15_000
 
 function read<T>(key: string, fallback: T): T {
@@ -43,12 +47,16 @@ function write(key: string, value: unknown): void {
   }
 }
 
-const state = reactive<{ base: ListSnapshot | null; queue: Mutation[]; failed: boolean; loaded: boolean }>({
+const state = reactive<{ base: ListSnapshot | null; queue: Mutation[]; failed: boolean; loaded: boolean; refused: number }>({
   base: read<ListSnapshot | null>(KEY_BASE, null),
   queue: read<Mutation[]>(KEY_QUEUE, []),
   failed: false,
   loaded: false,
+  refused: 0,
 })
+
+/** Changes that are known to have left the queue, here or in another tab: they never come back from storage. */
+const settled = new Set<string>()
 
 const client = clientFor('lists')
 
@@ -61,9 +69,22 @@ export const statusLine = computed<string | null>(() => {
   if (offline.value) return `Offline — lokaal werken${waiting}`
   return state.failed && state.queue.length > 0 ? `Synchroniseren mislukt${waiting}` : null
 })
+/** Short line after the server refused a change: it is gone from the screen, so say so. */
+export const refusedLine = computed<string | null>(() => {
+  if (state.refused === 0) return null
+  return `${state.refused === 1 ? '1 wijziging is' : `${String(state.refused)} wijzigingen zijn`} niet opgeslagen. Kijk het lijstje na.`
+})
 export const loaded = computed(() => state.loaded || state.base !== null)
 
+/** Adds what is stored and not here yet: changes of another tab. */
+function mergeStored(stored: Mutation[]): void {
+  const known = new Set(state.queue.map((mutation) => mutation.id))
+  const others = stored.filter((mutation) => !known.has(mutation.id) && !settled.has(mutation.id))
+  if (others.length > 0) state.queue = [...state.queue, ...others]
+}
+
 function persist(): void {
+  mergeStored(read<Mutation[]>(KEY_QUEUE, []))
   write(KEY_BASE, state.base)
   write(KEY_QUEUE, state.queue)
   if (session.user !== null) write(KEY_USER, session.user.id)
@@ -87,6 +108,49 @@ function maySync(): boolean {
   return true
 }
 
+/** Another tab wrote the queue or the copy. */
+window.addEventListener('storage', (event) => {
+  if (event.key === null || ((event.key === KEY_BASE || event.key === KEY_QUEUE) && event.newValue === null)) {
+    // Signed out, or someone else signed in: nothing of the previous person stays in this tab either.
+    forget()
+    return
+  }
+  if (event.key === KEY_QUEUE) {
+    const stored = read<Mutation[]>(KEY_QUEUE, [])
+    const left = new Set(stored.map((mutation) => mutation.id))
+    // What was stored and no longer is, was confirmed by the server over there.
+    for (const id of idsIn(event.oldValue)) if (!left.has(id)) settled.add(id)
+    state.queue = state.queue.filter((mutation) => !settled.has(mutation.id))
+    mergeStored(stored)
+  } else if (event.key === KEY_BASE) {
+    const base = read<ListSnapshot | null>(KEY_BASE, null)
+    if (base !== null && (state.base === null || base.synced_at >= state.base.synced_at)) state.base = base
+  }
+})
+
+function idsIn(raw: string | null): string[] {
+  try {
+    return raw === null ? [] : (JSON.parse(raw) as Mutation[]).map((mutation) => mutation.id)
+  } catch {
+    return []
+  }
+}
+
+/** Removing or clearing something that is gone already is what was asked for; only a lost change is worth a line. */
+function isLoss(mutation: Mutation): boolean {
+  return !['remove_item', 'delete_list', 'clear_completed', 'move_item'].includes(mutation.type)
+}
+
+let refusedTimer: ReturnType<typeof setTimeout> | null = null
+function noteRefused(count: number): void {
+  if (count === 0) return
+  state.refused = count
+  if (refusedTimer !== null) clearTimeout(refusedTimer)
+  refusedTimer = setTimeout(() => {
+    state.refused = 0
+  }, NOTICE_MS)
+}
+
 let flushing = false
 /** Bumped at sign-out: an answer that was still on its way must not bring the lists back. */
 let generation = 0
@@ -104,6 +168,9 @@ export async function flush(): Promise<void> {
       const answer = await syncLists(sent, client)
       if (generation !== started) return
       const done = new Set(answer.results.map((result) => result.id))
+      const dropped = new Set(answer.results.filter((result) => result.status === 'dropped').map((result) => result.id))
+      noteRefused(sent.filter((mutation) => dropped.has(mutation.id) && isLoss(mutation)).length)
+      for (const id of done) settled.add(id)
       state.queue = state.queue.filter((mutation) => !done.has(mutation.id))
       state.base = answer.data
     } else {
@@ -175,13 +242,18 @@ export function stopSync(): void {
   stop = null
 }
 
-/** Sign-out: nothing of this person stays on the phone. */
-export function clearLists(): void {
+function forget(): void {
   generation += 1
   state.base = null
   state.queue = []
   state.failed = false
   state.loaded = false
+  state.refused = 0
+}
+
+/** Sign-out: nothing of this person stays on the phone. */
+export function clearLists(): void {
+  forget()
   try {
     localStorage.removeItem(KEY_BASE)
     localStorage.removeItem(KEY_QUEUE)

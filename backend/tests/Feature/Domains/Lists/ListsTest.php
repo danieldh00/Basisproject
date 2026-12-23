@@ -298,4 +298,18 @@ final class ListsTest extends TestCase
         $this->assertEqualsCanonicalizing([$fresh, $open], ListItem::query()->where('list_id', $list)->pluck('id')->all());
         $this->assertSame(0, DB::table('list_mutations')->count());
     }
+
+    public function test_many_moves_to_the_same_place_keep_the_order(): void
+    {
+        $list = $this->createList($this->owner);
+        [$a, $b, $c] = [(string) Str::uuid(), (string) Str::uuid(), (string) Str::uuid()];
+        $this->sync($this->owner, array_map(static fn (string $id, string $name): array => ['type' => 'add_item', 'item_id' => $id, 'list_id' => $list, 'name' => $name], [$a, $b, $c], ['A', 'B', 'C']))->assertOk();
+
+        // Each move halves the room behind A: without renumbering two items end up on one position.
+        foreach (range(1, 40) as $round) {
+            $this->sync($this->owner, [['type' => 'move_item', 'item_id' => $c, 'after_id' => $a], ['type' => 'move_item', 'item_id' => $b, 'after_id' => $a]])->assertOk();
+            $this->assertSame(['A', 'B', 'C'], ListItem::query()->where('list_id', $list)->orderBy('position')->pluck('name')->all(), "round {$round}");
+        }
+        $this->assertCount(3, ListItem::query()->where('list_id', $list)->pluck('position')->unique());
+    }
 }

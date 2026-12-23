@@ -177,4 +177,25 @@ final class UnifiedTaskTest extends TestCase
         $refused(fn () => $reports->setStatus($this->owner, $find(), ReportStatus::Accepted, null, null));
         $this->assertDatabaseHas('project_tasks', ['id' => $id, 'title' => 'Issue', 'status' => 'done']);
     }
+
+    public function test_tasks_of_an_archived_project_are_no_open_work(): void
+    {
+        $reports = app(Reports::class);
+        $builder = User::factory()->builder()->withTwoFactor()->create();
+        app(ProjectMembers::class)->sync($builder->id, [$this->project->id]);
+        $id = $this->ownTask();
+        $this->assertCount(1, $reports->list($builder, [], null, null));
+        Project::query()->whereKey($this->project->id)->update(['archived_at' => now()]);
+
+        foreach ([$this->owner, $builder] as $user) {
+            $this->assertSame([], $reports->list($user, [], null, null));
+            $this->assertSame(0, $reports->openCount($user));
+            $this->assertSame(0, $reports->waitingCount($user));
+        }
+        // The owner still reads back what is in the archive; a builder finds nothing to pick up.
+        $this->assertCount(1, $reports->list($this->owner, [], null, $this->project->id));
+        $this->assertNotNull($reports->find($this->owner, $id));
+        $this->assertSame([], $reports->list($builder, [], null, $this->project->id));
+        $this->assertNull($reports->find($builder, $id));
+    }
 }

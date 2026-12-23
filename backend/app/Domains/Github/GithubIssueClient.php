@@ -20,7 +20,9 @@ final class GithubIssueClient
     public function __construct(private readonly GithubAuth $auth, private readonly GithubHttp $http) {}
 
     /**
-     * Issues (not pull requests) changed since $since, or all when null. Open and closed, oldest change first.
+     * Issues (not pull requests) changed since $since, or all when null. Open and closed, oldest change first. After a
+     * full page the next request starts at the last change read instead of at the next page number: an issue that
+     * changes meanwhile moves to the end and would shift another one onto a page that was read already.
      *
      * @throws GithubSyncFailed
      */
@@ -29,8 +31,9 @@ final class GithubIssueClient
         $token = $this->auth->token();
 
         $issues = [];
-        $last = [];
-        for ($page = 1; $page <= self::MAX_PAGES; $page++) {
+        $last = null;
+        $page = 1;
+        for ($request = 1; $request <= self::MAX_PAGES; $request++) {
             $query = ['state' => 'all', 'sort' => 'updated', 'direction' => 'asc', 'per_page' => self::PER_PAGE, 'page' => $page];
             if ($since !== null) {
                 $query['since'] = $since->utc()->toIso8601ZuluString();
@@ -38,16 +41,25 @@ final class GithubIssueClient
             $items = $this->page($token, $repo, $query);
             foreach ($items as $item) {
                 if (! array_key_exists('pull_request', $item)) {
-                    $issues[] = $this->issue($item);
+                    $issue = $this->issue($item);
+                    $issues[$issue->number] = $issue;
                 }
             }
             if (count($items) < self::PER_PAGE) {
-                return new GithubIssueBatch($issues, true);
+                return new GithubIssueBatch(array_values($issues), true);
             }
-            $last = $items[count($items) - 1];
+            $last = $this->updatedAt($items[count($items) - 1]);
+            // A second earlier, so nothing with the same time falls out; more than a page within that second: go on by page number.
+            $from = $last->subSecond();
+            if ($since === null || $from->greaterThan($since)) {
+                $since = $from;
+                $page = 1;
+            } else {
+                $page++;
+            }
         }
 
-        return new GithubIssueBatch($issues, false, $this->updatedAt($last));
+        return new GithubIssueBatch(array_values($issues), false, $last);
     }
 
     /**

@@ -12,9 +12,11 @@ use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * Turns replies by mail into reactions on a report (ADR 0045). Reads the unread mail in the inbox of the shared mailbox
@@ -51,8 +53,13 @@ final class InboundMailPoller
         }
         $handled = 0;
         foreach ($messages as $message) {
-            $this->handle($mailbox, $message);
-            $handled++;
+            // One mail that fails must not hold up the rest; it stays unread and comes back next minute.
+            try {
+                $this->handle($mailbox, $message);
+                $handled++;
+            } catch (Throwable $e) {
+                Log::warning('Mail verwerken mislukt', ['error' => $e::class]);
+            }
         }
         MicrosoftConnection::query()->whereKey($connection->id)->update(['last_polled_at' => now()]);
 
@@ -97,16 +104,22 @@ final class InboundMailPoller
             return;
         }
         if (! InboundMail::query()->where('message_id', $messageId)->exists()) {
-            [$result, $reportId] = $this->decide($mailbox, $message);
             $received = is_string($message['receivedDateTime'] ?? null) ? $message['receivedDateTime'] : now()->toIso8601String();
             try {
-                InboundMail::query()->create(['message_id' => $messageId, 'result' => $result, 'report_id' => $reportId, 'received_at' => $received]);
+                // The reaction and the Message-ID together or not at all: otherwise a crash in between gives the reaction twice.
+                DB::transaction(function () use ($mailbox, $message, $messageId, $received): void {
+                    [$result, $reportId] = $this->decide($mailbox, $message);
+                    InboundMail::query()->create(['message_id' => $messageId, 'result' => $result, 'report_id' => $reportId, 'received_at' => $received]);
+                });
             } catch (UniqueConstraintViolationException) {
-                // Another run was faster; it handled this mail.
+                // Another run was faster; it handled this mail and its reaction is the one that stays.
             }
         }
         // Read mail is not looked at again. When this fails the mail stays unread, and the Message-ID stops a second reaction.
-        $this->graph()->patch('https://graph.microsoft.com/v1.0/users/'.rawurlencode($mailbox).'/messages/'.rawurlencode($graphId), ['isRead' => true]);
+        $response = $this->graph()->patch('https://graph.microsoft.com/v1.0/users/'.rawurlencode($mailbox).'/messages/'.rawurlencode($graphId), ['isRead' => true]);
+        if (! $response->successful()) {
+            Log::warning('Mail als gelezen markeren mislukt', ['status' => $response->status()]);
+        }
     }
 
     /**

@@ -21,20 +21,24 @@ final class SslExpiry
     public static function of(string $url): ?CarbonImmutable
     {
         $parts = parse_url($url);
-        if ($parts === false || ($parts['scheme'] ?? '') !== 'https' || ! isset($parts['host']) || ! MonitorUrl::safeToCall($url)) {
+        if ($parts === false || ($parts['scheme'] ?? '') !== 'https' || ! isset($parts['host'])) {
+            return null;
+        }
+        $address = MonitorUrl::addresses($url)[0] ?? null;
+        if ($address === null) {
             return null;
         }
         $host = trim($parts['host'], '[]');
         $port = $parts['port'] ?? 443;
 
-        return self::$reader !== null ? (self::$reader)($host, $port) : self::read($host, $port);
+        return self::$reader !== null ? (self::$reader)($host, $port) : self::read($host, $address, $port);
     }
 
-    private static function read(string $host, int $port): ?CarbonImmutable
+    private static function read(string $host, string $address, int $port): ?CarbonImmutable
     {
         try {
             $context = stream_context_create(['ssl' => ['capture_peer_cert' => true, 'verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host, 'SNI_enabled' => true]]);
-            $socket = @stream_socket_client('ssl://'.(str_contains($host, ':') ? "[{$host}]" : $host).':'.$port, $code, $message, 10, STREAM_CLIENT_CONNECT, $context);
+            $socket = @stream_socket_client('ssl://'.MonitorUrl::bracketed($address).':'.$port, $code, $message, 10, STREAM_CLIENT_CONNECT, $context);
             if ($socket === false) {
                 return null;
             }

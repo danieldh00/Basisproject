@@ -3,7 +3,8 @@
 #   productie   follows releases (tag :stable)
 # Each stack lives in its own directory on the host with its own .env, images.env and secrets/.
 # Run via the server tasks in ops/servertaken/, never by hand from a chat. No host ports are published:
-# the only way in is the Cloudflare Tunnel (cloudflared -> web:8080), behind Cloudflare Access.
+# the only way in is the Cloudflare Tunnel (cloudflared -> web:8080). The app's own sign-in with 2FA is the gate;
+# Cloudflare Access in front of it is optional (ADR 0027).
 # Sole exception: TUNNEL_MODE=loopback adds compose.loopback.yaml (web on 127.0.0.1 only, ADR 0005).
 name: ${STACK_NAME:?STACK_NAME ontbreekt (bijv. dashboard-test)}
 

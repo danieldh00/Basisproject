@@ -113,4 +113,10 @@ final class Task extends Model
     {
         return self::query()->select(self::COLUMNS)->where('project_id', $projectId)->findOrFail($id);
     }
+
+    /** The same, with the row locked until the end of the transaction: two changes at once follow each other. */
+    public static function lockForApi(string $projectId, string $id): self
+    {
+        return self::query()->select(self::COLUMNS)->where('project_id', $projectId)->lockForUpdate()->findOrFail($id);
+    }
 }

@@ -103,4 +103,17 @@ final class InboundMessageTest extends TestCase
         $this->assertSame(InboundMessage::MAX_BODY, mb_strlen($body));
         $this->assertStringEndsWith(' …', $body);
     }
+
+    public function test_only_the_dmarc_result_itself_counts(): void
+    {
+        foreach ([
+            'pass in another field' => 'spf=fail smtp.mailfrom="dmarc=pass header.from=live.nl"; dmarc=fail action=none header.from=live.nl',
+            'no domain named' => 'dmarc=pass action=none',
+            'domain named by another result' => 'dkim=pass header.d=live.nl header.from=live.nl; dmarc=pass action=none',
+            'two verdicts' => 'dmarc=pass header.from=live.nl; dmarc=fail header.from=live.nl',
+            'a longer word' => 'dmarc=passed header.from=live.nl',
+        ] as $case => $value) {
+            $this->assertFalse(InboundMessage::senderVerified(self::headers('Authentication-Results: '.$value), 'daniel@live.nl', 'dashboard.example'), $case);
+        }
+    }
 }

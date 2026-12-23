@@ -23,7 +23,9 @@ Ben je niet de eigenaar, stem dan eerst af.
    - achterwaarts compatibel met de vorige image (expand/contract): de servertaak rolt bij een mislukte
      update alleen de image terug, niet de database. Een kolom of tabel weghalen of hernoemen gaat in twee
      PR's: eerst stopt de code met gebruiken (en schrijft eventueel naar beide), pas in een latere release
-     verdwijnt hij. Een nieuwe kolom is nullable of heeft een default.
+     verdwijnt hij. Een nieuwe kolom is nullable of heeft een default. `MigrationRollbackTest` controleert dit:
+     haalt `up()` iets weg, hernoemt of verandert die iets, dan staat in de docblock een regel `Rollback: ...` met waarom
+     de vorige image blijft werken.
 4. Zet het nieuwe nummer in `backend/database/laatste-migratie.txt`.
 5. Draai `cd backend && php artisan test --filter='MigrationNumberingTest|DatabaseConventionsTest'`
    en daarna de volledige backend-tests.

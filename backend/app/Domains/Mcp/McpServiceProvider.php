@@ -5,14 +5,19 @@ namespace App\Domains\Mcp;
 use App\Models\User;
 use Carbon\CarbonInterval;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Events\TwoFactorAuthenticationDisabled;
 use Laravel\Fortify\Events\TwoFactorAuthenticationEnabled;
 use Laravel\Mcp\Server\Registrar;
+use Laravel\Passport\Events\AccessTokenCreated;
 use Laravel\Passport\Passport;
 
 /**
@@ -26,6 +31,9 @@ final class McpServiceProvider extends ServiceProvider
 
     /** A refresh token unused this long ends the connection; connecting again needs login + 2FA. */
     public const int REFRESH_TOKEN_DAYS = 30;
+
+    /** New clients per day for everybody together. */
+    public const int REGISTRATIONS_PER_DAY = 1000;
 
     public function register(): void
     {
@@ -54,16 +62,28 @@ final class McpServiceProvider extends ServiceProvider
             },
         );
 
+        // Every token (at connecting and at each refresh) marks the client as used, so the clean-up keeps it for a while.
+        Event::listen(AccessTokenCreated::class, static function (AccessTokenCreated $event): void {
+            DB::table('oauth_clients')->where('id', $event->clientId)->update(['last_token_at' => now()]);
+        });
+
         // Per signed-in owner; the tools do small reads and writes, so this is generous for a chat and tight for abuse.
         RateLimiter::for('mcp', function (Request $request): Limit {
             $user = $request->user();
 
             return Limit::perMinute(60)->by('mcp:'.($user instanceof User ? $user->id : (string) $request->ip()));
         });
-        // Outside Access: anyone on the internet can reach these two, so per IP and tight.
+        // Anyone on the internet can reach these two, so per IP and tight. The limit for everybody together only guards the
+        // table (unused registrations are removed after a day) and is wide, so a few strangers cannot use up the day.
         RateLimiter::for('oauth-register', fn (Request $request): array => [
             Limit::perHour(10)->by('oauth-register:'.$request->ip()),
-            Limit::perDay(50)->by('oauth-register'),
+            Limit::perDay(self::REGISTRATIONS_PER_DAY)->by('oauth-register')->response(static function (Request $request, array $headers): JsonResponse {
+                if (Cache::add('oauth-register:full', true, 3600)) {
+                    Log::warning('Registratie van nieuwe AI-koppelingen: daglimiet bereikt');
+                }
+
+                return new JsonResponse(['message' => __('auth.too_many_attempts', ['seconds' => is_scalar($headers['Retry-After'] ?? null) ? (string) $headers['Retry-After'] : '3600'])], 429, $headers);
+            }),
         ]);
         RateLimiter::for('oauth-token', fn (Request $request): Limit => Limit::perMinute(20)->by('oauth-token:'.$request->ip()));
     }

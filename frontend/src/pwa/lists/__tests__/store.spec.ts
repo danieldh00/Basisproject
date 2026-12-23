@@ -4,7 +4,7 @@ import { stubFetch } from '@/__tests__/fake-api'
 
 vi.mock('../../state', () => ({ offline: { value: false } }))
 
-import { addItem, clearLists, flush, pending, setDone, statusLine, view } from '../store'
+import { addItem, clearLists, flush, pending, refusedLine, removeItem, setDone, statusLine, view } from '../store'
 
 const L = '11111111-1111-4111-8111-111111111111'
 const snapshot = (items: unknown[] = []) => ({
@@ -62,7 +62,20 @@ describe('offline queue', () => {
     stubFetch({ 'POST /api/lists/sync': [200, { results: [{ id: mutationId, status: 'dropped', reason: 'gone' }], data: snapshot() }] })
     await flush()
     expect(pending.value).toBe(0)
+    expect(refusedLine.value).toBe('1 wijziging is niet opgeslagen. Kijk het lijstje na.')
+    vi.advanceTimersByTime(8_000)
+    expect(refusedLine.value).toBeNull()
   })
+
+  it('removing what is gone already needs no line', async () => {
+    removeItem('22222222-2222-4222-8222-222222222222')
+    const mutationId = JSON.parse(localStorage.getItem('lijstjes:queue') ?? '[]')[0].id as string
+    stubFetch({ 'POST /api/lists/sync': [200, { results: [{ id: mutationId, status: 'dropped', reason: 'gone' }], data: snapshot() }] })
+    await flush()
+    expect(pending.value).toBe(0)
+    expect(refusedLine.value).toBeNull()
+  })
+
   it('an answer that arrives after sign-out does not bring the lists back', async () => {
     stubFetch({ 'GET /api/lists/content': [200, { data: snapshot() }] })
     const running = flush()
@@ -70,5 +83,53 @@ describe('offline queue', () => {
     await running
     expect(view.value).toBeNull()
     expect(localStorage.getItem('lijstjes:base')).toBeNull()
+  })
+})
+
+describe('two tabs on one storage', () => {
+  const KEY = 'lijstjes:queue'
+  const other = { id: '33333333-3333-4333-8333-333333333333', type: 'add_item', item_id: '44444444-4444-4444-8444-444444444444', list_id: L, name: 'Brood' }
+  const stored = (): { id: string }[] => JSON.parse(localStorage.getItem(KEY) ?? '[]') as { id: string }[]
+  /** Writes as another tab does: this tab only gets the event. */
+  function otherTabWrites(queue: unknown[] | null): void {
+    const oldValue = localStorage.getItem(KEY)
+    if (queue === null) localStorage.removeItem(KEY)
+    else localStorage.setItem(KEY, JSON.stringify(queue))
+    window.dispatchEvent(new StorageEvent('storage', { key: KEY, oldValue, newValue: localStorage.getItem(KEY) }))
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    clearLists()
+  })
+  afterEach(() => {
+    clearLists()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('a change here keeps the change that waits from the other tab, also when its event did not come yet', () => {
+    localStorage.setItem(KEY, JSON.stringify([other]))
+    addItem(L, 'Melk')
+    expect(stored()).toHaveLength(2)
+    expect(pending.value).toBe(2)
+  })
+
+  it('takes over new changes of the other tab and drops what was confirmed there', () => {
+    addItem(L, 'Melk')
+    const mine = stored()
+    otherTabWrites([...mine, other])
+    expect(pending.value).toBe(2)
+
+    otherTabWrites([])
+    expect(pending.value).toBe(0)
+    addItem(L, 'Kaas')
+    expect(stored()).toHaveLength(1)
+  })
+
+  it('is empty after signing out in the other tab', () => {
+    addItem(L, 'Melk')
+    otherTabWrites(null)
+    expect(pending.value).toBe(0)
   })
 })
