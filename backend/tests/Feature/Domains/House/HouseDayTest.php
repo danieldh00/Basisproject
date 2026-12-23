@@ -84,7 +84,9 @@ final class HouseDayTest extends TestCase
                 ['at' => $start, 'condition' => 'rainy', 'temperature' => 6.5, 'wind' => 11],
                 ['at' => $start + 7200, 'condition' => 'cloudy', 'temperature' => 7],
             ])
-            ->assertJsonPath('data.lamps', ['light.example' => [[$start, false, null, null, null], [$start + 60, true, 128, null, [255, 0, 9]]]]);
+            ->assertJsonPath('data.lamps', ['light.example' => [[$start, false, null, null, null], [$start + 60, true, 128, null, [255, 0, 9]]]])
+            // Another known place is simply not at home, and no answer changes nothing.
+            ->assertJsonPath('data.persons', ['person.sam' => [[$start, true], [$start + 600, false], [$start + 9000, true]]]);
         $this->assertSame(1, $this->calls);
 
         $this->travel(400)->days();
@@ -119,6 +121,36 @@ final class HouseDayTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_a_day_kept_without_who_was_at_home_is_read_once_more_while_it_can(): void
+    {
+        $this->connect();
+        $this->plays();
+        HouseReading::store('log:2026-12-21', ['weather' => [], 'lamps' => []]);
+        HouseReading::store('log:2026-12-01', ['weather' => [], 'lamps' => []]);
+        $this->getJson('/api/house/day?date=2026-12-01')->assertJsonPath('data.status', 'ready')->assertJsonPath('data.persons', []);
+        $this->assertDatabaseHas('house_readings', ['key' => 'log:2026-12-01', 'wanted_at' => null]);
+
+        $this->getJson('/api/house/day?date=2026-12-21')->assertJsonPath('data.status', 'ready')->assertJsonPath('data.persons', []);
+        $this->app->make(HouseListener::class)->round();
+        $this->getJson('/api/house/day?date=2026-12-21')->assertJsonPath('data.persons', static fn (array $persons): bool => array_keys($persons) === ['person.sam']);
+        $this->assertDatabaseHas('house_readings', ['key' => 'log:2026-12-21', 'wanted_at' => null]);
+    }
+
+    public function test_finished_days_are_also_kept_while_a_page_stays_open(): void
+    {
+        $this->connect();
+        $this->plays();
+        $listener = $this->app->make(HouseListener::class);
+        foreach (range(1, 2) as $time) {
+            $this->getJson('/api/house/day?date=2026-12-22')->assertOk();
+            $listener->round();
+            $listener->round();
+        }
+        foreach (['log:2026-12-13', 'log:2026-12-14', 'log:2026-12-22'] as $key) {
+            $this->assertDatabaseHas('house_readings', ['key' => $key, 'error' => null, 'wanted_at' => null]);
+        }
+    }
+
     public function test_an_unknown_lamp_is_not_called_off(): void
     {
         $day = HouseDay::on('2026-12-21');
@@ -136,7 +168,7 @@ final class HouseDayTest extends TestCase
             'version' => 1,
             'energy' => ['power' => 'sensor.grid_power'],
             'weather' => ['entity' => 'weather.example', 'outdoor' => null],
-            'persons' => [],
+            'persons' => [['name' => 'Sam', 'entity' => 'person.sam']],
             'devices' => [
                 ['id' => 'lamp', 'name' => 'Lamp', 'kind' => 'lamp', 'area' => null, 'entities' => ['state' => 'light.example']],
                 ['id' => 'fridge', 'name' => 'Koelkast', 'kind' => 'fridge', 'area' => null, 'entities' => ['state' => 'switch.fridge']],
@@ -171,6 +203,15 @@ final class HouseDayTest extends TestCase
                         ['s' => 'on', 'a' => ['brightness' => 128, 'rgb_color' => [255, 0, 9]], 'lu' => $start + 60],
                     ],
                     'switch.fridge' => [['s' => 'on', 'a' => [], 'lu' => $start]],
+                ]],
+                ['id' => 2, 'type' => 'result', 'success' => true, 'result' => [
+                    'person.sam' => [
+                        ['s' => 'home', 'a' => [], 'lu' => $start - 5000],
+                        ['s' => 'not_home', 'lu' => $start + 600],
+                        ['s' => 'Example work', 'lu' => $start + 1200],
+                        ['s' => 'unavailable', 'lu' => $start + 1800],
+                        ['s' => 'home', 'lu' => $start + 9000],
+                    ],
                 ]],
             ] as $answer) {
                 $json = (string) json_encode($answer);

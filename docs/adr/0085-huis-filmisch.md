@@ -20,8 +20,10 @@ inhoud van het huis (indeling, meubels, kleuren) mocht niet veranderen, alleen h
 - **Vier seizoenen voor planten** (`seasonOf`): in de herfst valt er blad, dat blijft bruin liggen tot het voorjaar.
 - **Jaloezieën en gordijnen volgen de zon**, ook met de tijdschuif. Alleen in beeld: het is geen apparaat en er staat geen toestand bij.
 - **Wat op iets staat dat aan een muur hangt, zakt mee met die muur.**
-- **Auto's volgen wie er nu thuis is** (`outside.cars` in het huisbestand). In code getekend, zonder merkteken of kenteken. Bij een ander moment
-  staat er geen auto: aanwezigheid van vroeger bewaren we niet.
+- **Auto's volgen wie er thuis is** (`outside.cars` in het huisbestand). In code getekend, zonder merkteken of kenteken.
+- **Het dagboek (ADR 0082) bewaart ook wie er thuis was**, op verzoek van de eigenaar: per persoon alleen thuis of niet thuis, nooit waar iemand
+  anders was. Versleuteld, net als de rest. Dagen die al bewaard waren, worden één keer opnieuw gelezen zolang Home Assistant ze nog weet (9 dagen).
+  Van een moment zonder opname en in de toekomst staat er geen auto.
 
 ## Afgewezen
 

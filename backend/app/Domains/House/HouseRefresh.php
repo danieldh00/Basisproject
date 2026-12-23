@@ -100,7 +100,7 @@ final readonly class HouseRefresh
     private function day(HouseConnection $connection, HouseDevices $devices, HouseDay $day): void
     {
         try {
-            HouseReading::store($day->key, $this->socket->day($connection, $devices->weather(), $devices->lamps(), $day));
+            HouseReading::store($day->key, $this->socket->day($connection, $devices->weather(), $devices->lamps(), $devices->persons(), $day));
         } catch (HouseFailure $e) {
             HouseReading::failed($day->key, $e->reason);
             if ($e->reason === 'unauthorized') {

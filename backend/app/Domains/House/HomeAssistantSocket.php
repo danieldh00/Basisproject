@@ -93,36 +93,55 @@ final class HomeAssistantSocket
     }
 
     /**
-     * The weather and the lamps of one day, as Home Assistant recorded them. Empty where it remembers nothing.
+     * The weather, the lamps and who was at home on one day, as Home Assistant recorded them. Empty where it remembers nothing.
      *
      * @param  list<string>  $lamps
-     * @return array{weather: list<array<string, int|float|string>>, lamps: array<string, list<array{int, bool, int|null, int|null, list<int>|null}>>}
+     * @param  list<string>  $persons
+     * @return array{weather: list<array<string, int|float|string>>, lamps: array<string, list<array{int, bool, int|null, int|null, list<int>|null}>>, persons: array<string, list<array{int, bool}>>}
      *
      * @throws HouseFailure
      */
-    public function day(HouseConnection $connection, ?string $weather, array $lamps, HouseDay $day): array
+    public function day(HouseConnection $connection, ?string $weather, array $lamps, array $persons, HouseDay $day): array
     {
         $entities = [...($weather === null ? [] : [$weather]), ...$lamps];
-        if ($entities === []) {
-            return ['weather' => [], 'lamps' => []];
+        // Of a person only the state is asked: the attributes hold where somebody was, and that is nobody's business here.
+        $questions = array_values(array_filter([
+            $entities === [] ? null : self::recorded($entities, $day, true),
+            $persons === [] ? null : self::recorded($persons, $day, false),
+        ]));
+        if ($questions === []) {
+            return ['weather' => [], 'lamps' => [], 'persons' => []];
         }
-        [$answer] = self::ask($connection, [[
-            'type' => 'history/history_during_period',
-            'start_time' => $day->start->toIso8601String(),
-            'end_time' => $day->end->min(CarbonImmutable::now())->toIso8601String(),
-            'entity_ids' => $entities,
-            'include_start_time_state' => true,
-            'significant_changes_only' => false,
-            'minimal_response' => false,
-            'no_attributes' => false,
-        ]]);
-        if ($answer === null) {
-            throw new HouseFailure('invalid_response');
+        $answer = [];
+        foreach (self::ask($connection, $questions) as $part) {
+            if ($part === null) {
+                throw new HouseFailure('invalid_response');
+            }
+            $answer += $part;
         }
 
         return [
             'weather' => $weather === null ? [] : HouseDayLog::weather($answer[$weather] ?? null, $day),
             'lamps' => array_filter(array_combine($lamps, array_map(static fn (string $lamp): array => HouseDayLog::lamp($answer[$lamp] ?? null, $day), $lamps))),
+            'persons' => array_filter(array_combine($persons, array_map(static fn (string $person): array => HouseDayLog::person($answer[$person] ?? null, $day), $persons))),
+        ];
+    }
+
+    /**
+     * @param  non-empty-list<string>  $entities
+     * @return array<string, mixed>
+     */
+    private static function recorded(array $entities, HouseDay $day, bool $attributes): array
+    {
+        return [
+            'type' => 'history/history_during_period',
+            'start_time' => $day->start->toIso8601String(),
+            'end_time' => $day->end->min(CarbonImmutable::now())->toIso8601String(),
+            'entity_ids' => $entities,
+            'include_start_time_state' => true,
+            'significant_changes_only' => ! $attributes,
+            'minimal_response' => ! $attributes,
+            'no_attributes' => ! $attributes,
         ];
     }
 

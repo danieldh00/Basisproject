@@ -165,12 +165,16 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
   function day(date: string): HouseDayLog {
     const now = clock()
     const [start, end] = boundsOf(date)
-    const log: HouseDayLog = { status: 'ready', fetched_at: new Date(now).toISOString(), weather: [], lamps: {} }
+    const log: HouseDayLog = { status: 'ready', fetched_at: new Date(now).toISOString(), weather: [], lamps: {}, persons: {} }
     if (date < stepDate(isoDate(new Date(now)), 'day', -10)) return log
     for (let t = start, h = 0; t < Math.min(end, now); t += 3_600_000, h++) {
       const kind = weatherOf(date, h)
       log.weather.push({ at: t / 1000, condition: seen(kind.state, t), temperature: Math.round((kind.temperature + 3 * Math.sin(((h - 9) / 24) * Math.PI * 2)) * 10) / 10, humidity: 74, wind: kind.wind, bearing: 225 })
     }
+    // Both are away during the day; the second one leaves later.
+    file.persons.forEach((p, i) => {
+      log.persons[p.entity] = ([[start / 1000, true], [start / 1000 + (8 + i) * 3600, false], [start / 1000 + (17 + i) * 3600, true]] as [number, boolean][]).filter(([time]) => time * 1000 <= now)
+    })
     for (const d of file.devices) {
       const id = d.entities.state
       if (id === undefined || !(id.startsWith('light.') || d.kind === 'wall-switch') || d.id === 'logeerlamp') continue

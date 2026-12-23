@@ -33,7 +33,7 @@ export interface HouseData {
   /** What a meter counted since midnight. */
   today: (id: string | undefined) => number | null
   persons: ComputedRef<{ name: string; home: boolean | null }[]>
-  /** Who is at home at this moment, as their id in Home Assistant. The past does not keep that, so then it is empty. */
+  /** Who is at home at this moment, as their id in Home Assistant. Nobody is, as far as known, on a day without a record or in the future. */
   home: ComputedRef<ReadonlySet<string>>
   live: ComputedRef<boolean>
   /** Time of the last good read. */

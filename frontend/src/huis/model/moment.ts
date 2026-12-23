@@ -55,8 +55,13 @@ export function statesAt(file: HouseDevices, at: number, history: HouseHistory |
   const put = (id: string | undefined, state: string, unit: string | null, attributes: Entity['attributes'] = {}, changed = stamp): void => {
     if (id !== undefined) states[id] = { name: id, state, unit, changed_at: changed, reported_at: stamp, attributes }
   }
+  const last = <R extends [number, ...unknown[]]>(rows: R[]): R | undefined => rows.reduce<R | undefined>((best, r) => (r[0] * 1000 <= at ? r : best), undefined)
+  for (const [id, rows] of Object.entries(log?.persons ?? {})) {
+    const row = last(rows)
+    if (row !== undefined) put(id, row[1] ? 'home' : 'not_home', null, {}, new Date(row[0] * 1000).toISOString())
+  }
   for (const [id, rows] of Object.entries(log?.lamps ?? {})) {
-    const row = rows.reduce<(typeof rows)[number] | undefined>((best, r) => (r[0] * 1000 <= at ? r : best), undefined)
+    const row = last(rows)
     if (row === undefined) continue
     const [start, on, brightness, kelvin, colour] = row
     put(id, on ? 'on' : 'off', null, {

@@ -58,6 +58,24 @@ final class HouseDayLog
     }
 
     /**
+     * Only whether somebody was at home, never where else.
+     *
+     * @return list<array{int, bool}> time, at home
+     */
+    public static function person(mixed $rows, HouseDay $day): array
+    {
+        $kept = [];
+        foreach (self::rows($rows, $day) as [$at, $state]) {
+            $home = $state === 'home';
+            if ($kept === [] || $kept[count($kept) - 1][1] !== $home) {
+                $kept[] = [$at, $home];
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
      * @return list<array{int, string, array<array-key, mixed>}>
      */
     private static function rows(mixed $rows, HouseDay $day, bool $sparse = false): array

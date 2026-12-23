@@ -3,13 +3,14 @@
 namespace App\Domains\House\Http;
 
 use App\Domains\House\HouseConnection;
+use App\Domains\House\HouseDay;
 use App\Domains\House\HouseDevices;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
 
 /**
- * The weather and the lamps of one day (ADR 0082). Like the other history: `pending` until the listener has fetched it.
+ * The weather, the lamps and who was at home on one day (ADR 0082). Like the other history: `pending` until the listener has fetched it.
  */
 final class HouseDayController
 {
@@ -22,8 +23,14 @@ final class HouseDayController
         $day = $request->day();
         $reading = HouseReading::named($day->key);
         $rest = $reading?->error !== null && $reading->tried_at?->addSeconds(self::RETRY_SECONDS)->isFuture() === true;
-        if (! $rest && ($reading?->fetched_at === null || ! $day->fresh($reading->fetched_at))) {
+        if (! $rest && ! $day->settled($reading)) {
             HouseReading::query()->updateOrCreate(['key' => $day->key], ['wanted_at' => $reading->wanted_at ?? now()]);
+        }
+
+        // A page on a wall tablet never closes, so the listener has no quiet moment to keep finished days. It asks for today all day long.
+        $missing = $day->end->isFuture() ? HouseDay::missing() : null;
+        if ($missing !== null) {
+            HouseReading::query()->updateOrCreate(['key' => $missing->key], ['wanted_at' => now()]);
         }
 
         return new JsonResponse(['data' => [
@@ -35,6 +42,7 @@ final class HouseDayController
             'fetched_at' => $reading?->fetched_at?->utc()->toIso8601ZuluString(),
             'weather' => $reading->content['weather'] ?? [],
             'lamps' => (object) ($reading->content['lamps'] ?? []),
+            'persons' => (object) ($reading->content['persons'] ?? []),
         ]], headers: ['Cache-Control' => 'no-store, private']);
     }
 }

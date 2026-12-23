@@ -76,6 +76,22 @@ final readonly class HouseDevices
         return array_keys($found);
     }
 
+    /**
+     * @return list<string> the people whose place Home Assistant knows
+     */
+    public function persons(): array
+    {
+        $found = [];
+        foreach (self::part($this->content, 'persons') as $person) {
+            $entity = is_array($person) ? ($person['entity'] ?? null) : null;
+            if (is_string($entity) && preg_match('/\Aperson\.[a-z0-9_]{1,200}\z/', $entity) === 1) {
+                $found[$entity] = true;
+            }
+        }
+
+        return array_keys($found);
+    }
+
     public function has(string $device): bool
     {
         return $this->device($device) !== null;
