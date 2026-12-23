@@ -22,4 +22,4 @@ Sinds ADR 0035 krijgt alleen de melder een mail. Vraagt een bouwer iets op een m
 ## Gevolgen
 
 - Een taak (geen melding) die op "wacht" gaat levert nog geen mail op.
-- Geen bundeling: één mail per vraag, eerder al beperkt door uniek per melding en ontvanger (5 min).
+- (Vervangen door ADR 0091: wel bundeling per persoon.) Geen bundeling: één mail per vraag, eerder al beperkt door uniek per melding en ontvanger (5 min).

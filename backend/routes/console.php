@@ -52,3 +52,6 @@ Schedule::command('monitors:prune')->dailyAt('03:55')->withoutOverlapping(30);
 
 // Ticked list items go after 24 hours, old answers of the offline write queue after 30 days (ADR 0073).
 Schedule::command('lists:prune')->hourly()->withoutOverlapping(10);
+
+// Questions and tests that waited for the bundle of a person (ADR 0091). Only hands them to the queue.
+Schedule::command('reports:send-notices')->everyMinute()->withoutOverlapping(5);

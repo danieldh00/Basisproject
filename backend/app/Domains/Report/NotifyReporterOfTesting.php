@@ -31,11 +31,14 @@ final class NotifyReporterOfTesting implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 300;
 
+    /** Set when this notice comes out of a bundle (ADR 0091): it waited already. A plain default, so a job queued by the previous release still loads. */
+    public bool $bundled = false;
+
     public function __construct(public readonly string $reportId, public readonly int $round, public readonly string $recipientId) {}
 
     public function uniqueId(): string
     {
-        return $this->reportId.':'.$this->round.':'.$this->recipientId;
+        return $this->reportId.':'.$this->round.':'.$this->recipientId.($this->bundled ? ':bundled' : '');
     }
 
     public function handle(Reports $reports, ?ReportPush $push = null): void
@@ -50,6 +53,9 @@ final class NotifyReporterOfTesting implements ShouldBeUnique, ShouldQueue
             return;
         }
         if (! $reports->canSeeProject($user, $report->project_id) || ! $reports->mayJudge($user, $report)) {
+            return;
+        }
+        if (! $this->bundled && $this->attempts() <= 1 && ! app(ReportNotices::class)->sendsNow($user, $report, NoticeKind::Testing)) {
             return;
         }
         // Only on the first try: a retry is for the mail and must not make the phone buzz again.

@@ -24,6 +24,7 @@ use Laravel\Passport\HasApiTokens;
  * @property string $email
  * @property UserRole $role
  * @property bool $notify_questions mail about an open question (ADR 0044)
+ * @property CarbonImmutable|null $report_notice_at last notice about a question or test; opens the bundling window (ADR 0091)
  * @property CarbonImmutable|null $blocked_at
  * @property CarbonImmutable|null $deleted_at
  * @property string|null $two_factor_secret
@@ -71,6 +72,7 @@ class User extends Authenticatable implements OAuthenticatable
             'two_factor_confirmed_at' => 'immutable_datetime',
             'role' => UserRole::class,
             'notify_questions' => 'boolean',
+            'report_notice_at' => 'immutable_datetime',
             'blocked_at' => 'immutable_datetime',
             'deleted_at' => 'immutable_datetime',
         ];

@@ -31,12 +31,15 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 300;
 
+    /** Set when this notice comes out of a bundle (ADR 0091): it waited already. A plain default, so a job queued by the previous release still loads. */
+    public bool $bundled = false;
+
     /** @param  string|null  $recipientId  who to mail; null = the reporter (ADR 0035) */
     public function __construct(public readonly string $reportId, public readonly ?string $recipientId = null) {}
 
     public function uniqueId(): string
     {
-        return $this->reportId.':'.($this->recipientId ?? '');
+        return $this->reportId.':'.($this->recipientId ?? '').($this->bundled ? ':bundled' : '');
     }
 
     public function handle(Reports $reports, ?ReportPush $push = null): void
@@ -51,6 +54,9 @@ final class NotifyReporterOfQuestion implements ShouldBeUnique, ShouldQueue
             return;
         }
         if (! $reports->canSeeProject($reporter, $report->project_id)) {
+            return;
+        }
+        if (! $this->bundled && $this->attempts() <= 1 && ! app(ReportNotices::class)->sendsNow($reporter, $report, NoticeKind::Question)) {
             return;
         }
         // Reads the question as the reporter sees it, also for the owner: the text is the same for everyone.
