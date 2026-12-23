@@ -26,7 +26,7 @@ env:
 jobs:
   # Docs-only PRs (root *.md, docs/**, changes/**) skip the heavy jobs below. A job skipped by `if` counts as passed
   # for the required checks of the master ruleset, so merging is not blocked. Everything else, and every push or
-  # run on master, runs in full.
+  # run on master, runs in full. Only an explicit `false` skips: when this job itself fails, the jobs below still run.
   changes:
     runs-on: ubuntu-24.04
     permissions:
@@ -54,7 +54,7 @@ jobs:
   e2e:
     runs-on: ubuntu-24.04
     needs: changes
-    if: needs.changes.outputs.code == 'true'
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     timeout-minutes: 20
     defaults:
       run:

@@ -4,6 +4,8 @@ namespace App\Domains\ExternalSource\Http;
 
 use App\Domains\ExternalSource\Client\SourceSecrets;
 use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Validation\Rule;
 
 /**
@@ -37,6 +39,17 @@ final class SourceInput
                 $fail(__('external_sources.base_url'));
             }
         };
+    }
+
+    /**
+     * Coupling a token file on the server to an address is as sensitive as entering a token (ADR 0020), so it needs the
+     * same recent password confirmation; the answer is the one of the `password.confirm` middleware.
+     */
+    public static function requireConfirmedPassword(Request $request): void
+    {
+        $confirmed = $request->hasSession() ? $request->session()->get('auth.password_confirmed_at', 0) : 0;
+        $age = Date::now()->unix() - (is_numeric($confirmed) ? (int) $confirmed : 0);
+        abort_if($age > config()->integer('auth.password_timeout'), 423, 'Password confirmation required.');
     }
 
     /** Without trailing slash, so the client can append the API path. */

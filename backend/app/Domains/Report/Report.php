@@ -25,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $device
  * @property ReportStatus $status
  * @property int|null $pr_number
+ * @property int|null $github_issue_number the GitHub issue this task follows (ADR 0017)
  * @property string|null $pr_url
  * @property string|null $version
  * @property string|null $rejection_reason
@@ -48,7 +49,7 @@ final class Report extends Model
     protected $table = 'project_tasks';
 
     /** Every column the services return; queries select exactly these (no SELECT *). */
-    public const array COLUMNS = ['id', 'number', 'project_id', 'reporter_id', 'type', 'priority', 'title', 'description', 'page', 'device', 'status', 'pr_number', 'pr_url', 'version', 'rejection_reason', 'test_url', 'test_instructions', 'test_round', 'approved_by', 'approved_at', 'stage', 'done_at', 'archived_at', 'position', 'created_at', 'updated_at'];
+    public const array COLUMNS = ['id', 'number', 'project_id', 'reporter_id', 'type', 'priority', 'title', 'description', 'page', 'device', 'status', 'pr_number', 'pr_url', 'version', 'rejection_reason', 'test_url', 'test_instructions', 'test_round', 'approved_by', 'approved_at', 'stage', 'done_at', 'archived_at', 'position', 'github_issue_number', 'created_at', 'updated_at'];
 
     public const array TYPES = ['bug', 'wish'];
 
@@ -70,6 +71,7 @@ final class Report extends Model
         'page' => null,
         'device' => null,
         'pr_number' => null,
+        'github_issue_number' => null,
         'pr_url' => null,
         'version' => null,
         'rejection_reason' => null,
@@ -108,6 +110,7 @@ final class Report extends Model
             'number' => 'integer',
             'status' => ReportStatus::class,
             'pr_number' => 'integer',
+            'github_issue_number' => 'integer',
             'position' => 'integer',
             'test_round' => 'integer',
             'approved_at' => 'immutable_datetime',

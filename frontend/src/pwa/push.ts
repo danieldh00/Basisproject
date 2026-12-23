@@ -47,6 +47,25 @@ export async function disablePush(): Promise<void> {
   await subscription.unsubscribe()
 }
 
+/**
+ * Before sign-out: this device no longer gets the notifications of the person who leaves. Never stops the sign-out: a
+ * browser without push, without a service worker or without connection simply has nothing to end.
+ */
+export async function endPushOnSignOut(): Promise<void> {
+  try {
+    if (!('serviceWorker' in navigator)) return
+    // Not `ready`: that one never answers in a browser where the phone app was never opened.
+    const registration = await navigator.serviceWorker.getRegistration('/pwa/')
+    const subscription = await registration?.pushManager.getSubscription()
+    if (!subscription) return
+    // First on the device itself: that also works when the server cannot be reached.
+    await subscription.unsubscribe()
+    await deletePushSubscription(subscription.endpoint, clientFor(null))
+  } catch {
+    // The server removes a subscription that no longer exists at the first push it cannot deliver.
+  }
+}
+
 /** Whether this browser is subscribed and the server still knows it. */
 export async function pushEnabled(): Promise<boolean> {
   if (Notification.permission !== 'granted') return false

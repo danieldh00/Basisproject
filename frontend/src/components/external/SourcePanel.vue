@@ -14,6 +14,7 @@ import {
   type ExternalChange,
   type ExternalSource,
 } from '@/api/externalSources'
+import PasswordConfirm from '@/components/security/PasswordConfirm.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
@@ -36,6 +37,8 @@ const saving = useSubmit()
 const removing = useSubmit()
 const resolving = useSubmit()
 const confirmDelete = ref(false)
+/** Coupling a token file on the server to an address needs a recent password confirmation (423), like setting a token. */
+const askPassword = ref(false)
 const fallbackOpen = ref(false)
 const notice = ref<string | null>(null)
 const changes = ref<ExternalChange[] | null>(null)
@@ -48,6 +51,7 @@ function fill(): void {
   form.enabled = source.value?.enabled ?? true
   fallbackOpen.value = form.secret_ref !== ''
   confirmDelete.value = false
+  askPassword.value = false
 }
 
 async function loadChanges(): Promise<void> {
@@ -88,7 +92,17 @@ async function onSubmit(): Promise<void> {
   notice.value = null
   const input = { name: form.name.trim(), base_url: form.base_url.trim(), secret_ref: form.secret_ref.trim() || null, enabled: form.enabled }
   const current = source.value
-  const saved = await saving.attempt(() => (current === null ? createSource(input) : updateSource(current.id, input)))
+  const outcome = { unconfirmed: false }
+  const saved = await saving.attempt(async () => {
+    try {
+      return await (current === null ? createSource(input) : updateSource(current.id, input))
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 423)) throw e
+      outcome.unconfirmed = true
+      return null
+    }
+  })
+  askPassword.value = outcome.unconfirmed
   if (saved === null) return
   emit('saved', saved)
   if (current === null) await router.push({ name: 'external-source', params: { sourceId: saved.id } })
@@ -155,7 +169,13 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
       {{ sources === null ? 'Bron laden…' : 'Deze bron bestaat niet (meer).' }}
     </p>
     <template v-else>
+      <PasswordConfirm
+        v-if="askPassword"
+        @confirmed="onSubmit"
+        @cancel="askPassword = false"
+      />
       <form
+        v-show="!askPassword"
         class="source-form"
         novalidate
         @submit.prevent="onSubmit"
@@ -197,7 +217,7 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
             id="bron-adres-hint"
             class="hint"
           >
-            Alleen https. Het dashboard leest {adres}/api/admin/v1. Een ander adres wist de spiegel.
+            Alleen https. Het dashboard leest {adres}/api/admin/v1. Een ander adres wist de spiegel en het token; vul daarna het token van het nieuwe adres in.
           </p>
           <p
             id="bron-adres-error"

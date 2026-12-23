@@ -6,6 +6,7 @@ import { logout } from '@/api/auth'
 import { session, forgetUser } from '@/session'
 
 import { clientFor } from '../client'
+import { endPushOnSignOut } from '../push'
 import { resetConfig } from '../state'
 import { clearCachedData } from '../updates'
 
@@ -32,6 +33,7 @@ function back(): void {
 
 async function signOut(): Promise<void> {
   error.value = null
+  await endPushOnSignOut()
   try {
     await logout(clientFor(null))
   } catch {

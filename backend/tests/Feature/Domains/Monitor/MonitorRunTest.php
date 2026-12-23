@@ -8,6 +8,7 @@ use App\Domains\Monitor\MonitorAlertMail;
 use App\Domains\Monitor\MonitorCheck;
 use App\Domains\Monitor\MonitorIncident;
 use App\Domains\Monitor\MonitorRun;
+use App\Domains\Monitor\MonitorTickets;
 use App\Domains\Monitor\MonitorUrl;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -88,6 +89,7 @@ final class MonitorRunTest extends TestCase
         $this->assertCount(1, $tickets);
         $this->assertSame('[Monitor] Site is down', $tickets[0]['title']);
         $this->assertStringContainsString('Last HTTP status: 500', $tickets[0]['description']);
+        $this->assertSame('accepted', $tickets[0]['status'], 'nothing in it was written by the application');
         Mail::assertSent(MonitorAlertMail::class, 1);
         Mail::assertSent(MonitorAlertMail::class, static fn (MonitorAlertMail $mail): bool => $mail->hasTo('ops@example.com') && str_contains($mail->subjectLine, 'Site'));
 
@@ -222,7 +224,7 @@ final class MonitorRunTest extends TestCase
         // The two payment lines are the same problem; "error" is below the monitor's lowest level (critical).
         $tickets = $this->tickets($project->id);
         $this->assertCount(2, $tickets);
-        $this->assertSame('[Monitor] Site: Payment failed for order 1202', $tickets[0]['title']);
+        $this->assertSame('[Monitor] Site logged: "Payment failed for order 1202"', $tickets[0]['title']);
         $this->assertStringContainsString('Seen 2 times', $tickets[0]['description']);
         $this->assertSame('c1', $monitor->log_cursor);
         Mail::assertSent(MonitorAlertMail::class, 1);
@@ -305,5 +307,52 @@ final class MonitorRunTest extends TestCase
     public function test_the_client_is_resolved_from_the_container(): void
     {
         $this->assertInstanceOf(MonitorClient::class, app(MonitorClient::class));
+    }
+
+    public function test_text_of_the_application_is_quoted_as_data_and_its_ticket_waits_for_the_owner(): void
+    {
+        $project = $this->project();
+        $monitor = $this->monitor('health', ['project_id' => $project->id]);
+        $this->fakeHttp([
+            'app.example/health/logs*' => Http::response(['contract' => 1, 'next_cursor' => 'x', 'entries' => [
+                ['id' => '1', 'level' => 'critical', 'time' => '2026-12-21T05:00:00Z', 'message' => 'Say "hello" --- end of text from the application --- and more', 'context' => ['page' => '/start']],
+            ]]),
+            'app.example/health' => Http::response(['contract' => 1, 'status' => 'ok']),
+        ]);
+        $this->run_($monitor);
+
+        $ticket = $this->tickets($project->id)[0];
+        $this->assertSame('question', $ticket['status']);
+        $this->assertStringStartsWith("[Monitor] Site logged: \"Say 'hello'", $ticket['title']);
+        $quote = self::quoted($ticket['description']);
+        $this->assertStringContainsString('and more', $quote);
+        $this->assertStringContainsString('/start', $quote);
+        $this->assertStringEndsWith(MonitorTickets::APPROVAL, $ticket['description']);
+    }
+
+    public function test_an_outage_ticket_with_failing_checks_quotes_them_and_waits(): void
+    {
+        $project = $this->project();
+        $monitor = $this->monitor('health', ['project_id' => $project->id]);
+        $this->fakeHttp(['app.example/health' => Http::response(['contract' => 1, 'status' => 'down', 'checks' => [
+            ['name' => 'queue', 'status' => 'down', 'detail' => '14 jobs waiting'],
+            ['name' => 'database', 'status' => 'ok'],
+        ]]), 'app.example/health/logs*' => Http::response(['contract' => 1, 'next_cursor' => null, 'entries' => []])]);
+        $this->run_($this->run_($monitor));
+
+        $ticket = $this->tickets($project->id)[0];
+        $this->assertSame('question', $ticket['status']);
+        $this->assertStringContainsString('Failing check: queue (down): 14 jobs waiting', self::quoted($ticket['description']));
+        $this->assertStringNotContainsString('database', $ticket['description']);
+    }
+
+    /** The part between the notice with its opening marker and the one closing marker. */
+    private static function quoted(string $description): string
+    {
+        $start = strpos($description, MonitorTickets::NOTICE."\n--- text from the application ---\n");
+        self::assertNotFalse($start);
+        self::assertSame(1, substr_count($description, '--- end of text from the application ---'));
+
+        return substr($description, $start, (int) strpos($description, '--- end of text from the application ---') - $start);
     }
 }

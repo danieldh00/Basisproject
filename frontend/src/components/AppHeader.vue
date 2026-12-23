@@ -5,6 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { fetchWaitingCount } from '@/api/reports'
 import SearchBox from '@/components/search/SearchBox.vue'
 import { useSubmit } from '@/composables/useSubmit'
+import { endPushOnSignOut } from '@/pwa/push'
 import { clearCachedData } from '@/pwa/updates'
 
 import { isBuilder, isMember, isRecipes, session, signOut } from '@/session'
@@ -115,7 +116,10 @@ const { busy, error, run } = useSubmit()
 
 /** Only leaves the page once the server ended the session; otherwise says so (no false sense of safety). */
 async function onSignOut(): Promise<void> {
-  const ok = await run(() => signOut())
+  const ok = await run(async () => {
+    await endPushOnSignOut()
+    await signOut()
+  })
   if (!ok) return
   // Same as in the phone app: the local copy of the lists does not stay behind in the browser.
   await clearCachedData()

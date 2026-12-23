@@ -9,6 +9,7 @@ use App\Domains\Mcp\Tools\AddTaskTool;
 use App\Domains\Mcp\Tools\CreateIdeaTool;
 use App\Domains\Mcp\Tools\CreateProjectTool;
 use App\Domains\Mcp\Tools\GetProjectTool;
+use App\Domains\Mcp\Tools\GetSkillTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
 use App\Domains\Mcp\Tools\ListProjectsTool;
 use App\Domains\Mcp\Tools\SearchTool;
@@ -346,5 +347,13 @@ final class McpToolsTest extends TestCase
             DashboardServer::actingAs($this->owner)->tool(SearchTool::class, ['query' => 'loop', 'archived' => $archived])
                 ->assertOk()->assertSee('Looptracker');
         }
+    }
+
+    public function test_a_recipes_account_reads_its_skills_with_get_skill(): void
+    {
+        $user = User::factory()->recipes()->withTwoFactor()->create();
+
+        DashboardServer::actingAs($user)->tool(GetSkillTool::class, [])->assertOk()->assertSee(['recept-maken', 'wijn-toevoegen'])->assertDontSee('name: melding-bouwen');
+        DashboardServer::actingAs($user)->tool(GetSkillTool::class, ['skill' => 'melding-bouwen'])->assertHasErrors();
     }
 }

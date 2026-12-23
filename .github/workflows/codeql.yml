@@ -15,7 +15,7 @@ permissions:
 jobs:
   # Docs-only PRs (root *.md, docs/**, changes/**) skip the heavy jobs below. A job skipped by `if` counts as passed
   # for the required checks of the master ruleset, so merging is not blocked. Everything else, and every push or
-  # run on master, runs in full.
+  # run on master, runs in full. Only an explicit `false` skips: when this job itself fails, the jobs below still run.
   changes:
     runs-on: ubuntu-24.04
     permissions:
@@ -42,6 +42,7 @@ jobs:
 
   codeql:
     needs: changes
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -51,16 +52,16 @@ jobs:
       matrix:
         language: [javascript-typescript, actions]
     steps:
-      - if: needs.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code != 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - if: needs.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code != 'false'
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-      - if: needs.changes.outputs.code == 'true'
+      - if: needs.changes.outputs.code != 'false'
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}

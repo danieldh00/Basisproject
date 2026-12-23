@@ -14,6 +14,12 @@ final class PushNotifier
 {
     public function __construct(private readonly PwaSettings $settings, private readonly PushPreferences $preferences) {}
 
+    /** Every device of the user stops getting push messages, for example when the account is blocked. */
+    public function forget(User $user): void
+    {
+        PushSubscription::query()->where('user_id', $user->id)->delete();
+    }
+
     /**
      * @param  string  $path  app path under /pwa, for example `/meldingen/<id>`
      * @param  string  $tag  same tag = replaces the earlier notification on the phone

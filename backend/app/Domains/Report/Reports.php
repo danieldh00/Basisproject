@@ -512,6 +512,9 @@ final class Reports
             if ($from === $to && $to !== ReportStatus::Testing) {
                 throw new ReportException('status_unchanged', ['status' => $to->label()]);
             }
+            if ($from->isFinal() || $to->isFinal()) {
+                $this->refuseGithub($locked); // the issue decides open or closed; the open statuses are ours (ADR 0031)
+            }
             if ($from->isFinal()) {
                 // Only the owner reopens, and only to accepted.
                 if (! $user->isOwner() || $to !== ReportStatus::Accepted) {
@@ -685,6 +688,9 @@ final class Reports
             }
             if ($locked->status->isFinal()) {
                 throw new ReportException('final', ['status' => $locked->status->label()]);
+            }
+            if (array_intersect(['title', 'body'], array_keys($changes)) !== []) {
+                $this->refuseGithub($locked);
             }
             $names = ['type' => 'soort', 'priority' => 'prioriteit', 'title' => 'titel', 'body' => 'beschrijving', 'page' => 'pagina', 'device' => 'apparaat'];
             $changed = [];
@@ -970,6 +976,14 @@ final class Reports
     private function lock(Report $report): Report
     {
         return Report::query()->select(Report::COLUMNS)->whereKey($report->id)->lockForUpdate()->firstOrFail();
+    }
+
+    /** A GitHub task follows its issue (ADR 0017): title, text and open or closed are changed there. */
+    private function refuseGithub(Report $report): void
+    {
+        if ($report->github_issue_number !== null) {
+            throw new ReportException('github_managed', ['number' => $report->github_issue_number]);
+        }
     }
 
     private function refuseBuilder(User $user): void

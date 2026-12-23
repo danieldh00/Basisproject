@@ -18,6 +18,9 @@ final class StoreSourceController
         $source = new ExternalSource;
         $source->fill($request->validated());
         $source->base_url = SourceInput::normalizeUrl($source->base_url);
+        if ($source->secret_ref !== null) {
+            SourceInput::requireConfirmedPassword($request);
+        }
         // The column default, made explicit so the first sync below sees it.
         $source->enabled = $request->boolean('enabled', true);
         $source->save();

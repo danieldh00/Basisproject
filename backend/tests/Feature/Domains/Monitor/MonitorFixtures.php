@@ -78,16 +78,17 @@ trait MonitorFixtures
         return Monitor::findForApi($monitor->id);
     }
 
-    /** @return list<array{id: string, title: string, description: string, done_at: string|null}> */
+    /** @return list<array{id: string, title: string, description: string, done_at: string|null, status: string}> */
     protected function tickets(string $projectId): array
     {
         $tickets = [];
-        foreach (DB::table('project_tasks')->select(['id', 'title', 'description', 'done_at'])->where('project_id', $projectId)->orderBy('created_at')->orderBy('id')->get() as $row) {
+        foreach (DB::table('project_tasks')->select(['id', 'title', 'description', 'done_at', 'status'])->where('project_id', $projectId)->orderBy('created_at')->orderBy('id')->get() as $row) {
             $tickets[] = [
                 'id' => is_string($row->id) ? $row->id : '',
                 'title' => is_string($row->title) ? $row->title : '',
                 'description' => is_string($row->description) ? $row->description : '',
                 'done_at' => is_string($row->done_at) ? $row->done_at : null,
+                'status' => is_string($row->status) ? $row->status : '',
             ];
         }
 

@@ -23,7 +23,7 @@ verwijderen, zonder herstart.
 - **Testen = synchroniseren**: opslaan zet direct een synchronisatie in de wachtrij; de uitkomst verschijnt als status van
   de bron. De knop "Verbinding testen" doet hetzelfde. Er komt geen aparte testroute: de app-container heeft geen
   uitgaand verkeer, de queue wel.
-- **Bestand blijft terugval**: zonder token in de app leest de queue het bestand zoals in ADR 0018. Het token in de app
+- **Bestand blijft terugval** (een ander adres of bestand vraagt sinds ADR 0089 een wachtwoordbevestiging): zonder token in de app leest de queue het bestand zoals in ADR 0018. Het token in de app
   gaat voor. `secret_ref` is daarom niet meer verplicht (migratie 0013 maakt de kolom nullable; alleen uitbreiden).
 
 ## Gevolgen

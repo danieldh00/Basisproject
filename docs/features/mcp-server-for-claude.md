@@ -3,4 +3,6 @@
 the `/mcp` endpoint with its own OAuth and builder tokens; tools for projects, tasks, ideas, reports, week overview, skills, repository context and the owner's house file; texts in English.
 
 Where: `backend/app/Domains/Mcp`, `backend/resources/mcp-skills`, `frontend/src/views/McpClientsView.vue`, `ConnectView.vue`
+The tool `get-skill` is there for every role, recipes accounts included; it only shows the skills of that role.
+
 ADR: 0019, 0028, 0037, 0043, 0051, 0052, 0081

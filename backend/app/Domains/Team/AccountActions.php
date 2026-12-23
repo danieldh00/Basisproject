@@ -6,6 +6,7 @@ use App\Domains\Audit\AuditLog;
 use App\Domains\Mcp\BuilderTokens\BuilderTokens;
 use App\Domains\Mcp\OAuthGrants;
 use App\Domains\Project\ProjectMembers;
+use App\Domains\Push\PushNotifier;
 use App\Models\User;
 use Illuminate\Auth\Passwords\PasswordBroker;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,7 @@ final class AccountActions
         private readonly OAuthGrants $grants,
         private readonly BuilderTokens $builderTokens,
         private readonly ProjectMembers $members,
+        private readonly PushNotifier $push,
         private readonly AuditLog $audit,
     ) {}
 
@@ -86,13 +88,14 @@ final class AccountActions
     }
 
     /**
-     * Ends sessions, connector grants and builder tokens (ADR 0034) of the account.
+     * Ends sessions, connector grants, builder tokens (ADR 0034) and push subscriptions of the account.
      *
      * @return array{sessions: int, oauth_tokens: int, builder_tokens: int}
      */
     public function signOutEverywhere(User $member): array
     {
         $sessions = DB::table('sessions')->where('user_id', $member->id)->delete();
+        $this->push->forget($member);
 
         return [
             'sessions' => $sessions,

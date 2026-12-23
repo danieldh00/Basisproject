@@ -40,6 +40,12 @@ final class McpRoles
         return $role !== null && $role !== UserRole::Recipes;
     }
 
+    /** Every active account, whatever its role; for tools that filter what they show by role themselves (get-skill). */
+    public static function active(): bool
+    {
+        return self::role() !== null;
+    }
+
     /** Recipes and the wine cellar (ADR 0069): the owner and recipes accounts, each on their own data. */
     public static function cook(): bool
     {
