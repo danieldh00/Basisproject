@@ -22,6 +22,7 @@ export const materialNames = [
   'corrugated', 'corrugated-roof', 'roof-tiles', 'roofing', 'metal', 'clay', 'solar', 'wood', 'cabinet', 'worktop', 'fabric', 'leaves', 'blossom',
   'paint', 'paint-low', 'leather', 'cognac', 'mahogany', 'wenge', 'rug',
   'cream', 'wallpaper', 'panelling', 'zebrano', 'rust', 'slate', 'marble', 'stone', 'pine', 'brass',
+  'lacquer', 'navy', 'moss', 'sage', 'taupe', 'lime', 'jungle', 'tiles-wall', 'tiles-blue',
   // Only for what stands around the plot: quieter than the house itself.
   'asphalt', 'far-brick', 'far-roof', 'far-glass', 'far-wood',
 ] as const

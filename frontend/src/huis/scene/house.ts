@@ -179,8 +179,9 @@ export class HouseBuilder {
         this.surfaces.polygon([at(a, wide, low), at(b, wide, low), at(b, -wide, low), at(a, -wide, low)], 'plaster', { ...inside, lid: [low, Math.min(ha, hb)] })
       }
     }
-    const reveal = (points: (o: number) => [Point3, Point3], flip: boolean): void => {
-      for (const [o1, o2, material, options] of [[half, 0, wall.right, right], [0, -half, wall.left, inside]] as const) {
+    const inner = [0, -half, wall.left, inside] as const
+    const reveal = (points: (o: number) => [Point3, Point3], flip: boolean, back: readonly [number, number, MaterialName, SurfaceOptions] = inner): void => {
+      for (const [o1, o2, material, options] of [[half, 0, wall.right, right] as const, back]) {
         const [p, q] = points(o1)
         const [p2, q2] = points(o2)
         this.surfaces.polygon(flip ? [p, p2, q2, q] : [p, q, q2, p2], material, options)
@@ -214,9 +215,10 @@ export class HouseBuilder {
       cursor = to
     }
     piece(cursor, length, bottom, null)
-    // Both ends, a hair back: many end exactly in the face of another wall.
-    reveal((x) => [at(APART, x, bottom), at(APART, x, height(0))], false)
-    reveal((x) => [at(length - APART, x, bottom), at(length - APART, x, height(length))], true)
+    // Both ends, a hair back: many end exactly in the face of another wall. The end of an outer wall is outside too.
+    const end = wall.outer ? ([0, -half, wall.right, right] as const) : inner
+    reveal((x) => [at(APART, x, bottom), at(APART, x, height(0))], false, end)
+    reveal((x) => [at(length - APART, x, bottom), at(length - APART, x, height(length))], true, end)
   }
 
   /** Frame, glass or door leaf in an opening. */

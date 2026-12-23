@@ -8,6 +8,7 @@ import { HouseBuilder, underside } from '../scene/house'
 import { Parts } from '../scene/parts'
 import { winder } from '../scene/stairs'
 import { pack } from '../scene/surfaces'
+import { defaultColours, drawSurface } from '../scene/textures'
 
 describe('rooms', () => {
   it('opens a floor at the rooms under the next one, and at all of them without', () => {
@@ -54,6 +55,18 @@ describe('HouseBuilder', () => {
       expect([...geometry.getAttribute('position').array].every(Number.isFinite)).toBe(true)
       expect([...geometry.getAttribute('uv1').array].every((v) => v >= 0 && v <= 1)).toBe(true)
     }
+  })
+
+  it('ends an outer wall in the material of its outside', () => {
+    const raw = exampleHouse()
+    const [ground] = raw.levels
+    if (ground === undefined) throw new Error('The example has no floor.')
+    const wall = { from: [0, 0], to: [4, 0], thickness: 0.2, outer: true, right: 'brick', left: 'moss' }
+    const lone = houseModelSchema.parse({ ...raw, levels: [{ ...ground, walls: [wall], items: [], stairs: [], spots: [] }] })
+    const normals = new HouseBuilder(lone, 0.1).surfaces.build(1024).geometries.get('moss')?.getAttribute('normal')
+    const across = Array.from({ length: normals?.count ?? 0 }, (_, i) => Math.abs(normals?.getX(i) ?? 0))
+    expect(across.length).toBeGreaterThan(0)
+    expect(Math.max(...across)).toBeLessThan(0.01)
   })
 
   it('keeps walls inside the sloping roof', () => {
@@ -133,5 +146,19 @@ describe('pack', () => {
     expect(rects.every((a) => a.x + a.w <= 256 && a.y + a.h <= 256)).toBe(true)
     const overlap = rects.some((a) => rects.some((b) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h))
     expect(overlap).toBe(false)
+  })
+})
+
+describe('wallpaper with leaves', () => {
+  it('has green leaves on a light ground', () => {
+    const pixels = drawSurface('jungle', defaultColours.jungle, 1)?.map.image.data ?? []
+    let [green, light] = [0, 0]
+    for (let i = 0; i < pixels.length; i += 4) {
+      const [r = 0, g = 0, b = 0] = [pixels[i], pixels[i + 1], pixels[i + 2]]
+      if (g > r * 1.2 && g > b * 1.2) green++
+      if (r > 200 && g > 200) light++
+    }
+    expect(green / (pixels.length / 4)).toBeGreaterThan(0.2)
+    expect(light / (pixels.length / 4)).toBeGreaterThan(0.2)
   })
 })
