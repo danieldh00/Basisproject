@@ -89,8 +89,6 @@ export class Devices {
   private readonly haloMap: CanvasTexture
   private level: number | 'all' | null = null
   private editing = false
-  /** The level someone walks on: its lamps give light, those behind a floor do not. */
-  private walked: number | null = null
 
   constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean) {
     this.haloMap = halo()
@@ -159,12 +157,11 @@ export class Devices {
   }
 
   /** Which level is open. From outside only the lamps on the walls can be seen. */
-  open(level: number | 'all' | null, walked: number | null = null): void {
+  open(level: number | 'all' | null): void {
     this.level = level
-    this.walked = walked
     for (const s of this.shown) s.group.visible = (level === 'all' || (isOutdoors(s.device) ? level === null : level === s.level)) && (this.editing || !s.device.hidden)
     // Without a ceiling a lamp on it would float: then only its light is seen.
-    for (const s of this.shown) for (const { mesh } of s.meshes) mesh.visible = this.editing || walked !== null || !overhead.has(s.device.kind)
+    for (const s of this.shown) for (const { mesh } of s.meshes) mesh.visible = this.editing || !overhead.has(s.device.kind)
     this.rooms()
   }
 
@@ -186,7 +183,7 @@ export class Devices {
         }
         if (s.light !== null) {
           s.light.color.copy(colour)
-          s.light.intensity = glow === null || (this.walked !== null && s.level !== this.walked) ? 0 : 1.2 + 6.5 * glow.level
+          s.light.intensity = glow === null ? 0 : 1.2 + 6.5 * glow.level
         }
       }
       if (s.sign !== null) {
@@ -220,7 +217,7 @@ export class Devices {
   /** In the edit mode a device that was put away is shown pale, so it can be brought back. */
   arrange(on: boolean): void {
     this.editing = on
-    this.open(this.level, this.walked)
+    this.open(this.level)
   }
 
   /** Moves one device while it is dragged; the page hands over a new list when it is dropped. */

@@ -1,10 +1,9 @@
-import { AdditiveBlending, CircleGeometry, Color, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, ShaderMaterial, Vector3, Vector4, type IUniform } from 'three'
+import { AdditiveBlending, Color, CylinderGeometry, DoubleSide, Group, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform } from 'three'
 
 import type { HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
-import { spotHeight } from '../model/ceiling'
 import { contains } from '../model/rooms'
-import type { HouseModel, Point2, Point3 } from '../model/schema'
+import type { HouseModel, Point2 } from '../model/schema'
 
 /** So many spots can be on in the picture at once. */
 export const MAX_SPOTS = 16
@@ -17,9 +16,6 @@ export interface SpotUniforms {
   uSpotRoom: IUniform<Vector4[]>
   uSpotLight: IUniform<Vector3[]>
 }
-
-/** A lamp that is off. */
-const DARK = '#8d8a84'
 
 interface Spot { level: number; entity: string; at: Vector4; room: Vector4 }
 
@@ -42,13 +38,8 @@ export const spotLight = /* glsl */ `
 export class Spots {
   /** The light itself, as it hangs in the air under a lamp in the evening. */
   readonly beams = new Group()
-  /** The lamps in the ceiling themselves, for someone who walks through the house. */
-  readonly lamps = new Group()
-  private readonly glass = new CircleGeometry(0.034, 20).rotateX(Math.PI / 2)
-  private readonly lit: { level: number; entity: string | undefined; at: Point3; mesh: Mesh<CircleGeometry, MeshBasicMaterial> }[] = []
   private readonly cone = new CylinderGeometry(0.03, 0.5, 1, 40, 1, true).translate(0, -0.5, 0)
   private readonly cones: Mesh<CylinderGeometry, ShaderMaterial>[] = []
-  private readonly glasses: MeshBasicMaterial[] = []
   private dark = 0
   private readonly fixed: Spot[] = []
   private hung: { file: HouseDevices; list: Spot[] } | null = null
@@ -57,19 +48,8 @@ export class Spots {
   private last: [HouseDevices | null, Map<string, DeviceNow>] = [null, new Map()]
 
   constructor(private readonly house: HouseModel, private readonly uniforms: SpotUniforms) {
-    this.lamps.visible = false
     house.levels.forEach((level, i) => {
       for (const { entity, at } of level.spots) {
-        const material = new MeshBasicMaterial({ color: DARK, toneMapped: false })
-        this.glasses.push(material)
-        for (const spot of at) {
-          const high = spotHeight(house, i, spot)
-          if (high === null) continue
-          const mesh = new Mesh(this.glass, material)
-          mesh.position.set(spot[0], high - 0.0135, -spot[1])
-          this.lamps.add(mesh)
-          this.lit.push({ level: i, entity, at: [spot[0], spot[1], high], mesh })
-        }
         if (entity !== undefined) for (const [x, y, z] of at) this.fixed.push(this.spot(i, entity, [x, y], z))
       }
     })
@@ -99,8 +79,6 @@ export class Spots {
 
   dispose(): void {
     this.cone.dispose()
-    this.glass.dispose()
-    for (const m of this.glasses) m.dispose()
     for (const { material } of this.cones) material.dispose()
   }
 
@@ -109,11 +87,6 @@ export class Spots {
     const outline = at?.rooms.find((r) => contains(r.outline, [x, y]))?.outline ?? [[x - 2, y - 2], [x + 2, y + 2]]
     const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
     return { level, entity, at: new Vector4(x, (at?.floor ?? 0) + z, -y, z + 0.05), room: new Vector4(Math.min(...xs) - 0.02, Math.max(...xs) + 0.02, -Math.max(...ys) - 0.02, -Math.min(...ys) + 0.02) }
-  }
-
-  /** The lamps of one level with what they listen to; the ones that follow nothing are left out. */
-  hanging(level: number): { entity: string; at: Point3 }[] {
-    return this.lit.flatMap(({ level: own, entity, at }) => (own === level && entity !== undefined ? [{ entity, at }] : []))
   }
 
   open(level: number | 'all' | null): void {
@@ -126,12 +99,6 @@ export class Spots {
     if (file !== null && this.hung?.file !== file) {
       const lamps = file.devices.filter((d) => d.kind === 'ceiling-lamp' && d.placed && !d.hidden)
       this.hung = { file, list: lamps.map((d) => this.spot(Math.max(0, this.house.levels.findIndex((l) => l.id === d.level)), d.entities.state ?? '', [d.at[0], d.at[1]], d.at[2])) }
-    }
-    for (const { entity, mesh } of this.lit) {
-      const device = entity === undefined ? undefined : file?.devices.find((d) => d.entities.state === entity)
-      const glow = device === undefined ? null : (now.get(device.id)?.glow ?? null)
-      if (glow === null) mesh.material.color.set(DARK)
-      else mesh.material.color.setRGB(glow.colour[0] / 255, glow.colour[1] / 255, glow.colour[2] / 255, 'srgb').lerp(new Color('#ffffff'), 0.55)
     }
     const { uSpotAt, uSpotRoom, uSpotLight, uSpotCount } = this.uniforms
     let count = 0
