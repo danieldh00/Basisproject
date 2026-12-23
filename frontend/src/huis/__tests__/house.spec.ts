@@ -99,6 +99,31 @@ describe('a dormer', () => {
   })
 })
 
+describe('a dormer with a window in the wall of the attic', () => {
+  /** The panes of glass in the front of the dormer, by depth. */
+  const panes = (behind: number, side: 'back' | 'front' = 'front'): number[] => {
+    const raw = exampleHouse()
+    const s = side === 'front' ? 1 : -1
+    const attic = {
+      ...raw.levels[1], id: 'zolder', name: 'Zolder', floor: 4.4, ceiling: 2, spots: [], items: [], stairs: [], rooms: [{ id: 'zolderkamer', name: 'Zolderkamer', outline: [[-3, -2], [3, -2], [3, 2], [-3, 2]] }],
+      walls: [{ from: [1.5 * s, (3.1 - behind) * s], to: [-1.5 * s, (3.1 - behind) * s], thickness: 0.12, outer: true, height: 1.8, right: 'trim', openings: [{ from: 0.2, to: 2.8, sill: 0.5, head: 1.6, kind: 'window' }] }],
+    }
+    const dormer = { side, x: [-1.6, 1.6], y: side === 'front' ? [0.8, 3.1] : [-3.1, -0.8], z: [4.4, 6.3] }
+    const house = new HouseBuilder(houseModelSchema.parse({ ...raw, levels: [...raw.levels, attic], roof: { ...raw.roof, windows: [], dormers: [dormer] } }), 0.1)
+    const p = house.surfaces.build(1024).geometries.get('glass')?.getAttribute('position')
+    const depths = Array.from({ length: p?.count ?? 0 }, (_, i) => [p?.getY(i) ?? 0, -(p?.getZ(i) ?? 0), p?.getX(i) ?? 0] as const).filter(([z, y, x]) => Math.abs(x) < 2 && z > 4.6 && y * s > 2 && y * s < 3.4)
+    return [...new Set(depths.map(([, y]) => Math.round(y * 100)))]
+  }
+
+  it.each(['front', 'back'] as const)('has one window at the %s, not two behind each other', (side) => {
+    expect(panes(0.2, side)).toHaveLength(1)
+  })
+
+  it('keeps its own window when that wall stands farther into the attic', () => {
+    expect(panes(0.8).length).toBeGreaterThan(1)
+  })
+})
+
 describe('things that hang on a wall', () => {
   it('belong to the nearest wall, so they are cut along with it', () => {
     const raw = exampleHouse()

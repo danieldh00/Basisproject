@@ -32,3 +32,5 @@ Look: `scene/finish.ts` adds shade in corners, glow around lamps, a soft and dar
 Seasons and sun: `seasonOf()` in `scene/plants.ts` gives four seasons; leaves fall in autumn and stay until spring (`litter` in the house file). Blinds and curtains are open between sunrise and sunset of the moment that is shown; with a time in `curtains.workdays` of the house file they open at that time on Monday to Friday (`model/curtains.ts`). That is only in the picture: they are not devices.
 
 Cars: `outside.cars` in the house file has a shape (`hatchback` or `city`), a colour, a place and a `person`. A car is only there while that person is at home, now or at the chosen past moment: the day log (`log:DATE`, `HouseDayLog::person()`) keeps home or not home per person, never another place. Without a record, and in the future, there are no cars.
+
+Dormers: with a window in an outer wall of the attic right behind its front (up to 0.35 m), that window is the only one and the roof only draws the boards around it (`windowInDormer()` in `model/dormer.ts`). Without such a wall the dormer draws its own window (`windows` is the number of panes).
