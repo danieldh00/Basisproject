@@ -68,6 +68,13 @@ describe('the light in a lifelike room', () => {
     expect(whole(0)).toBeLessThan(whole(0.6))
   })
 
+  it('is darker below a stairwell with its lamps off, and just as bright with them on', () => {
+    const night = { ...noon, elevation: -30, opened: true }
+    const seen = (now: Partial<RoomMoment>): number => { const l = lightOf(room, { ...night, ...now }); return l.level * l.exposure }
+    expect(seen({ below: true })).toBeLessThan(seen({}) * 0.5)
+    expect(seen({ below: true, lamps: [1] })).toBeGreaterThan(seen({ lamps: [1] }) * 0.8)
+  })
+
   it('lets the sun in only through open curtains and a clear sky', () => {
     const maps = (now: Partial<RoomMoment>): string[] => lightOf(room, { ...noon, ...now }).parts.map((p) => p.map)
     expect(maps({})).toEqual(['lm_sky', 'sun_a', 'sun_b'])

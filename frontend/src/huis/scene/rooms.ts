@@ -151,7 +151,7 @@ export class Rooms {
   }
 
   private takeOver(): void {
-    takeOver(this.taken, this.built.map((room) => ({ boxes: room.room.boxes, floor: room.floor, share: room.taken })))
+    takeOver(this.taken, this.built.map((room) => ({ boxes: room.boxes, floor: room.floor, share: room.taken })))
   }
 
   /** Makes room on a small screen: another floor is open now. */

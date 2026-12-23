@@ -200,6 +200,11 @@ export class Lifelike {
     return this.share > 0 || (this.wanted && this.lit) ? 1 : 0
   }
 
+  /** Where the house leaves out its own version. A room below stays just under the floor above, which is the house's or another room's. */
+  get boxes(): LifelikeRoom['boxes'] {
+    return this.below ? this.room.boxes.map((b) => ({ ...b, z: [b.z[0], b.z[1] - 0.02] })) : this.room.boxes
+  }
+
   /** Whether its light is that of now. */
   get fresh(): boolean {
     return this.lit && !this.working && this.moment === null
@@ -249,7 +254,7 @@ export class Lifelike {
     const spot: [number, number, number] = this.below ? [...middle(this.room.boxes[0]), eye.y - this.floor] : [eye.x, -eye.z, eye.y - this.floor]
     this.out = leftOut(this.room, spot, curtainsOpen)
     const opened = this.room.groups.some((g, i) => g.curtains === undefined && this.out[i] === true)
-    if (this.wanted || this.awaited) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, lamps: this.lamps })
+    if (this.wanted || this.awaited) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, below: this.below, lamps: this.lamps })
     const towards = (from: number, to: number): number => (jump || Math.abs(to - from) < 0.01 ? to : from + (to - from) * (1 - Math.exp(-seconds * PACE)))
     const goal = this.wanted && this.lit ? 1 : 0
     let moving = uTaken.value !== goal
@@ -269,7 +274,7 @@ export class Lifelike {
   }
 
   private aim(moment: RoomMoment): void {
-    const key = [moment.azimuth.toFixed(0), moment.elevation.toFixed(1), moment.clouds.toFixed(2), moment.curtainsOpen, moment.opened, ...moment.lamps.map((l) => l.toFixed(3))].join()
+    const key = [moment.azimuth.toFixed(0), moment.elevation.toFixed(1), moment.clouds.toFixed(2), moment.curtainsOpen, moment.opened, moment.below, ...moment.lamps.map((l) => l.toFixed(3))].join()
     if (key === this.known) return
     this.known = key
     this.moment = moment

@@ -11,6 +11,8 @@ export interface RoomMoment {
   curtainsOpen: boolean
   /** Seen from above, without its ceiling. */
   opened: boolean
+  /** Seen through the stairwell of the floor above, which covers the rest of it. */
+  below?: boolean
   /** How strong each lamp is, 0 to 1, in the order of the room file. */
   lamps: number[]
 }
@@ -37,6 +39,8 @@ export interface RoomLight {
 const RAD = Math.PI / 180
 /** Below this the eye does not adapt further: a room with its lamps off is darker than one with a dimmed lamp. */
 const NIGHT = 0.02
+/** What is left of the light from above when only a stairwell lets it in. */
+const STAIRWELL = 0.2
 const part = (a: number, b: number, t: number): number => a + (b - a) * Math.min(1, Math.max(0, t))
 const blend = (a: Colour, b: Colour, t: number): Colour => [part(a[0], b[0], t), part(a[1], b[1], t), part(a[2], b[2], t)]
 const times = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k]
@@ -74,7 +78,7 @@ export function lightOf(room: LifelikeRoom, now: RoomMoment): RoomLight {
   const warm = blend(LOW, HIGH, part(0, 1, elevation / 16) ** 0.6)
   const suns = power > 0 ? nearest(room.sun, azimuth, elevation) : []
   const lamps = room.lights.map((_, i) => Math.max(0, now.lamps[i] ?? 0) ** 1.8)
-  const top = now.opened ? 0.5 * (0.09 + 0.91 * day) : 0
+  const top = now.opened ? 0.5 * (0.09 + 0.91 * day) * (now.below === true ? STAIRWELL : 1) : 0
 
   const sunMean = suns.reduce((sum, n) => sum + n.share * (room.sun[n.index]?.mean ?? 0), 0) * (power / 10)
   const rest = sky * room.sky.mean + top * room.top.mean + sunMean + 0.0001

@@ -14,7 +14,7 @@ const eye = { x: 0, y: 0, z: 0 }
 function fakeRoom(level: number) {
   let open = false
   const room = {
-    group: {}, floor: level * 3, share: 0, awaited: false, fresh: false, get taken() { return room.share }, dispose: vi.fn(), prepare: () => Promise.resolve(), update: vi.fn(),
+    group: {}, floor: level * 3, share: 0, awaited: false, fresh: false, get taken() { return room.share }, get boxes() { return room.room.boxes }, dispose: vi.fn(), prepare: () => Promise.resolve(), update: vi.fn(),
     room: { level, boxes: [{ x: [0, 1], y: [0, 2], z: [0, 2.5] }] },
     open: (l: unknown) => { open = l === level },
     step: () => {
