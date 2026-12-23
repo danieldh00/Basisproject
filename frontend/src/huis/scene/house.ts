@@ -4,6 +4,7 @@ import type { GableRoof, HouseModel, Item, Level, MaterialName, Opening, Point2,
 import { curtain, cushion, duvet, pillow } from './soft'
 import { antiqueTable, blinds, chesterfield, foldingChair, furniture, officeChair, radiator, steelChair, steelTable } from './furniture'
 import { ceilingOf, wellEdges, dormerCeiling, dormerDepth, flatStrip, spotHeight, underside } from '../model/ceiling'
+import { windowInDormer } from '../model/dormer'
 import { doorsOf, leafOf, uprights, type Door } from '../model/doors'
 import { Parts } from './parts'
 import { fallen, isLittered, plant, type Season } from './plants'
@@ -46,6 +47,8 @@ const ROOF = 90
 const add = (p: Point3, q: Point3, k = 1): Point3 => [p[0] + q[0] * k, p[1] + q[1] * k, p[2] + q[2] * k]
 const times = (p: Point3, k: number): Point3 => [p[0] * k, p[1] * k, p[2] * k]
 
+/** Thickness of the boards around the window of a dormer. */
+const PLATE = 0.01
 /** Thickness of the sides of a dormer. */
 const CHEEK = 0.08
 /** Enough to keep two faces from flickering through each other; too little to see. */
@@ -559,7 +562,15 @@ export class HouseBuilder {
     }
   }
 
-  private gable(roof: GableRoof): void {
+  private gable(given: GableRoof): void {
+    const glazed = given.dormers.map((d) => windowInDormer(this.model, d))
+    const roof: GableRoof = {
+      ...given,
+      dormers: given.dormers.map((d, i) => {
+        const face = glazed[i]?.face
+        return face === undefined ? d : { ...d, y: d.side === 'back' ? [face, d.y[1]] : [d.y[0], face] }
+      }),
+    }
     const part = this.parts.add()
     this.result.covers.push({ part, level: this.model.levels.length })
     const o: SurfaceOptions = { part, level: ROOF, receives: OUTSIDE }
@@ -625,6 +636,17 @@ export class HouseBuilder {
         // From the inside of the front (negative) to a little outside it.
         const plate = (a: number, b: number, low: number, high: number, material: MaterialName, inner: number, outer: number): void => {
           this.surfaces.box([from + a * s, face - outer * s, low], times(u, b - a), [0, (outer - inner) * s, 0], [0, 0, high - low], material, o)
+        }
+        const window = glazed[roof.dormers.indexOf(dormer)]
+        if (window != null) {
+          // The window is in the wall of the attic; here only the boards around it, a little over its frame.
+          const lap = 0.015
+          const [a, b] = [(window.x[side === 'back' ? 0 : 1] - from) * s + lap, (window.x[side === 'back' ? 1 : 0] - from) * s - lap]
+          plate(-0.06, w + 0.06, z0, window.z[0], dormer.material, -PLATE, 0)
+          plate(0, w, window.z[1] - lap, z1 + 0.002, 'white', -PLATE, 0.004)
+          plate(0, a, window.z[0], window.z[1], 'white', -PLATE, 0.004)
+          plate(b, w, window.z[0], window.z[1], 'white', -PLATE, 0.004)
+          continue
         }
         const low = z0 + Math.min(0.35, (z1 - z0) * 0.25)
         plate(-0.06, w + 0.06, z0, low, dormer.material, -0.08, 0)
