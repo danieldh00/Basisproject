@@ -62,8 +62,13 @@ export const reportCommentSchema = z.object({
   author_role: roleSchema,
   via: viaSchema,
   body: z.string(),
+  /** The tags in the text as written, "@Anna" (ADR 0088); the default keeps answers stored by an older version readable. */
+  mentions: z.array(z.string()).default([]),
   created_at: utcTimestamp,
 })
+
+/** Someone who can be tagged with @name; `you` is the signed-in user. */
+const personSchema = z.object({ name: z.string(), you: z.boolean() })
 
 export const reportAttachmentSchema = z.object({
   id: z.uuid(),
@@ -97,6 +102,7 @@ export const reportDetailSchema = z.object({
   may_judge: z.boolean().default(false),
   task_id: z.uuid().nullable(),
   open_question: openQuestionSchema.nullable(),
+  people: z.array(personSchema).default([]),
   comments: z.array(reportCommentSchema),
   attachments: z.array(reportAttachmentSchema),
 })
@@ -105,6 +111,7 @@ export type ReportStatus = z.infer<typeof reportStatusSchema>
 export type ReportSummary = z.infer<typeof reportSummarySchema>
 export type ReportDetail = z.infer<typeof reportDetailSchema>
 export type ReportComment = z.infer<typeof reportCommentSchema>
+export type ReportPerson = z.infer<typeof personSchema>
 export type ReportAttachment = z.infer<typeof reportAttachmentSchema>
 export type OpenQuestion = z.infer<typeof openQuestionSchema>
 export type ReportFilter = 'open' | 'closed' | 'all'
