@@ -60,6 +60,12 @@ describe('the light in a lifelike room', () => {
     expect(strength(0)).toBe(0)
     expect(strength(0.5)).toBeGreaterThan(0)
     expect(strength(1)).toBeGreaterThan(strength(0.5) * 2)
+    // Also after the eye has got used to it.
+    const seen = (level: number): number => strength(level) * lightOf(room, { ...night, lamps: [level] }).exposure
+    expect(seen(0.25)).toBeLessThan(seen(0.6) * 0.5)
+    expect(seen(0.6)).toBeLessThan(seen(1) * 0.75)
+    const whole = (level: number): number => { const l = lightOf(room, { ...night, opened: true, lamps: [level] }); return l.level * l.exposure }
+    expect(whole(0)).toBeLessThan(whole(0.6))
   })
 
   it('lets the sun in only through open curtains and a clear sky', () => {

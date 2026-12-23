@@ -35,6 +35,8 @@ export interface RoomLight {
 }
 
 const RAD = Math.PI / 180
+/** Below this the eye does not adapt further: a room with its lamps off is darker than one with a dimmed lamp. */
+const NIGHT = 0.02
 const part = (a: number, b: number, t: number): number => a + (b - a) * Math.min(1, Math.max(0, t))
 const blend = (a: Colour, b: Colour, t: number): Colour => [part(a[0], b[0], t), part(a[1], b[1], t), part(a[2], b[2], t)]
 const times = (c: Colour, k: number): Colour => [c[0] * k, c[1] * k, c[2] * k]
@@ -75,7 +77,10 @@ export function lightOf(room: LifelikeRoom, now: RoomMoment): RoomLight {
   const top = now.opened ? 0.5 * (0.05 + 0.95 * day) : 0
 
   const sunMean = suns.reduce((sum, n) => sum + n.share * (room.sun[n.index]?.mean ?? 0), 0) * (power / 10)
-  const level = room.lights.reduce((sum, l, i) => sum + (lamps[i] ?? 0) * l.mean, 0) + sky * room.sky.mean + top * room.top.mean + sunMean + 0.0001
+  const rest = sky * room.sky.mean + top * room.top.mean + sunMean + 0.0001
+  const level = room.lights.reduce((sum, l, i) => sum + (lamps[i] ?? 0) * l.mean, rest)
+  // The eye follows a dimmed lamp only in part, or dimming would hardly show.
+  const adapted = room.lights.reduce((sum, l, i) => sum + Math.max(0, now.lamps[i] ?? 0) ** 0.9 * l.mean, rest)
   // What is reflected follows the sky, and the sun on the floor adds to it.
   const mirroredSky = sky + top * 0.25 + (sunMean / Math.max(room.sky.mean, 0.001)) * 0.6
   return {
@@ -95,7 +100,7 @@ export function lightOf(room: LifelikeRoom, now: RoomMoment): RoomLight {
     sun: times(warm, power),
     level,
     // The eye adapts, but not all the way: the evening stays the evening.
-    exposure: (0.62 / level ** 0.74) * (now.opened ? part(1.1, 1.45, day) : 1),
+    exposure: (0.62 / Math.max(NIGHT, adapted) ** 0.74) * (now.opened ? part(1.1, 1.45, day) : 1),
     least: now.opened ? level * 0.16 : 0,
     lamps,
     windows: room.sky.windows.map((w) => sky * 24 + (azimuth >= w.sun[0] && azimuth < w.sun[1] ? sunMean * 60 : 0)),
