@@ -32,7 +32,8 @@ app-container heeft geen internet.
 - GitHub is de bron voor issuetaken: open issue = open taak, gesloten (ook via een PR met "closes #12") = afgerond,
   heropend = weer open, de titel volgt. In de app zijn issuetaken alleen-lezen (alleen de volgorde is van ons);
   taken die je in de app maakt, raakt de sync nooit. Er wordt niets naar GitHub geschreven.
-- Een andere of geen repository koppelen verwijdert de issuetaken van de oude repository en zet een nieuwe sync klaar.
+- Een andere of geen repository koppelen verwijdert de issuetaken van de oude repository en zet een nieuwe sync klaar
+  (sinds ADR 0089: taken waar hier aan gewerkt is, blijven als gewone taak staan).
   Wissel en sync nemen dezelfde rijlock op het project; een sync die de oude repository ophaalde, schrijft dan niets.
 - Token: fine-grained PAT met alleen **Issues: read** en **Metadata: read** op de gewenste repository's, als geheim
   `GITHUB_TOKEN_FILE` alleen in de queue-container (het entrypoint zet `GITHUB_TOKEN`). Leeg = sync uit: de job slaat

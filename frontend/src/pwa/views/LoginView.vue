@@ -8,7 +8,7 @@ import { refreshSession } from '@/session'
 
 import { clientFor } from '../client'
 import { resetConfig } from '../state'
-import { clearCachedData } from '../updates'
+import { claimCachedData, clearCachedAnswers } from '../updates'
 
 /** Sign-in in the app: e-mail and password, then the authenticator code. Same server session as the desktop app. */
 const route = useRoute()
@@ -25,7 +25,8 @@ const codeInput = useTemplateRef<HTMLInputElement>('codeInput')
 
 async function finish(): Promise<void> {
   const ok = await run(async () => {
-    await refreshSession(client)
+    const user = await refreshSession(client)
+    if (user !== null) await claimCachedData(user.id)
   })
   if (!ok) return
   resetConfig()
@@ -35,8 +36,9 @@ async function finish(): Promise<void> {
 
 async function submitPassword(): Promise<void> {
   const result = { needsCode: false }
-  // Another person may have used this device before: their cached answers go first.
-  await clearCachedData()
+  // Another person may have used this device before: their cached answers go first. The lists wait until it is known who
+  // signs in, because changes that were not sent yet exist only here.
+  await clearCachedAnswers()
   const ok = await run(async () => {
     result.needsCode = (await login(email.value, password.value, remember.value, client)).two_factor
   })

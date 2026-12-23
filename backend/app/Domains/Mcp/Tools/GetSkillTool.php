@@ -33,7 +33,7 @@ final class GetSkillTool extends Tool
 
     public function shouldRegister(): bool
     {
-        return McpRoles::anyone();
+        return McpRoles::active();
     }
 
     public function handle(Request $request): Response

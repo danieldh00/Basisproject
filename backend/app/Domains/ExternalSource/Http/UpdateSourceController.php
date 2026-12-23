@@ -5,13 +5,14 @@ namespace App\Domains\ExternalSource\Http;
 use App\Domains\Audit\AuditLog;
 use App\Domains\ExternalSource\Changes\ChangeStatus;
 use App\Domains\ExternalSource\ExternalSource;
+use App\Domains\ExternalSource\ExternalSourceCredential;
 use App\Domains\ExternalSource\Sync\SyncExternalSourceJob;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Changes a source. Another base URL may be another app: the mirror of the old one is dropped and synced afresh,
- * so data of two apps never mixes.
+ * so data of two apps never mixes, and the stored token goes with it.
  */
 final class UpdateSourceController
 {
@@ -25,12 +26,18 @@ final class UpdateSourceController
         $urlChanged = $model->isDirty('base_url');
         $resync = $urlChanged || $model->isDirty('secret_ref') || ($model->isDirty('enabled') && $model->enabled);
 
+        if ($model->secret_ref !== null && ($urlChanged || $model->isDirty('secret_ref'))) {
+            SourceInput::requireConfirmedPassword($request);
+        }
+
         $droppedChanges = 0;
         DB::transaction(function () use ($model, $urlChanged, &$droppedChanges): void {
             if ($urlChanged) {
                 // Open changes belong to the old app; they go with its collections (cascade) and are counted in the audit.
                 $droppedChanges = DB::table('external_changes')->where('source_id', $model->id)->whereIn('status', ChangeStatus::open())->count();
                 DB::table('external_collections')->where('source_id', $model->id)->delete();
+                // The stored token belongs to the old address: a new one is entered (and confirmed) for the new address.
+                ExternalSourceCredential::query()->where('source_id', $model->id)->delete();
                 $model->contract_version = null;
                 $model->app_name = null;
                 $model->app_version = null;

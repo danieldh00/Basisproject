@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 
 import {
   createProject,
@@ -30,6 +30,11 @@ const form = reactive<Required<Omit<ProjectInput, 'github_repo'>> & { github_rep
   progress: props.project?.manual_progress ?? 0,
   github_repo: props.project?.github_repo ?? '',
   tags: props.project?.tags.map((tag) => tag.name) ?? [],
+})
+/** Another or no repository: say what happens to the tasks that came from the old one, before it is saved. */
+const leavesRepo = computed(() => {
+  const current = props.project?.github_repo ?? null
+  return current !== null && normalizeGithubRepo(form.github_repo)?.toLowerCase() !== current.toLowerCase()
 })
 const { attempt, busy, error, fieldError } = useSubmit()
 /** Exposed by TagInput: adds the text still in the field, false when it is not a valid tag. */
@@ -185,6 +190,13 @@ async function onSubmit(): Promise<void> {
         class="hint"
       >
         Open issues worden taken; een gesloten issue (ook via een PR met "closes #12") vinkt de taak af.
+      </p>
+      <p
+        v-if="leavesRepo"
+        class="hint"
+        role="status"
+      >
+        Na opslaan verdwijnen de taken uit {{ project?.github_repo }} van het bord. Taken met een reactie, afbeelding of gekoppelde PR blijven staan als gewone taak.
       </p>
     </div>
 

@@ -103,4 +103,16 @@ describe('ProjectForm', () => {
     await flushPromises()
     expect(bodies[0]).toMatchObject({ github_repo: 'daniel/dashboard' })
   })
+
+  it('says what happens to the GitHub tasks before the repository is changed', async () => {
+    const wrapper = mount(ProjectForm, { props: { project: makeProject({ github_repo: 'daniel/dashboard' }) } })
+    const warning = 'verdwijnen de taken uit daniel/dashboard'
+    expect(wrapper.text()).not.toContain(warning)
+
+    // The same repository in other capitals is no change for GitHub.
+    await wrapper.get('#project-github').setValue('https://github.com/Daniel/Dashboard')
+    expect(wrapper.text()).not.toContain(warning)
+    await wrapper.get('#project-github').setValue('')
+    expect(wrapper.text()).toContain(warning)
+  })
 })

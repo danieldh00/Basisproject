@@ -36,6 +36,17 @@ final class UpdateHouseFileTool extends Tool
             'changes.*.json' => ['required_without:changes.*.remove', 'string', 'json', 'max:200000'],
             'changes.*.remove' => ['sometimes', 'accepted'],
         ]);
+        $changes = is_array($input['changes']) ? array_values($input['changes']) : [];
+
+        // Reading and writing are one step: a change by someone else in between would be lost otherwise.
+        return $file->exclusively(fn (): Response => $this->change($request, $file, $audit, $changes));
+    }
+
+    /**
+     * @param  list<mixed>  $changes
+     */
+    private function change(Request $request, HouseFile $file, McpAudit $audit, array $changes): Response
+    {
         $house = $file->current();
         if ($house === null) {
             return Response::error(__('mcp.house_missing'));
@@ -43,7 +54,7 @@ final class UpdateHouseFileTool extends Tool
 
         $content = $house->content;
         $before = [];
-        foreach (is_array($input['changes']) ? $input['changes'] : [] as $change) {
+        foreach ($changes as $change) {
             $path = is_array($change) && is_string($change['path'] ?? null) ? $change['path'] : '';
             $json = is_array($change) && is_string($change['json'] ?? null) ? $change['json'] : null;
             $old = HousePath::read($content, $path);

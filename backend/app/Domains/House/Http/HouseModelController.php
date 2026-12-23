@@ -4,7 +4,6 @@ namespace App\Domains\House\Http;
 
 use App\Domains\Audit\AuditLog;
 use App\Domains\House\HouseFile;
-use App\Domains\House\HouseModel;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -32,9 +31,9 @@ final class HouseModelController
         return self::answer(['uploaded_at' => $house->created_at?->utc()->toIso8601ZuluString(), 'model' => $house->content]);
     }
 
-    public function destroy(Request $request, AuditLog $audit): JsonResponse
+    public function destroy(Request $request, HouseFile $file, AuditLog $audit): JsonResponse
     {
-        HouseModel::query()->delete();
+        $file->remove();
         $audit->record('house.model_removed', self::userId($request), []);
 
         return self::answer(null);

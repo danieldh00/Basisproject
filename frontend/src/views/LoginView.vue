@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { completeTwoFactorChallenge, login, type Me } from '@/api/auth'
 import { useSubmit } from '@/composables/useSubmit'
+import { claimCachedData } from '@/pwa/updates'
 import { refreshSession, safeRedirect } from '@/session'
 
 /** Sign-in in two steps: email + password, then the authenticator code (or a recovery code). */
@@ -27,6 +28,8 @@ async function finish(): Promise<void> {
   const result: { user: Me | null } = { user: null }
   const ok = await run(async () => {
     result.user = await refreshSession()
+    // The lists keep a local copy in this browser; one of another person goes first.
+    if (result.user !== null) await claimCachedData(result.user.id)
   })
   if (!ok) return
   const target = result.user?.two_factor_enabled === false ? '/instellingen/beveiliging' : safeRedirect(route.query.terug)

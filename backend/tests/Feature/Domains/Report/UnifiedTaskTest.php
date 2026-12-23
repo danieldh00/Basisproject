@@ -5,6 +5,8 @@ namespace Tests\Feature\Domains\Report;
 use App\Domains\Project\Project;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Project\Task;
+use App\Domains\Report\Report;
+use App\Domains\Report\ReportException;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use App\Models\User;
@@ -147,5 +149,32 @@ final class UnifiedTaskTest extends TestCase
         $done = app(Reports::class)->setStatus($this->owner, $done, ReportStatus::Done, null, null);
         $this->assertSame('done', $done->status->value);
         $this->assertNotNull(DB::table('project_tasks')->where('id', $id)->value('done_at'));
+    }
+
+    public function test_a_github_task_is_closed_reopened_and_renamed_on_github_only(): void
+    {
+        $id = $this->ownTask('Issue', null);
+        DB::table('project_tasks')->where('id', $id)->update(['github_issue_number' => 7]);
+        $reports = app(Reports::class);
+        $find = fn (): Report => $reports->find($this->owner, $id) ?? throw new \RuntimeException('not found');
+        $refused = function (\Closure $change): void {
+            try {
+                $change();
+                $this->fail('refused by the issue');
+            } catch (ReportException $e) {
+                $this->assertSame('github_managed', $e->key);
+            }
+        };
+
+        $refused(fn () => $reports->setStatus($this->owner, $find(), ReportStatus::Done, null, null));
+        $refused(fn () => $reports->setStatus($this->owner, $find(), ReportStatus::Rejected, null, 'nee'));
+        $refused(fn () => $reports->update($this->owner, $find(), ['title' => 'Anders']));
+        // Its open statuses are ours, just like the columns of the board.
+        $this->assertSame(ReportStatus::Building, $reports->setStatus($this->owner, $find(), ReportStatus::Building, null, null)->status);
+        $this->assertSame('high', $reports->update($this->owner, $find(), ['priority' => 'high'])->priority);
+
+        DB::table('project_tasks')->where('id', $id)->update(['status' => 'done', 'done_at' => now()]);
+        $refused(fn () => $reports->setStatus($this->owner, $find(), ReportStatus::Accepted, null, null));
+        $this->assertDatabaseHas('project_tasks', ['id' => $id, 'title' => 'Issue', 'status' => 'done']);
     }
 }

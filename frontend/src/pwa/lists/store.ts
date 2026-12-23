@@ -2,6 +2,8 @@ import { computed, reactive } from 'vue'
 
 import { fetchLists, syncLists, type ListSnapshot, type Mutation, type MutationBody } from '@/api/lists'
 
+import { session } from '@/session'
+
 import { clientFor } from '../client'
 import { offline } from '../state'
 import { project, suggestNames, suggestShop } from './project'
@@ -14,10 +16,13 @@ import { project, suggestNames, suggestShop } from './project'
  * - Every change gets a uuid and goes into the queue first; a flush sends the queue in order and the server answers once
  *   per mutation id, so a repeat never does anything twice. A mutation on something that is gone is `dropped` and leaves
  *   the queue; only a failed request keeps the queue as it is.
+ * - The copy belongs to one person (`KEY_USER`). The same person keeps their waiting changes when they sign in again;
+ *   for someone else everything goes first, so changes are never sent under another name.
  * - Sync is invisible: no spinner. The status line only shows when the phone is offline or a sync failed with changes waiting.
  */
 const KEY_BASE = 'lijstjes:base'
 const KEY_QUEUE = 'lijstjes:queue'
+const KEY_USER = 'lijstjes:user'
 const FLUSH_DELAY_MS = 400
 const POLL_MS = 15_000
 
@@ -61,6 +66,25 @@ export const loaded = computed(() => state.loaded || state.base !== null)
 function persist(): void {
   write(KEY_BASE, state.base)
   write(KEY_QUEUE, state.queue)
+  if (session.user !== null) write(KEY_USER, session.user.id)
+}
+
+/** Signed in: lists that are not surely this person's own are removed. Returns whether they were. */
+export function claimLists(userId: string): boolean {
+  if (read<string | null>(KEY_USER, null) === userId) return false
+  clearLists()
+  write(KEY_USER, userId)
+  return true
+}
+
+/**
+ * Whether the waiting changes may go out now: never while nobody is signed in, and never under another person's name.
+ * A copy without a name comes from before the name was kept; it belongs to whoever is signed in.
+ */
+function maySync(): boolean {
+  if (session.user === null) return !session.loaded
+  if (read<string | null>(KEY_USER, null) !== null) claimLists(session.user.id)
+  return true
 }
 
 let flushing = false
@@ -71,7 +95,7 @@ let timer: ReturnType<typeof setTimeout> | null = null
 /** Sends the queue, or fetches the snapshot when the queue is empty. Safe to call at any time; one runs at once. */
 export async function flush(): Promise<void> {
   // Offline only the copy the service worker kept (it is refreshed by every push) can be read, and only with an empty queue.
-  if (flushing || (offline.value && state.queue.length > 0)) return
+  if (flushing || (offline.value && state.queue.length > 0) || !maySync()) return
   flushing = true
   const started = generation
   try {
@@ -161,6 +185,7 @@ export function clearLists(): void {
   try {
     localStorage.removeItem(KEY_BASE)
     localStorage.removeItem(KEY_QUEUE)
+    localStorage.removeItem(KEY_USER)
   } catch {
     // Nothing to remove.
   }

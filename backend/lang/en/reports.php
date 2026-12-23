@@ -44,4 +44,5 @@ return [
     'not_testing' => 'This request is not in "testing" (now: :status).',
     'test_changed' => 'A newer build is waiting. Reload the request and test that one.',
     'screenshots_too_large' => 'The screenshots together are too large (at most 5 MB). Shrink them or send fewer.',
+    'github_managed' => 'This task follows GitHub issue #:number. Change or close the issue on GitHub.',
 ];

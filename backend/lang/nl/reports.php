@@ -44,4 +44,5 @@ return [
     'not_testing' => 'Deze melding staat niet op "te testen" (nu: :status).',
     'test_changed' => 'Er staat intussen een nieuwe versie klaar. Laad de melding opnieuw en test die.',
     'screenshots_too_large' => 'De schermafbeeldingen zijn samen te groot (hoogstens 5 MB). Verklein ze of stuur er minder.',
+    'github_managed' => 'Deze taak volgt GitHub-issue #:number. Wijzig of sluit het issue op GitHub.',
 ];

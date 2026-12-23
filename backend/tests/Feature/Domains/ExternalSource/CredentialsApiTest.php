@@ -208,4 +208,40 @@ final class CredentialsApiTest extends TestCase
         $this->confirmedOwner();
         $this->putJson($this->url($source), $input)->assertUnprocessable()->assertJsonValidationErrors([$field]);
     }
+
+    public function test_a_new_address_drops_the_stored_token_and_does_not_get_the_old_one(): void
+    {
+        $source = $this->source($this->books, 'Boeken', 'boeken', false);
+        $source->forceFill(['secret_ref' => null])->save();
+        $this->confirmedOwner();
+        $this->putJson($this->url($source), ['token' => $this->books->token])->assertOk();
+        $sent = count($this->books->requests);
+
+        // Without a recent password confirmation: the address may change, the token does not go along.
+        $this->withSession(['auth.password_confirmed_at' => 0]);
+        $this->patchJson("/api/external-sources/{$source->id}", ['base_url' => $this->books->baseUrl.'/ander'])->assertOk()
+            ->assertJsonPath('data.credentials.stored', false);
+
+        $this->assertDatabaseCount('external_source_credentials', 0);
+        $this->assertCount($sent, $this->books->requests);
+        $this->assertSame(SourceError::NoSecret, ExternalSource::findForApi($source->id)->sync_error);
+    }
+
+    public function test_coupling_a_token_file_to_an_address_needs_a_password_confirmation(): void
+    {
+        Queue::fake();
+        $source = $this->source($this->books, 'Boeken', 'boeken');
+        $this->owner();
+
+        $this->patchJson("/api/external-sources/{$source->id}", ['base_url' => 'https://ander.example'])->assertStatus(423);
+        $this->patchJson("/api/external-sources/{$source->id}", ['secret_ref' => 'ander'])->assertStatus(423);
+        $this->postJson('/api/external-sources', ['name' => 'Nieuw', 'base_url' => 'https://nieuw.example', 'secret_ref' => 'nieuw'])->assertStatus(423);
+        $this->assertDatabaseHas('external_sources', ['id' => $source->id, 'base_url' => $this->books->baseUrl, 'secret_ref' => 'boeken']);
+        $this->assertDatabaseCount('external_sources', 1);
+        // Everything else stays free, also when the form sends the same address and file name again.
+        $this->patchJson("/api/external-sources/{$source->id}", ['name' => 'Leeslijst', 'base_url' => $this->books->baseUrl, 'secret_ref' => 'boeken'])->assertOk();
+
+        $this->withSession(['auth.password_confirmed_at' => time()]);
+        $this->patchJson("/api/external-sources/{$source->id}", ['base_url' => 'https://ander.example'])->assertOk()->assertJsonPath('data.secret_ref', 'boeken');
+    }
 }

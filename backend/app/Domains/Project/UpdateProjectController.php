@@ -2,6 +2,7 @@
 
 namespace App\Domains\Project;
 
+use App\Domains\Audit\AuditLog;
 use App\Domains\Tag\TagLinks;
 use App\Domains\Tag\TagName;
 use Illuminate\Http\JsonResponse;
@@ -9,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 
 final class UpdateProjectController
 {
-    public function __invoke(UpdateProjectRequest $request, string $project): JsonResponse
+    public function __invoke(UpdateProjectRequest $request, string $project, AuditLog $audit): JsonResponse
     {
         $model = Project::findForApi($project);
         /** @var array<string, mixed> $attributes */
@@ -26,12 +27,14 @@ final class UpdateProjectController
         $repoChanged = $repoEdited
             && mb_strtolower($model->github_repo ?? '') !== mb_strtolower(is_string($original) ? $original : '');
 
-        DB::transaction(function () use ($model, $repoChanged, $tags): void {
+        DB::transaction(function () use ($model, $repoChanged, $tags, $original, $audit, $request): void {
             if ($repoChanged) {
                 // Same lock as GithubIssueSync::apply(), so a running sync of the old repository cannot write after this.
                 DB::table('projects')->where('id', $model->id)->lockForUpdate()->value('id');
-                // Issue tasks belong to the old repository (ADR 0017); app tasks stay.
-                Task::query()->where('project_id', $model->id)->whereNotNull('github_issue_number')->delete();
+                // Issue tasks belong to the old repository; work done on them here stays (ADR 0089). App tasks stay too.
+                $tasks = GithubTaskRelease::from($model->id, is_string($original) ? $original : '');
+                $userId = $request->user()?->getAuthIdentifier();
+                $audit->record('project.repository_changed', is_string($userId) ? $userId : null, ['project' => $model->id, 'tasks_kept' => $tasks['kept'], 'tasks_removed' => $tasks['removed']]);
                 $model->github_synced_at = null;
                 $model->github_sync_attempted_at = null;
                 $model->github_sync_error = null;

@@ -3,11 +3,13 @@
 namespace Tests\Feature\Domains\Mcp;
 
 use App\Domains\House\HouseFile;
+use App\Domains\House\HouseModel;
 use App\Domains\Mcp\DashboardServer;
 use App\Domains\Mcp\Tools\House\GetHouseFileTool;
 use App\Domains\Mcp\Tools\House\UpdateHouseFileTool;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -106,5 +108,20 @@ final class HouseFileToolsTest extends TestCase
             'levels' => [['height' => 2.5, 'rooms' => [['name' => 'Hal'], ['name' => 'Keuken']]]],
             'outside' => ['garden' => [1, 2]],
         ]);
+    }
+
+    public function test_a_change_reads_and_writes_the_file_under_one_lock(): void
+    {
+        $this->house();
+        $locked = null;
+        HouseModel::retrieved(static function () use (&$locked): void {
+            // Taken before the file is read, so a second change waits instead of starting from the old content.
+            $locked ??= DB::table('pg_locks')->where('locktype', 'advisory')->where('granted', true)->whereRaw('pid = pg_backend_pid()')->exists();
+        });
+
+        DashboardServer::actingAs($this->owner)->tool(UpdateHouseFileTool::class, ['changes' => [['path' => 'name', 'json' => '"Nieuw"']]])->assertOk();
+
+        $this->assertTrue($locked);
+        $this->assertSame('Nieuw', data_get(app(HouseFile::class)->current()?->content, 'name'));
     }
 }

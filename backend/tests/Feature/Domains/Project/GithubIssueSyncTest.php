@@ -392,4 +392,29 @@ final class GithubIssueSyncTest extends TestCase
         Queue::assertPushed(SyncGithubIssuesJob::class);
         Queue::assertPushed(FetchGithubActivityJob::class);
     }
+
+    public function test_changing_the_repository_keeps_issue_tasks_somebody_worked_on(): void
+    {
+        Queue::fake();
+        Http::fake([self::ISSUES_URL => Http::response([self::issue(1, 'Besproken'), self::issue(2, 'Met PR'), self::issue(3, 'Kaal')])]);
+        $project = $this->project();
+        $this->sync($project);
+        $owner = User::factory()->withTwoFactor()->create();
+        $this->actingAs($owner);
+        $discussed = DB::table('project_tasks')->where('title', 'Besproken')->value('id');
+        $this->assertIsString($discussed);
+        $this->postJson("/api/reports/{$discussed}/comments", ['body' => 'Belangrijke afspraak'])->assertSuccessful();
+        DB::table('project_tasks')->where('title', 'Met PR')->update(['pr_number' => 5]);
+
+        $this->patchJson("/api/projects/{$project->id}", ['github_repo' => null])->assertOk()->assertJsonPath('data.tasks_total', 2);
+
+        $this->assertSame(['Besproken', 'Met PR'], DB::table('project_tasks')->orderBy('title')->pluck('title')->all());
+        $this->assertDatabaseHas('report_comments', ['report_id' => $discussed, 'body' => 'Belangrijke afspraak']);
+        $this->assertDatabaseHas('project_tasks', ['id' => $discussed, 'github_issue_number' => null, 'description' => 'GitHub-issue daniel/dashboard#1']);
+        // An ordinary task from now on: the owner may finish it here.
+        $this->patchJson("/api/projects/{$project->id}/tasks/{$discussed}", ['done' => true])->assertOk();
+        $context = DB::table('audit_log')->where('event', 'project.repository_changed')->where('user_id', $owner->id)->value('context');
+        $this->assertIsString($context);
+        $this->assertEquals(['project' => $project->id, 'tasks_kept' => 2, 'tasks_removed' => 1], json_decode($context, true));
+    }
 }

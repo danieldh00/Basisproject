@@ -9,6 +9,7 @@ use App\Domains\Project\ProjectMembers;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Feature\Domains\Auth\ConnectorTokenFixture;
 use Tests\TestCase;
 
@@ -255,5 +256,31 @@ final class UserAdminTest extends TestCase
 
         $this->app['auth']->forgetGuards();
         $this->postJson('/api/auth/login', ['email' => 'bouwer@example.com', 'password' => 'password'])->assertUnprocessable();
+    }
+
+    public function test_leaving_the_builder_role_ends_its_builder_tokens_for_good(): void
+    {
+        $builder = User::factory()->builder()->withTwoFactor()->create(['email' => 'bouwer@example.com']);
+        $tokens = app(BuilderTokens::class);
+        $made = $tokens->create($builder, 'CI', null, $this->owner);
+        $this->assertNotNull($made);
+        $this->assertNotNull($tokens->resolve($made['plain']));
+
+        $this->confirmed()->patchJson("/api/users/{$builder->id}", ['role' => 'member'])->assertOk();
+        $this->confirmed()->patchJson("/api/users/{$builder->id}", ['role' => 'builder'])->assertOk();
+
+        $this->assertNull($tokens->resolve($made['plain']));
+    }
+
+    public function test_blocking_ends_the_push_messages_on_every_device(): void
+    {
+        $member = User::factory()->member()->withTwoFactor()->create();
+        foreach ([$member->id, $this->owner->id] as $n => $userId) {
+            DB::table('push_subscriptions')->insert(['id' => (string) Str::uuid(), 'user_id' => $userId, 'endpoint' => "https://fcm.googleapis.com/fcm/send/{$n}", 'endpoint_hash' => hash('sha256', (string) $n), 'p256dh' => 'x', 'auth' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+        }
+
+        $this->confirmed()->postJson("/api/users/{$member->id}/block")->assertOk();
+
+        $this->assertSame([$this->owner->id], DB::table('push_subscriptions')->pluck('user_id')->all());
     }
 }

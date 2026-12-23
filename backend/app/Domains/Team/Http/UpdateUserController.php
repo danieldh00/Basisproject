@@ -3,6 +3,7 @@
 namespace App\Domains\Team\Http;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Mcp\BuilderTokens\BuilderTokens;
 use App\Domains\Project\ProjectMembers;
 use App\Domains\Team\UserRole;
 use App\Models\User;
@@ -14,13 +15,13 @@ use Illuminate\Support\Facades\DB;
  */
 final class UpdateUserController
 {
-    public function __invoke(UpdateUserRequest $request, string $user, ProjectMembers $members, AuditLog $audit): JsonResponse
+    public function __invoke(UpdateUserRequest $request, string $user, ProjectMembers $members, BuilderTokens $builderTokens, AuditLog $audit): JsonResponse
     {
         /** @var User $owner */
         $owner = $request->user();
         $member = Members::find($user);
 
-        DB::transaction(function () use ($request, $member, $members, $audit, $owner): void {
+        DB::transaction(function () use ($request, $member, $members, $builderTokens, $audit, $owner): void {
             if ($request->has('name')) {
                 $name = trim($request->string('name')->value());
                 if ($name !== $member->name) {
@@ -32,7 +33,8 @@ final class UpdateUserController
                 $role = UserRole::from($request->string('role')->value());
                 if ($role !== $member->role) {
                     $member->forceFill(['role' => $role])->save();
-                    $audit->record('team.role_changed', $owner->id, ['member' => $member->id, 'role' => $role->value]);
+                    // A builder token belongs to the builder role: becoming a builder again later needs a new token.
+                    $audit->record('team.role_changed', $owner->id, ['member' => $member->id, 'role' => $role->value, 'builder_tokens' => $builderTokens->revokeAllOf($member->id)]);
                 }
             }
             if ($request->has('project_ids')) {

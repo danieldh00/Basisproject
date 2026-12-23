@@ -25,6 +25,13 @@ final class SourceApiTest extends TestCase
         $this->setUpSources();
     }
 
+    /** A token file on the server is coupled to an address only after a recent password confirmation (ADR 0089). */
+    private function confirmedOwner(): void
+    {
+        $this->owner();
+        $this->withHeaders(['Referer' => 'http://localhost/', 'Origin' => 'http://localhost'])->withSession(['auth.password_confirmed_at' => time()]);
+    }
+
     public function test_guests_get_401_and_users_without_2fa_get_403(): void
     {
         $this->getJson('/api/external-sources')->assertUnauthorized();
@@ -36,7 +43,7 @@ final class SourceApiTest extends TestCase
 
     public function test_create_queues_a_first_sync_and_lists_with_collections(): void
     {
-        $this->owner();
+        $this->confirmedOwner();
         $this->secret('boeken', $this->books->token);
 
         $id = $this->postJson('/api/external-sources', ['name' => 'Boeken', 'base_url' => 'https://boeken.example/', 'secret_ref' => 'boeken'])
@@ -100,7 +107,7 @@ final class SourceApiTest extends TestCase
     {
         config(['services.external_sources.allow_http' => true]);
         Queue::fake();
-        $this->owner();
+        $this->confirmedOwner();
 
         $this->postJson('/api/external-sources', ['name' => 'Lokaal', 'base_url' => 'http://lokaal.test:3000', 'secret_ref' => 'lokaal'])->assertCreated();
     }
@@ -123,7 +130,7 @@ final class SourceApiTest extends TestCase
         $source = $this->source($this->books, 'Boeken', 'boeken');
         app(SourceSync::class)->sync($source);
         $this->assertSame(1, ExternalRecord::query()->where('source_id', $source->id)->count());
-        $this->owner();
+        $this->confirmedOwner();
         Queue::fake();
         $version = ExternalRecord::query()->where('source_id', $source->id)->value('remote_version');
         $this->putJson("/api/external-sources/{$source->id}/collections/books/records/b1", ['data' => ['title' => 'Open'], 'version' => $version])->assertAccepted();
