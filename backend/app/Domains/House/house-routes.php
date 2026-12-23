@@ -11,9 +11,10 @@ use App\Domains\House\Http\HouseModelController;
 use App\Domains\House\Http\HousePlacingController;
 use App\Domains\House\Http\HouseRoomController;
 use App\Domains\House\Http\HouseStatesController;
+use App\Domains\House\Http\UploadHouseRoomController;
 use Illuminate\Support\Facades\Route;
 
-// Live house page (ADR 0077, 0078, 0080, 0081, 0082, 0092). Owner only: these names are not in the allow-lists of RestrictMembers.
+// Live house page (ADR 0077, 0078, 0080, 0081, 0082, 0092, 0093). Owner only: these names are not in the allow-lists of RestrictMembers.
 Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(function (): void {
     Route::get('/live', HouseLiveController::class)->middleware('throttle:300,1,house-live')->name('live');
     Route::get('/connection', [HouseConnectionController::class, 'show'])->middleware('throttle:120,1,house-read')->name('connection.show');
@@ -40,3 +41,6 @@ Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(func
 
 // Public on purpose: Caddy asks this before it serves the /huis page, also to a visitor who still has to sign in.
 Route::get('/house/frame', HouseFrameController::class)->middleware('throttle:300,1,house-frame')->name('house.frame');
+
+// No session: the owner's own Claude sends a room file with a short-lived ticket, checked in UploadHouseRoomRequest (ADR 0093).
+Route::post('/house/room-upload/{part}', UploadHouseRoomController::class)->where('part', '[a-z]{1,20}')->middleware('throttle:20,1,house-room-upload')->name('house.room.upload');
