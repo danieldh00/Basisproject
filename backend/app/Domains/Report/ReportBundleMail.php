@@ -37,7 +37,7 @@ final class ReportBundleMail extends Mailable
         }
 
         return new Content(htmlString: MailLayout::wrap(
-            heading: 'Er wacht werk op je',
+            heading: array_filter($this->lines, fn (array $line): bool => $line['kind'] !== NoticeKind::Approved) === [] ? 'Goedgekeurd door Claude' : 'Er wacht werk op je',
             bodyHtml: $body,
             button: ['label' => 'Taken openen', 'url' => $this->overview],
             footer: 'Antwoorden op deze mail kan niet, omdat er meer taken in staan. Open een taak via de link en antwoord daar.',

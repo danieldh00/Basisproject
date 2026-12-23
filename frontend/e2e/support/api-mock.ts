@@ -87,6 +87,7 @@ export interface MockProject {
   description: string | null
   status: 'planned' | 'active' | 'on_hold' | 'done'
   status_auto: boolean
+  claude_may_approve: boolean
   priority: 'low' | 'normal' | 'high'
   progress: number
   manual_progress: number
@@ -130,6 +131,7 @@ export function sampleProjects(): MockProject[] {
     description: null,
     status,
     status_auto: false,
+    claude_may_approve: false,
     priority: 'normal',
     progress,
     manual_progress: progress,
@@ -493,6 +495,7 @@ async function mockProjects(page: Page, state: MockState): Promise<void> {
         priority: 'normal',
         status: 'planned',
         status_auto: true,
+        claude_may_approve: false,
         progress: 0,
         manual_progress: 0,
         progress_from_tasks: false,
@@ -579,6 +582,7 @@ async function mockIdeas(page: Page, state: MockState): Promise<void> {
         description: idea.description,
         status: 'planned',
         status_auto: true,
+        claude_may_approve: false,
         priority: 'normal',
         progress: 0,
         manual_progress: 0,

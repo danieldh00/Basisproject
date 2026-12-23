@@ -7,4 +7,4 @@ The tool `get-skill` is there for every role, recipes accounts included; it only
 
 A client that was connected once stays registered for half a year after its last token (`mcp:prune-clients`), so connecting again only needs a new consent.
 
-ADR: 0019, 0028, 0037, 0043, 0051, 0052, 0081, 0090
+ADR: 0019, 0028, 0037, 0043, 0051, 0052, 0081, 0090, 0094

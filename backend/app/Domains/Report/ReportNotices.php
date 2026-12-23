@@ -68,10 +68,10 @@ final class ReportNotices
         foreach ($items as $item) {
             $report = $reports->get($item['report_id']);
             $kind = NoticeKind::from($item['kind']);
-            if ($report === null || $report->status !== $kind->status() || ($visible !== null && ! in_array($report->project_id, $visible, true))) {
+            if ($report === null || ! $kind->stillHolds($report) || ($visible !== null && ! in_array($report->project_id, $visible, true))) {
                 continue;
             }
-            if ($kind === NoticeKind::Testing && ($report->approved_at !== null || ! $this->reports->mayJudge($user, $report, $testerOf))) {
+            if ($kind !== NoticeKind::Question && ! $this->reports->mayJudge($user, $report, $testerOf)) {
                 continue;
             }
             $open->push(['report' => $report, 'kind' => $kind]);

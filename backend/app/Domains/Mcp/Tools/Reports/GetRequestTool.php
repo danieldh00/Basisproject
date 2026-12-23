@@ -18,7 +18,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('get-request')]
-#[Description('One request in full: all fields, the description with the answered questions (## headings), all comments and status changes, and the images (screenshots with their description, and options A, B, C). For a test (ADR 0074): "test" (url, instructions, round) and "approval" (state, approved_by, approved_at). When building, read everything, images included.')]
+#[Description('One request in full: all fields, the description with the answered questions (## headings), all comments and status changes, and the images (screenshots with their description, and options A, B, C). For a test (ADR 0074): "test" (url, instructions, round, claude_may_approve: whether approve-request works for this project) and "approval" (state, approved_by, approved_at, approved_via dashboard or mcp, connection_account, and test_report_comment_id: the comment with the test report of an approval by Claude). When building, read everything, images included.')]
 final class GetRequestTool extends Tool
 {
     use ReportToolSupport;

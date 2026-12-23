@@ -18,8 +18,9 @@ use Throwable;
  * Rules: a new report starts as accepted. Never back to accepted, except the owner reopening a final report and a
  * comment of the reporter on an open question. Building only from accepted, as one atomic update (two builders cannot both
  * pick it up). Done needs a version, rejected a reason; both are final. Each status change is also a comment.
- * Testing (ADR 0074) needs test instructions; only the signed-in reporter, a tester of the project (ADR 0076) or the
- * owner approves or refuses it, in the dashboard. Any status change except to done drops the approval.
+ * Testing (ADR 0074) needs test instructions; the signed-in reporter, a tester of the project (ADR 0076) or the owner
+ * approves or refuses it in the dashboard, and Claude may approve what it tested itself where the owner allows that
+ * (ADR 0094). Any status change except to done drops the approval.
  *
  * This class is the one entry for other code. It files and changes reports itself; reading is in ReportReader, the status
  * rules in ReportStatusChanges and the conversation in ReportThread.
@@ -400,6 +401,38 @@ final class Reports
     }
 
     /**
+     * Claude approves a request it tested itself (ADR 0094), with its test report as a comment. Same approval as the button.
+     *
+     * @return array{report: Report, new: bool} new is false when it was approved already; nothing changed then
+     */
+    public function approveThroughMcp(User $user, Report $report, string $testReport, string $notTested, ?string $commit, ?int $round): array
+    {
+        return $this->statuses->approveThroughMcp($user, $report, $testReport, $notTested, $commit, $round);
+    }
+
+    /** The owner or a tester takes an approval back in the dashboard, until the task is done (ADR 0094). */
+    public function withdrawApproval(User $user, Report $report): Report
+    {
+        return $this->statuses->withdrawApproval($user, $report);
+    }
+
+    /** Whether to offer this user "Akkoord intrekken" now. */
+    public function mayWithdraw(User $user, Report $report): bool
+    {
+        return $report->status === ReportStatus::Testing && $report->approved_at !== null && $this->statuses->mayWithdraw($user, $report);
+    }
+
+    /**
+     * The approval as every answer shows it, or null when there is none to show.
+     *
+     * @return array<string, string|null>|null
+     */
+    public function approval(Report $report): ?array
+    {
+        return $this->reader->approvalOf($report);
+    }
+
+    /**
      * "Niet goed" (ADR 0074): the reason becomes a comment and the task goes back to accepted with high priority, so a
      * builder picks it up again. Also possible after an approval, as long as it is not done.
      */
@@ -410,7 +443,7 @@ final class Reports
 
     /**
      * Who may approve or refuse this task: the owner, or a member who filed it or is tester of its project (ADR 0076);
-     * never a builder. Says nothing about the connection: lockForVerdict() refuses every token.
+     * never a builder. Says nothing about the connection: the buttons refuse every token.
      *
      * @param  list<string>|null  $testerOf  the user's tester projects, when the caller has them already (a list of tasks)
      */

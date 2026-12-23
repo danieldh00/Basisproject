@@ -9,6 +9,7 @@ import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 import { isMember } from '@/session'
 
+import ClaudeApproval from './ClaudeApproval.vue'
 import ProjectActivity from './ProjectActivity.vue'
 import ProjectForm from './ProjectForm.vue'
 
@@ -150,6 +151,12 @@ async function onArchive(): Promise<void> {
       <ProjectForm
         v-else
         :key="project?.id ?? 'nieuw'"
+        :project="project"
+        @saved="onSaved"
+      />
+      <ClaudeApproval
+        v-if="project && !isMember"
+        :key="`claude-${project.id}`"
         :project="project"
         @saved="onSaved"
       />

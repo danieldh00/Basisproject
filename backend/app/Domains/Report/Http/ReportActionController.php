@@ -8,6 +8,7 @@ use App\Domains\Report\ReportImage;
 use App\Domains\Report\Reports;
 use App\Domains\Report\ReportStatus;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 /** Writing in the dashboard: filing, replying, choosing an option, approving a test and (owner) changing the status (ADR 0029). */
 final class ReportActionController
@@ -123,6 +124,21 @@ final class ReportActionController
             return $this->refused($exception);
         }
         $audit->record($approved ? 'reports.approved' : 'reports.test_refused', $user->id, ['report' => $found->id, 'round' => $round]);
+
+        return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
+    }
+
+    /** "Akkoord intrekken" of the owner or a tester, on an approval by a person or by Claude (ADR 0094). */
+    public function withdraw(Request $request, string $report, Reports $reports, AuditLog $audit): JsonResponse
+    {
+        $user = $this->user($request);
+        $found = $this->visible($reports, $user, $report);
+        try {
+            $updated = $reports->withdrawApproval($user, $found);
+        } catch (ReportException $exception) {
+            return $this->refused($exception);
+        }
+        $audit->record('reports.approval_withdrawn', $user->id, ['report' => $found->id, 'round' => $updated->test_round]);
 
         return new JsonResponse(['data' => $this->detail($reports, $user, $updated)]);
     }

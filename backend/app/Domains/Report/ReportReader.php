@@ -191,6 +191,7 @@ final class ReportReader
                 'url' => $report->test_url,
                 'instructions' => $report->test_instructions,
                 'round' => $report->test_round,
+                'claude_may_approve' => $this->projects->claudeMayApprove($report->project_id),
             ],
             'approval' => self::approval($report, $name($report->approved_by)),
             'reporter' => $name($report->reporter_id),
@@ -265,9 +266,11 @@ final class ReportReader
 
     /**
      * The approval of a task to test (ADR 0074): waiting or approved, with who and when. Null for a task that is not in
-     * testing and was never approved.
+     * testing and was never approved. A release gate outside the dashboard reads this: add fields, never rename or remove
+     * one. How it was given (ADR 0094): approved_via is dashboard or mcp, connection_account the account the AI
+     * connection belongs to, and test_report_comment_id the comment with Claude's test report.
      *
-     * @return array{state: string, approved_by: string|null, approved_at: string|null}|null
+     * @return array{state: string, approved_by: string|null, approved_at: string|null, approved_via: string|null, connection_account: string|null, test_report_comment_id: string|null}|null
      */
     private static function approval(Report $report, ?string $approver): ?array
     {
@@ -275,11 +278,29 @@ final class ReportReader
             return null;
         }
 
+        // Everything approved before approved_via existed was approved with the button.
+        $via = $report->approved_at === null ? null : ($report->approved_via ?? 'dashboard');
+
         return [
             'state' => $report->approved_at === null ? 'waiting' : 'approved',
             'approved_by' => $approver,
             'approved_at' => $report->approved_at?->toIso8601String(),
+            'approved_via' => $via,
+            'connection_account' => $via === 'mcp' ? $approver : null,
+            'test_report_comment_id' => $via === 'mcp' ? $report->approval_comment_id : null,
         ];
+    }
+
+    /**
+     * The approval of one report, for a writer that answers with it.
+     *
+     * @return array<string, string|null>|null
+     */
+    public function approvalOf(Report $report): ?array
+    {
+        $approver = $report->approved_by === null ? null : User::query()->whereKey($report->approved_by)->value('name');
+
+        return self::approval($report, is_string($approver) ? $approver : null);
     }
 
     /**

@@ -246,6 +246,12 @@ final class ProjectWork
         return $ids;
     }
 
+    /** Whether the owner allows Claude to approve a tested request of this project through MCP (ADR 0094). */
+    public function claudeMayApprove(string $projectId): bool
+    {
+        return Project::query()->whereKey($projectId)->where('claude_may_approve', true)->exists();
+    }
+
     /** Whether the project exists and is not archived: a ticket made by the status monitor needs a live board (ADR 0071). */
     public function acceptsTickets(string $projectId): bool
     {

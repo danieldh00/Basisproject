@@ -14,9 +14,20 @@ const utcTimestamp = z.iso.datetime({ offset: true })
 /** Who has to act on an open question (ADR 0033): `you` (you filed it) or `reporter` (someone else must answer). */
 export const waitingOnSchema = z.enum(['you', 'reporter']).nullable()
 
-/** Approval of a task to test (ADR 0074): null when it is not in testing and was never approved. */
+/**
+ * Approval of a task to test (ADR 0074): null when it is not in testing and was never approved. `approved_via` is mcp when
+ * Claude approved it after its own test (ADR 0094); the comment with that id holds the test report. The defaults keep
+ * answers stored by an older version readable.
+ */
 const approvalSchema = z
-  .object({ state: z.enum(['waiting', 'approved']), approved_by: z.string().nullable(), approved_at: utcTimestamp.nullable() })
+  .object({
+    state: z.enum(['waiting', 'approved']),
+    approved_by: z.string().nullable(),
+    approved_at: utcTimestamp.nullable(),
+    approved_via: z.enum(['dashboard', 'mcp']).nullable().default(null),
+    connection_account: z.string().nullable().default(null),
+    test_report_comment_id: z.uuid().nullable().default(null),
+  })
   .nullable()
   .default(null)
 
@@ -100,6 +111,8 @@ export const reportDetailSchema = z.object({
   test: testSchema,
   /** Whether to offer "Akkoord" and "Niet goed" (ADR 0076); the default keeps answers stored by an older version readable. */
   may_judge: z.boolean().default(false),
+  /** Whether to offer "Akkoord intrekken" (ADR 0094). */
+  may_withdraw: z.boolean().default(false),
   task_id: z.uuid().nullable(),
   open_question: openQuestionSchema.nullable(),
   people: z.array(personSchema).default([]),
@@ -167,6 +180,11 @@ export function chooseOption(id: string, attachment: string, client: ApiClient =
 /** "Akkoord" or "Niet goed" of the reporter or the owner on a task to test (ADR 0074). */
 export function giveVerdict(id: string, round: number, verdict: 'approve' | 'reject', reason: string | null, client: ApiClient = api): Promise<ReportDetail> {
   return client.request(`/api/reports/${encodeURIComponent(id)}/verdict`, { method: 'POST', body: { round, verdict, reason }, schema: oneSchema })
+}
+
+/** "Akkoord intrekken" of the owner or a tester, until the task is done (ADR 0094). */
+export function withdrawApproval(id: string, client: ApiClient = api): Promise<ReportDetail> {
+  return client.request(`/api/reports/${encodeURIComponent(id)}/approval`, { method: 'DELETE', schema: oneSchema })
 }
 
 /** Owner only: back to akkoord, or afgewezen with a reason. */

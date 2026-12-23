@@ -29,6 +29,8 @@ export const projectSchema = z.object({
   status: projectStatusSchema,
   /** The status follows recent activity (last 14 days) until it is set by hand (ADR 0056). */
   status_auto: z.boolean(),
+  /** Claude may approve a tested request through MCP (ADR 0094); the default keeps answers stored by an older version readable. */
+  claude_may_approve: z.boolean().default(false),
   priority: projectPrioritySchema,
   /** Done/total of the tasks once the project has tasks (ADR 0016), else the value set by hand. */
   progress: z.number().int().min(0).max(100),
@@ -130,6 +132,11 @@ export function createProject(input: ProjectInput, client: ApiClient = api): Pro
 
 export function updateProject(id: string, input: Partial<ProjectInput>, client: ApiClient = api): Promise<Project> {
   return client.request(`/api/projects/${encodeURIComponent(id)}`, { method: 'PATCH', body: input, schema: oneSchema })
+}
+
+/** Switches "Claude mag goedkeuren via MCP" (ADR 0094). Owner only; answers 423 without a recent password confirmation. */
+export function setClaudeApproval(id: string, enabled: boolean, client: ApiClient = api): Promise<Project> {
+  return client.request(`/api/projects/${encodeURIComponent(id)}/claude-approval`, { method: 'PUT', body: { enabled }, schema: oneSchema })
 }
 
 export function archiveProject(id: string, client: ApiClient = api): Promise<Project> {

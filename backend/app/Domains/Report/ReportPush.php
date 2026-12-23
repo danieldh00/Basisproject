@@ -33,6 +33,12 @@ class ReportPush
         $this->push->notify($recipient, PushTopic::Testing, 'Te testen', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'testing-'.$report->id);
     }
 
+    /** Claude approved it after its own test (ADR 0094); replaces an unread "Te testen" of the same task. */
+    public function approvedByClaude(Report $report, User $recipient): void
+    {
+        $this->push->notify($recipient, PushTopic::Testing, 'Goedgekeurd door Claude', $report->code.' · '.$report->title, '/meldingen/'.$report->id, 'testing-'.$report->id);
+    }
+
     /** The tag is per comment: a second tag on the same task is a new notification, not a replacement. */
     public function mention(Report $report, User $recipient, string $author, ReportComment $comment): void
     {

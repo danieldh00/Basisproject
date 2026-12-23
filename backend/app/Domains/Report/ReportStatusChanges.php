@@ -3,6 +3,7 @@
 namespace App\Domains\Report;
 
 use App\Domains\Project\ProjectMembers;
+use App\Domains\Project\ProjectWork;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -18,6 +19,7 @@ final class ReportStatusChanges
         private readonly ProjectMembers $members,
         private readonly ReportTasks $tasks,
         private readonly ReportThread $thread,
+        private readonly ProjectWork $projects,
     ) {}
 
     /**
@@ -172,13 +174,88 @@ final class ReportStatusChanges
             if ($locked->approved_at !== null) {
                 return $locked; // A double tap keeps the first approval.
             }
-            $locked->approved_by = $user->id;
-            $locked->approved_at = CarbonImmutable::now();
-            $this->thread->addComment($locked, $user, 'status', ReportThread::APPROVAL_PREFIX.' van de test.', false);
+            $this->recordApproval($locked, $user, 'dashboard', null);
+
+            return $locked;
+        });
+    }
+
+    /**
+     * Claude approves a request it tested itself, through MCP (ADR 0094). Stores the same approval as the button, plus the
+     * test report as a comment. Tells the reporter and the testers. Approving again changes nothing.
+     *
+     * @param  int|null  $round  the test round Claude tested, when it says so; a newer build then refuses the approval
+     * @return array{report: Report, new: bool}
+     */
+    public function approveThroughMcp(User $user, Report $report, string $testReport, string $notTested, ?string $commit, ?int $round): array
+    {
+        return DB::transaction(function () use ($user, $report, $testReport, $notTested, $commit, $round): array {
+            $locked = $this->lockForClaude($user, $report, $round);
+            if ($locked->approved_at !== null) {
+                return ['report' => $locked, 'new' => false];
+            }
+            $this->thread->refuseWhenFull($locked);
+            $body = "## Testverslag van Claude\n\n{$testReport}\n\n## Niet getest\n\n{$notTested}".($commit === null ? '' : "\n\nGeteste commit: `{$commit}`");
+            $comment = $this->thread->addComment($locked, $user, 'comment', $body, true, 'mcp');
+            $this->recordApproval($locked, $user, 'mcp', $comment->id);
+            $reportId = $locked->id;
+            foreach ($this->testRecipients($locked) as $recipientId) {
+                DB::afterCommit(static fn () => NotifyOfClaudeApproval::dispatch($reportId, $recipientId));
+            }
+
+            return ['report' => $locked, 'new' => true];
+        });
+    }
+
+    /**
+     * Takes an approval back in the dashboard (ADR 0094), as long as the task is not done. The task waits for a verdict
+     * again; Claude cannot approve this test round any more, a person can.
+     */
+    public function withdrawApproval(User $user, Report $report): Report
+    {
+        return DB::transaction(function () use ($user, $report): Report {
+            if (ReportThread::via($user) !== 'dashboard') {
+                throw new ReportException('verdict_dashboard_only');
+            }
+            $locked = $this->thread->lock($report);
+            if (! $this->mayWithdraw($user, $locked)) {
+                throw new ReportException('withdraw_not_allowed');
+            }
+            if ($locked->status !== ReportStatus::Testing || $locked->approved_at === null) {
+                throw new ReportException('no_approval', ['status' => $locked->status->label()]);
+            }
+            $this->clearApproval($locked);
+            $locked->refused_round = $locked->test_round;
+            $this->thread->addComment($locked, $user, 'status', ReportThread::APPROVAL_PREFIX.' ingetrokken.', false);
             $locked->save();
 
             return $locked;
         });
+    }
+
+    /** Who may take an approval back: the owner and the testers of the project (ADR 0094). */
+    public function mayWithdraw(User $user, Report $report): bool
+    {
+        return $user->isOwner() || ($user->role === UserRole::Member && $this->members->isTester($user->id, $report->project_id));
+    }
+
+    /** The one place that stores an approval, for the button and for MCP. */
+    private function recordApproval(Report $locked, User $user, string $via, ?string $commentId): void
+    {
+        $locked->approved_by = $user->id;
+        $locked->approved_at = CarbonImmutable::now();
+        $locked->approved_via = $via;
+        $locked->approval_comment_id = $commentId;
+        $this->thread->addComment($locked, $user, 'status', ReportThread::APPROVAL_PREFIX.' van de test.', false, $via);
+        $locked->save();
+    }
+
+    private function clearApproval(Report $report): void
+    {
+        $report->approved_by = null;
+        $report->approved_at = null;
+        $report->approved_via = null;
+        $report->approval_comment_id = null;
     }
 
     /**
@@ -193,6 +270,7 @@ final class ReportStatusChanges
             $this->thread->addComment($locked, $user, 'comment', 'Niet goed: '.$reason);
             $this->changeStatus($locked, $user, ReportStatus::Accepted, null);
             $locked->priority = 'high';
+            $locked->refused_round = $locked->test_round;
             $locked->save();
 
             return $locked;
@@ -218,8 +296,8 @@ final class ReportStatusChanges
     }
 
     /**
-     * The gate of every verdict. A token means the AI connection (MCP): never an approval, not even with the owner's own
-     * connector. Then only someone who may judge this task.
+     * The gate of a verdict with the buttons. A token means the AI connection (MCP), which has its own gate
+     * (lockForClaude). Then only someone who may judge this task.
      */
     private function lockForVerdict(User $user, Report $report, int $round): Report
     {
@@ -240,14 +318,44 @@ final class ReportStatusChanges
         return $locked;
     }
 
+    /**
+     * The gate of an approval through MCP (ADR 0094): the owner's account or a builder, in a project they see and where
+     * the owner switched it on, and never over the refusal of a person on the same test round.
+     */
+    private function lockForClaude(User $user, Report $report, ?int $round): Report
+    {
+        if (! in_array($user->role, [UserRole::Owner, UserRole::Builder], true)) {
+            throw new ReportException('mcp_approval_role');
+        }
+        $locked = $this->thread->lock($report);
+        if (! $user->isOwner() && ! $this->members->isMember($user->id, $locked->project_id)) {
+            throw new ReportException('not_found');
+        }
+        if (! $this->projects->claudeMayApprove($locked->project_id)) {
+            throw new ReportException('mcp_approval_off');
+        }
+        // The status value, not the Dutch label: that is what set-request-status takes.
+        $status = $locked->status->value;
+        if ($locked->refused_round !== null && $locked->refused_round === $locked->test_round && ! $locked->status->isFinal()) {
+            throw new ReportException('refused_by_person', ['status' => $status]);
+        }
+        if ($locked->status !== ReportStatus::Testing) {
+            throw new ReportException('mcp_approval_status', ['status' => $status]);
+        }
+        if ($round !== null && $locked->test_round !== $round) {
+            throw new ReportException('test_changed');
+        }
+
+        return $locked;
+    }
+
     public function changeStatus(Report $report, User $user, ReportStatus $to, ?string $note): void
     {
         $text = ReportThread::statusLine($report->status, $to, $note);
         $report->status = $to;
         // An approval belongs to the build that was tested (ADR 0074): only finishing keeps it.
         if ($to !== ReportStatus::Done) {
-            $report->approved_by = null;
-            $report->approved_at = null;
+            $this->clearApproval($report);
         }
         $this->tasks->applyBoard($report);
         // Closing (done/rejected) always works, also at the line cap: otherwise a full report stays open forever.

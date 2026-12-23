@@ -1,6 +1,6 @@
 # ADR 0076: Tester per project
 
-- Status: geaccepteerd (Daniël 2026-12-22, TAK-0358)
+- Status: geaccepteerd (Daniël 2026-12-22, TAK-0358); "nooit met een token" is vervangen door ADR 0094
 - Datum: 2026-12-22
 - Bouwt voort op: ADR 0026 (gebruikers en rechten per project), 0074 ("te testen" met akkoord van de melder)
 
