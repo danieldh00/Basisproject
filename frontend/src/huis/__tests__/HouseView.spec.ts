@@ -6,7 +6,7 @@ import { stubFetch, type Routes } from '@/__tests__/fake-api'
 import { exampleDevices, exampleHouse, exampleList, exampleSource } from '../demo/example'
 import HouseView from '../HouseView.vue'
 import type { HouseDevices } from '../model/devices'
-import type { HouseSceneEvents } from '../scene/HouseScene'
+import type { HouseSceneEvents } from '../scene/view'
 
 /** jsdom has no WebGL: the scene is replaced by a record of what the page asks of it. */
 const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), stay: vi.fn(), furnish: vi.fn(), edit: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))

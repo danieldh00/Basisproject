@@ -1,130 +1,38 @@
 import {
-  DataTexture, FrontSide, LinearFilter, RedFormat, NeutralToneMapping, BackSide, DoubleSide, Fog, Mesh, MeshDepthMaterial, MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Plane, Raycaster, Scene,
-  Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type BufferGeometry, type Texture,
+  DataTexture, Fog, LinearFilter, NeutralToneMapping, PCFShadowMap, RedFormat, Scene, SRGBColorSpace, WebGLRenderer, type BufferGeometry,
 } from 'three'
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 
-import type { Sky } from '../model/air'
-import { contains, mainRooms, roomSize } from '../model/rooms'
-import { isOutdoors, type HouseDevices } from '../model/devices'
-import type { DeviceNow } from '../model/live'
-import { slideFree } from '../model/placing'
-import { snap } from '../model/arrange'
-import { corners, routes, type Route } from '../model/routes'
-import type { HouseModel, MaterialName, Point3, Room } from '../model/schema'
-import { Cars } from './cars'
-import { Around3D, blocks, type Aside } from './around'
-import { createBake, type Bake } from './bake'
-import { Devices, isBehind, toScene } from './devices'
-import { Glow } from './glow'
-import { Handles, type Handle } from './handles'
-import { HouseBuilder, type WallPart } from './house'
-import { Firmament } from './firmament'
-import { Rain } from './rain'
-import { Spots } from './spots'
-import { Daylight } from './windows'
-import { Streams, type StreamNow } from './streams'
-import { OUTSIDE } from './surfaces'
-import type { Part, Surface } from './parts'
 import { fingerprint, keep, readKept } from '@/api/houseStore'
 
+import { isOutdoors, type HouseDevices } from '../model/devices'
+import { roomSize } from '../model/rooms'
+import type { HouseModel, Point3 } from '../model/schema'
+import { Around3D } from './around'
+import { createBake, type Bake } from './bake'
+import { Cars } from './cars'
+import { Clearing } from './clearing'
+import { Contents } from './contents'
+import { isBehind } from './devices'
 import { Finish, LIVE } from './finish'
-import { Touch } from './touch'
-import { cardNames, drawCard, type CardName } from './foliage'
+import { Firmament } from './firmament'
+import { Glow } from './glow'
+import { Hands } from './hands'
+import { HouseBuilder } from './house'
 import { seasonOf } from './plants'
-import { seeded } from './random'
-import type { InnerName, SurfaceName } from './surfaces'
-import { defaultColours, drawSurface } from './textures'
+import { Rain } from './rain'
+import { Skin } from './skin'
+import { Spots } from './spots'
+import { OUTSIDE } from './surfaces'
+import type { Editing, HouseNow, HouseSceneEvents, HouseView, Insets, Label } from './view'
+import { Viewer } from './viewer'
+import { Daylight } from './windows'
 
-/**
- * The live 3D house (ADR 0078). Plain Three.js, owned by one Vue component that only tells it what to show. It draws
- * a frame when something changed and is silent otherwise.
- */
-export interface HouseView {
-  /** Index of the open level, or null for the whole house from outside. */
-  level: number | null
-  /** Room the camera is at, by id. */
-  room: string | null
-  /** The whole house cut through and seen from the side: from the left (-1) or the right (1). */
-  cut?: -1 | 1 | null
-  /** Device the camera is at, by id. */
-  device?: string | null
-}
-/** Everything live in the scene, worked out by the page. */
-export interface HouseNow {
-  devices: Map<string, DeviceNow>
-  rooms: Map<string, { temperature: number | null; motion: boolean }>
-  streams: Map<string, StreamNow>
-  /** The people who are known to be at home at this moment. */
-  home: ReadonlySet<string>
-  tint: boolean
-  /** Energy view: the house becomes see-through. */
-  ghost: boolean
-  /** Sun, moon and weather of the moment that is shown. */
-  sky: Sky
-  /** The curtains and blinds are drawn open. */
-  open: boolean
-}
-export interface Label {
-  id: string
-  x: number
-  y: number
-  visible: boolean
-}
-/** Space the page needs for its own panels, in CSS pixels. */
-export interface Insets {
-  top: number
-  right: number
-  bottom: number
-  left: number
-}
-export type Move =
-  | { kind: 'device'; id: string; at: Point3; turn: number }
-  | { kind: 'route'; id: string; points: Point3[] }
-  /** Where "Niet gemeten" ends. */
-  | { kind: 'end'; at: Point3 }
-/** The edit mode: which device or stream can be dragged now. */
-export interface Editing { on: boolean; device: string | null; stream: string | null }
-interface Grip { plane: Plane; offset: Vector3; pointer: number; move: (at: Point3) => void; drop: () => void }
-export interface HouseSceneEvents {
-  ready: () => void
-  /** The colour of the horizon, whenever it changes. */
-  haze: (colour: string) => void
-  /** Where rooms, devices and streams are on the screen; ids look like `room:hal`, `device:lamp` or `stream:solar`. */
-  labels: (labels: Label[]) => void
-  /** What was tapped, with the same kind of id; null for nothing. */
-  tap: (id: string | null) => void
-  /** A device or a corner of a stream was dropped somewhere else in the edit mode. */
-  moved: (move: Move) => void
-  /** The browser dropped the 3D context (true), or gave it back (false). */
-  lost: (lost: boolean) => void
-}
-
-const LOW_WALL = 0.28
-const INNER_WALL = 1.15
-const VIEW_ANGLE = 32
-/** This much around a chosen device stays in the picture, in metres. */
-const NEAR = 1.5
-/** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 /** A drawn frame that takes longer than this makes turning jerky. */
 const SLOW_MS = 24
-/** A swipe over the whole width turns the house this far, and one over the whole height tilts it this far (radians). */
-const TURN_ACROSS = 3.4
-const TILT_DOWN = 2.2
 /** Shadows of moving walls on a phone: every so many frames. */
 const SHADOW_FRAMES = 3
+/** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 const CALM_FRAME_MS = 1000 / 31
-const NEAR_DEVICE = 28
-const NEAR_STREAM = 14
-const roughness: Partial<Record<MaterialName, number>> = {
-  brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, clinkers: 0.9, corrugated: 0.7,
-  'far-glass': 0.12, 'far-brick': 0.95, 'far-roof': 0.85, asphalt: 0.95, metal: 0.35, solar: 0.22, wood: 0.6, leather: 0.45, cognac: 0.4, mahogany: 0.24, wenge: 0.42, zebrano: 0.5, rust: 0.45, slate: 0.75, marble: 0.2, stone: 0.8, pine: 0.55, brass: 0.35, lacquer: 0.35, iron: 0.42, navy: 0.85, moss: 0.85, forest: 0.85, anthracite: 0.7, sage: 0.9, taupe: 0.9, lime: 0.4, jungle: 0.85, 'tiles-wall': 0.25, 'tiles-blue': 0.35, cream: 0.95, wallpaper: 0.85, panelling: 0.6, rug: 0.95, paint: 0.8, 'paint-low': 0.8, cabinet: 0.55, worktop: 0.25, leaves: 0.75, blossom: 0.8,
-}
-const metalness: Partial<Record<MaterialName, number>> = { metal: 0.8, brass: 0.8, iron: 0.45, corrugated: 0.15, solar: 0 }
-
-const ease = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2)
-/** Shortest way round. */
-const turn = (from: number, to: number): number => from + (((((to - from) % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2)) - Math.PI)
 
 /** WebGL that runs on the processor, as in a virtual machine or a browser without hardware acceleration. */
 function isSoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
@@ -133,56 +41,37 @@ function isSoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean
   return typeof name === 'string' && /swiftshader|llvmpipe|software|basic render/i.test(name)
 }
 
+/**
+ * The live 3D house (ADR 0078). Plain Three.js, owned by one Vue component that only tells it what to show. It draws
+ * a frame when something changed and is silent otherwise.
+ *
+ * This class builds the scene and draws it. The camera is in `viewer.ts`, fingers and the mouse in `hands.ts`, the devices
+ * and power streams in `contents.ts`, the materials in `skin.ts`, and what makes way for the view in `clearing.ts`.
+ */
 export class HouseScene {
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
-  private readonly camera = new PerspectiveCamera(VIEW_ANGLE, 1, 0.4, 420)
-  private readonly controls: OrbitControls
+  private readonly viewer: Viewer
+  private readonly hands: Hands
+  private readonly contents: Contents
+  private readonly clearing: Clearing
+  private readonly skin: Skin
   private readonly house: HouseBuilder
-  private readonly materials = new Map<SurfaceName, MeshStandardMaterial>()
-  private readonly geometries: BufferGeometry[] = []
-  private readonly around: Around3D
-  /** The same materials for what is around the plot, which has no baked light. */
-  private readonly outer = new Map<SurfaceName, MeshStandardMaterial>()
-  /** What throws the shadow of a card has the same holes. */
-  private readonly holes = new Map<CardName, MeshDepthMaterial[]>()
   private readonly firmament: Firmament
   private readonly rain: Rain
   private readonly cars: Cars
   private readonly glow: Glow
-  /** Points of the house that nothing around it may hide, close together: a narrow tree in front of it is in the way too. */
-  private readonly walls: Point3[]
-  /** Where the viewer last stood without a house in between. */
-  private readonly checked = new Vector3(Infinity, 0, 0)
-  private readonly atlas: number
-  private readonly bakeGeometry: BufferGeometry
-  private readonly cleanup: (() => void)[] = []
-  private devices: Devices | null = null
-  private streams: Streams | null = null
   private readonly spots: Spots
   private readonly daylight: Daylight
-  private file: HouseDevices | null = null
-  private routes: Route[] = []
-  private readonly handles = new Handles()
-  private editing: Editing = { on: false, device: null, stream: null }
-  private grip: Grip | null = null
+  private readonly finish: Finish | null
+  private readonly atlas: number
+  private readonly bakeGeometry: BufferGeometry
+  private readonly stop = new AbortController()
   private now: HouseNow | null = null
-  private readonly shells: Mesh[] = []
   private ghost = { now: 0, goal: 0 }
   private bake: Bake | null = null
   /** Light worked out on an earlier visit. */
   private kept: DataTexture | null = null
-  private view: HouseView = { level: null, room: null }
-  /** The camera comes no farther away than this while it goes to a device. */
-  private nearest = Infinity
-  /** The visitor turned or moved the camera since the last flight: it stays where they put it. */
-  private own = false
-  private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
-  /** How far the picture is moved aside for the panels. */
-  private aside = { x: 0, y: 0 }
-  /** After a tap on a device the picture stays as it was, also when its panel opens. */
-  private standing: { id: string; aside: { x: number; y: number } } | null = null
-  private flight: { from: { target: Vector3; at: Spherical }; to: { target: Vector3; at: Spherical }; start: number; length: number } | null = null
   private frame = 0
   private last = 0
   private ready = false
@@ -194,23 +83,13 @@ export class HouseScene {
   private idle = false
   private shadowsDue = true
   private slow = 0
-  private readonly touch: Touch
-  /** How the house still turns after a swipe, in radians per second. */
-  private readonly spin = { theta: 0, phi: 0 }
-  /** What two fingers hold: the spot on the floor, and how the camera stood. */
-  private held: { floor: Vector3 | null; at: Spherical; x: number; y: number } | null = null
-  /** The camera was turned since the last frame. */
-  private turned = false
   /** The kept picture is out of date. */
   private stale = true
-  private readonly finish: Finish | null
   private readonly small: boolean
   private frames = 0
   private ratio: number
-  private width = 1
-  private height = 1
 
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly names: HTMLElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null) {
+  constructor(private readonly canvas: HTMLCanvasElement, names: HTMLElement, private readonly model: HouseModel, private readonly events: HouseSceneEvents, private readonly calm: boolean, file: HouseDevices | null = null) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = SRGBColorSpace
     this.renderer.toneMapping = NeutralToneMapping
@@ -225,17 +104,13 @@ export class HouseScene {
     this.ratio = plain ? 0.5 : Math.min(window.devicePixelRatio, small ? 1.75 : 2)
     const season = seasonOf(new Date())
     this.house = new HouseBuilder(model, small ? 0.5 : 1, season)
-    this.around = new Around3D(model, this.house.parts, plain ? 0.1 : small ? 0.45 : 1, season)
+    const around = new Around3D(model, this.house.parts, plain ? 0.1 : small ? 0.45 : 1, season)
     const built = this.house.surfaces.build(Math.min(small ? 1024 : 2048, this.renderer.capabilities.maxTextureSize))
     this.atlas = built.atlas
     this.bakeGeometry = built.bake
-    this.geometries.push(built.bake)
-
-    for (const [name, geometry] of built.geometries) {
-      this.solid(geometry, this.material(name), name)
-      if (name !== 'glass') this.shell(geometry, name)
-    }
-    for (const [name, geometry] of this.around.surfaces.build(64).geometries) this.solid(geometry, this.material(name, this.outer), name)
+    this.skin = new Skin(this.scene, this.house.parts, model.colours)
+    this.skin.house(built.geometries)
+    this.skin.around(around.surfaces.build(64).geometries)
     this.scene.fog = new Fog('#ffffff', 50, 120)
     this.firmament = new Firmament(this.renderer, this.scene, this.house.parts.weather, model, plain ? 1024 : small ? 2048 : 4096)
     this.rain = new Rain(small)
@@ -250,68 +125,48 @@ export class HouseScene {
     const top = model.roof?.ridge[1] ?? 6
     this.finish = plain ? null : new Finish(this.renderer, wx, [-wy[1], -wy[0]])
     const along = ([a, b]: [number, number], steps: number): number[] => Array.from({ length: steps + 1 }, (_, i) => a + ((b - a) * i) / steps)
-    this.walls = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
+    const points = along(wx, 4).flatMap((x) => along(wy, 7).flatMap((y) => [1.2, top * 0.5].map((z): Point3 => [x, y, z])))
     this.rain.shelter(wx, [-wy[1], -wy[0]], top)
     this.spots = new Spots(model, this.house.parts.cut)
     this.daylight = new Daylight(model, this.house.parts.cut)
-    this.scene.add(this.handles.group, this.spots.beams)
-    for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
-    this.camera.layers.enable(LIVE)
-    if (file !== null) this.furnish(file)
-
-    this.controls = new OrbitControls(this.camera, canvas)
-    this.controls.enableDamping = !calm
-    this.controls.dampingFactor = 0.09
-    this.controls.rotateSpeed = 0.75
-    this.controls.zoomToCursor = false
-    // Sliding goes over the floor, never up into the air: turning then keeps going around what is in the middle.
-    this.controls.screenSpacePanning = false
-    this.controls.minPolarAngle = 0.12
-    this.controls.maxPolarAngle = 1.46
-    const changed = (): void => {
-      this.turned = true
+    this.viewer = new Viewer(canvas, model, {
+      placed: (id) => this.contents.file?.devices.find((d) => d.id === id && d.placed)?.at,
+      shown: (id) => this.contents.devices?.visible().find((d) => d.id === id)?.at,
+    }, calm, () => {
       this.request()
-    }
-    const taken = (): void => {
-      this.flight = null
-      this.own = true
-    }
-    this.controls.addEventListener('change', changed)
-    this.controls.addEventListener('start', taken)
-    this.touch = new Touch(() => ({ width: this.width, height: this.height }), {
-      turn: (across, down) => {
-        this.steer(-across * TURN_ACROSS, -down * TILT_DOWN)
-      },
-      fling: (across, down) => {
-        if (this.calm) return
-        const limit = (v: number): number => Math.max(-4, Math.min(4, v))
-        this.spin.theta = limit(-across * TURN_ACROSS)
-        this.spin.phi = limit(-down * TILT_DOWN)
+    })
+    this.contents = new Contents(this.scene, model, this.viewer, calm)
+    this.clearing = new Clearing(model, this.house, around, points, this.viewer, calm)
+    this.scene.add(this.spots.beams)
+    for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
+    this.viewer.camera.layers.enable(LIVE)
+    this.hands = new Hands(canvas, names, model, this.viewer, this.contents, {
+      tap: events.tap,
+      moved: events.moved,
+      drawn: () => {
         this.request()
       },
-      hold: (x, y) => {
-        this.centre()
-        this.held = { floor: this.under(x, y), at: this.spherical().at, x, y }
+      shadows: () => {
+        this.shadowsDue = true
       },
-      carry: (x, y, zoom, twist) => {
-        this.carry(x, y, zoom, twist)
+      undone: () => {
+        if (this.contents.file !== null) this.furnish(this.contents.file)
       },
     })
+    if (file !== null) this.furnish(file)
     this.listen()
-    this.jump()
+    this.viewer.jump()
     void this.prepare()
   }
 
   /** New live values. Draws once, and keeps drawing only while something runs or pulses. */
   update(now: HouseNow): void {
     this.now = now
-    this.devices?.update(now.devices, now.rooms, now.tint)
-    this.spots.update(this.file, now.devices)
-    this.glow.update(this.file, now.devices)
+    this.contents.update(now)
+    this.spots.update(this.contents.file, now.devices)
+    this.glow.update(this.contents.file, now.devices)
     this.firmament.aim(now.sky)
     if (this.cars.update(now.home)) this.shadowsDue = true
-    this.streams?.update(now.streams)
-    this.streams?.through(now.ghost)
     this.ghost.goal = now.ghost ? 1 : 0
     this.request()
   }
@@ -319,180 +174,46 @@ export class HouseScene {
   /** Another list of devices, or other places for them. The house itself stays as it is. */
   furnish(file: HouseDevices): void {
     // A drop makes a new list; one from another screen waits until this finger lets go.
-    this.grip = null
-    this.file = file
-    for (const part of [this.devices, this.streams]) {
-      if (part === null) continue
-      this.scene.remove(part.group)
-      part.dispose()
-    }
-    this.routes = routes(this.model, file)
-    this.devices = new Devices(this.model, file, this.calm)
-    this.streams = new Streams(this.routes)
-    this.scene.add(this.devices.group, this.streams.group)
-    this.streams.group.traverse((o) => {
-      o.layers.set(LIVE)
-    })
-    this.streams.resize(this.width, this.height)
-    this.devices.arrange(this.editing.on)
-    this.devices.open(this.shownLevel())
-    this.between()
-    this.hold()
+    this.hands.release()
+    this.contents.furnish(file)
+    this.open()
     this.shadowsDue = true
     if (this.now !== null) this.update(this.now)
   }
 
   edit(editing: Editing): void {
-    this.editing = editing
-    this.devices?.arrange(editing.on)
-    this.hold()
+    this.contents.edit(editing)
     this.shadowsDue = true
     this.request()
   }
 
-  /** The open level, or all of them in the cut house. */
-  private shownLevel(): number | 'all' | null {
-    return this.view.cut != null ? 'all' : this.view.level
-  }
-
-  private between(): void {
-    const { level: at } = this.view
-    this.spots.open(this.shownLevel())
-    this.daylight.open(this.shownLevel())
-    const level = at === null ? undefined : this.model.levels[at]
-    // The ground floor also shows what lies in the crawl space.
-    this.streams?.between(level === undefined ? null : [at === 0 ? -100 : level.floor - 0.1, level.floor + level.ceiling + 0.2])
-  }
-
   /** The direction in the house that lies nearest to right (`x`) and away (`y`) on the screen. */
   toward(x: number, y: number): [number, number] {
-    const quarter = Math.round(this.spherical().at.theta / (Math.PI / 2))
-    const [cos, sin] = [[1, 0], [0, 1], [-1, 0], [0, -1]][((quarter % 4) + 4) % 4] as [number, number]
-    return [x * cos - y * sin, x * sin + y * cos].map((v) => Math.round(v) + 0) as [number, number]
+    return this.viewer.toward(x, y)
   }
 
-  /** Puts the ring and the dots on what is chosen in the edit mode. */
-  private hold(): void {
-    const { on, device: id, stream } = this.editing
-    const device = on ? this.file?.devices.find((d) => d.id === id && d.placed) : undefined
-    const floor = this.model.levels.find((l) => l.id === device?.level)?.floor ?? 0
-    const seen = device !== undefined && (this.devices?.visible().some((d) => d.id === device.id) ?? false)
-    const route = on ? this.routes.find((r) => r.id === stream) : undefined
-    this.streams?.hold(route?.id ?? null)
-    const list: Handle[] = []
-    if (route !== undefined) {
-      const all = corners(route)
-      all.forEach((at, index) => {
-        const next = all[index + 1]
-        list.push({ kind: 'corner', index, at })
-        if (next !== undefined && Math.hypot(next[0] - at[0], next[1] - at[1]) > 0.6 && Math.abs(next[2] - at[2]) < 0.2) {
-          list.push({ kind: 'between', index, at: [(at[0] + next[0]) / 2, (at[1] + next[1]) / 2, (at[2] + next[2]) / 2] })
-        }
-      })
-      const end = route.points[route.points.length - 1]
-      if (route.kind === 'unmeasured' && end !== undefined) list.push({ kind: 'end', index: 0, at: end })
-    }
-    const level = this.view.level === null ? undefined : this.model.levels[this.view.level]
-    const here = (z: number): boolean => level === undefined || (z >= (this.view.level === 0 ? -100 : level.floor - 0.1) && z <= level.floor + level.ceiling + 0.2)
-    this.handles.show(seen ? [device.at[0], device.at[1], floor + Math.min(0, device.at[2])] : null, list.filter((h) => here(h.at[2])))
+  /** A device was tapped in the picture: from now on nothing moves until the visitor does. */
+  stay(id: string): void {
+    this.viewer.stay(id)
   }
 
-  /** Takes hold of what is under the finger in the edit mode; only what is chosen, so turning the house moves nothing. */
-  private grab(e: PointerEvent): Grip | null {
-    const { file, editing } = this
-    if (!editing.on || file === null) return null
-    const box = this.canvas.getBoundingClientRect()
-    const away = (p: Point3): number => {
-      const q = this.onScreen(p)
-      return q.visible ? Math.hypot(q.x - e.clientX + box.left, q.y - e.clientY + box.top) : Infinity
-    }
-    const reach = e.pointerType === 'mouse' ? 14 : 24
-    const hold = (at: Point3, move: Grip['move'], drop: Grip['drop']): Grip => {
-      const middle = toScene(at)
-      const plane = new Plane(new Vector3(0, 1, 0), -middle.y)
-      const hit = this.ray(e).intersectPlane(plane, new Vector3()) ?? middle
-      return { plane, offset: middle.sub(hit), pointer: e.pointerId, move, drop }
-    }
-    const handle = [...this.handles.list].sort((a, b) => away(a.at) - away(b.at) + (a.kind === 'between' ? 4 : 0) - (b.kind === 'between' ? 4 : 0))[0]
-    const route = this.routes.find((r) => r.id === editing.stream)
-    if (handle !== undefined && route !== undefined && away(handle.at) < reach) {
-      const points = corners(route)
-      const { kind } = handle
-      if (kind === 'between') points.splice(handle.index + 1, 0, handle.at)
-      const index = kind === 'between' ? handle.index + 1 : handle.index
-      let end = handle.at
-      const draw = (): void => {
-        const [first, last] = [route.points[0], route.points[route.points.length - 1]]
-        if (first !== undefined && last !== undefined) this.streams?.redraw({ ...route, points: [first, ...points, kind === 'end' ? end : last] })
-      }
-      return hold(handle.at, ([x, y]) => {
-        end = [x, y, handle.at[2]]
-        if (kind !== 'end') points[index] = end
-        handle.at = end
-        this.handles.show(null, [{ kind: 'corner', index: 0, at: end }])
-        draw()
-      }, () => {
-        this.events.moved(kind === 'end' ? { kind: 'end', at: end } : { kind: 'route', id: route.id, points })
-      })
-    }
-    const device = file.devices.find((d) => d.id === editing.device)
-    const seen = this.devices?.visible().find((d) => d.id === device?.id)
-    if (device === undefined || seen === undefined || away(seen.at) > reach * 1.6) return null
-    let last = { at: device.at, turn: device.turn }
-    return hold(seen.at, ([x, y]) => {
-      last = snap(this.model, device, [x, y, device.at[2]])
-      this.devices?.move(device.id, last.at, last.turn)
-      const floor = seen.at[2] - device.at[2]
-      this.handles.show([last.at[0], last.at[1], Math.min(floor, seen.at[2])], [])
-      this.shadowsDue = true
-    }, () => {
-      this.events.moved({ kind: 'device', id: device.id, ...last })
-    })
-  }
-
-  private ray(e: PointerEvent): Raycaster['ray'] {
-    const box = this.canvas.getBoundingClientRect()
-    return this.rayAt(e.clientX - box.left, e.clientY - box.top)
-  }
-
-  /** The line of sight through a point of the picture, in pixels. */
-  private rayAt(x: number, y: number): Raycaster['ray'] {
-    const caster = new Raycaster()
-    caster.setFromCamera(new Vector2((x / this.width) * 2 - 1, 1 - (y / this.height) * 2), this.camera)
-    return caster.ray
+  /** Rotates or zooms by a step, for the keyboard. */
+  nudge(turnBy: number, tiltBy: number, zoomBy: number): void {
+    this.viewer.nudge(turnBy, tiltBy, zoomBy)
   }
 
   /** Shows another level or room; the camera flies there. */
   show(view: HouseView, from?: 'front' | 'back'): void {
-    const before = this.view
-    this.view = view
-    // Closing the panel of a device moves nothing.
-    if (before.device != null && view.device == null && before.level === view.level && before.room === view.room && (before.cut ?? null) === (view.cut ?? null) && from === undefined) {
-      this.own = true
-      return
-    }
-    this.nearest = view.device == null ? Infinity : this.spherical().at.radius
-    this.own = false
-    if (this.standing !== null) {
-      this.standing = null
-      this.makeWay()
-    }
+    if (!this.viewer.show(view, from, this.calm || !this.ready)) return
     this.slice(view.cut ?? null)
-    this.devices?.open(this.shownLevel())
-    this.between()
-    this.hold()
-    // An open floor is only readable from above.
-    this.controls.maxPolarAngle = view.level === null ? 1.5 : 1.12
-    if (from !== undefined) this.controls.object.userData.side = from
-    const goal = this.goal()
-    if (this.calm || !this.ready) {
-      this.place(goal.target, goal.at)
-    } else {
-      const now = this.spherical()
-      goal.at.theta = turn(now.at.theta, goal.at.theta)
-      this.flight = { from: now, to: goal, start: performance.now(), length: 1100 }
-    }
-    this.request()
+    this.open()
+  }
+
+  /** The lights and what stands in the house follow the level that is open. */
+  private open(): void {
+    this.contents.open()
+    this.spots.open(this.viewer.shown)
+    this.daylight.open(this.viewer.shown)
   }
 
   /** Takes the side of the house away, up to the inside of the outer wall. */
@@ -501,16 +222,7 @@ export class HouseScene {
     if (uCut.value.x === (side ?? 0)) return
     const xs = this.model.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline.map((p) => p[0])))
     uCut.value.set(side ?? 0, side === 1 ? Math.min(...xs.filter((x) => x > Math.max(...xs) - 0.15)) - 0.023 : Math.max(...xs.filter((x) => x < Math.min(...xs) + 0.15)) + 0.023)
-    // A wall that is cut through is seen from the inside too.
-    for (const [name, material] of [...this.materials, ...this.outer]) {
-      if (surfaceOf(name) !== 'solid') continue
-      material.side = side === null ? FrontSide : DoubleSide
-      material.needsUpdate = true
-    }
-    // Only a little to the left and right: from behind there is nothing to see.
-    const middle = ((side ?? 1) * Math.PI) / 2
-    this.controls.minAzimuthAngle = side === null ? -Infinity : middle - 0.9
-    this.controls.maxAzimuthAngle = side === null ? Infinity : middle + 0.9
+    this.skin.cut(side !== null)
     this.shadowsDue = true
   }
 
@@ -527,215 +239,55 @@ export class HouseScene {
 
   resize(width: number, height: number, insets: Insets): void {
     if (width < 1 || height < 1) return
-    const first = this.width === 1
-    const turned = this.width < this.height !== width < height
-    this.width = width
-    this.height = height
-    this.insets = insets
     this.renderer.setPixelRatio(this.ratio)
     this.renderer.setSize(width, height, false)
-    this.camera.aspect = width / height
-    this.streams?.resize(width, height)
-    if (first || turned) this.standing = null
-    this.makeWay()
-    if (first || turned || (this.flight === null && !this.own)) this.jump()
-    // A panel that opens during a flight changes where it ends.
-    else if (this.flight !== null && this.standing === null) {
-      const goal = this.goal()
-      goal.at.theta = turn(this.flight.from.at.theta, goal.at.theta)
-      this.flight.to = goal
-    }
-    this.request()
-  }
-
-  /** A device was tapped in the picture: from now on nothing moves until the visitor does. */
-  stay(id: string): void {
-    this.own = true
-    this.standing = { id, aside: this.standing?.aside ?? { ...this.aside } }
-  }
-
-  /** The house sits in the middle of the free space, not behind a panel. */
-  private makeWay(): void {
-    const { width, height, insets } = this
-    const move = ({ x, y }: { x: number; y: number }): void => {
-      this.aside = { x, y }
-      this.camera.setViewOffset(width, height, x, y, width, height)
-    }
-    if (this.standing === null) {
-      move({ x: (insets.right - insets.left) / 2, y: (insets.bottom - insets.top) / 2 })
-      return
-    }
-    move(this.standing.aside)
-    this.camera.updateMatrixWorld()
-    const { id } = this.standing
-    const at = this.devices?.visible().find((d) => d.id === id)?.at
-    // Only when the panel would cover what was tapped, the picture slides as little as needed.
-    if (at !== undefined) move(slideFree(this.standing.aside, this.onScreen(at), { width, height }, insets))
-  }
-
-  /** Rotates or zooms by a step, for the keyboard. */
-  nudge(turnBy: number, tiltBy: number, zoomBy: number): void {
-    const { target, at } = this.spherical()
-    at.theta += turnBy
-    at.phi += tiltBy
-    at.radius *= zoomBy
-    this.flight = null
-    this.own = true
-    this.place(target, at)
-    this.request()
+    this.viewer.resize(width, height, insets)
+    this.contents.resize()
   }
 
   dispose(): void {
     this.disposed = true
     cancelAnimationFrame(this.frame)
-    this.cleanup.forEach((run) => {
-      run()
-    })
-    this.controls.dispose()
+    this.stop.abort()
+    this.hands.dispose()
+    this.viewer.controls.dispose()
     this.bake?.dispose()
     this.kept?.dispose()
     this.firmament.dispose()
     this.rain.dispose()
     this.glow.dispose()
     this.spots.dispose()
-    this.handles.dispose()
-    this.devices?.dispose()
-    this.streams?.dispose()
-    this.shells.forEach((m) => {
-      if (m.material instanceof MeshDepthMaterial) m.material.dispose()
-    })
-    this.geometries.forEach((g) => {
-      g.dispose()
-    })
-    for (const m of [...this.materials.values(), ...this.outer.values()]) {
-      m.map?.dispose()
-      m.normalMap?.dispose()
-      m.dispose()
-    }
+    this.contents.dispose()
+    this.bakeGeometry.dispose()
+    this.skin.dispose()
     this.finish?.dispose()
     this.cars.dispose()
     this.renderer.dispose()
     this.renderer.forceContextLoss()
   }
 
-  /** One mesh per material, with a shadow that follows the moving parts. */
-  private solid(geometry: BufferGeometry, material: MeshStandardMaterial, name: SurfaceName): void {
-    const mesh = new Mesh(geometry, material)
-    const foliage = isCard(name) || name === 'leaves' || name === 'blossom' || name === 'petals' || name === 'grass'
-    mesh.frustumCulled = false
-    mesh.receiveShadow = true
-    mesh.castShadow = name !== 'glass' && name !== 'grass'
-    const depth = new MeshDepthMaterial({ side: foliage ? DoubleSide : BackSide })
-    this.house.parts.attach(depth, isCard(name) ? 'card-shade' : 'shade')
-    if (isCard(name)) this.holes.set(name, [...(this.holes.get(name) ?? []), depth])
-    mesh.customDepthMaterial = depth
-    this.cleanup.push(() => {
-      depth.dispose()
-    })
-    this.geometries.push(geometry)
-    this.scene.add(mesh)
-  }
-
-  private colour(name: Exclude<SurfaceName, CardName>): string {
-    if (name === 'bark') return '#6f6353'
-    // A wall that is cut through is dark, as on a drawing: then the rooms stand out and not the walls.
-    if (name === 'cap') return '#47413d'
-    if (name === 'petals') return '#ffffff'
-    if (name === 'weave') return '#3b3b3b'
-    const known = name === 'slabs' ? 'concrete' : name
-    return this.model.colours[known] ?? defaultColours[known]
-  }
-
-  private material(name: SurfaceName, set = this.materials): MeshStandardMaterial {
-    const known = set.get(name)
-    if (known !== undefined) return known
-    const colour = isCard(name) ? '#ffffff' : this.colour(name)
-    const material = new MeshStandardMaterial({ color: colour, roughness: isCard(name) || isInner(name) ? 0.9 : (roughness[name] ?? 0.85), metalness: isCard(name) || isInner(name) ? 0 : (metalness[name] ?? 0) })
-    if (name === 'glass') {
-      material.transparent = true
-      material.opacity = 0.62
-      material.depthWrite = false
-      material.envMapIntensity = 1.7
-    }
-    if (isCard(name) || name === 'leaves' || name === 'blossom' || name === 'petals' || name === 'grass') material.side = DoubleSide
-    this.house.parts.attach(material, surfaceOf(name))
-    set.set(name, material)
-    return material
-  }
-
-  /** A copy that only fills the depth, so a see-through house shows its nearest side and not every wall behind it. */
-  private shell(geometry: BufferGeometry, name: SurfaceName): void {
-    const material = new MeshDepthMaterial({ colorWrite: false })
-    this.house.parts.attach(material, surfaceOf(name))
-    const mesh = new Mesh(geometry, material)
-    mesh.frustumCulled = false
-    mesh.renderOrder = -1
-    mesh.visible = false
-    this.shells.push(mesh)
-    this.scene.add(mesh)
-  }
-
   /** Moves between a solid and a see-through house; false once it stands still. */
   private haunt(seconds: number, jump: boolean): boolean {
     const { now, goal } = this.ghost
     if (now === goal) return false
-    const next = jump || Math.abs(goal - now) < 0.01 ? goal : now + (goal - now) * (1 - Math.exp(-seconds * 7))
-    this.ghost.now = next
-    for (const [name, material] of this.materials) {
-      if (name === 'glass') continue
-      const clear = next > 0
-      if (material.transparent !== clear) {
-        material.transparent = clear
-        material.needsUpdate = true
-      }
-      material.opacity = 1 - 0.68 * next
-    }
-    for (const shell of this.shells) shell.visible = next > 0
+    this.ghost.now = jump || Math.abs(goal - now) < 0.01 ? goal : now + (goal - now) * (1 - Math.exp(-seconds * 7))
+    this.skin.fade(this.ghost.now)
     return true
   }
 
   /** Draws the materials and works out the soft light, in small pieces so the page keeps responding. */
   private async prepare(): Promise<void> {
-    const pause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve))
-    const anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy())
-    for (const name of new Set([...this.materials.keys(), ...this.outer.keys()])) {
-      await pause()
-      if (this.disposed) return
-      if (isCard(name)) {
-        this.dress(name, drawCard(name, seeded(cardNames.indexOf(name) + 3), anisotropy))
-        continue
-      }
-      const textures = drawSurface(name, this.colour(name), anisotropy)
-      if (textures === null) continue
-      for (const material of [this.materials.get(name), this.outer.get(name)]) {
-        if (material === undefined) continue
-        material.map = textures.map
-        material.normalMap = textures.normalMap
-        // The colour is in the texture now.
-        material.color.set('#ffffff')
-        material.needsUpdate = true
-      }
-    }
+    await this.skin.draw(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), () => this.disposed)
+    if (this.disposed) return
     await this.bakeLight()
     if (this.isGone()) return
-    this.aim(true)
-    this.firmament.step(0, true, this.view.level !== null)
+    this.clearing.aim(true, this.last, this.now?.open ?? true)
+    this.firmament.step(0, true, this.viewer.view.level !== null)
     // All programs at once and in the background, instead of one by one in the first frame.
-    await this.renderer.compileAsync(this.scene, this.camera)
+    await this.renderer.compileAsync(this.scene, this.viewer.camera)
     if (this.isGone()) return
     this.ready = true
     this.request()
-  }
-
-  /** Puts the drawing on the cards, and its holes in their shadow. */
-  private dress(name: CardName, map: DataTexture | null): void {
-    if (map === null) return
-    for (const material of [this.materials.get(name), this.outer.get(name), ...(this.holes.get(name) ?? [])]) {
-      if (material === undefined) continue
-      material.map = map
-      material.alphaTest = 0.3
-      material.needsUpdate = true
-    }
   }
 
   private isGone(): boolean {
@@ -756,90 +308,19 @@ export class HouseScene {
       light.magFilter = light.minFilter = LinearFilter
       light.needsUpdate = true
       this.kept = light
-      this.shade(light)
+      this.skin.shade(light)
       return
     }
     this.bake = createBake(this.renderer, this.bakeGeometry, this.atlas, [...this.model.levels.map((_, i) => i), OUTSIDE])
     while (!this.isGone() && this.bake.step(12)) await new Promise((resolve) => setTimeout(resolve))
     if (this.isGone()) return
-    this.shade(this.bake.texture)
+    this.skin.shade(this.bake.texture)
     if (key !== null) void this.bake.read().then((light) => keep('light', key, light.buffer)).catch(() => undefined)
   }
 
-  private shade(light: Texture): void {
-    light.channel = 1
-    for (const material of this.materials.values()) {
-      material.aoMap = light
-      material.needsUpdate = true
-    }
-  }
-
   private listen(): void {
-    const { canvas, names } = this
-    let down: { x: number; y: number; at: number; id: number } | null = null
-    const press = (e: PointerEvent): void => {
-      down = e.isPrimary ? { x: e.clientX, y: e.clientY, at: performance.now(), id: e.pointerId } : null
-    }
-    const release = (e: PointerEvent): void => {
-      if (down?.id !== e.pointerId) return
-      const still = Math.hypot(e.clientX - down.x, e.clientY - down.y) < 8 && performance.now() - down.at < 450
-      down = null
-      if (still && e.button === 0) this.tap(e)
-    }
-    // Before the camera controls see it: a drag of a device must not turn the house.
-    const grab = (e: PointerEvent): void => {
-      if (this.grip !== null || !e.isPrimary || e.button !== 0) return
-      const grip = this.grab(e)
-      if (grip === null) return
-      this.grip = grip
-      e.stopImmediatePropagation()
-      canvas.setPointerCapture(e.pointerId)
-      from = { x: e.clientX, y: e.clientY }
-      dragging = false
-    }
-    let from = { x: 0, y: 0 }
-    let dragging = false
-    const drag = (e: PointerEvent): void => {
-      const { grip } = this
-      if (grip?.pointer !== e.pointerId) return
-      e.stopImmediatePropagation()
-      dragging ||= Math.hypot(e.clientX - from.x, e.clientY - from.y) > 5
-      const hit = this.ray(e).intersectPlane(grip.plane, new Vector3())
-      if (!dragging || hit === null) return
-      const { x: gx, y: gy } = this.model.outside.ground
-      hit.add(grip.offset)
-      grip.move([Math.min(gx[1], Math.max(gx[0], hit.x)), Math.min(gy[1], Math.max(gy[0], -hit.z)), hit.y])
-      this.request()
-    }
-    const drop = (e: PointerEvent): void => {
-      const { grip } = this
-      if (grip?.pointer !== e.pointerId) return
-      e.stopImmediatePropagation()
-      this.grip = null
-      if (dragging && e.type === 'pointerup') grip.drop()
-      else if (this.file !== null) this.furnish(this.file)
-    }
-    // Fingers have their own rules (`touch.ts`); the mouse stays with the camera controls.
-    const place = (e: PointerEvent): [number, number] => {
-      const box = canvas.getBoundingClientRect()
-      return [e.clientX - box.left, e.clientY - box.top]
-    }
-    const land = (e: PointerEvent): void => {
-      if (e.pointerType !== 'touch' || this.grip !== null) return
-      this.controls.enabled = false
-      this.spin.theta = 0
-      this.spin.phi = 0
-      if (e.isPrimary) this.touch.reset()
-      this.touch.down(e.pointerId, ...place(e), e.timeStamp)
-    }
-    const slide = (e: PointerEvent): void => {
-      if (e.pointerType === 'touch') this.touch.move(e.pointerId, ...place(e), e.timeStamp)
-    }
-    const lift = (e: PointerEvent): void => {
-      if (e.pointerType !== 'touch') return
-      this.touch.up(e.pointerId, e.timeStamp)
-      if (!this.touch.busy) this.controls.enabled = true
-    }
+    const { canvas } = this
+    const { signal } = this.stop
     const lost = (e: Event): void => {
       e.preventDefault()
       this.lost = true
@@ -860,388 +341,9 @@ export class HouseScene {
     const visible = (): void => {
       if (document.visibilityState === 'visible') this.request()
     }
-    canvas.addEventListener('pointerdown', grab, true)
-    canvas.addEventListener('pointermove', drag, true)
-    canvas.addEventListener('pointerup', drop, true)
-    canvas.addEventListener('pointercancel', drop, true)
-    // A finger may just as well start on a name in the picture. That can disappear on the way, so the rest is heard on the window.
-    for (const surface of [canvas, names]) surface.addEventListener('pointerdown', land, true)
-    window.addEventListener('pointermove', slide, true)
-    window.addEventListener('pointerup', lift, true)
-    window.addEventListener('pointercancel', lift, true)
-    canvas.addEventListener('pointerdown', press)
-    canvas.addEventListener('pointerup', release)
-    canvas.addEventListener('webglcontextlost', lost)
-    canvas.addEventListener('webglcontextrestored', restored)
-    document.addEventListener('visibilitychange', visible)
-    this.cleanup.push(() => {
-      canvas.removeEventListener('pointerdown', grab, true)
-      canvas.removeEventListener('pointermove', drag, true)
-      canvas.removeEventListener('pointerup', drop, true)
-      canvas.removeEventListener('pointercancel', drop, true)
-      for (const surface of [canvas, names]) surface.removeEventListener('pointerdown', land, true)
-      window.removeEventListener('pointermove', slide, true)
-      window.removeEventListener('pointerup', lift, true)
-      window.removeEventListener('pointercancel', lift, true)
-      canvas.removeEventListener('pointerdown', press)
-      canvas.removeEventListener('pointerup', release)
-      canvas.removeEventListener('webglcontextlost', lost)
-      canvas.removeEventListener('webglcontextrestored', restored)
-      document.removeEventListener('visibilitychange', visible)
-    })
-  }
-
-  /** What was tapped: a device, else a stream, else the room under the finger. */
-  private tap(e: PointerEvent): void {
-    const box = this.canvas.getBoundingClientRect()
-    const [x, y] = [e.clientX - box.left, e.clientY - box.top]
-    const away = (p: Point3): number => {
-      const q = this.onScreen(p)
-      return q.visible ? Math.hypot(q.x - x, q.y - y) : Infinity
-    }
-    const closest = (list: { id: string; distance: number }[]): { id: string; distance: number } | undefined => list.sort((a, b) => a.distance - b.distance)[0]
-    const device = closest((this.devices?.visible() ?? []).map((d) => ({ id: d.id, distance: away(d.at) })))
-    if (device !== undefined && device.distance < NEAR_DEVICE) {
-      this.events.tap(`device:${device.id}`)
-      return
-    }
-    const stream = closest((this.streams?.visible() ?? []).map((s) => ({ id: s.id, distance: Math.min(...s.points.map(away)) })))
-    if (stream !== undefined && stream.distance < NEAR_STREAM) {
-      this.events.tap(`stream:${stream.id}`)
-      return
-    }
-    const level = this.view.level === null ? undefined : this.model.levels[this.view.level]
-    if (level === undefined) {
-      this.events.tap(null)
-      return
-    }
-    const hit = this.ray(e).intersectPlane(new Plane(new Vector3(0, 1, 0), -level.floor), new Vector3())
-    const room = hit === null ? undefined : level.rooms.find((r) => contains(r.outline, [hit.x, -hit.z]))
-    this.events.tap(room === undefined ? null : `room:${room.id}`)
-  }
-
-  private onScreen(at: Point3): { x: number; y: number; visible: boolean } {
-    const p = toScene(at).project(this.camera)
-    return { x: ((p.x + 1) / 2) * this.width, y: ((1 - p.y) / 2) * this.height, visible: p.z < 1 && Math.abs(p.x) < 1.02 && Math.abs(p.y) < 1.02 }
-  }
-
-  private room(): Room | undefined {
-    return this.view.level === null ? undefined : this.model.levels[this.view.level]?.rooms.find((r) => r.id === this.view.room)
-  }
-
-  /** Corners of what should be in the picture. */
-  private focus(): Vector3[] {
-    const { level } = this.view
-    const points: Vector3[] = []
-    const push = (x: number, y: number, z: number): void => {
-      points.push(new Vector3(x, z, -y))
-    }
-    const room = this.room()
-    const open = level === null ? undefined : this.model.levels[level]
-    const device = this.view.device == null ? undefined : this.file?.devices.find((d) => d.id === this.view.device && d.placed)
-    if (device !== undefined && open !== undefined) {
-      const [x, y, z] = device.at
-      for (const dx of [-NEAR, NEAR]) for (const dy of [-NEAR, NEAR]) for (const dz of [-0.6, 0.6]) push(x + dx, y + dy, open.floor + z + dz)
-      return points
-    }
-    if (room !== undefined && open !== undefined) {
-      for (const [x, y] of room.outline) {
-        push(x, y, open.floor - 0.2)
-        push(x, y, open.floor + 1.2)
-      }
-      return points
-    }
-    if (open !== undefined) {
-      for (const [x, y] of mainRooms(open, this.model.levels[(level ?? 0) + 1]).flatMap((r) => r.outline)) {
-        push(x, y, open.floor)
-        push(x, y, open.floor + open.ceiling * 0.6)
-      }
-      return points
-    }
-    const { ground } = this.model.outside
-    if (this.view.cut != null) {
-      const all = this.model.levels.flatMap((l) => l.rooms.flatMap((r) => r.outline))
-      for (const [x, y] of all) push(x, y, 0)
-    } else {
-      for (const x of ground.x) for (const y of ground.y) push(x, y, -0.5)
-    }
-    const { roof } = this.model
-    if (roof !== undefined) for (const x of roof.x) push(x, roof.ridge[0], roof.ridge[1] + 0.6)
-    return points
-  }
-
-  /** How steep to look into the chosen room: the smaller it is, the more from above, or its own walls hide it. */
-  private over(): number {
-    const outline = this.room()?.outline ?? []
-    const [xs, ys] = [outline.map((p) => p[0]), outline.map((p) => p[1])]
-    return Math.min(0.72, Math.max(0.24, 0.33 * Math.min(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))))
-  }
-
-  private goal(): { target: Vector3; at: Spherical } {
-    const points = this.focus()
-    const low = points.reduce((a, b) => a.clone().min(b), points[0]?.clone() ?? new Vector3())
-    const high = points.reduce((a, b) => a.clone().max(b), points[0]?.clone() ?? new Vector3())
-    const front = this.controls.object.userData.side === 'front'
-    const outside = this.view.level === null
-    const cut = this.view.cut ?? null
-    const portrait = this.width < this.height
-    const theta = cut !== null ? (cut * Math.PI) / 2 - cut * 0.12 : (front && outside ? Math.PI : 0) + (outside ? -0.62 : -0.42)
-    const phi = cut !== null ? 1.4 : outside ? 1.08 : this.view.room !== null ? this.over() : portrait ? 0.5 : 0.62
-    const target = low.clone().add(high).multiplyScalar(0.5)
-    const toCamera = new Vector3().setFromSpherical(new Spherical(1, phi, theta))
-    const right = new Vector3(0, 1, 0).cross(toCamera).normalize()
-    const upward = toCamera.clone().cross(right)
-    const free = { w: Math.max(120, this.width - this.insets.left - this.insets.right), h: Math.max(120, this.height - this.insets.top - this.insets.bottom) }
-    const tall = Math.tan((VIEW_ANGLE * Math.PI) / 360)
-    const tanV = (tall * free.h) / this.height
-    const tanH = (tall * free.w) / this.height
-    // Twice: first how far, then shifted so the picture is centred.
-    let radius = 1
-    for (let round = 0; round < 3; round++) {
-      let box = { l: Infinity, r: -Infinity, b: Infinity, t: -Infinity }
-      radius = 0
-      for (const p of points) {
-        const v = p.clone().sub(target)
-        const near = v.dot(toCamera)
-        radius = Math.max(radius, near + Math.abs(v.dot(right)) / tanH, near + Math.abs(v.dot(upward)) / tanV)
-      }
-      for (const p of points) {
-        const v = p.clone().sub(target)
-        const d = radius - v.dot(toCamera)
-        const px = v.dot(right) / d
-        const py = v.dot(upward) / d
-        box = { l: Math.min(box.l, px), r: Math.max(box.r, px), b: Math.min(box.b, py), t: Math.max(box.t, py) }
-      }
-      target.addScaledVector(right, ((box.l + box.r) / 2) * radius).addScaledVector(upward, ((box.b + box.t) / 2) * radius)
-    }
-    return { target, at: new Spherical(Math.min(this.nearest, Math.max(this.view.room === null || this.view.device != null ? 0 : ROOM_NEAR, radius) * (this.view.device != null ? 1 : this.view.room === null ? 1.02 : 1.04)), phi, theta) }
-  }
-
-  private spherical(): { target: Vector3; at: Spherical } {
-    const target = this.controls.target.clone()
-    return { target, at: new Spherical().setFromVector3(this.camera.position.clone().sub(target)) }
-  }
-
-  private place(target: Vector3, at: Spherical): void {
-    at.phi = Math.min(this.controls.maxPolarAngle, Math.max(this.controls.minPolarAngle, at.phi))
-    this.controls.target.copy(target)
-    this.camera.position.setFromSpherical(at).add(target)
-    this.camera.lookAt(target)
-  }
-
-  private jump(): void {
-    const goal = this.goal()
-    this.place(goal.target, goal.at)
-    const far = goal.at.radius
-    this.controls.minDistance = 2
-    this.controls.maxDistance = Math.max(30, far * 1.7)
-  }
-
-  /** Turns and tilts around the middle of the picture. */
-  private steer(theta: number, phi: number): void {
-    this.flight = null
-    this.own = true
-    this.centre()
-    const { target, at } = this.spherical()
-    at.theta = Math.min(this.controls.maxAzimuthAngle, Math.max(this.controls.minAzimuthAngle, at.theta + theta))
-    at.phi += phi
-    this.place(target, at)
-    this.turned = true
-    this.request()
-  }
-
-  /** Moves so that the floor between the two fingers stays between them, nearer or further and turned along. */
-  private carry(x: number, y: number, zoom: number, twist: number): void {
-    const { held } = this
-    if (held === null) return
-    this.flight = null
-    this.own = true
-    const { target } = this.spherical()
-    const at = held.at.clone()
-    at.radius = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, at.radius / zoom))
-    at.theta = Math.min(this.controls.maxAzimuthAngle, Math.max(this.controls.minAzimuthAngle, at.theta + twist))
-    this.place(target, at)
-    const now = held.floor === null ? null : this.under(x, y)
-    if (held.floor !== null && now !== null) target.add(held.floor).sub(now)
-    else {
-      // Looking almost level there is no floor under the fingers: then slide as far as the fingers did.
-      const size = (2 * Math.tan((VIEW_ANGLE * Math.PI) / 360) * at.radius) / this.height
-      const [dx, dy] = [(x - held.x) * size, (y - held.y) * size]
-      target.x -= dx * Math.cos(at.theta) + dy * Math.sin(at.theta)
-      target.z -= dy * Math.cos(at.theta) - dx * Math.sin(at.theta)
-    }
-    held.x = x
-    held.y = y
-    this.place(this.overHouse(target), at)
-    this.turned = true
-    this.request()
-  }
-
-  /** Height of what one turns around and slides over. */
-  private deck(): number {
-    const open = this.view.level === null ? undefined : this.model.levels[this.view.level]
-    return open === undefined ? 2.4 : open.floor + 0.5
-  }
-
-  /** The spot on the floor under a point of the screen; null when the view passes over it. */
-  private under(x: number, y: number): Vector3 | null {
-    this.camera.updateMatrixWorld()
-    const hit = this.rayAt(x, y).intersectPlane(new Plane(new Vector3(0, 1, 0), -this.deck()), new Vector3())
-    return hit === null || hit.distanceTo(this.camera.position) > this.spherical().at.radius * 2.5 ? null : hit
-  }
-
-  /** Puts the turning point on the floor in the middle of the picture. The picture itself does not change. */
-  private centre(): void {
-    const { target, at } = this.spherical()
-    const ahead = target.clone().sub(this.camera.position).normalize()
-    if (ahead.y > -0.15) return
-    const far = (this.deck() - this.camera.position.y) / ahead.y
-    if (far < at.radius * 0.4 || far > at.radius * 2) return
-    this.controls.target.copy(this.camera.position).addScaledVector(ahead, far)
-  }
-
-  /** The middle of the picture stays over the open floor, or over the plot, so the house never gets lost. */
-  private overHouse(target: Vector3): Vector3 {
-    const open = this.view.level === null ? undefined : this.model.levels[this.view.level]
-    const { ground } = this.model.outside
-    const points = open?.rooms.flatMap((r) => r.outline) ?? []
-    const [x, y] = open === undefined ? [ground.x, ground.y] : [points.map((p) => p[0]), points.map((p) => p[1])]
-    target.x = Math.min(Math.max(...x), Math.max(Math.min(...x), target.x))
-    target.z = Math.min(-Math.min(...y), Math.max(-Math.max(...y), target.z))
-    return target
-  }
-
-  /** Keeps the visitor on the plot and out of the walls. */
-  private guard(): void {
-    const { target } = this.controls
-    const open = this.view.level === null ? undefined : this.model.levels[this.view.level]
-    const before = target.clone()
-    this.overHouse(target)
-    const floor = open?.floor ?? 0
-    target.y = Math.min(floor + (open === undefined ? 8 : 2.5), Math.max(floor - 0.5, target.y))
-    this.camera.position.add(target.clone().sub(before))
-
-    const roof = this.model.roof?.ridge[1] ?? 6
-    const walls = open?.walls ?? this.model.levels.flatMap((l) => l.walls)
-    const xs = walls.flatMap((w) => [w.from[0], w.to[0]])
-    const ys = walls.flatMap((w) => [w.from[1], w.to[1]])
-    const top = open === undefined ? roof + 0.6 : open.floor + open.ceiling + 0.4
-    const away = this.camera.position.clone().sub(target).normalize()
-    for (let i = 0; i < 60; i++) {
-      const p = this.camera.position
-      const inside = p.x > Math.min(...xs) - 0.8 && p.x < Math.max(...xs) + 0.8 && -p.z > Math.min(...ys) - 0.8 && -p.z < Math.max(...ys) + 0.8 && p.y < top
-      if (!inside && p.y > 0.4) break
-      p.addScaledVector(away, 0.25)
-      p.y = Math.max(p.y, 0.41)
-    }
-  }
-
-  /** Rises above the houses across the street when they come between the viewer and the house. They stay whole. */
-  private rise(): boolean {
-    if (this.view.cut != null) return false
-    if (this.camera.position.equals(this.checked)) return false
-    const { target } = this.controls
-    const at = new Spherical().setFromVector3(this.camera.position.clone().sub(target))
-    // Only what lies in the direction of the viewer can come in between.
-    const reach = Math.hypot(this.camera.position.x - target.x, this.camera.position.z - target.z)
-    const [px, py] = [Math.sin(at.theta), -Math.cos(at.theta)]
-    const houses = this.around.asides.flatMap((a) => {
-      if (a.eave === null || a.attached) return []
-      const walls = a.walls.filter((w, i) => {
-        const spot = a.spots[i]
-        if (spot === undefined) return false
-        const [dx, dy] = [spot.at[0] - target.x, spot.at[1] + target.z]
-        const along = dx * px + dy * py
-        return along > -spot.radius && along < reach + spot.radius + 2 && Math.abs(dx * py - dy * px) < spot.radius + 12
-      })
-      return walls.length === 0 ? [] : [{ ...a, walls }]
-    })
-    const points = this.walls.filter((_, i) => i % 5 === 0)
-    const eye = new Vector3()
-    const start = at.phi
-    const covered = (): boolean => {
-      eye.setFromSpherical(at).add(target)
-      const from: Point3 = [eye.x, -eye.z, eye.y]
-      return houses.some((a) => this.within(a, eye) || points.filter((p) => blocks(a, from, p)).length > points.length * MAY_HIDE)
-    }
-    while (at.phi > this.controls.minPolarAngle + 0.02 && covered()) at.phi -= 0.02
-    if (at.phi === start) {
-      this.checked.copy(this.camera.position)
-      return false
-    }
-    if (!this.calm && start - at.phi > 0.02) at.phi = start + (at.phi - start) * 0.18
-    this.camera.position.setFromSpherical(at).add(target)
-    return true
-  }
-
-  /** Decides per part how it stands in this view: lifted, cut open or whole. */
-  private aim(jump: boolean): boolean {
-    const { parts, result } = this.house
-    const { level } = this.view
-    const gone = level !== null
-    const eye = this.camera.position
-    const facing = (w: WallPart): boolean => {
-      if (w.out === null) return false
-      return (eye.x - w.middle[0]) * w.out[0] + (-eye.z - w.middle[1]) * w.out[1] > 0
-    }
-    const stands = (w: WallPart): Partial<Part> => {
-      if (level === null || w.level < level) return {}
-      if (w.level > level) return { fade: 0, lift: 2.2 }
-      if (w.out === null) return { cut: Math.min(w.top, w.floor + INNER_WALL) }
-      return facing(w) ? { cut: Math.min(w.top, w.floor + LOW_WALL) } : {}
-    }
-    for (const w of result.walls) parts.aim(w.part, stands(w), w.top)
-    for (const s of result.shades) parts.aim(s.part, { ...stands(s.wall), ...(s.open === (this.now?.open ?? true) ? {} : { fade: 0 }) }, s.wall.top)
-    result.levels.forEach((part, i) => {
-      parts.aim(part, level !== null && i > level ? { fade: 0, lift: 2.2 } : {}, 0)
-    })
-    for (const c of result.covers) parts.aim(c.part, level !== null && c.level > level ? { fade: 0, lift: 3 } : {}, 0)
-    parts.aim(result.neighbours, gone ? { fade: 0 } : {}, 0)
-    const tall = level === null ? undefined : this.model.levels[level]
-    for (const item of result.tall) parts.aim(item.part, tall === undefined || item.top < tall.floor + 1.5 ? {} : { cut: tall.floor + LOW_WALL }, item.top)
-    for (const f of result.fences) parts.aim(f.part, level === 0 && facing(f) ? { cut: 0.3 } : {}, f.top)
-    for (const a of this.around.asides) {
-      if (this.view.cut != null) {
-        // What is built against the open side would lie in front of the rooms.
-        if (a.attached && a.walls.some((w) => w.ring.every(([x]) => (x - this.house.parts.cut.uCut.value.y) * (this.view.cut ?? 1) > -0.3))) {
-          parts.aim(a.part, { fade: 0 }, a.eave ?? 0)
-          continue
-        }
-        parts.aim(a.part, a.eave === null && this.within(a) ? { fade: 0, shade: true } : a.eave !== null && !a.attached && this.within(a) ? { cut: LOW_WALL } : {}, a.eave ?? 0)
-        continue
-      }
-      if (a.eave === null) {
-        const away = a.keep && !gone ? this.within(a) : this.hides(a)
-        parts.aim(a.part, { fade: away ? 0 : 1, shade: true }, 0)
-        continue
-      }
-      // Houses always stay whole: the viewer rises above them. Only next door is cut open, at the height of the open floor.
-      const open = a.attached && (tall !== undefined || this.within(a))
-      parts.aim(a.part, open ? { cut: Math.min(a.eave, (tall?.floor ?? 0) + LOW_WALL) } : {}, a.eave)
-    }
-    return parts.step(jump ? 1 : Math.min(0.05, (performance.now() - this.last) / 1000), jump || this.calm)
-  }
-
-  /** Whether the viewer is in or right next to something around the plot. */
-  private within(aside: Aside, eye = this.camera.position): boolean {
-    if (aside.walls.length > 0) return eye.y < aside.top + 1.5 && aside.walls.some((w) => contains(w.near, [eye.x, -eye.z]))
-    return aside.spots.some(({ at, radius }) => Math.hypot(eye.x - at[0], -eye.z - at[1]) < radius + 2 && eye.y < aside.top + 1.5)
-  }
-
-  /** Whether a tree stands between the viewer and the house, or around the viewer. */
-  private hides(aside: Aside): boolean {
-    const eye = this.camera.position
-    const [ex, ey] = [eye.x, -eye.z]
-    if (this.within(aside)) return true
-    return aside.spots.some(({ at, radius }) =>
-      this.walls.some(([x, y, z]) => {
-        const [dx, dy] = [x - ex, y - ey]
-        const t = ((at[0] - ex) * dx + (at[1] - ey) * dy) / Math.max(0.01, dx * dx + dy * dy)
-        // Looking down, a line that passes over the middle of a crown can still go through its far side.
-        const far = Math.min(1, t + (radius * 0.8) / Math.max(0.1, Math.hypot(dx, dy)))
-        return t > 0 && t < 0.96 && Math.hypot(ex + dx * t - at[0], ey + dy * t - at[1]) < radius * 0.92 && eye.y + (z - eye.y) * far < aside.top
-      }),
-    )
+    canvas.addEventListener('webglcontextlost', lost, { signal })
+    canvas.addEventListener('webglcontextrestored', restored, { signal })
+    document.addEventListener('visibilitychange', visible, { signal })
   }
 
   /** Something changed: draw again. */
@@ -1260,14 +362,16 @@ export class HouseScene {
 
   /** Whether something in the picture runs by itself, while the camera and the house stand still. */
   private alive(now: number): boolean {
-    const pulsing = this.devices?.advance(now / 1000) ?? false
-    return !this.calm && (pulsing || (this.streams?.running ?? false) || this.firmament.moves(!this.small))
+    const pulsing = this.contents.devices?.advance(now / 1000) ?? false
+    return !this.calm && (pulsing || (this.contents.streams?.running ?? false) || this.firmament.moves(!this.small))
   }
 
   private tick(): void {
     if (!this.ready || this.lost || document.visibilityState !== 'visible') return
     const now = performance.now()
-    if (this.turned) this.idle = false
+    const { camera, controls, shown } = this.viewer
+    const { streams } = this.contents
+    if (this.viewer.turned) this.idle = false
     // Only the running lights ask for this frame: skip every other one.
     if (this.idle && now - this.last < CALM_FRAME_MS - 4) {
       this.again()
@@ -1275,61 +379,47 @@ export class HouseScene {
     }
     const seconds = Math.min(0.1, (now - this.last) / 1000)
     let busy = this.haunt(seconds, this.calm)
-    if (this.flight !== null) {
-      const { from, to, start, length } = this.flight
-      const t = Math.min(1, (now - start) / length)
-      const k = ease(t)
-      const mixed = new Spherical(from.at.radius + (to.at.radius - from.at.radius) * k, from.at.phi + (to.at.phi - from.at.phi) * k, from.at.theta + (to.at.theta - from.at.theta) * k)
-      this.place(from.target.clone().lerp(to.target, k), mixed)
-      if (t >= 1) this.flight = null
-      busy = true
-    } else {
-      if (Math.abs(this.spin.theta) + Math.abs(this.spin.phi) > 0.02) {
-        this.steer(this.spin.theta * seconds, this.spin.phi * seconds)
-        const slower = Math.exp(-5.5 * seconds)
-        this.spin.theta *= slower
-        this.spin.phi *= slower
-      }
-      this.controls.update()
-      this.guard()
-      if (this.rise()) busy = true
-      this.camera.lookAt(this.controls.target)
+    if (this.viewer.fly(now)) busy = true
+    else {
+      this.viewer.roam(seconds)
+      if (this.clearing.rise()) busy = true
+      camera.lookAt(controls.target)
     }
-    if (this.aim(false)) busy = true
-    const { turned } = this
-    this.turned = false
-    const sky = this.firmament.step(seconds, this.calm || !this.shown, this.shownLevel() !== null)
+    if (this.clearing.aim(false, this.last, this.now?.open ?? true)) busy = true
+    const { turned } = this.viewer
+    this.viewer.turned = false
+    const sky = this.firmament.step(seconds, this.calm || !this.shown, shown !== null)
     if (this.firmament.haze !== this.haze) {
       this.haze = this.firmament.haze
       this.events.haze(this.haze)
     }
-    this.firmament.follow(this.camera, this.controls.target)
+    this.firmament.follow(camera, controls.target)
     // Around an open floor the evening stays dark, so the floor itself stands out.
-    this.house.parts.cut.uOpen.value = this.shownLevel() === null ? 0 : this.firmament.night
+    this.house.parts.cut.uOpen.value = shown === null ? 0 : this.firmament.night
     this.spots.night(this.firmament.night)
-    this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, this.shownLevel() !== null)
-    this.glow.night(this.shownLevel() === null ? this.firmament.night : 0)
-    this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, this.controls.target, this.camera, this.renderer.domElement.height)
+    this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, shown !== null)
+    this.glow.night(shown === null ? this.firmament.night : 0)
+    this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, controls.target, camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
     this.frames++
     const often = !this.small || this.frames % SHADOW_FRAMES === 0
     const moves = busy || sky
     if (moves ? often : this.shadowsDue) this.renderer.shadowMap.needsUpdate = true
     this.shadowsDue = moves
-    if (!this.calm) this.streams?.advance(seconds)
+    if (!this.calm) streams?.advance(seconds)
     const alive = this.alive(now)
-    if (this.editing.on) this.handles.fit(this.camera)
+    this.contents.fit(camera)
     // The streams come once the house itself is drawn, never on their own.
-    if (this.streams !== null) this.streams.group.visible = this.shown
+    if (streams !== null) streams.group.visible = this.shown
     // Nobody turns the house and no leaf moves: it is drawn once, and then only the running lights.
     const rests = this.finish !== null && !busy && !sky && !turned && (this.small || !this.firmament.moves(true))
     if (!rests || this.stale) {
       this.draw(!rests)
       this.labels()
-    } else this.finish.show(this.scene, this.camera)
+    } else this.finish.show(this.scene, camera)
     this.stale = !rests
     if (!this.shown) {
-      if (this.streams !== null) this.streams.group.visible = true
+      if (streams !== null) streams.group.visible = true
       this.request()
       this.events.ready()
     }
@@ -1345,11 +435,11 @@ export class HouseScene {
   /** The whole picture. */
   private draw(quick: boolean): void {
     if (this.finish === null) {
-      this.renderer.render(this.scene, this.camera)
+      this.renderer.render(this.scene, this.viewer.camera)
       return
     }
-    this.finish.take(this.scene, this.camera, { night: this.firmament.night, open: this.shownLevel() !== null, solid: 1 - this.ghost.now }, quick)
-    this.finish.show(this.scene, this.camera)
+    this.finish.take(this.scene, this.viewer.camera, { night: this.firmament.night, open: this.viewer.shown !== null, solid: 1 - this.ghost.now }, quick)
+    this.finish.show(this.scene, this.viewer.camera)
   }
 
   /** Lowers the resolution when the device cannot keep up. */
@@ -1363,47 +453,36 @@ export class HouseScene {
     this.slow = 0
     this.ratio = Math.max(least, this.ratio * 0.85)
     this.renderer.setPixelRatio(this.ratio)
-    this.renderer.setSize(this.width, this.height, false)
+    this.renderer.setSize(this.viewer.width, this.viewer.height, false)
   }
 
   private labels(): void {
-    const level = this.view.level === null ? undefined : this.model.levels[this.view.level]
+    const level = this.viewer.level
     const labels: Label[] = []
     for (const room of level?.rooms ?? []) {
       const { centre } = roomSize(room)
-      labels.push({ id: `room:${room.id}`, ...this.onScreen([centre[0], centre[1], (level?.floor ?? 0) + 0.1]) })
+      labels.push({ id: `room:${room.id}`, ...this.viewer.onScreen([centre[0], centre[1], (level?.floor ?? 0) + 0.1]) })
     }
     const { x: side, y: at } = this.house.parts.cut.uCut.value
     // Of the cut house only the rooms at the cut have their name.
     if (side !== 0) for (const l of this.model.levels) {
       for (const room of l.rooms) {
         if (!room.outline.some(([x]) => Math.abs(x - at) < 0.4)) continue
-        labels.push({ id: `room:${room.id}`, ...this.onScreen([at, roomSize(room).centre[1], l.floor + 1.9]) })
+        labels.push({ id: `room:${room.id}`, ...this.viewer.onScreen([at, roomSize(room).centre[1], l.floor + 1.9]) })
       }
     }
-    const { x, y, z } = this.camera.position
-    for (const d of this.devices?.visible() ?? []) {
-      const spot = this.onScreen(d.at)
+    const { x, y, z } = this.viewer.camera.position
+    for (const d of this.contents.devices?.visible() ?? []) {
+      const spot = this.viewer.onScreen(d.at)
       labels.push({ id: `device:${d.id}`, ...spot, visible: spot.visible && !(isOutdoors(d.device) && isBehind(d.device, [x, -z, y])) })
     }
-    for (const s of this.streams?.visible() ?? []) {
+    for (const s of this.contents.streams?.visible() ?? []) {
       // Somewhere along the line where it can be seen, first at the end that is far from the crowded meter cupboard.
       const first = s.id === 'unmeasured' ? 1 : s.id === 'solar' || s.id === 'grid' ? 0.12 : 0.5
-      const spots = [first, 0.5, 0.35, 0.65, 0.2, 0.8].map((k) => this.onScreen(s.points[Math.floor(k * (s.points.length - 1))] ?? [0, 0, 0]))
+      const spots = [first, 0.5, 0.35, 0.65, 0.2, 0.8].map((k) => this.viewer.onScreen(s.points[Math.floor(k * (s.points.length - 1))] ?? [0, 0, 0]))
       const spot = spots.find((q) => q.visible) ?? spots[0]
       if (spot !== undefined) labels.push({ id: `stream:${s.id}`, ...spot })
     }
     this.events.labels(labels)
   }
-}
-
-const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals' || name === 'weave'
-/** Closer than this a small room no longer shows where it is. */
-const ROOM_NEAR = 4.2
-/** How much of the house the houses across the street may cover before the viewer rises above them. */
-const MAY_HIDE = 0.2
-const isCard = (name: SurfaceName): name is CardName => (cardNames as readonly string[]).includes(name)
-
-function surfaceOf(name: SurfaceName): Surface {
-  return isCard(name) ? 'card' : name === 'leaves' || name === 'blossom' || name === 'petals' ? 'leaf' : name === 'grass' ? 'blade' : name === 'glass' ? 'glass' : 'solid'
 }

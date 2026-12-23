@@ -8,7 +8,7 @@ import { heights } from './model/place'
 import { roomSize } from './model/rooms'
 import { routes, type Route } from './model/routes'
 import type { Point3 } from './model/schema'
-import type { Editing, Move } from './scene/HouseScene'
+import type { Editing, Move } from './scene/view'
 
 export interface Edit {
   on: Ref<boolean>
