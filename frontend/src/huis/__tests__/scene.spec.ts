@@ -101,6 +101,19 @@ describe('surroundings', () => {
     expect(names('summer')).not.toContain('litter-fresh')
   })
 
+  it('keeps a path free of fallen leaves', () => {
+    const house = exampleHouse()
+    house.outside.paths = [{ line: [[0, 4], [0, 7]], width: 1, z: 0.02, material: 'clinkers' }]
+    house.outside.litter = [{ x: [-3, 3], y: [4, 7], z: 0.03, amount: 2 }]
+    house.outside.plants = []
+    house.outside.around = { land: [], houses: [], trees: [], borders: [] }
+    const { geometries } = new HouseBuilder(houseModelSchema.parse(house), 1, 'winter').surfaces.build(1024)
+    const p = geometries.get('litter')?.getAttribute('position')
+    const at = Array.from({ length: p?.count ?? 0 }, (_, i) => Math.abs(p?.getX(i) ?? 0))
+    expect(at.length).toBeGreaterThan(0)
+    expect(Math.min(...at)).toBeGreaterThan(0.49)
+  })
+
   it('draws bedding and curtains that stay within their size', () => {
     const wide = (parts: BufferGeometry[]): number => {
       const box = new Box3()

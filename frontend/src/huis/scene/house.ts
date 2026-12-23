@@ -567,18 +567,25 @@ export class HouseBuilder {
     }
     for (const p of plants) plant(this.surfaces, this.random, p, o, this.detail, p.floor, this.season)
     if (!isLittered(this.season)) return
+    const swept = paths.map((p) => {
+      const points = middle(p).getSpacedPoints(40)
+      return { distance: (x: number, y: number) => Math.min(...points.map((c) => Math.hypot(c.x - x, c.y - y))) - p.width / 2 }
+    })
     for (const l of litter) {
       const [w, d] = [l.x[1] - l.x[0], l.y[1] - l.y[0]]
       const count = Math.min(400, w * d * 3.2 * l.amount * Math.max(0.6, this.detail))
-      // A card reaches this far around its middle; nothing may stick into a wall or off the plot.
-      const edge = 0.75
-      for (let i = 0; i < count; i++) fallen(this.surfaces, this.random, [l.x[0] + edge + this.random() * Math.max(0, w - 2 * edge), l.y[0] + edge + this.random() * Math.max(0, d - 2 * edge)], l.z, o, this.season)
+      for (let i = 0; i < count; i++) {
+        const [x, y] = [l.x[0] + this.random() * w, l.y[0] + this.random() * d]
+        // Nothing may stick into a wall or off the plot, and a path is kept swept.
+        const room = Math.min(x - l.x[0], l.x[1] - x, y - l.y[0], l.y[1] - y, ...swept.map((p) => p.distance(x, y)))
+        fallen(this.surfaces, this.random, [x, y], l.z, o, this.season, room)
+      }
     }
   }
 
   /** A path along a line: a strip of stones that bend with it, slightly higher than the soil. */
   private path(p: HouseModel['outside']['paths'][number], o: SurfaceOptions): void {
-    const curve = new CatmullRomCurve3(p.line.map(([x, y]) => new Vector3(x, y, p.z)))
+    const curve = middle(p)
     const steps = Math.max(1, Math.round(curve.getLength() / 0.2))
     const half = p.width / 2
     const rib = (i: number): { left: Point3; right: Point3; far: number } => {
@@ -675,3 +682,6 @@ function bendsAlong(roof: GableRoof, start: number, direction: number, length: n
   }
   return ys.map((y) => (y - start) / direction).filter((s) => s > 0 && s < length).sort((a, b) => a - b)
 }
+
+/** The line through the middle of a path. */
+const middle = (p: HouseModel['outside']['paths'][number]): CatmullRomCurve3 => new CatmullRomCurve3(p.line.map(([x, y]) => new Vector3(x, y, p.z)))

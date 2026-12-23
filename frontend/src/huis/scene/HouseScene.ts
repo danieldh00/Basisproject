@@ -601,7 +601,7 @@ export class HouseScene {
     // A wall that is cut through is dark, as on a drawing: then the rooms stand out and not the walls.
     if (name === 'cap') return '#47413d'
     if (name === 'petals') return '#ffffff'
-    const known = name === 'slabs' ? 'concrete' : name === 'far-lit' ? 'far-glass' : name
+    const known = name === 'slabs' ? 'concrete' : name
     return this.model.colours[known] ?? defaultColours[known]
   }
 
@@ -610,11 +610,6 @@ export class HouseScene {
     if (known !== undefined) return known
     const colour = isCard(name) ? '#ffffff' : this.colour(name)
     const material = new MeshStandardMaterial({ color: colour, roughness: isCard(name) || isInner(name) ? 0.9 : (roughness[name] ?? 0.85), metalness: isCard(name) || isInner(name) ? 0 : (metalness[name] ?? 0) })
-    if (name === 'far-lit') {
-      material.roughness = 0.2
-      material.emissive.set('#f2b26b')
-      material.emissiveIntensity = 0
-    }
     if (name === 'glass') {
       material.transparent = true
       material.opacity = 0.62
@@ -1271,8 +1266,6 @@ export class HouseScene {
     // Around an open floor the evening stays dark, so the floor itself stands out.
     this.house.parts.cut.uOpen.value = this.shownLevel() === null ? 0 : this.firmament.night
     this.spots.night(this.firmament.night)
-    const lit = this.outer.get('far-lit')
-    if (lit !== undefined) lit.emissiveIntensity = this.firmament.night * 0.5
     this.glow.night(this.shownLevel() === null ? this.firmament.night : 0)
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, this.controls.target, this.camera, this.renderer.domElement.height)
     // Shadows only change when the light, a wall or a roof moves, or once after that.
@@ -1362,7 +1355,7 @@ export class HouseScene {
   }
 }
 
-const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals' || name === 'far-lit'
+const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals'
 /** Closer than this a small room no longer shows where it is. */
 const ROOM_NEAR = 4.2
 /** How much of the house the houses across the street may cover before the viewer rises above them. */

@@ -212,11 +212,9 @@ export class Around3D {
     const pane = (x0: number, x1: number, z0: number, z1: number, lights: number): void => {
       block([x0, x1], out(0.03), [z0, z1], 'white')
       const each = (x1 - x0 - 0.06) / lights
-      // Somebody is at home behind some of the windows; which ones is made up, as everything about the neighbours.
-      const glass = rnd() < 0.38 ? 'far-lit' : 'far-glass'
       for (let i = 0; i < lights; i++) {
         const [a, b] = [x0 + 0.06 + i * each, x0 + i * each + each]
-        block([a, b], out(0.04), [z0 + 0.07, z1 - 0.07], glass)
+        block([a, b], out(0.04), [z0 + 0.07, z1 - 0.07], 'far-glass')
         // A curtain drawn aside, or a blind halfway down.
         const kind = rnd()
         if (kind < 0.35) block(i === 0 ? [a - 0.002, a + 0.18] : [b - 0.18, b + 0.002], out(0.043), [z0 + 0.068, z1 - 0.068], 'fabric')

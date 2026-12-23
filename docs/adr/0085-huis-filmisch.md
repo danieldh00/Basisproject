@@ -32,5 +32,5 @@ inhoud van het huis (indeling, meubels, kleuren) mocht niet veranderen, alleen h
 
 - Geen migratie en geen nieuwe dependency. Een huisbestand met `clinkers`, `iron`, `radiator`, `tube`, `pillow`, `duvet`, `curtain`, `paths`,
   `litter`, `bloom` of `cars` pas zetten als deze versie draait: een oudere pagina keurt het af.
-- Welke ramen bij de buren branden en wat er achter staat, is verzonnen.
+- Bij de buren brandt nooit licht: dat weten we niet, en het leidt af. De gordijnen achter hun ramen zijn verzonnen.
 - Snelheid op een echte telefoon is nog niet gemeten.

@@ -299,10 +299,14 @@ function conifer(surfaces: SurfaceBuilder, rnd: Random, p: Plant, o: SurfaceOpti
   }
 }
 
-/** A patch of fallen leaves, just above the ground, each at its own height so they do not flicker. */
-export function fallen(surfaces: SurfaceBuilder, rnd: Random, at: Point2, floor: number, o: SurfaceOptions, season: Season): void {
+/**
+ * A patch of fallen leaves, just above the ground, each at its own height so they do not flicker.
+ * `room` is how far it may reach; where even a small patch does not fit, nothing falls.
+ */
+export function fallen(surfaces: SurfaceBuilder, rnd: Random, at: Point2, floor: number, o: SurfaceOptions, season: Season, room = Infinity): void {
   const a = rnd() * Math.PI
-  const half = 0.35 + rnd() * 0.35
+  const half = Math.min(0.35 + rnd() * 0.35, room / Math.SQRT2)
+  if (half < 0.22) return
   const [p, q] = [new Vector3(Math.cos(a) * half, Math.sin(a) * half, 0), new Vector3(-Math.sin(a) * half, Math.cos(a) * half, 0)]
   const c = new Vector3(at[0], at[1], floor + rnd() * 0.02)
   surfaces.card([c.clone().sub(p).sub(q), c.clone().add(p).sub(q), c.clone().add(p).add(q), c.clone().sub(p).add(q)], UP, season === 'autumn' && rnd() < 0.75 ? 'litter-fresh' : 'litter', o)
