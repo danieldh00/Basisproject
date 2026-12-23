@@ -6,7 +6,7 @@ import { exampleDevices, exampleHouse, exampleList } from '../demo/example'
 import { flows, streamFacts } from '../model/flow'
 import { counted, energyHistory, periodName, reachesToday, stepDate, withThisHour } from '../model/history'
 import { deviceNow, energyNow, roomNow, type DeviceNow } from '../model/live'
-import { beside, overlap, settle } from '../model/placing'
+import { beside, overlap, settle, slideFree } from '../model/placing'
 import { placeDevices } from '../model/place'
 import { contains } from '../model/rooms'
 import { routes, smoothPath, strength } from '../model/routes'
@@ -216,5 +216,21 @@ describe('placing devices', () => {
   it('does not count a device twice when its group is measured too', () => {
     const inside = { ...file, devices: file.devices.map((d) => (d.id === 'oven' ? { ...d, within: 'koelkast' } : d)) }
     expect(energyNow(inside, { [s('net_power')]: state(1000), [s('zon_power')]: state(0), [s('koelkast_power')]: state(600), [s('oven_power')]: state(500) }, now).unmeasured).toBe(400)
+  })
+})
+
+describe('a tapped device and its panel', () => {
+  const size = { width: 400, height: 800 }
+  const edges = { top: 60, right: 8, bottom: 400, left: 8 }
+
+  it('leaves the picture alone while the device is in the free part', () => {
+    expect(slideFree({ x: 3, y: 5 }, { x: 200, y: 200, visible: true }, size, edges)).toEqual({ x: 3, y: 5 })
+    expect(slideFree({ x: 3, y: 5 }, { x: 200, y: 700, visible: false }, size, edges)).toEqual({ x: 3, y: 5 })
+  })
+
+  it('slides just far enough when the panel would cover the device', () => {
+    const { x, y } = slideFree({ x: 0, y: 5 }, { x: 200, y: 600, visible: true }, size, edges)
+    expect(x).toBe(0)
+    expect(600 - (y - 5)).toBe(374)
   })
 })

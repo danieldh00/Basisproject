@@ -170,6 +170,13 @@ function openDevice(id: string): void {
   panels.show(`device:${id}`)
   near.value = device.placed && level.value !== null ? id : null
 }
+/** A device tapped in the picture: its panel opens and the picture stays as it is. */
+function openHere(id: string): void {
+  near.value = null
+  scene.value?.stay(id)
+  makeRoom()
+  panels.show(`device:${id}`)
+}
 /** Shows where a device is, without its panel. */
 function look(id: string): void {
   const device = context.value?.file.devices.find((d) => d.id === id)
@@ -217,9 +224,9 @@ function pick(id: string | null): void {
   }
   const [kind, object = ''] = id.split(':')
   if (panels.open.value.includes(id) && !panels.pinned(id)) close(id)
-  else if (kind === 'device') openDevice(object)
+  else if (kind === 'device') openHere(object)
   else if (kind === 'room') openRoom(level.value ?? allRooms.value.find((r) => r.id === object)?.level ?? 0, object)
-  else if (context.value?.file.devices.some((d) => d.id === object)) openDevice(object)
+  else if (context.value?.file.devices.some((d) => d.id === object)) openHere(object)
   else panels.show(id)
 }
 function close(id: string): void {

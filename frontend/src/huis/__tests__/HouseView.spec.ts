@@ -9,13 +9,14 @@ import type { HouseDevices } from '../model/devices'
 import type { HouseSceneEvents } from '../scene/HouseScene'
 
 /** jsdom has no WebGL: the scene is replaced by a record of what the page asks of it. */
-const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), furnish: vi.fn(), edit: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
+const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), stay: vi.fn(), furnish: vi.fn(), edit: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
 vi.mock('../scene/HouseScene', () => ({
   HouseScene: class {
     show = fake.show
     update = fake.update
     resize = fake.resize
     nudge = fake.nudge
+    stay = fake.stay
     furnish = fake.furnish
     edit = fake.edit
     toward = fake.toward
@@ -125,9 +126,13 @@ describe('HouseView', () => {
         expect(fake.update).toHaveBeenCalled()
       })
       expect(wrapper.get('.state').text()).toContain('Live · Sam thuis, Robin weg')
+      await wrapper.get('nav button[aria-label="Begane grond"]').trigger('click')
+      fake.show.mockClear()
       fake.events?.tap('device:koelkast')
       await flushPromises()
-      expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'keuken', cut: null, device: 'koelkast' }, undefined)
+      // What is tapped is in the picture already, so the camera stays where it is.
+      expect(fake.show).not.toHaveBeenCalled()
+      expect(fake.stay).toHaveBeenLastCalledWith('koelkast')
       expect(wrapper.get('[data-panel="device:koelkast"]').text()).toMatch(/Koelkast.*W/)
       expect(wrapper.find('[data-line="device:koelkast"]').exists()).toBe(true)
       wrapper.unmount()
@@ -222,6 +227,16 @@ describe('HouseView', () => {
       await tablet.click('Uitleg')
       expect(tablet.wrapper.find('[data-panel=info]').exists()).toBe(true)
       tablet.wrapper.unmount()
+    })
+
+    it('goes to a device that is chosen in the list', async () => {
+      const { wrapper } = await start()
+      await wrapper.get('button[aria-label="Apparaten"]').trigger('click')
+      const row = wrapper.findAll('[data-panel="list"] button').find((b) => b.text().includes('Koelkast'))
+      await row?.trigger('click')
+      expect(fake.show).toHaveBeenLastCalledWith({ level: 0, room: 'keuken', cut: null, device: 'koelkast' }, undefined)
+      expect(fake.stay).not.toHaveBeenCalled()
+      wrapper.unmount()
     })
 
     it('switches a lamp with the second tap, and shows the old state until it is confirmed', async () => {

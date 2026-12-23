@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Huispagina: de camera blijft staan als je een apparaat in het huis zelf aantikt; kiezen uit de lijst brengt je er nog wel heen. Geen flikkerende vlakken meer bij trap, wandbekleding, kastdeuren en buurhuizen. Een plank met een kabelgat bestaat uit delen die samen aan één muur hangen.
 - Huispagina, daglicht in de kamers (ADR 0087, geen migratie): een open verdieping krijgt overdag licht door de ramen (`scene/windows.ts`), en het huis houdt zijn hele schaduw als het dak of een muur wegschuift. Wit is overdag wit en 's avonds warm. Tapijt, verf en de stof van een bureaustoel hebben structuur; dunne deuren van kasten hebben een naad en een fijne ronde rand. Niet getest: snelheid op een echte iPhone en iPad.
 - Huispagina, rondlopen vervallen (ADR 0086, geen migratie): de knop Rondlopen en alles wat alleen daarvoor diende zijn weg uit `/huis`, op verzoek van de eigenaar, ook de plafonds en de gestuukte wangen van de dakkapel, die alleen op ooghoogte te zien waren. Van bovenaf verandert er niets.
 - Huispagina, dakkapel (geen migratie): heeft de zolderwand in de dakkapel zelf een raam, dan is dat het enige (`model/dormer.ts`); het dak tekent alleen de betimmering eromheen. Voorheen stonden er twee kozijnen achter elkaar.

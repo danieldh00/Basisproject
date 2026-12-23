@@ -8,6 +8,7 @@ import type { Sky } from '../model/air'
 import { contains, mainRooms, roomSize } from '../model/rooms'
 import { isOutdoors, type HouseDevices } from '../model/devices'
 import type { DeviceNow } from '../model/live'
+import { slideFree } from '../model/placing'
 import { snap } from '../model/arrange'
 import { corners, routes, type Route } from '../model/routes'
 import type { HouseModel, MaterialName, Point3, Room } from '../model/schema'
@@ -177,6 +178,10 @@ export class HouseScene {
   /** The visitor turned or moved the camera since the last flight: it stays where they put it. */
   private own = false
   private insets: Insets = { top: 0, right: 0, bottom: 0, left: 0 }
+  /** How far the picture is moved aside for the panels. */
+  private aside = { x: 0, y: 0 }
+  /** After a tap on a device the picture stays as it was, also when its panel opens. */
+  private standing: { id: string; aside: { x: number; y: number } } | null = null
   private flight: { from: { target: Vector3; at: Spherical }; to: { target: Vector3; at: Spherical }; start: number; length: number } | null = null
   private frame = 0
   private last = 0
@@ -468,6 +473,10 @@ export class HouseScene {
     }
     this.nearest = view.device == null ? Infinity : this.spherical().at.radius
     this.own = false
+    if (this.standing !== null) {
+      this.standing = null
+      this.makeWay()
+    }
     this.slice(view.cut ?? null)
     this.devices?.open(this.shownLevel())
     this.between()
@@ -527,16 +536,41 @@ export class HouseScene {
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.streams?.resize(width, height)
-    // The house sits in the middle of the free space, not behind a panel.
-    this.camera.setViewOffset(width, height, (insets.right - insets.left) / 2, (insets.bottom - insets.top) / 2, width, height)
+    if (first || turned) this.standing = null
+    this.makeWay()
     if (first || turned || (this.flight === null && !this.own)) this.jump()
     // A panel that opens during a flight changes where it ends.
-    else if (this.flight !== null) {
+    else if (this.flight !== null && this.standing === null) {
       const goal = this.goal()
       goal.at.theta = turn(this.flight.from.at.theta, goal.at.theta)
       this.flight.to = goal
     }
     this.request()
+  }
+
+  /** A device was tapped in the picture: from now on nothing moves until the visitor does. */
+  stay(id: string): void {
+    this.own = true
+    this.standing = { id, aside: this.standing?.aside ?? { ...this.aside } }
+  }
+
+  /** The house sits in the middle of the free space, not behind a panel. */
+  private makeWay(): void {
+    const { width, height, insets } = this
+    const move = ({ x, y }: { x: number; y: number }): void => {
+      this.aside = { x, y }
+      this.camera.setViewOffset(width, height, x, y, width, height)
+    }
+    if (this.standing === null) {
+      move({ x: (insets.right - insets.left) / 2, y: (insets.bottom - insets.top) / 2 })
+      return
+    }
+    move(this.standing.aside)
+    this.camera.updateMatrixWorld()
+    const { id } = this.standing
+    const at = this.devices?.visible().find((d) => d.id === id)?.at
+    // Only when the panel would cover what was tapped, the picture slides as little as needed.
+    if (at !== undefined) move(slideFree(this.standing.aside, this.onScreen(at), { width, height }, insets))
   }
 
   /** Rotates or zooms by a step, for the keyboard. */
