@@ -28,8 +28,6 @@ export interface Visit {
   turnRound: () => void
   openRoom: (level: number, id: string) => void
   openDevice: (id: string) => void
-  /** What the line with facts leads to. */
-  openFact: (id: string) => void
   look: (id: string) => void
   startEditing: () => void
   /** A tap in the picture. */
@@ -96,14 +94,6 @@ export function useVisit(place: Place, model: () => HouseModel, context: () => H
     makeRoom()
     panels.show(`device:${id}`)
     near.value = device.placed && level.value !== null ? id : null
-  }
-  function openFact(id: string): void {
-    if (id !== 'lights') {
-      openDevice(id)
-      return
-    }
-    filter.value = 'light'
-    panels.show('list')
   }
   /** A device tapped in the picture: its panel opens and the picture stays as it is. */
   function openHere(id: string): void {
@@ -183,5 +173,5 @@ export function useVisit(place: Place, model: () => HouseModel, context: () => H
 
   const device = computed(() => (near.value !== null && isOpen(`device:${near.value}`) ? near.value : null))
   const view = computed<HouseView>(() => ({ level: level.value, room: room.value, cut: cut.value, device: device.value }))
-  return { view, isOpen, goTo, toggleCut, otherSide, turnRound, openRoom, openDevice, openFact, look, startEditing, tap, pick, close, back }
+  return { view, isOpen, goTo, toggleCut, otherSide, turnRound, openRoom, openDevice, look, startEditing, tap, pick, close, back }
 }

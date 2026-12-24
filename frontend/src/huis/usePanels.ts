@@ -1,6 +1,6 @@
 import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 
-/** `weather`, `energy`, `list`, `info` and `place` have one place; `device:x`, `room:x` and `stream:x` stand next to their object. */
+/** `overview`, `weather`, `energy`, `list`, `info` and `place` have one place; `device:x`, `room:x` and `stream:x` stand next to their object. */
 export type PanelId = string
 export interface Spot { x: number; y: number }
 interface Saved {
@@ -16,7 +16,7 @@ export const hasSheet = (screen: Screen): boolean => screen === 'phone' || scree
 
 /** Renamed when the page began to open with closed panels: what was open before was mostly the old start. */
 const KEY = 'huis:panelen-2'
-const fixed = ['weather', 'energy', 'list', 'info']
+const fixed = ['overview', 'weather', 'energy', 'list', 'info']
 /** The edit mode is never open by itself after loading, so `place` is not in the list above. */
 const stands = (id: PanelId): boolean => fixed.includes(id) || id === 'place'
 const limits: Record<Screen, number> = { laptop: 3, tablet: 3, tall: 1, phone: 1 }

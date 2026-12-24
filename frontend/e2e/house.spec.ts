@@ -1,6 +1,8 @@
+import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
+import { findLayoutProblems } from './support/layout'
 
 // CI draws WebGL in software: two houses at once starve each other, so the tests here run one after another.
 test.describe.configure({ mode: 'default' })
@@ -43,6 +45,27 @@ test('has its own icon and opens as its own app from the home screen', async ({ 
     expect(src).toMatch(/^\/house-app\//)
     expect((await page.request.get(src)).headers()['content-type']).toMatch(/^image\//)
   }
+})
+
+test('opens the overview from the line under the title', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
+  await page.getByRole('button', { name: /^1 aandachtspunt · \d+ dingen aan$/ }).click()
+  const panel = page.getByRole('region', { name: 'Nu in huis' })
+  await expect(panel).toContainText('Afstandsbediening')
+  const lamp = panel.getByRole('switch', { name: /^Leeslamp/ })
+  if ((page.viewportSize()?.width ?? 0) < 700) {
+    // On a phone the lamps start folded.
+    await expect(lamp).toBeHidden()
+    await panel.getByText('Lampen', { exact: true }).click()
+  }
+  await expect(lamp).toBeVisible()
+  expect(await findLayoutProblems(page)).toEqual([])
+  const results = await new AxeBuilder({ page }).include('.head').include('[data-panel=overview]').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+  expect(results.violations.map((violation) => `${violation.id}: ${violation.help}`)).toEqual([])
 })
 
 test('opens a level, a room and a device in the example house', async ({ page }) => {
