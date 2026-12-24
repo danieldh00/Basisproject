@@ -24,7 +24,7 @@ const tint = defineModel<boolean>('tint', { required: true })
 
 const layer = useTemplateRef<HTMLDivElement>('layer')
 const lines = useTemplateRef<SVGSVGElement>('lines')
-const widths: Record<string, number> = { weather: 272, energy: 320, list: 320, info: 330, place: 310, device: 296, room: 296, stream: 280 }
+const widths: Record<string, number> = { overview: 320, weather: 272, energy: 320, list: 320, info: 330, place: 310, device: 296, room: 296, stream: 280 }
 const kindOf = (id: PanelId): string => id.split(':')[0] ?? ''
 const sheet = computed(() => hasSheet(props.screen))
 /** While dragging, before the place is saved. */
@@ -44,6 +44,7 @@ const order = computed(() => {
 
 function title(id: PanelId): string {
   const [kind, object = ''] = id.split(':')
+  if (kind === 'overview') return props.context?.data.moment.live.value === false ? 'Toen in huis' : 'Nu in huis'
   if (kind === 'weather') return 'Weer'
   if (kind === 'energy') return 'Huis en energie'
   if (kind === 'list') return 'Apparaten'

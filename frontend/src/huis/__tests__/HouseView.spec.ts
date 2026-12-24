@@ -162,7 +162,7 @@ describe('HouseView', () => {
       await vi.waitFor(() => {
         expect(wrapper.get('.state').text()).toMatch(/Home Assistant is niet bereikbaar.*Laatste stand van/)
       })
-      expect(wrapper.find('.facts').exists()).toBe(false)
+      expect(wrapper.find('.overview').exists()).toBe(false)
       for (const name of [/^Weer openen/, /^Energie openen/]) await wrapper.findAll('button').find((b) => name.test(b.attributes('aria-label') ?? ''))?.trigger('click')
       expect(wrapper.get('[data-panel=energy]').text()).toContain('Het verbruik is nu niet te berekenen')
       expect(wrapper.get('[data-panel=energy]').text()).toContain('Niet live')
@@ -195,17 +195,36 @@ describe('HouseView', () => {
       return { wrapper, click }
     }
 
-    it('opens calm: no panels, and one line that leads to what stands out', async () => {
+    it('opens calm: no panels, and one line that opens the overview', async () => {
       const { wrapper } = await start()
       expect(wrapper.findAll('[data-panel]')).toHaveLength(0)
-      const facts = wrapper.get('.facts')
-      await facts.get('button:last-child').trigger('click')
-      expect(wrapper.findAll('[data-panel]')).toHaveLength(1)
-      // The line belongs to the overview, not to a floor.
-      await wrapper.get('nav button[aria-label="Begane grond"]').trigger('click')
-      expect(wrapper.find('.facts').exists()).toBe(false)
+      const line = wrapper.get('.overview')
+      expect(line.text()).toMatch(/^1 aandachtspunt · \d+ dingen aan$/)
+      await line.trigger('click')
+      expect(line.attributes('aria-expanded')).toBe('true')
+      const panel = wrapper.get('[data-panel=overview]')
+      expect(panel.text()).toMatch(/Let op.*Afstandsbediening.*Batterij bijna leeg.*Staat aan.*Lampen.*Leeslamp.*Wasmachine.*Klaar om.*Overig verbruik.*Geen contact.*Logeerlamp/s)
+      await panel.findAll('.row').find((r) => r.text().includes('Wasmachine'))?.trigger('click')
+      expect(wrapper.find('[data-panel="device:wasmachine"]').exists()).toBe(true)
+      // The line belongs to the outside, not to a floor.
+      expect(wrapper.find('.overview').exists()).toBe(false)
       wrapper.unmount()
     })
+
+    it('keeps a lamp in the overview after it was switched off there', async () => {
+      const { wrapper } = await start()
+      await wrapper.get('.overview').trigger('click')
+      const lamp = () => wrapper.get('[data-panel=overview] [role=switch][aria-label^="Leeslamp"]')
+      const count = () => wrapper.get('[data-panel=overview] summary .count').text()
+      const before = Number.parseInt(count())
+      expect(lamp().attributes('aria-checked')).toBe('true')
+      await lamp().trigger('click')
+      await vi.waitFor(() => {
+        expect(lamp().attributes('aria-checked')).toBe('false')
+      }, 8000)
+      expect(count()).toBe(`${String(before - 1)} aan`)
+      wrapper.unmount()
+    }, 10_000)
 
     it('has Indelen under Uitleg on a phone, and keeps the panel open when a tablet is turned', async () => {
       const size = (width: number, height: number) => {

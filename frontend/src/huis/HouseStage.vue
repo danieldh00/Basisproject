@@ -7,9 +7,9 @@ import HouseHead from './HouseHead.vue'
 import { placeLabels } from './labels'
 import { marks } from './marks'
 import { flows, type FlowView } from './model/flow'
+import { lineOf, overviewOf } from './model/overview'
 import type { Box, Free } from './model/placing'
 import type { HouseModel } from './model/schema'
-import { summary } from './model/summary'
 import PanelBody from './panels/PanelBody.vue'
 import PanelLayer from './panels/PanelLayer.vue'
 import PlacePanel from './panels/PlacePanel.vue'
@@ -81,8 +81,12 @@ const labels = computed(() => (edit.route.value !== null ? [] : marks(props.mode
 /** After sunset the whole page turns dark, like the sky behind it. */
 const dark = computed(() => (now.value?.sky.sun.elevation ?? 20) < -2)
 
-/** From outside: what asks for attention, what uses the most and what is on. */
-const facts = computed(() => (level.value !== null || cut.value !== null || edit.on.value || data.value === null || context.value === null ? [] : summary(context.value.file.devices, data.value.devices.value)))
+/** From outside: how much asks for attention and how much is on. The panel behind it names them. */
+const line = computed(() => {
+  if (level.value !== null || cut.value !== null || edit.on.value || data.value === null || context.value === null) return null
+  const { devices, energy: power, live, moment } = data.value
+  return lineOf(overviewOf(context.value.file.devices, devices.value, power.value.use, live.value && moment.live.value), devices.value)
+})
 
 /** The panel of a room or device stands at the edge. When the house then keeps too little room, weather and energy go back to their buttons. */
 const ROOMY = 316 + 700
@@ -317,10 +321,9 @@ onBeforeUnmount(() => {
       :example="example"
       :context="context"
       :connection="connection"
-      :facts="facts"
+      :line="line"
       :panels="panels"
       :is-open="visit.isOpen"
-      @fact="visit.openFact"
     >
       <slot />
     </HouseHead>

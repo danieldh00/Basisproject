@@ -7,6 +7,7 @@ import { streamFacts } from '../model/flow'
 import DeviceList from './DeviceList.vue'
 import DevicePanel from './DevicePanel.vue'
 import EnergyPanel from './EnergyPanel.vue'
+import OverviewPanel from './OverviewPanel.vue'
 import RoomPanel from './RoomPanel.vue'
 import StreamPanel from './StreamPanel.vue'
 import WeatherPanel from './WeatherPanel.vue'
@@ -45,6 +46,11 @@ const room = computed(() => props.context.model.levels.flatMap((l) => l.rooms.ma
     :at="values.at"
     :moment="moment"
     :weather="values.weather"
+  />
+  <OverviewPanel
+    v-else-if="kind === 'overview'"
+    :context="context"
+    @pick="(q) => emit('device', q)"
   />
   <DeviceList
     v-else-if="kind === 'list'"

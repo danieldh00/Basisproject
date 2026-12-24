@@ -3,21 +3,20 @@ import { computed, useTemplateRef } from 'vue'
 
 import type { HouseContext } from './context'
 import { degrees, watts } from './model/live'
-import type { Fact } from './model/summary'
+import type { OverviewLine } from './model/overview'
 import WeatherIcon from './panels/WeatherIcon.vue'
 import type { Panels } from './usePanels'
 
-/** The bar over the top of the picture: where one is, whether it is live, what stands out, and the buttons of the panels. */
+/** The bar over the top of the picture: where one is, whether it is live, the line of the overview, and the buttons of the panels. */
 const props = defineProps<{
   title: string
   example?: boolean
   context: HouseContext | null
   connection: { live: boolean; text: string } | null
-  facts: Fact[]
+  line: OverviewLine | null
   panels: Panels
   isOpen: (id: string) => boolean
 }>()
-const emit = defineEmits<{ fact: [id: string] }>()
 
 const head = useTemplateRef<HTMLElement>('head')
 const weather = computed(() => props.context?.data.weather.value ?? null)
@@ -27,7 +26,7 @@ const persons = computed(() => (props.context?.data.persons.value ?? []).filter(
 defineExpose({
   root: head,
   /** What no name in the picture may hang behind. */
-  covers: (): Element[] => [...(head.value?.querySelectorAll('h1, p, .tools, .facts button') ?? [])],
+  covers: (): Element[] => [...(head.value?.querySelectorAll('h1, p, .tools, .overview') ?? [])],
 })
 </script>
 
@@ -51,23 +50,27 @@ defineExpose({
           · {{ persons }}
         </template>
       </p>
-      <div
-        v-if="facts.length > 0"
-        class="facts"
-        role="group"
-        aria-label="Nu in huis"
-        data-layout-scroll-x
+      <button
+        v-if="line !== null"
+        type="button"
+        class="overview"
+        :class="line.tone"
+        :aria-expanded="isOpen('overview')"
+        @click="panels.toggle('overview')"
       >
-        <button
-          v-for="f in facts"
-          :key="f.id"
-          type="button"
-          :class="{ warning: f.warning }"
-          @click="emit('fact', f.id)"
-        >
-          {{ f.text }}
-        </button>
-      </div>
+        <span>{{ line.text }}</span>
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="16"
+          height="16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        ><path d="M9 6l6 6-6 6" /></svg>
+      </button>
     </div>
     <slot />
     <div
@@ -176,41 +179,48 @@ h1 {
   content: '';
 }
 
-.facts {
+.overview {
   display: flex;
-  gap: 18px;
-  overflow-x: auto;
-  padding-right: 16px;
-  mask-image: linear-gradient(to right, #000 calc(100% - 16px), transparent);
-  scrollbar-width: none;
-}
-
-.facts button {
-  flex: none;
+  align-items: center;
+  gap: 8px;
   min-height: var(--target-min);
   padding: 0;
   border: 0;
   background: none;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
-  white-space: nowrap;
+  text-align: left;
   cursor: pointer;
 }
 
-.facts .warning::before {
-  display: inline-grid;
+.overview svg {
+  flex: none;
+}
+
+.overview.warning::before,
+.overview.calm::before {
+  display: grid;
+  flex: none;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  margin-right: 7px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.overview.warning::before {
   background: #d58a1e;
   color: #1f1a14;
-  font-size: 0.75rem;
-  font-weight: 700;
   content: '!' / '';
+}
+
+.overview.calm::before {
+  background: #23713d;
+  color: #fff;
+  content: '✓' / '';
 }
 
 .tools {
@@ -241,11 +251,12 @@ h1 {
   }
 
   .title p,
-  /* A second line rather than something that is on but out of sight. */
-  .facts {
+  .overview {
     grid-column: 1 / -1;
-    flex-wrap: wrap;
-    gap: 0 18px;
+  }
+
+  .overview {
+    justify-self: start;
   }
 
   .tools {
