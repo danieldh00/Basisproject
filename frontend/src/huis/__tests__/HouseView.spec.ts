@@ -227,7 +227,7 @@ describe('HouseView', () => {
       wrapper.unmount()
     }, 10_000)
 
-    it('has Indelen under Uitleg on a phone, and keeps the panel open when a tablet is turned', async () => {
+    it('has Indelen on a phone on a level and under Uitleg outside, and keeps the panel open when a tablet is turned', async () => {
       const size = (width: number, height: number) => {
         vi.stubGlobal('innerWidth', width)
         vi.stubGlobal('innerHeight', height)
@@ -240,6 +240,12 @@ describe('HouseView', () => {
       await wrapper.get('[data-panel=info] .arrange').trigger('click')
       expect(wrapper.find('[data-panel=place]').exists()).toBe(true)
       wrapper.unmount()
+
+      const inside = await start()
+      await inside.click('Begane grond')
+      await inside.click('Indelen')
+      expect(inside.wrapper.find('[data-panel=place]').exists()).toBe(true)
+      inside.wrapper.unmount()
 
       size(1024, 1366)
       const tablet = await start()

@@ -132,10 +132,7 @@ test('moves a device in the example house and takes it back', async ({ page }) =
   await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
   // The list of the edit mode is about the floor on the screen.
   await page.getByRole('button', { name: 'Begane grond' }).click()
-  // On a phone it stands under Uitleg.
-  const arrange = page.getByRole('button', { name: 'Indelen' })
-  if (!(await arrange.isVisible())) await page.getByRole('button', { name: 'Uitleg' }).click()
-  await arrange.click()
+  await page.getByRole('button', { name: 'Indelen' }).click()
   await page.locator('.pick', { hasText: 'Leeslamp' }).click()
   await page.getByRole('button', { name: 'Naar rechts' }).click()
   await page.getByRole('button', { name: 'Ongedaan maken' }).click()
