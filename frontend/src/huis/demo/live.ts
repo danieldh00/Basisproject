@@ -250,6 +250,11 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
       commands.push({ row, wish, at: clock() })
       return Promise.resolve(row)
     },
+    // Work of an hour, somewhere halfway.
+    light: () => {
+      const spent = 1500 + ((clock() - started) / 1000) % 1800
+      return Promise.resolve([{ room: 'woonkamer', state: 'running', progress: spent / 3600, seconds_left: Math.round(3600 - spent), stalled: false, started_at: new Date(clock() - spent * 1000).toISOString(), finished_at: null }])
+    },
     // Kept until the page is loaded again.
     place: (item, placing) => {
       layout = { ...layout, [item]: placing }

@@ -9,3 +9,6 @@
 
 # Graphify (code-graph, lokaal gebouwd door .claude/hooks/graphify-start.sh)
 graphify-out/
+
+# Python (ops/docker/light)
+__pycache__/

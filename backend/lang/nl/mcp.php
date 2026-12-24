@@ -15,5 +15,7 @@ return [
     'builder_token_not_builder' => 'Kies een gebruiker met de rol bouwer die niet geblokkeerd is.',
     'house_missing' => 'Er is nog geen huisbestand. Kies het eerste in het dashboard (Instellingen → Koppelingen → Home Assistant).',
     'house_path' => 'Er is niets opgeslagen: ":path" staat niet in het huisbestand. Lees het deel erboven met get-house-file.',
+    'house_light_off' => 'Deze server rekent geen licht uit: de container daarvoor is hier niet ingericht.',
+    'house_light_base' => 'Er is niets opgeslagen: dit licht hoort bij een andere versie van de kamer dan nu in het huis staat. Plaats eerst de kamer zelf met prepare-house-room-upload.',
     'house_invalid' => 'Er is niets opgeslagen: het huisbestand zou niet meer kloppen (:reason)',
 ];

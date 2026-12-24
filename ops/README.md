@@ -171,6 +171,18 @@ als de timer), die de voortgang in `update/status/run.json` zet (alleen-lezen vo
 - Controle: `systemctl status dashboard-update@<stack>.path` is `active (waiting)`; na een klik op de knop staat in
   `journalctl -u dashboard-update@<stack>` "aanvraag vanuit de app ontvangen".
 
+## Licht van het 3D-huis (ADR 0103)
+
+De container `light` rekent het licht van een fotorealistische kamer uit. Hij heeft geen netwerk, geen geheimen en geen
+database, en deelt alleen het volume `light` met `app` en `scheduler`. Servertaak 0002 start hem en houdt hem bij, los
+van de update: gaat er iets mis, dan staat er alleen een waarschuwing in het logboek. Hij gebruikt hooguit 75% van de
+processors, hooguit 3 GB geheugen, en krijgt alleen tijd die andere containers niet vragen. Het image is ongeveer 2 GB.
+
+- [ ] Eenmalig na de merge van ADR 0103: `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0003-repo-bijwerken.sh <stack> <sha van de merge-commit>`
+- Controle: `docker ps --filter name=<stack>-light` toont `healthy`; `docker logs <stack>-light-1` noemt elke kamer die
+  begint en klaar is.
+- Stoppen: `docker stop <stack>-light-1`; de volgende ronde van 0002 start hem weer en hij gaat verder waar hij was.
+
 ## Servertaken
 
 | Taak | Doel |

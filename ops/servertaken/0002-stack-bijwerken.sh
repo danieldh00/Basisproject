@@ -177,6 +177,22 @@ resolve() {
   docker pull --quiet "$1:$IMAGE_CHANNEL" >/dev/null || return 1
   docker image inspect --format '{{index .RepoDigests 0}}' "$1:$IMAGE_CHANNEL"
 }
+# Licht van de kamers in het 3D-huis (ADR 0103): een eigen container die deze taak los van de rest bijhoudt. Best effort:
+# wat hier misgaat houdt de update van de app nooit tegen. Hij mag driekwart van de processors gebruiken.
+# De tag `light-1` (versie van het pakketformaat, niet van de app) staat bij het app-image, zodat er geen extra
+# GHCR-package openbaar gemaakt hoeft te worden. Een gewone update onderbreekt het rekenen niet.
+ensure_light() {
+  local image="$APP_IMAGE_REPO:light-1" ref cpus
+  grep -q '^  light:$' "$COMPOSE_FILE" || return 0
+  [ -s "$STACK_DIR/images.env" ] || return 0
+  docker pull --quiet "$image" >/dev/null 2>&1 || return 1
+  ref="$(docker image inspect --format '{{index .RepoDigests 0}}' "$image")" || return 1
+  cpus="$(awk -v n="$(nproc)" 'BEGIN { printf "%.2f", n * 0.75 }')"
+  # Zonder wijziging doet `up` niets; is de container weg of gestopt, dan start hij weer.
+  LIGHT_IMAGE="$ref" LIGHT_CPUS="$cpus" compose --profile light up -d --no-deps light >/dev/null 2>&1
+}
+light_or_warn() { ensure_light || log "waarschuwing: de container voor het licht van het 3D-huis is niet bijgewerkt" >&2; }
+
 RUN_FAIL="Nieuwe versie ophalen mislukt. Probeer het later opnieuw."
 new_app="$(resolve "$APP_IMAGE_REPO")" || die "pull van $APP_IMAGE_REPO:$IMAGE_CHANNEL mislukt"
 new_web="$(resolve "$WEB_IMAGE_REPO")" || die "pull van $WEB_IMAGE_REPO:$IMAGE_CHANNEL mislukt"
@@ -193,6 +209,7 @@ fi
 if [ "$FORCE" != --force ] && [ -z "$MODE_SWITCHED" ] && [ "$new_env" = "$(cat "$STACK_DIR/images.env" 2>/dev/null)" ]; then
   log "geen nieuwe images ($IMAGE_CHANNEL)"
   [ -z "$REQUESTED" ] || run_put ongewijzigd klaar "Je draait al de nieuwste versie."
+  light_or_warn
   ensure_tunnel || exit 1
   exit 0
 fi
@@ -221,6 +238,7 @@ if compose "${PROFILE[@]}" up -d --remove-orphans --wait --wait-timeout 240; the
   log "bijgewerkt en gezond"
   rm -f "$STACK_DIR/images.failed.env"
   docker image prune -f --filter "until=168h" >/dev/null
+  light_or_warn
   ensure_tunnel || die "stack bijgewerkt en gezond, maar de tunnelkoppeling is mislukt (zie hierboven)"
   exit 0
 fi

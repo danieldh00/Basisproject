@@ -31,8 +31,9 @@ case "$1" in
   network) case "$2" in inspect) [ -e "$FAKE_STATE/net" ] ;; connect) [ ! -e "$FAKE_STATE/connectfail" ] || exit 1; echo "$3 $4" >>"$FAKE_STATE/connects" ;;
              disconnect) echo "$3 $4" >>"$FAKE_STATE/disconnects" ;; esac ;;
   container) [ -e "$FAKE_STATE/cf" ] || exit 1; [[ " $* " != *" --format "* ]] || cat "$FAKE_STATE/cf" ;;
-  image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/' ;;
-  compose) if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; if [ -e "$FAKE_STATE/failonce" ]; then rm "$FAKE_STATE/failonce"; exit 1; fi; fi; exit 0 ;;
+  image) echo "${@: -1}@sha256:$(cat "$FAKE_STATE/digest")" | sed 's/:master@/@/; s/:light-1@/@/' ;;
+  compose) if [[ " $* " == *" --profile light up "* ]]; then echo "light $LIGHT_IMAGE $LIGHT_CPUS" >>"$FAKE_STATE/lights"; [ ! -e "$FAKE_STATE/lightfail" ]; exit; fi
+    if [[ " $* " == *" up "* ]]; then echo up >>"$FAKE_STATE/ups"; echo "$*" >"$FAKE_STATE/lastup"; [ ! -e "$FAKE_STATE/fail" ] || exit 1; if [ -e "$FAKE_STATE/failonce" ]; then rm "$FAKE_STATE/failonce"; exit 1; fi; fi; exit 0 ;;
   *) exit 0 ;;
 esac
 SH
@@ -224,4 +225,18 @@ for u in service timer path; do cmp -s "$STACK_DIR/repo/ops/systemd/dashboard-up
 grep -qx 'daemon-reload' "$FAKE_STATE/systemctl" && grep -qx 'enable --now dashboard-update@dashboard-test.path' "$FAKE_STATE/systemctl" || fail "path unit enabled: $(cat "$FAKE_STATE/systemctl")"
 pass "units are installed from the repo and the request path unit is enabled"
 rm "$WORK/bin/systemctl"
+
+# Licht van het 3D-huis (ADR 0103): los van de update van de app, en wat er misgaat houdt die nooit tegen.
+printf 'services:\n  light:\n' >"$STACK_DIR/repo/ops/compose.yaml"
+printf '#!/usr/bin/env bash\necho 6\n' >"$WORK/bin/nproc"; chmod +x "$WORK/bin/nproc"
+echo light1 >"$FAKE_STATE/digest"; run || fail "update with light"
+grep -qx 'light ghcr.io/x/app@sha256:light1 4.50' "$FAKE_STATE/lights" || fail "light started with three quarters of the processors: $(cat "$FAKE_STATE/lights")"
+! grep -q 'light' "$FAKE_STATE/lastup" || fail "the update of the app itself never waits for light"
+n=$(ups); rm "$FAKE_STATE/lights"; run || fail "no-op with light"; [ "$(ups)" = "$n" ] || fail "light must not restart the stack"
+[ -s "$FAKE_STATE/lights" ] || fail "light is looked after on every run"
+pass "light runs next to the stack, limited to 75% of the processors"
+touch "$FAKE_STATE/lightfail"; echo light2 >"$FAKE_STATE/digest"; run || fail "a broken light container must not fail the update"
+grep -q 'sha256:light2' "$STACK_DIR/images.env" || fail "app updated all the same"; [ ! -e "$STACK_DIR/images.failed.env" ] || fail "no rollback for light"
+grep -q 'waarschuwing: de container voor het licht' "$WORK/out" || fail "warning about light"
+pass "a broken light container only warns"
 echo "all 0002 tests passed"

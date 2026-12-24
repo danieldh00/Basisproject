@@ -15,6 +15,7 @@ use App\Domains\Mcp\Tools\GetProjectTool;
 use App\Domains\Mcp\Tools\GetRepoContextTool;
 use App\Domains\Mcp\Tools\GetSkillTool;
 use App\Domains\Mcp\Tools\House\GetHouseFileTool;
+use App\Domains\Mcp\Tools\House\PrepareHouseLightUploadTool;
 use App\Domains\Mcp\Tools\House\PrepareHouseRoomUploadTool;
 use App\Domains\Mcp\Tools\House\UpdateHouseFileTool;
 use App\Domains\Mcp\Tools\ListIdeasTool;
@@ -64,7 +65,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * builder those of a builder (ADR 0028) plus the task tools on its own projects (ADR 0037).
  */
 #[Name('Dashboard')]
-#[Version('1.26.1')]
+#[Version('1.27.0')]
 #[Instructions(<<<'MD'
     Working rules are skills (melding-maken, melding-bouwen, reactie-schrijven, recept-maken for recipes and wijn-toevoegen for wines). If your client does not load skills, call get-skill (no argument: all skills for your role) before you file or pick up a request or write a comment.
     LANGUAGE: talk to the user in their own language (usually Dutch), but everything you write to the dashboard (task titles and descriptions, request fields, screenshot descriptions, comments meant for the builder) must be English. Translate; keep UI labels and error messages verbatim.
@@ -157,6 +158,7 @@ final class DashboardServer extends Server
         GetHouseFileTool::class,
         UpdateHouseFileTool::class,
         PrepareHouseRoomUploadTool::class,
+        PrepareHouseLightUploadTool::class,
     ];
 
     /** @var array<int, class-string<Server\Resource>> */

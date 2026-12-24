@@ -8,7 +8,7 @@ use App\Models\User;
 /** The same check of the file as an upload in the dashboard, but the right comes from a ticket (ADR 0093). */
 final class UploadHouseRoomRequest extends StoreHouseRoomRequest
 {
-    /** @var array{owner: User, room: string, level: int}|null */
+    /** @var array{owner: User, room: string, level: int, light: array{base: string, parts: int}|null}|null */
     private ?array $given = null;
 
     /** Runs before the rules, so without a ticket nobody learns anything about the file they send. */

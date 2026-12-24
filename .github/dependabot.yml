@@ -29,13 +29,16 @@ updates:
       actions: { patterns: ['*'] }
   # Base images (digest-pinned) in the Dockerfiles and the compose stack (audit M0-05).
   - package-ecosystem: docker
-    directories: [/ops/docker/app, /ops/docker/web]
+    directories: [/ops/docker/app, /ops/docker/web, /ops/docker/light]
     schedule: { interval: weekly, day: monday, time: '05:00', timezone: Europe/Amsterdam }
     open-pull-requests-limit: 1
     ignore:
       # Node majors are a deliberate switch (runtime, CI and @types/node together), never a Dependabot bump.
       - dependency-name: node
         update-types: ['version-update:semver-major']
+      # Blender as a module comes for one Python version only (ops/docker/light/requirements.txt).
+      - dependency-name: python
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
       # PHP stays on 8.5 (ADR 0008, Daniel 2026-12-06): patches arrive as digest updates of the 8.5 tag. Reassess spring 2027.
       - dependency-name: php
         update-types: ['version-update:semver-major', 'version-update:semver-minor']

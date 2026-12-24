@@ -40,7 +40,8 @@ COPY ops/docker/app/entrypoint.sh /usr/local/bin/app-entrypoint
 COPY --from=vendor --chown=root:root /var/www/html /var/www/html
 # Code is read-only for the runtime user; only storage/ and bootstrap/cache/ are writable.
 RUN chmod 0755 /usr/local/bin/app-entrypoint \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && install -d -o www-data -g www-data -m 0750 /light
 USER www-data
 EXPOSE 9000
 ENTRYPOINT ["app-entrypoint"]

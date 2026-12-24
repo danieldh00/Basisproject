@@ -84,9 +84,12 @@ const labels = computed(() => (edit.route.value !== null || arranging.value ? []
 /** After sunset the whole page turns dark, like the sky behind it. */
 const dark = computed(() => (now.value?.sky.sun.elevation ?? 20) < -2)
 
+/** The whole house from outside, with nothing being arranged. */
+const outside = computed(() => level.value === null && cut.value === null && !edit.on.value)
+
 /** From outside: how much asks for attention and how much is on. The panel behind it names them. */
 const line = computed(() => {
-  if (level.value !== null || cut.value !== null || edit.on.value || data.value === null || context.value === null) return null
+  if (!outside.value || data.value === null || context.value === null) return null
   const { devices, energy: power, live, moment } = data.value
   return lineOf(overviewOf(context.value.file.devices, devices.value, power.value.use, live.value && moment.live.value), devices.value)
 })
@@ -341,6 +344,7 @@ onBeforeUnmount(() => {
       :context="context"
       :connection="connection"
       :line="line"
+      :light="outside ? (context?.light.note.value ?? null) : null"
       :panels="panels"
       :is-open="visit.isOpen"
     >

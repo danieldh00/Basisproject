@@ -120,6 +120,7 @@ services:
       <<: *laravel-env
       DB_USERNAME: app
       DB_PASSWORD_FILE: /run/secrets/db_app_password
+      HOUSE_LIGHT_DIR: /light
       UPDATE_REQUEST_DIR: /run/update/request
       UPDATE_STATUS_DIR: /run/update/status
     # Update from the app (ADR 0046): the app drops a request file for the host in update/request (writable) and
@@ -127,6 +128,7 @@ services:
     # (servertaak 0002 creates them). The app never gets Docker access or root on the host.
     volumes:
       - storage:/var/www/html/storage
+      - light:/light
       - type: bind
         source: '${SECRETS_DIR}/../update/request'
         target: /run/update/request
@@ -181,6 +183,15 @@ services:
   scheduler:
     <<: *laravel
     command: ['scheduler']
+    # Replaces x-laravel's environment and volumes: keep in sync with them.
+    environment:
+      <<: *laravel-env
+      DB_USERNAME: app
+      DB_PASSWORD_FILE: /run/secrets/db_app_password
+      HOUSE_LIGHT_DIR: /light
+    volumes:
+      - storage:/var/www/html/storage
+      - light:/light
     networks: [data, egress]
     mem_limit: 256m
     healthcheck:
@@ -219,6 +230,26 @@ services:
     depends_on:
       app: { condition: service_started }
 
+  # Computes the light of the lifelike rooms (ADR 0103). It shares one folder with app (takes the package in) and
+  # scheduler (places the result) and nothing else: no network, no secrets, no database. Other work always goes first:
+  # LIGHT_CPUS is three quarters of the processors of this host (servertaak 0002 works it out) and on top of that it only
+  # gets what others leave. Own profile: 0002 starts it by itself, so it can never hold up or roll back an update.
+  light:
+    <<: *defaults
+    image: ${LIGHT_IMAGE:-light-not-set}
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    network_mode: none
+    tmpfs: [/tmp]
+    volumes:
+      - light:/light
+    cpus: ${LIGHT_CPUS:-1}
+    cpu_shares: 2
+    mem_limit: 3g
+    oom_score_adj: 1000
+    profiles: [light]
+
   # Own tunnel per stack (TUNNEL_MODE=own). With TUNNEL_MODE=shared an existing cloudflared container
   # is attached to this stack's tunnel network by servertaak 0002 instead, and this service stays off.
   cloudflared:
@@ -241,6 +272,7 @@ services:
 volumes:
   db:
   storage:
+  light:
 
 # SECRETS_DIR is the stack's secrets/ directory on the host (dir 0700, files 0444; see ops/README.md).
 secrets:

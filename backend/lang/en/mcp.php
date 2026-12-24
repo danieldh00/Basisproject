@@ -15,5 +15,7 @@ return [
     'builder_token_not_builder' => 'Choose a user with the builder role who is not blocked.',
     'house_missing' => 'There is no house file yet. The owner uploads the first one in the dashboard (Settings → Connections → Home Assistant).',
     'house_path' => 'Nothing was saved: ":path" is not in the house file. Read the part above it with get-house-file.',
+    'house_light_off' => 'This server does not compute light: the container for it is not set up here.',
+    'house_light_base' => 'Nothing was stored: this light belongs to another version of the room than the one shown now. First place the room itself with prepare-house-room-upload.',
     'house_invalid' => 'Nothing was saved: the house file would no longer be valid (:reason)',
 ];
