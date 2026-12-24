@@ -5,6 +5,7 @@ import { contains } from '../model/rooms'
 import { corners } from '../model/routes'
 import type { HouseModel, Point3 } from '../model/schema'
 import type { Contents } from './contents'
+import type { Moving } from './moving'
 import { toScene } from './devices'
 import { Touch } from './touch'
 import type { HouseSceneEvents } from './view'
@@ -30,7 +31,7 @@ export class Hands {
   private readonly touch: Touch
   private readonly stop = new AbortController()
 
-  constructor(private readonly canvas: HTMLCanvasElement, names: HTMLElement, private readonly model: HouseModel, private readonly viewer: Viewer, private readonly contents: Contents, private readonly events: HandEvents) {
+  constructor(private readonly canvas: HTMLCanvasElement, names: HTMLElement, private readonly model: HouseModel, private readonly viewer: Viewer, private readonly contents: Contents, private readonly moving: Moving, private readonly events: HandEvents) {
     this.touch = new Touch(() => ({ width: viewer.width, height: viewer.height }), {
       turn: (across, down) => {
         viewer.swipe(across, down)
@@ -153,6 +154,18 @@ export class Hands {
       const hit = viewer.rayAt(px, py).intersectPlane(plane, new Vector3()) ?? middle
       return { plane, offset: middle.sub(hit), pointer: e.pointerId, move, drop }
     }
+    if (editing.furniture) {
+      // The chosen piece is as large as it looks: anywhere on it will do.
+      const chosen = this.moving.chosen()
+      if (chosen === null || this.moving.under(viewer.rayAt(px, py)) !== chosen.piece.id) return null
+      let last = chosen.pose
+      return hold([...chosen.pose.at, this.moving.floor], ([x, y]) => {
+        last = this.moving.drag([x, y])
+        this.events.shadows()
+      }, () => {
+        this.events.moved({ kind: 'piece', id: chosen.piece.id, pose: last })
+      })
+    }
     const handle = [...handles.list].sort((a, b) => away(a.at) - away(b.at) + (a.kind === 'between' ? 4 : 0) - (b.kind === 'between' ? 4 : 0))[0]
     const route = contents.routes.find((r) => r.id === editing.stream)
     if (handle !== undefined && route !== undefined && away(handle.at) < reach) {
@@ -194,6 +207,11 @@ export class Hands {
   private tap(e: PointerEvent): void {
     const { contents, viewer, events } = this
     const [x, y] = this.spot(e)
+    if (contents.editing.on && contents.editing.furniture) {
+      const piece = this.moving.under(viewer.rayAt(x, y))
+      events.tap(piece === null ? null : `piece:${piece}`)
+      return
+    }
     const away = (p: Point3): number => viewer.distance(p, x, y)
     const closest = (list: { id: string; distance: number }[]): { id: string; distance: number } | undefined => list.sort((a, b) => a.distance - b.distance)[0]
     const device = closest((contents.devices?.visible() ?? []).map((d) => ({ id: d.id, distance: away(d.at) })))

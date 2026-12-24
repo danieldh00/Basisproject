@@ -16,8 +16,9 @@ import PlacePanel from './panels/PlacePanel.vue'
 import { keepPicture, lastPicture } from './picture'
 import RoomList from './RoomList.vue'
 import type { HouseScene } from './scene/HouseScene'
-import type { HouseNow, Label } from './scene/view'
+import type { HouseNow, Label, Move } from './scene/view'
 import { useEditing } from './useEditing'
+import { useFurniture } from './useFurniture'
 import { hasSheet, usePanels, type Screen } from './usePanels'
 import { newPlace, useVisit } from './useVisit'
 import { useWords } from './useWords'
@@ -64,6 +65,8 @@ const panels = usePanels(screen, (id) => {
   return kind === 'room' ? props.model.levels.some((l) => l.rooms.some((r) => r.id === object)) : kind === 'stream'
 })
 const edit = useEditing(() => context.value, () => ({ level: level.value, room: room.value }))
+const furniture = useFurniture(() => context.value, () => level.value, edit)
+const arranging = computed(() => edit.on.value && furniture.on.value)
 const visit = useVisit(place, () => props.model, () => context.value, panels, edit, {
   stay: (id) => {
     scene.value?.stay(id)
@@ -76,7 +79,7 @@ const title = computed(() => open.value?.name ?? props.model.name)
 const shown = computed<FlowView>(() => ({ level: level.value, room: room.value, energy: energy.value, shown: streams.value }))
 const flowing = computed(() => (data.value === null || context.value === null ? new Map() : flows(props.model, context.value.file, shown.value, data.value.energy.value, data.value.devices.value)))
 // The corners of a chosen stream must not lie behind the names of devices.
-const labels = computed(() => (edit.route.value !== null ? [] : marks(props.model, context.value, shown.value, filter.value, [...flowing.value.keys()], edit.on.value, cut.value !== null)))
+const labels = computed(() => (edit.route.value !== null || arranging.value ? [] : marks(props.model, context.value, shown.value, filter.value, [...flowing.value.keys()], edit.on.value, cut.value !== null)))
 
 /** After sunset the whole page turns dark, like the sky behind it. */
 const dark = computed(() => (now.value?.sky.sun.elevation ?? 20) < -2)
@@ -106,9 +109,20 @@ watch([level, room, side, cut, () => visit.view.value.device], ([, , s], [, , be
 watch(() => context.value?.file, (file) => {
   if (file !== undefined) scene.value?.furnish(file)
 })
-watch(edit.scene, (next) => {
-  scene.value?.edit(next)
+watch([edit.scene, arranging, furniture.together], ([next]) => {
+  scene.value?.edit({ ...next, furniture: arranging.value, together: furniture.together.value })
 })
+watch(furniture.layout, (next) => {
+  scene.value?.arrange(next)
+})
+// Whoever opens a floor with furniture to arrange it most likely comes for that.
+watch(edit.on, (on) => {
+  furniture.arrange(on && furniture.room.value !== null)
+})
+function onMoved(move: Move): void {
+  if (move.kind === 'piece') furniture.put(move.id, move.pose)
+  else edit.moved(move)
+}
 const toward = (x: number, y: number): [number, number] => scene.value?.toward(x, y) ?? [x, y]
 const now = computed<HouseNow | null>(() => {
   if (data.value === null) return null
@@ -162,13 +176,16 @@ function onDocked(sides: typeof docked): void {
 
 /** In the edit mode the keys move what is chosen. */
 function onEditKey(e: KeyboardEvent): boolean {
-  if (edit.device.value === null) return false
+  const piece = arranging.value && furniture.chosen.value !== null
+  if (edit.device.value === null && !piece) return false
   const moves: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
   const move = moves[e.key]
   if (move !== undefined) {
     const [dx, dy] = toward(...move)
-    edit.slide(dx * 0.05, dy * 0.05, 0)
-  } else if (e.key === 'PageUp') edit.slide(0, 0, 0.05)
+    if (piece) furniture.slide(dx * 0.05, dy * 0.05)
+    else edit.slide(dx * 0.05, dy * 0.05, 0)
+  } else if (piece && (e.key === '[' || e.key === ']')) furniture.turn(e.key === '[' ? 15 : -15)
+  else if (e.key === 'PageUp') edit.slide(0, 0, 0.05)
   else if (e.key === 'PageDown') edit.slide(0, 0, -0.05)
   else if (e.key === '[') edit.turn(15)
   else if (e.key === ']') edit.turn(-15)
@@ -213,7 +230,8 @@ onMounted(async () => {
         },
         labels: onLabels,
         tap: visit.tap,
-        moved: edit.moved,
+        moved: onMoved,
+        furnished: (rooms) => (furniture.rooms.value = rooms),
         lost: (lost) => (status.value = lost ? 'lost' : 'loading'),
         waiting: (on) => (waiting.value = on),
       },
@@ -221,6 +239,7 @@ onMounted(async () => {
       context.value?.file ?? null,
       context.value?.source.rooms ?? null,
     )
+    scene.value.arrange(furniture.layout.value)
     if (now.value !== null) scene.value.update(now.value)
     fit()
     observer = new ResizeObserver(fit)
@@ -365,9 +384,11 @@ onBeforeUnmount(() => {
           v-if="context !== null"
           :context="context"
           :edit="edit"
+          :furniture="furniture"
           :level="level"
           :toward="toward"
           @look="visit.look"
+          @level="visit.goTo"
           @put="(id) => { edit.putHere(id); visit.look(id) }"
           @done="panels.hide('place')"
         />

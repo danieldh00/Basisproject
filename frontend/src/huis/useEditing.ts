@@ -12,17 +12,17 @@ import type { Editing, Move } from './scene/view'
 
 export interface Edit {
   on: Ref<boolean>
-  /** `device:lamp` or `stream:solar`, the same ids as in the picture. */
+  /** `device:lamp`, `stream:solar` or `piece:sofa`, the same ids as in the picture. */
   chosen: Ref<string | null>
   device: ComputedRef<Device | null>
   route: ComputedRef<Route | null>
   /** The streams with corners to drag. */
   routes: ComputedRef<Route[]>
-  scene: ComputedRef<Editing>
+  scene: ComputedRef<Pick<Editing, 'on' | 'device' | 'stream' | 'piece'>>
   start: () => void
   stop: () => void
   choose: (id: string | null) => void
-  moved: (move: Move) => void
+  moved: (move: Exclude<Move, { kind: 'piece' }>) => void
   /** Metres in the directions of the house. */
   slide: (dx: number, dy: number, dz: number) => void
   height: (z: number) => void
@@ -82,7 +82,7 @@ export function useEditing(context: () => HouseContext | null, open: () => { lev
     device,
     route,
     routes: all,
-    scene: computed(() => ({ on: on.value, device: part('device'), stream: part('stream') })),
+    scene: computed(() => ({ on: on.value, device: part('device'), stream: part('stream'), piece: part('piece') })),
     start: () => {
       on.value = true
       chosen.value = null

@@ -88,6 +88,7 @@ export function sampleRoom(change: Partial<LifelikeRoom> = {}): { room: Lifelike
   }) as [[number, number], [number, number], [number, number], [number, number], [number, number]]
   const box = { x: [0, 4], y: [0, 3], z: [0, 2.6] } satisfies LifelikeRoom['boxes'][number]
   const room: LifelikeRoom = {
+    pieces: [],
     version: 1,
     name: 'Voorbeeldkamer',
     level: 0,

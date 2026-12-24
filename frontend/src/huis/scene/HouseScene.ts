@@ -6,6 +6,8 @@ import { keep, readKept } from '@/api/houseStore'
 
 import { isOutdoors, type HouseDevices } from '../model/devices'
 import { roomSize } from '../model/rooms'
+import type { FurnishedRoom } from '../model/furniture'
+import type { Layout } from '../model/layout'
 import type { RoomSource } from '../model/lifelike'
 import type { HouseModel, Point3 } from '../model/schema'
 import { Around3D } from './around'
@@ -19,6 +21,7 @@ import { Firmament } from './firmament'
 import { Glow } from './glow'
 import { Hands } from './hands'
 import { HouseBuilder } from './house'
+import { Moving } from './moving'
 import { seasonOf } from './plants'
 import { Rain } from './rain'
 import { Rooms } from './rooms'
@@ -99,6 +102,9 @@ export class HouseScene {
   private readonly small: boolean
   /** Not on a computer that draws with its processor. */
   private readonly rooms: Rooms | null
+  private readonly furniture: Moving
+  private furnished: FurnishedRoom[] = []
+  private layout: Layout = {}
   private frames = 0
   /** Counts what was asked to be shown; only the last one counts. */
   private asked = 0
@@ -157,14 +163,20 @@ export class HouseScene {
     })
     this.rooms = lifelike === null || plain ? null : new Rooms(this.renderer, this.scene, this.viewer.camera, model, this.house.parts.cut, small, lifelike, () => {
       this.shadowsDue = true
+      if (this.rooms !== null && this.rooms.furnished !== this.furnished) {
+        this.furnished = this.rooms.furnished
+        events.furnished(this.furnished)
+        this.furniture.mark()
+      }
       this.request()
     }, (object) => this.finish?.rehearse(object, this.scene, this.viewer.camera))
     this.contents = new Contents(this.scene, model, this.viewer, calm, this.house.parts.cut.uIndoors.value)
+    this.furniture = new Moving(model, this.viewer, this.contents.handles, () => this.rooms)
     this.clearing = new Clearing(model, this.house, around, points, this.viewer, calm, (wall) => this.rooms?.stands(wall.level, wall.middle) ?? false)
     this.scene.add(this.spots.beams)
     for (const mesh of [this.rain.drops, this.rain.flakes]) mesh.layers.set(LIVE)
     this.viewer.camera.layers.enable(LIVE)
-    this.hands = new Hands(canvas, names, model, this.viewer, this.contents, {
+    this.hands = new Hands(canvas, names, model, this.viewer, this.contents, this.furniture, {
       tap: events.tap,
       moved: events.moved,
       drawn: () => {
@@ -174,6 +186,7 @@ export class HouseScene {
         this.shadowsDue = true
       },
       undone: () => {
+        this.arrange(this.layout)
         if (this.contents.file !== null) this.furnish(this.contents.file)
       },
     })
@@ -207,8 +220,18 @@ export class HouseScene {
     if (this.now !== null) this.update(this.now)
   }
 
+  /** Other places for the furniture of the lifelike rooms (ADR 0102). */
+  arrange(layout: Layout): void {
+    this.hands.release()
+    this.layout = layout
+    this.furniture.arrange(layout)
+    this.shadowsDue = true
+    this.request()
+  }
+
   edit(editing: Editing): void {
     this.contents.edit(editing)
+    this.furniture.edit(editing)
     this.shadowsDue = true
     this.request()
   }
@@ -261,6 +284,7 @@ export class HouseScene {
     this.spots.open(this.viewer.shown)
     this.daylight.open(this.viewer.shown)
     this.rooms?.open(this.viewer.shown)
+    this.furniture.mark()
   }
 
   /** Takes the side of the house away, up to the inside of the outer wall. */

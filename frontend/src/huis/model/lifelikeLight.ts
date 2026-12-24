@@ -17,10 +17,12 @@ export interface RoomMoment {
   below?: boolean
   /** How strong each lamp is, 0 to 1, in the order of the room file. */
   lamps: number[]
+  /** Furniture stands somewhere else than in the room file. */
+  loose?: boolean
 }
 export interface RoomLight {
   /** Which pictures of light are added up, and how strongly per colour. */
-  parts: { map: string; strength: Colour }[]
+  parts: { map: string; strength: Colour; /** Only worked out for the furniture in its own place: taken as bright as the sky makes it now. */ bent?: boolean }[]
   /** The same for what is reflected. */
   mirrored: { map: string; strength: Colour }[]
   /** The sun itself, that draws the bright patches. */
@@ -84,6 +86,8 @@ export function lightOf(room: LifelikeRoom, now: RoomMoment): RoomLight {
   const cut = now.cut === true
   const top = now.opened ? 0.5 * (cut ? 0.7 * day : 0.09 + 0.91 * day) * (now.below === true ? STAIRWELL : 1) : 0
 
+  const mapOf = (l: { map: string; free?: string | undefined }): string => (now.loose === true ? (l.free ?? l.map) : l.map)
+
   const sunMean = suns.reduce((sum, n) => sum + n.share * (room.sun[n.index]?.mean ?? 0), 0) * (power / 10)
   const rest = sky * room.sky.mean + top * room.top.mean + sunMean + 0.0001
   const level = room.lights.reduce((sum, l, i) => sum + (lamps[i] ?? 0) * l.mean, rest)
@@ -93,12 +97,12 @@ export function lightOf(room: LifelikeRoom, now: RoomMoment): RoomLight {
   const mirroredSky = sky + top * 0.25 + (sunMean / Math.max(room.sky.mean, 0.001)) * 0.6
   return {
     parts: [
-      ...room.lights.map((l, i) => ({ map: l.map, strength: times(white, (lamps[i] ?? 0) * l.scale) })),
-      { map: room.sky.map, strength: times(tint, sky * room.sky.scale) },
-      { map: room.top.map, strength: times(blend(white, tint, 0.35), top * room.top.scale) },
+      ...room.lights.map((l, i) => ({ map: mapOf(l), strength: times(white, (lamps[i] ?? 0) * l.scale) })),
+      { map: mapOf(room.sky), strength: times(tint, sky * room.sky.scale) },
+      { map: mapOf(room.top), strength: times(blend(white, tint, 0.35), top * room.top.scale) },
       ...suns.flatMap((n) => {
         const place = room.sun[n.index]
-        return place === undefined ? [] : [{ map: place.map, strength: times(warm, n.share * (power / 10) * place.scale) }]
+        return place === undefined ? [] : [{ map: place.map, strength: times(warm, n.share * (power / 10) * place.scale), ...(now.loose === true ? { bent: true } : {}) }]
       }),
     ].filter((p) => p.strength.some((s) => s > 0)),
     mirrored: [
