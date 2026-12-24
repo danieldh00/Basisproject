@@ -1,6 +1,8 @@
 import type { Camera, IUniform, Object3D, Scene, Vector2, WebGLRenderer } from 'three'
 
 import type { Device } from '../model/devices'
+import type { FurnishedRoom, Pose } from '../model/furniture'
+import type { Layout } from '../model/layout'
 import type { Files, RoomSource } from '../model/lifelike'
 import type { DeviceNow } from '../model/live'
 import type { HouseModel, Point2 } from '../model/schema'
@@ -26,6 +28,7 @@ export class Rooms {
   private level: number | 'all' | null = null
   private devices: Device[] = []
   private now = new Map<string, DeviceNow>()
+  private layout: Layout = {}
   private busy = false
   /** Rises when everything has to be built again. */
   private round = 0
@@ -120,6 +123,10 @@ export class Rooms {
       room.open(this.level)
       room.awaited = this.awaits(room.room.level)
       room.update(this.devices, this.now)
+      room.arrange(this.layout)
+      const furnished = room.furnished(this.model.levels[room.room.level]?.id ?? '')
+      // A room that went to make place on a small screen keeps its furniture in the list.
+      if (furnished !== null) this.furnished = [...this.furnished.filter((f) => f.level !== furnished.level || f.name !== furnished.name), furnished]
       this.changed()
     } catch (e) {
       room?.dispose()
@@ -175,6 +182,20 @@ export class Rooms {
     this.devices = devices
     this.now = now
     for (const room of this.built) room.update(devices, now)
+  }
+
+  /** The rooms with furniture that can be moved, as far as they were built. Another list each time that changes. */
+  furnished: FurnishedRoom[] = []
+
+  /** Other places for the furniture (ADR 0102). */
+  arrange(layout: Layout): void {
+    this.layout = layout
+    for (const room of this.built) room.arrange(layout)
+  }
+
+  /** Furniture under a finger, by the id of the piece. */
+  hold(level: string, poses: Map<string, Pose>): void {
+    for (const room of this.built) if (this.model.levels[room.room.level]?.id === level) room.hold(poses)
   }
 
   draws(device: Device): boolean {

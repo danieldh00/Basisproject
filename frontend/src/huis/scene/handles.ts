@@ -1,5 +1,6 @@
-import { Group, Mesh, MeshBasicMaterial, RingGeometry, SphereGeometry, type PerspectiveCamera } from 'three'
+import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, type PerspectiveCamera } from 'three'
 
+import type { Foot } from '../model/furniture'
 import type { Point3 } from '../model/schema'
 
 /** A grip of a power stream: a corner, a new corner halfway two others, or the loose end of "Niet gemeten". */
@@ -14,12 +15,40 @@ export class Handles {
   private readonly soft = new MeshBasicMaterial({ color: '#c2410c', depthTest: false, transparent: true, opacity: 0.45 })
   private readonly ring = new Mesh(new RingGeometry(0.3, 0.35, 48), this.strong)
   private readonly balls: Mesh[] = []
+  /** Four strips on the floor around a piece of furniture. */
+  private readonly strip = new PlaneGeometry(1, 1)
+  private readonly wrong = new MeshBasicMaterial({ color: '#b42318', depthTest: false, transparent: true })
+  private readonly frame = new Group()
+  private readonly strips: Mesh[] = []
 
   constructor() {
     this.ring.rotation.x = -Math.PI / 2
     this.ring.renderOrder = 30
     this.ring.visible = false
-    this.group.add(this.ring)
+    this.group.add(this.ring, this.frame)
+    for (let i = 0; i < 4; i++) {
+      const strip = new Mesh(this.strip, this.strong)
+      strip.rotation.x = -Math.PI / 2
+      strip.renderOrder = 30
+      this.strips.push(strip)
+      this.frame.add(strip)
+    }
+    this.frame.visible = false
+  }
+
+  /** `foot`: what a piece of furniture takes of the floor; `wrong`: it cannot stand there. */
+  around(foot: Foot | null, floor: number, wrong: boolean): void {
+    this.frame.visible = foot !== null
+    if (foot === null) return
+    this.frame.position.set(foot.at[0], floor + 0.02, -foot.at[1])
+    this.frame.rotation.y = (foot.turn * Math.PI) / 180
+    const [w, d, line] = [foot.w + 0.08, foot.d + 0.08, 0.035]
+    this.strips.forEach((strip, i) => {
+      const side = i % 2 === 0 ? -1 : 1
+      strip.position.set(i < 2 ? 0 : (side * w) / 2, 0, i < 2 ? (side * d) / 2 : 0)
+      strip.scale.set(i < 2 ? w + line : line, i < 2 ? line : d + line, 1)
+      strip.material = wrong ? this.wrong : this.strong
+    })
   }
 
   /** `around`: the spot on the floor under the chosen device. */
@@ -49,5 +78,7 @@ export class Handles {
     this.strong.dispose()
     this.soft.dispose()
     this.ring.geometry.dispose()
+    this.strip.dispose()
+    this.wrong.dispose()
   }
 }

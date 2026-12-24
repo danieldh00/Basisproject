@@ -14,7 +14,7 @@ use App\Domains\House\Http\HouseStatesController;
 use App\Domains\House\Http\UploadHouseRoomController;
 use Illuminate\Support\Facades\Route;
 
-// Live house page (ADR 0077, 0078, 0080, 0081, 0082, 0092, 0093, 0095). Owner only: these names are not in the allow-lists of RestrictMembers.
+// Live house page (ADR 0077, 0078, 0080, 0081, 0082, 0092, 0093, 0095, 0102). Owner only: these names are not in the allow-lists of RestrictMembers.
 Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(function (): void {
     Route::get('/live', HouseLiveController::class)->middleware('throttle:300,1,house-live')->name('live');
     Route::get('/connection', [HouseConnectionController::class, 'show'])->middleware('throttle:120,1,house-read')->name('connection.show');
@@ -27,7 +27,7 @@ Route::middleware(['auth:sanctum'])->prefix('house')->name('house.')->group(func
     Route::get('/day', HouseDayController::class)->middleware('throttle:180,1,house-day')->name('day');
 
     Route::post('/commands', HouseCommandController::class)->middleware('throttle:120,1,house-command')->name('commands.store');
-    Route::put('/layout/{item}', HousePlacingController::class)->where('item', '[a-z0-9-]{1,40}')->middleware('throttle:120,1,house-layout')->name('layout.store');
+    Route::put('/layout/{item}', HousePlacingController::class)->where('item', '[a-z0-9-]{1,40}')->middleware('throttle:300,1,house-layout')->name('layout.store');
 
     Route::middleware(['password.confirm', 'throttle:10,1,house-write'])->group(function (): void {
         Route::put('/connection', [HouseConnectionController::class, 'store'])->name('connection.store');

@@ -22,7 +22,13 @@ const piece = z.tuple([z.int().min(0), z.int().min(0)])
 const range = z.tuple([z.number(), z.number()])
 
 /** A picture of light: `scale` is what full white stands for, `mean` how bright the room is by it. */
-const light = z.object({ map: name, scale: positive, mean: positive })
+const light = z.object({
+  map: name,
+  scale: positive,
+  mean: positive,
+  /** The same light, on the same scale, without the furniture that can be moved: each piece as if it stood there alone. */
+  free: name.optional(),
+})
 /** The same light as it is reflected. */
 const mirrored = light.extend({ env: name, shine: positive })
 
@@ -47,6 +53,44 @@ const material = z.object({
 })
 export type RoomMaterial = z.infer<typeof material>
 
+const areaOnFloor = z.object({ x: span, y: span })
+export type FloorArea = z.infer<typeof areaOnFloor>
+export const pieceKinds = ['sofa', 'seat', 'coffee', 'table', 'chair', 'rug', 'plant', 'other'] as const
+/** A piece of furniture that can be moved (ADR 0102). Turn 0: its front looks to the back of the house, counted as in the house file. */
+const furniture = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,30}$/),
+  name: z.string().min(1).max(40),
+  kind: z.enum(pieceKinds),
+  groups: z.array(name).min(1).max(8),
+  /** The middle on the floor, as it stands in the shapes of this file. */
+  at: span,
+  turn: z.number().min(-360).max(360),
+  /** Width and depth before it is turned, and height. */
+  size: z.tuple([z.number().min(0.05).max(8), z.number().min(0.05).max(8), z.number().min(0).max(4)]),
+  /** Pieces with the same word stand in for each other: one of them is in the room. */
+  swap: name.optional(),
+  /** Not in the room as it is now. */
+  spare: z.boolean().default(false),
+  /** Its shade on the floor: the square in the picture, and how far that reaches from its middle. */
+  shade: z.object({ tile: z.tuple([z.int().min(0).max(7), z.int().min(0).max(7)]), reach: z.number().min(0.1).max(8) }).optional(),
+})
+export type Furniture = z.infer<typeof furniture>
+/** What a room asks of its furniture: only used to propose other arrangements and to warn. */
+const plan = z.object({
+  /** Where one can walk. */
+  outline: z.array(span).min(3).max(40),
+  /** The part of it that is meant for furniture, when that is not all of it. */
+  living: z.array(span).min(3).max(40).optional(),
+  /** What stands fast; `heater`: rather no sofa right in front of it. */
+  fixed: z.array(areaOnFloor.extend({ heater: z.boolean().default(false) })).max(40).default([]),
+  /** Where one comes in, and the floor that stays free for it. */
+  doors: z.array(z.object({ at: span, keep: areaOnFloor })).max(12).default([]),
+  windows: z.array(areaOnFloor).max(12).default([]),
+  /** Lamps on the ceiling that belong above something; one walks into a low one. */
+  lamps: z.array(z.object({ at: span, over: z.enum(pieceKinds), low: z.boolean().default(false) })).max(12).default([]),
+})
+export type RoomPlan = z.infer<typeof plan>
+
 export const lifelikeSchema = z.object({
   version: z.literal(1),
   name: z.string().min(1).max(60),
@@ -64,6 +108,10 @@ export const lifelikeSchema = z.object({
     /** Only there while the curtains are open, or closed. */
     curtains: z.enum(['open', 'closed']).optional(),
   })).min(1).max(48),
+  pieces: z.array(furniture).max(40).default([]),
+  plan: plan.optional(),
+  /** The shades of all pieces, eight squares wide and high: how much light is left on the floor. */
+  shades: name.optional(),
   /** Inner walls of the house that stay whole as long as this group is there. */
   stands: z.array(z.object({ group: name, from: span, to: span })).max(24).default([]),
   /** Devices that are already drawn in this room, by one of their entities. */

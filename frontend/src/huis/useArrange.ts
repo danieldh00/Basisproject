@@ -9,6 +9,8 @@ export interface Arrange {
   layout: ShallowRef<Layout>
   /** Shows the new place at once and saves it for every screen; goes back when saving fails. */
   save: (item: string, placing: Placing) => void
+  /** The same for several items, undone as one step. */
+  saveAll: (list: [item: string, placing: Placing][]) => void
   undo: () => void
   canUndo: ComputedRef<boolean>
   saving: ComputedRef<boolean>
@@ -26,7 +28,7 @@ const isEmpty = (p: Placing): boolean => p.spot === undefined && p.route === und
 /** Where everything stands, changed in the edit mode (ADR 0081) and kept by the dashboard, not by this browser. */
 export function useArrange(deliver: () => HouseSource['place'] | null): Arrange {
   const layout = shallowRef<Layout>({})
-  const steps = ref<{ item: string; before: Placing }[]>([])
+  const steps = ref<{ item: string; before: Placing }[][]>([])
   const problem = ref<string | null>(null)
   const running = ref(0)
   const timers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -75,14 +77,20 @@ export function useArrange(deliver: () => HouseSource['place'] | null): Arrange 
   return {
     layout,
     save: (item, placing) => {
-      if (!timers.has(item)) steps.value = [...steps.value, { item, before: layout.value[item] ?? {} }].slice(-MAX_STEPS)
+      if (!timers.has(item)) steps.value = [...steps.value, [{ item, before: layout.value[item] ?? {} }]].slice(-MAX_STEPS)
       change(item, placing)
+    },
+    saveAll: (list) => {
+      if (list.length === 0) return
+      // A repeated small step of the same things is still that one step.
+      if (!list.every(([item]) => timers.has(item))) steps.value = [...steps.value, list.map(([item]) => ({ item, before: layout.value[item] ?? {} }))].slice(-MAX_STEPS)
+      for (const [item, placing] of list) change(item, placing)
     },
     undo: () => {
       const step = steps.value[steps.value.length - 1]
       if (step === undefined) return
       steps.value = steps.value.slice(0, -1)
-      change(step.item, step.before)
+      for (const { item, before: old } of step) change(item, old)
     },
     canUndo: computed(() => steps.value.length > 0),
     saving: computed(() => running.value > 0),

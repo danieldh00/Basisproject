@@ -4,6 +4,8 @@ import {
 } from 'three'
 
 import type { Device } from '../model/devices'
+import { isMoved, plainTurn, standing, type FurnishedRoom, type Pose, type Standing } from '../model/furniture'
+import type { Layout } from '../model/layout'
 import { corners, directions, leftOut, readRoom, readShapes, words, type Files, type LifelikeRoom } from '../model/lifelike'
 import { lightOf, type RoomLight, type RoomMoment } from '../model/lifelikeLight'
 import type { DeviceNow } from '../model/live'
@@ -12,6 +14,7 @@ import { pauses } from './breath'
 import { coreMesh } from './core'
 import { dress, lifelikeUniforms, MAX_SOURCES, shadowOf, type LifelikeUniforms } from './lifelikeSkin'
 import { LightMix } from './mix'
+import { noShade, Shades } from './shades'
 
 /** So many places of the sun stay in the memory of the graphics card. */
 const KEPT_SUNS = 8
@@ -68,11 +71,26 @@ export class Lifelike {
   private lit = false
   private gone = false
   private sun: RoomLight['sun'] = [0, 0, 0]
+  /** The furniture that can be moved: where it goes, and where it is on its way there. */
+  private goal: Standing[]
+  private readonly poses = new Map<string, Pose>()
+  /** Held by a finger: those are where the finger is. */
+  private held = new Map<string, Pose>()
+  private shades: Shades | null = null
+  private readonly plain = noShade()
 
   private constructor(private readonly renderer: WebGLRenderer, readonly room: LifelikeRoom, private readonly files: Files, readonly floor: number, size: number, private readonly changed: () => void, uCut: IUniform<Vector2>) {
     this.uniforms = lifelikeUniforms(room, uCut)
     this.cast = { value: this.uniforms.uSeen.value.map(() => 1) }
-    this.shadow = shadowOf(this.cast)
+    this.shadow = shadowOf(this.cast, this.uniforms.uMove)
+    this.goal = standing(room.pieces, {})
+    this.spares = new Set(room.pieces.flatMap((p) => p.groups))
+    this.uniforms.uShade.value = this.plain
+    for (const piece of room.pieces) {
+      this.poses.set(piece.id, piece)
+      if (piece.kind === 'rug') continue
+      room.groups.forEach((g, i) => { if (piece.groups.includes(g.id)) this.uniforms.uFloor.value[i] = 0 })
+    }
     this.mix = new LightMix(renderer, size, size)
     this.uniforms.uLight.value = this.mix.target.texture
     this.mirror = new LightMix(renderer, 512, 256)
@@ -133,6 +151,15 @@ export class Lifelike {
     const send = async (texture: Texture): Promise<void> => {
       await pause()
       if (!this.gone) this.renderer.initTexture(texture)
+    }
+    if (room.shades !== undefined && room.pieces.length > 0) {
+      const { shades } = room
+      const picture = await this.picture(shades)
+      pictures.set(shades, picture)
+      const box = (axis: 'x' | 'y'): [number, number] => [Math.min(...room.boxes.map((b) => b[axis][0])) - 0.5, Math.max(...room.boxes.map((b) => b[axis][1])) + 0.5]
+      this.shades = new Shades(this.renderer, picture, room.pieces, box('x'), box('y'))
+      this.uniforms.uShade.value = this.shades.target.texture
+      this.uniforms.uShadeBox.value.copy(this.shades.box)
     }
     for (const [name, texture] of await Promise.all([...light].map(async (name) => [name, await this.picture(name)] as const))) {
       pictures.set(name, texture)
@@ -260,6 +287,64 @@ export class Lifelike {
     this.wanted = wanted
   }
 
+  /** The furniture of this room that can be moved; null when there is none. */
+  furnished(level: string): FurnishedRoom | null {
+    const { name, pieces, plan } = this.room
+    return pieces.length === 0 ? null : { name, level, pieces, plan }
+  }
+
+  /** Other places for its furniture. */
+  arrange(layout: Layout): void {
+    this.held.clear()
+    this.goal = standing(this.room.pieces, layout)
+  }
+
+  /** The furniture under a finger; it goes back when it is not there any more. */
+  hold(poses: Map<string, Pose>): void {
+    this.held = poses
+  }
+
+  /** The furniture moves to its place; true while it does. */
+  private carry(seconds: number, jump: boolean): boolean {
+    let moving = false
+    const there = new Map<string, Pose>()
+    for (const { piece, pose: wanted, there: present } of this.goal) {
+      const held = this.held.get(piece.id)
+      const goal = held ?? wanted
+      const now = this.poses.get(piece.id) ?? goal
+      const [dx, dy, turn] = [goal.at[0] - now.at[0], goal.at[1] - now.at[1], plainTurn(goal.turn - now.turn)]
+      const close = Math.hypot(dx, dy) < 0.003 && Math.abs(turn) < 0.2
+      const part = jump || close || held !== undefined || !present || !this.group.visible ? 1 : 1 - Math.exp(-seconds * PACE)
+      if (dx !== 0 || dy !== 0 || turn !== 0) moving = true
+      const next: Pose = part === 1 ? { at: goal.at, turn: goal.turn } : { at: [now.at[0] + dx * part, now.at[1] + dy * part], turn: now.turn + turn * part }
+      this.poses.set(piece.id, next)
+      if (present) there.set(piece.id, next)
+      const angle = ((next.turn - piece.turn) * Math.PI) / 180
+      const [s, c] = [Math.sin(angle), Math.cos(angle)]
+      const [ax, ay] = piece.at
+      this.room.groups.forEach((g, i) => {
+        if (!piece.groups.includes(g.id)) return
+        // In the scene y points the other way.
+        this.uniforms.uMove.value[i]?.set(next.at[0] - c * ax + s * ay, -(next.at[1] - s * ax - c * ay), s, c)
+        if (!present) this.out[i] = true
+      })
+    }
+    const key = [...there].map(([id, { at, turn }]) => `${id} ${at.map((v) => v.toFixed(3)).join()} ${turn.toFixed(1)}`).join()
+    if (this.shades !== null && key !== this.shaded) {
+      this.shaded = key
+      this.shades.draw(there)
+    }
+    return moving
+  }
+
+  private shaded = ''
+  private readonly spares: Set<string>
+
+  /** Whether the light that was worked out with everything in its own place does not hold any more. */
+  private get loose(): boolean {
+    return this.held.size > 0 || this.goal.some((s) => isMoved({ ...s, pose: this.poses.get(s.piece.id) ?? s.pose }))
+  }
+
   /** How bright its lamps are now. */
   update(devices: Device[], now: Map<string, DeviceNow>): void {
     this.lamps = this.room.lights.map((l) => {
@@ -289,11 +374,12 @@ export class Lifelike {
     const spot: [number, number, number] = this.below ? [...middle(this.room.boxes[0]), eye.y - this.floor] : [eye.x, -eye.z, eye.y - this.floor]
     this.out = leftOut(this.room, spot, curtainsOpen)
     const opened = this.room.groups.some((g, i) => g.curtains === undefined && this.out[i] === true)
+    const carried = this.carry(seconds, jump)
     // Once for a floor that is still closed too: then only a small change is left when it opens.
-    if (this.wanted || this.awaited || !this.lit) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, below: this.below, cut: this.cut, lamps: this.lamps })
+    if (this.wanted || this.awaited || !this.lit) this.aim({ azimuth: above.azimuth, elevation: above.elevation, clouds: above.clouds, curtainsOpen, opened, below: this.below, cut: this.cut, lamps: this.lamps, loose: this.loose })
     const towards = (from: number, to: number): number => (jump || Math.abs(to - from) < 0.01 ? to : from + (to - from) * (1 - Math.exp(-seconds * PACE)))
     const goal = this.wanted && this.lit ? 1 : 0
-    let moving = uTaken.value !== goal
+    let moving = uTaken.value !== goal || carried
     uTaken.value = towards(uTaken.value, goal)
     if (uTaken.value === 1) this.late = false
     this.group.visible = uTaken.value > 0
@@ -302,7 +388,7 @@ export class Lifelike {
       const next = this.out[i] === true ? 0 : 1
       if (now !== next) moving = true
       this.uniforms.uSeen.value[i] = towards(now, next)
-      this.cast.value[i] = g.curtains !== undefined && this.out[i] === true ? 0 : 1
+      this.cast.value[i] = (g.curtains !== undefined || this.spares.has(g.id)) && this.out[i] === true ? 0 : 1
     })
     const ratio = (want: number, have: number): number => (have > 0.001 ? want / have : 0)
     this.uniforms.uSun.value.setRGB(ratio(this.sun[0], above.sunlight.r), ratio(this.sun[1], above.sunlight.g), ratio(this.sun[2], above.sunlight.b))
@@ -310,7 +396,7 @@ export class Lifelike {
   }
 
   private aim(moment: RoomMoment): void {
-    const key = [moment.azimuth.toFixed(0), moment.elevation.toFixed(1), moment.clouds.toFixed(2), moment.curtainsOpen, moment.opened, moment.below, moment.cut, ...moment.lamps.map((l) => l.toFixed(3))].join()
+    const key = [moment.azimuth.toFixed(0), moment.elevation.toFixed(1), moment.clouds.toFixed(2), moment.curtainsOpen, moment.opened, moment.below, moment.cut, moment.loose, ...moment.lamps.map((l) => l.toFixed(3))].join()
     if (key === this.known) return
     this.known = key
     this.moment = moment
@@ -322,17 +408,29 @@ export class Lifelike {
     this.working = true
     try {
       while (this.moment !== null && !this.gone) {
+        const loose = this.moment.loose === true
         const light = lightOf(this.room, this.moment)
         this.moment = null
+        if (loose) await this.free()
         const pictures = await Promise.all(light.parts.map(async (p) => this.pictures.get(p.map) ?? await this.sunlit(p.map)))
         if (this.isGone()) return
-        this.shed(light, pictures)
+        this.shed(light, pictures, loose)
       }
     } catch {
       // Without its light the room stays away and the house shows itself.
       this.lit = false
     } finally {
       this.working = false
+    }
+  }
+
+  /** The light without the furniture, fetched when something is moved for the first time. */
+  private async free(): Promise<void> {
+    const { room, pictures } = this
+    const names = [...room.lights, room.sky, room.top].flatMap(({ free }) => (free === undefined || pictures.has(free) ? [] : [free]))
+    for (const [name, texture] of await Promise.all(names.map(async (name) => [name, await this.picture(name)] as const))) {
+      if (this.isGone()) texture.dispose()
+      else pictures.set(name, texture)
     }
   }
 
@@ -353,11 +451,14 @@ export class Lifelike {
     return texture
   }
 
-  private shed(light: RoomLight, pictures: Texture[]): void {
-    this.mix.draw(light.parts.flatMap(({ strength }, i) => {
+  private shed(light: RoomLight, pictures: Texture[], loose: boolean): void {
+    const { sky } = this.room
+    const [free, full] = [this.pictures.get(sky.free ?? ''), this.pictures.get(sky.map)]
+    this.mix.draw(light.parts.flatMap(({ strength, bent }, i) => {
       const picture = pictures[i]
-      return picture === undefined ? [] : [{ picture, strength }]
-    }))
+      return picture === undefined ? [] : [{ picture, strength, bent: bent === true }]
+    }), free === undefined || full === undefined ? undefined : { free, full })
+    this.uniforms.uLoose.value = loose ? 1 : 0
     this.mirror.draw(light.mirrored.flatMap(({ map, strength }) => {
       const picture = this.pictures.get(map)
       return picture === undefined ? [] : [{ picture, strength }]
@@ -407,6 +508,8 @@ export class Lifelike {
     for (const t of [...this.pictures.values(), ...this.suns.values()]) t.dispose()
     for (const { sprite } of this.halos) sprite.material.dispose()
     this.shine.dispose()
+    this.shades?.dispose()
+    this.plain.dispose()
     this.shadow.dispose()
     this.core?.geometry.dispose()
     this.core?.material.dispose()

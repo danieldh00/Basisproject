@@ -4,6 +4,7 @@ namespace Tests\Feature\Domains\Mcp;
 
 use App\Domains\House\HouseFile;
 use App\Domains\House\HouseModel;
+use App\Domains\House\HousePlacing;
 use App\Domains\Mcp\DashboardServer;
 use App\Domains\Mcp\Tools\House\GetHouseFileTool;
 use App\Domains\Mcp\Tools\House\UpdateHouseFileTool;
@@ -49,6 +50,14 @@ final class HouseFileToolsTest extends TestCase
         DashboardServer::actingAs($this->owner)->tool(GetHouseFileTool::class, [])->assertOk()->assertSee(['Voorbeeldhuis', 'Keuken']);
         DashboardServer::actingAs($this->owner)->tool(GetHouseFileTool::class, ['path' => 'levels.0.rooms.1'])->assertOk()->assertSee('Keuken')->assertDontSee('Voorbeeldhuis');
         DashboardServer::actingAs($this->owner)->tool(GetHouseFileTool::class, ['path' => 'levels.4'])->assertHasErrors();
+    }
+
+    public function test_it_reads_what_the_owner_moved(): void
+    {
+        $this->house();
+        HousePlacing::query()->create(['item' => 'piece-bank', 'content' => ['spot' => ['level' => 'begane-grond', 'at' => [1, 2, 0], 'turn' => 90]]]);
+
+        DashboardServer::actingAs($this->owner)->tool(GetHouseFileTool::class, ['path' => 'layout'])->assertOk()->assertSee(['piece-bank', 'begane-grond'])->assertDontSee('Voorbeeldhuis');
     }
 
     public function test_it_changes_adds_and_removes_parts_and_gives_the_old_values(): void

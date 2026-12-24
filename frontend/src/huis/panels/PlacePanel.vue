@@ -5,10 +5,13 @@ import type { HouseContext } from '../context'
 import { isLoose, isVirtual } from '../model/devices'
 import { roundTo } from '../model/arrange'
 import type { Edit } from '../useEditing'
+import type { Furnishing } from '../useFurniture'
+import FurniturePanel from './FurniturePanel.vue'
+import MovePad from './MovePad.vue'
 
 /** The edit mode in words and buttons: everything a drag in the picture does can be done here too. */
-const props = defineProps<{ context: HouseContext; edit: Edit; level: number | null; toward: (x: number, y: number) => [number, number] }>()
-const emit = defineEmits<{ look: [id: string]; put: [id: string]; done: [] }>()
+const props = defineProps<{ context: HouseContext; edit: Edit; furniture: Furnishing; level: number | null; toward: (x: number, y: number) => [number, number] }>()
+const emit = defineEmits<{ look: [id: string]; put: [id: string]; level: [index: number]; done: [] }>()
 
 const root = useTemplateRef<HTMLDivElement>('root')
 // Another subject starts at its top, also when the list was scrolled down.
@@ -35,6 +38,8 @@ const elsewhere = computed(() => {
   const area = device.value?.area ?? null
   return area !== null && room.value !== null && plain(area) !== plain(room.value) ? area : null
 })
+/** Without lifelike rooms there is no furniture to move. */
+const tabs = computed(() => props.furniture.rooms.value.length > 0)
 const ceiling = computed(() => props.context.model.levels.find((l) => l.id === device.value?.level)?.ceiling ?? 3)
 
 function nudge(x: number, y: number): void {
@@ -53,6 +58,27 @@ function setHeight(e: Event): void {
     ref="root"
     class="place"
   >
+    <div
+      v-if="tabs"
+      class="tabs"
+      role="group"
+      aria-label="Wat wil je indelen?"
+    >
+      <button
+        type="button"
+        :aria-pressed="furniture.on.value"
+        @click="furniture.arrange(true)"
+      >
+        Meubels
+      </button>
+      <button
+        type="button"
+        :aria-pressed="!furniture.on.value"
+        @click="furniture.arrange(false)"
+      >
+        Apparaten
+      </button>
+    </div>
     <template v-if="title !== null">
       <h3>{{ title }}</h3>
       <button
@@ -64,7 +90,15 @@ function setHeight(e: Event): void {
       </button>
     </template>
 
-    <template v-if="device !== null && device.placed">
+    <FurniturePanel
+      v-if="tabs && furniture.on.value"
+      :context="context"
+      :edit="edit"
+      :furniture="furniture"
+      :toward="toward"
+      @level="(index) => emit('level', index)"
+    />
+    <template v-else-if="device !== null && device.placed">
       <p>
         {{ room ?? 'Buiten de kamers' }}
       </p>
@@ -74,67 +108,11 @@ function setHeight(e: Event): void {
       <p class="note">
         Sleep het apparaat in het beeld, of schuif het met de knoppen 5 cm per keer.
       </p>
-      <div class="moves">
-        <div
-          class="pad"
-          role="group"
-          aria-label="Schuiven"
-        >
-          <button
-            type="button"
-            class="up"
-            aria-label="Naar achteren"
-            @click="nudge(0, 1)"
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            class="left"
-            aria-label="Naar links"
-            @click="nudge(-1, 0)"
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            class="right"
-            aria-label="Naar rechts"
-            @click="nudge(1, 0)"
-          >
-            →
-          </button>
-          <button
-            type="button"
-            class="down"
-            aria-label="Naar voren"
-            @click="nudge(0, -1)"
-          >
-            ↓
-          </button>
-        </div>
-        <div
-          class="turn"
-          role="group"
-          aria-label="Draaien"
-        >
-          <button
-            type="button"
-            aria-label="Linksom draaien"
-            @click="edit.turn(15)"
-          >
-            ↺
-          </button>
-          <button
-            type="button"
-            aria-label="Rechtsom draaien"
-            @click="edit.turn(-15)"
-          >
-            ↻
-          </button>
-          <span>{{ device.turn }}°</span>
-        </div>
-      </div>
+      <MovePad
+        :turn="device.turn"
+        @nudge="nudge"
+        @turn="edit.turn"
+      />
       <label class="field">
         <span>Hoogte (cm)</span>
         <input
@@ -372,6 +350,25 @@ button:disabled {
   cursor: default;
 }
 
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 26px;
+  background: rgb(var(--ink) / 6%);
+}
+
+.tabs button {
+  border-color: transparent;
+  background: none;
+}
+
+.tabs button[aria-pressed='true'] {
+  border-color: var(--color-border-strong);
+  background: var(--raised);
+}
+
 .plain {
   justify-self: start;
   padding: 0;
@@ -391,43 +388,6 @@ button:disabled {
 
 .pick:hover {
   background: rgb(var(--ink) / 6%);
-}
-
-.moves {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.pad {
-  display: grid;
-  grid-template-areas: '. up .' 'left . right' '. down .';
-  grid-template-columns: repeat(3, var(--target-min));
-}
-
-.pad button,
-.turn button {
-  width: var(--target-min);
-  padding: 0;
-  font-size: 1.125rem;
-}
-
-.up { grid-area: up; }
-.left { grid-area: left; }
-.right { grid-area: right; }
-.down { grid-area: down; }
-
-.turn {
-  display: grid;
-  grid-template-columns: repeat(2, var(--target-min));
-  gap: 4px;
-  text-align: center;
-}
-
-.turn span {
-  grid-column: 1 / -1;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .field {

@@ -14,7 +14,7 @@ const eye = { x: 0, y: 0, z: 0 }
 function fakeRoom(level: number) {
   let open = false
   const room = {
-    group: {}, floor: level * 3, share: 0, awaited: false, fresh: false, get taken() { return room.share }, get boxes() { return room.room.boxes }, dispose: vi.fn(), prepare: () => Promise.resolve(), update: vi.fn(),
+    group: {}, floor: level * 3, share: 0, awaited: false, fresh: false, get taken() { return room.share }, get boxes() { return room.room.boxes }, dispose: vi.fn(), prepare: () => Promise.resolve(), update: vi.fn(), arrange: vi.fn(), furnished: () => null,
     room: { level, boxes: [{ x: [0, 1], y: [0, 2], z: [0, 2.5] }] },
     open: (l: unknown) => { open = l === level },
     step: () => {
@@ -47,7 +47,7 @@ describe('the lifelike rooms of the house', () => {
   function make(small: boolean, levels = [0, 1, 1, 2], asked: number[] = []) {
     const taken = { ...takenUniforms(), uCut: { value: new Vector2() } }
     const list = levels.map((level): RoomSource => ({ level, load: () => { asked.push(level); return load(level) } }))
-    const rooms = new Rooms({} as unknown as WebGLRenderer, { add: vi.fn() } as unknown as Scene, {} as unknown as Camera, {} as HouseModel, taken, small, () => Promise.resolve(list), () => undefined)
+    const rooms = new Rooms({} as unknown as WebGLRenderer, { add: vi.fn() } as unknown as Scene, {} as unknown as Camera, { levels: [] } as unknown as HouseModel, taken, small, () => Promise.resolve(list), () => undefined)
     return { rooms, taken, step: () => rooms.step(0.1, true, eye, above, true) }
   }
 

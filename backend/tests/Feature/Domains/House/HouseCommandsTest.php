@@ -202,6 +202,17 @@ final class HouseCommandsTest extends TestCase
         }
     }
 
+    public function test_furniture_of_a_lifelike_room_has_a_place_as_well(): void
+    {
+        $this->home();
+        $spot = ['level' => 'begane-grond', 'at' => [1.25, -2, 0], 'turn' => 90];
+        $this->putJson('/api/house/layout/piece-bank', ['spot' => $spot])->assertOk()->assertExactJson(['data' => ['piece-bank' => ['spot' => $spot]]]);
+        $this->putJson('/api/house/layout/piece-bank', [])->assertOk()->assertJsonMissingPath('data.piece-bank');
+        foreach (['piece-', 'piece', 'piece-'.str_repeat('a', 31)] as $other) {
+            $this->putJson("/api/house/layout/{$other}", ['hidden' => true])->assertNotFound();
+        }
+    }
+
     private function home(?int $answer = 200): void
     {
         $this->actingAs(User::factory()->withTwoFactor()->create());

@@ -17,7 +17,7 @@ export class Contents {
   routes: Route[] = []
   devices: Devices | null = null
   streams: Streams | null = null
-  editing: Editing = { on: false, device: null, stream: null }
+  editing: Editing = { on: false, device: null, stream: null, piece: null, furniture: false, together: true }
 
   constructor(private readonly scene: Scene, private readonly model: HouseModel, private readonly viewer: Viewer, private readonly calm: boolean, private readonly indoors: number[]) {
     scene.add(this.handles.group)
@@ -39,7 +39,7 @@ export class Contents {
       o.layers.set(LIVE)
     })
     this.resize()
-    this.devices.arrange(this.editing.on)
+    this.devices.arrange(this.editing.on && !this.editing.furniture)
     this.open()
   }
 
@@ -56,7 +56,7 @@ export class Contents {
 
   edit(editing: Editing): void {
     this.editing = editing
-    this.devices?.arrange(editing.on)
+    this.devices?.arrange(editing.on && !editing.furniture)
     this.hold()
   }
 

@@ -9,7 +9,7 @@ import type { HouseDevices } from '../model/devices'
 import type { HouseSceneEvents } from '../scene/view'
 
 /** jsdom has no WebGL: the scene is replaced by a record of what the page asks of it. */
-const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), stay: vi.fn(), furnish: vi.fn(), edit: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
+const fake = vi.hoisted(() => ({ show: vi.fn(), update: vi.fn(), resize: vi.fn(), nudge: vi.fn(), stay: vi.fn(), furnish: vi.fn(), edit: vi.fn(), arrange: vi.fn(), toward: vi.fn((x: number, y: number) => [x, y]), dispose: vi.fn(), events: null as HouseSceneEvents | null, broken: false }))
 vi.mock('../scene/HouseScene', () => ({
   HouseScene: class {
     show = fake.show
@@ -19,6 +19,7 @@ vi.mock('../scene/HouseScene', () => ({
     stay = fake.stay
     furnish = fake.furnish
     edit = fake.edit
+    arrange = fake.arrange
     toward = fake.toward
     dispose = fake.dispose
     constructor(_canvas: unknown, _names: unknown, _model: unknown, events: HouseSceneEvents) {
@@ -305,6 +306,49 @@ describe('HouseView', () => {
       expect(place()?.at[1]).toBeCloseTo(y, 2)
       await click('Ongedaan maken')
       expect(place()?.at[0]).toBeCloseTo(x, 2)
+      wrapper.unmount()
+    })
+  })
+
+  describe('with furniture that can be moved', () => {
+    const piece = { id: 'bank', name: 'Bank', kind: 'sofa' as const, groups: ['bank'], at: [1, 1] as [number, number], turn: 0, size: [2, 0.9, 0.8] as [number, number, number], spare: false }
+    const [level] = exampleHouse().levels
+
+    it('moves a piece in the edit mode, compares with the real room, and undoes it', async () => {
+      const { wrapper } = await open({}, { example: true })
+      const click = async (text: string): Promise<void> => {
+        await wrapper.findAll('button').find((b) => b.text() === text)?.trigger('click')
+        await flushPromises()
+      }
+      await vi.waitFor(() => { expect(fake.events).not.toBeNull() })
+      fake.events?.furnished([{ name: 'Woonkamer', level: level?.id ?? '', pieces: [piece], plan: undefined }])
+      await click('Indelen')
+      // From outside there is no room yet: the devices come first, and the furniture says where it is.
+      await click('Meubels')
+      await click('Woonkamer')
+      expect(fake.show.mock.lastCall?.[0]).toMatchObject({ level: 0 })
+      fake.events?.tap('piece:bank')
+      await flushPromises()
+      expect(fake.edit.mock.lastCall?.[0]).toMatchObject({ on: true, furniture: true, piece: 'bank' })
+      await wrapper.get('canvas').trigger('keydown', { key: 'ArrowRight' })
+      expect(fake.arrange.mock.lastCall?.[0]).toMatchObject({ 'piece-bank': { spot: { at: [1.05, 1, 0] } } })
+      fake.events?.moved({ kind: 'piece', id: 'bank', pose: { at: [2, 1.5], turn: 0 } })
+      await flushPromises()
+      expect(fake.arrange.mock.lastCall?.[0]).toMatchObject({ 'piece-bank': { spot: { at: [2, 1.5, 0] } } })
+      await click('Zoals nu')
+      expect(fake.arrange.mock.lastCall?.[0]).toEqual({})
+      await click('Proef')
+      await click('Ongedaan maken')
+      expect(fake.arrange.mock.lastCall?.[0]).toEqual({})
+      wrapper.unmount()
+    })
+
+    it('has no furniture tab without lifelike rooms', async () => {
+      const { wrapper } = await open({}, { example: true })
+      await vi.waitFor(() => { expect(fake.events).not.toBeNull() })
+      await wrapper.findAll('button').find((b) => b.text() === 'Indelen')?.trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).not.toContain('Meubels')
       wrapper.unmount()
     })
   })

@@ -17,7 +17,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Name('get-house-file')]
-#[Description('The private house file behind the live 3D house (/huis): levels with walls, rooms, furniture and spots, the roof and the garden, in metres. Without path the whole file (large); with path one part, such as "levels.0.rooms" or "roof". Private data of the owner: never copy it into a repository, pull request or document.')]
+#[Description('The private house file behind the live 3D house (/huis): levels with walls, rooms, furniture and spots, the roof and the garden, in metres. Without path the whole file (large); with path one part, such as "levels.0.rooms" or "roof". The path "layout" gives what the owner moved in the edit mode instead: one entry per device, power stream or piece of furniture (piece-…). Private data of the owner: never copy it into a repository, pull request or document.')]
 final class GetHouseFileTool extends Tool
 {
     /** Owner only: the layout of the house is private (ADR 0078, ADR 0081). */
@@ -34,6 +34,9 @@ final class GetHouseFileTool extends Tool
             return Response::error(__('mcp.house_missing'));
         }
         $path = McpInput::string($input, 'path') ?? '';
+        if ($path === 'layout') {
+            return Response::json(['path' => $path, 'value' => (object) $file->layout()]);
+        }
         $part = $path === '' ? ['found' => true, 'value' => $house->content] : HousePath::read($house->content, $path);
         if (! $part['found']) {
             return Response::error(__('mcp.house_path', ['path' => $path]));

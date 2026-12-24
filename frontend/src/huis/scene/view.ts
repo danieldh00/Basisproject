@@ -1,5 +1,6 @@
 import type { DeviceNow } from '../model/live'
 import type { Sky } from '../model/air'
+import type { FurnishedRoom, Pose } from '../model/furniture'
 import type { Point3 } from '../model/schema'
 import type { StreamNow } from './streams'
 
@@ -47,8 +48,18 @@ export type Move =
   | { kind: 'route'; id: string; points: Point3[] }
   /** Where "Niet gemeten" ends. */
   | { kind: 'end'; at: Point3 }
-/** The edit mode: which device or stream can be dragged now. */
-export interface Editing { on: boolean; device: string | null; stream: string | null }
+  | { kind: 'piece'; id: string; pose: Pose }
+/** The edit mode: which device, stream or piece of furniture can be dragged now. */
+export interface Editing {
+  on: boolean
+  device: string | null
+  stream: string | null
+  piece: string | null
+  /** Taps are for the furniture, not for the devices. */
+  furniture: boolean
+  /** The chairs go where their table goes. */
+  together: boolean
+}
 export interface HouseSceneEvents {
   ready: () => void
   /** The colour of the horizon, whenever it changes. */
@@ -59,6 +70,8 @@ export interface HouseSceneEvents {
   tap: (id: string | null) => void
   /** A device or a corner of a stream was dropped somewhere else in the edit mode. */
   moved: (move: Move) => void
+  /** The rooms with furniture that can be moved; again when there is one more. */
+  furnished: (rooms: FurnishedRoom[]) => void
   /** The browser dropped the 3D context (true), or gave it back (false). */
   lost: (lost: boolean) => void
   /** A floor was asked for, and its rooms are still being made ready. */
