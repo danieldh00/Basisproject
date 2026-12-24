@@ -15,13 +15,24 @@ const SHINE_SECONDS = 0.16
 const BRIGHTER = 0.25
 const LESS_BLUE = 0.62
 const around = (from: number, to: number): number => ((((to - from) % 360) + 540) % 360) - 180
+/** So small a step of the sun or moon, in degrees, is taken at once: gliding there costs many drawings for nothing. */
+const SMALL_STEP = 1.5
 const numbers = ['clouds', 'rain', 'snow', 'wet', 'white', 'fog', 'wind'] as const
+
+const close = (x: number, y: number, by: number): boolean => Math.abs(around(x, y)) < by
+
+function sameAir(a: Sky, b: Sky): boolean {
+  return a.air.thunder === b.air.thunder && close(a.air.from, b.air.from, 5) && numbers.every((key) => Math.abs(a.air[key] - b.air[key]) < (key === 'wind' ? 0.2 : 0.01))
+}
 
 /** No eye sees the difference between these two. */
 function alike(a: Sky, b: Sky): boolean {
-  const close = (x: number, y: number, by: number): boolean => Math.abs(around(x, y)) < by
-  return close(a.sun.azimuth, b.sun.azimuth, 0.25) && close(a.sun.elevation, b.sun.elevation, 0.15) && close(a.moon.azimuth, b.moon.azimuth, 0.5) && close(a.moon.elevation, b.moon.elevation, 0.3)
-    && a.air.thunder === b.air.thunder && close(a.air.from, b.air.from, 5) && numbers.every((key) => Math.abs(a.air[key] - b.air[key]) < (key === 'wind' ? 0.2 : 0.01))
+  return close(a.sun.azimuth, b.sun.azimuth, 0.25) && close(a.sun.elevation, b.sun.elevation, 0.15) && close(a.moon.azimuth, b.moon.azimuth, 0.5) && close(a.moon.elevation, b.moon.elevation, 0.3) && sameAir(a, b)
+}
+
+/** The same weather a minute or two later. */
+function almost(a: Sky, b: Sky): boolean {
+  return [[a.sun, b.sun], [a.moon, b.moon]].every(([x, y]) => x !== undefined && y !== undefined && close(x.azimuth, y.azimuth, SMALL_STEP) && close(x.elevation, y.elevation, SMALL_STEP)) && sameAir(a, b)
 }
 
 /** Everything that comes from above: sun or moon, sky, haze, clouds and wind. It glides from one moment to the next. */
@@ -39,6 +50,8 @@ export class Firmament {
   private readonly now = { azimuth: 200, elevation: 40, moonAzimuth: 0, moonElevation: -30, lit: 0.5, waxing: true }
   private goal: Sky | null = null
   private settled = false
+  /** The next step goes there at once. */
+  private atOnce = false
   private due = true
   private since = 1
   private ambient = 1
@@ -72,11 +85,14 @@ export class Firmament {
 
   private readonly facing: number
 
-  aim(sky: Sky): void {
+  /** Another sky to go to; false when nobody would see the difference. `atOnce`: without gliding there. */
+  aim(sky: Sky, atOnce: boolean): boolean {
     // The sun creeps on with every answer of the server; drawing the whole sky again waits until it can be seen.
-    if (this.settled && this.goal !== null && alike(this.goal, sky)) return
+    if (this.settled && this.goal !== null && alike(this.goal, sky)) return false
+    this.atOnce = atOnce || (this.settled && this.goal !== null && almost(this.goal, sky))
     this.goal = sky
     this.settled = false
+    return true
   }
 
   /** Where the sun stands in the picture, in degrees. */
@@ -101,9 +117,10 @@ export class Firmament {
       this.due = true
     }
     const changed = !this.settled && this.goal !== null
-    if (changed) this.glide(seconds, jump)
+    const atOnce = jump || (changed && this.atOnce)
+    if (changed) this.glide(seconds, atOnce)
     this.lightning(seconds, jump)
-    if (changed || this.due) this.paint(jump)
+    if (changed || this.due) this.paint(atOnce)
     this.scene.environmentIntensity = this.ambient * (1 + (open ? BRIGHTER * this.night : 0)) + this.flash.left * 3
     return changed || this.due || this.flash.left > 0
   }
