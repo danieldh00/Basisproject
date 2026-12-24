@@ -1,6 +1,6 @@
 """Computes one map of light with Blender Cycles: bake.py <scene.blend> <plan.json> <step id> <out.npy> <threads>.
 
-Everything about the room comes from the scene and the plan; this file knows no room (ADR 0103). The scene is opened
+Everything about the room comes from the scene and the plan; this file knows no room (ADR 0104). The scene is opened
 without running the scripts that a .blend file can hold.
 """
 import json

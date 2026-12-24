@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\File;
 use RuntimeException;
 
 /**
- * The light of a lifelike room, computed on this server after the room itself is already shown (ADR 0103). The app and the
+ * The light of a lifelike room, computed on this server after the room itself is already shown (ADR 0104). The app and the
  * container `light` share one folder: a package comes in as `<room>/<revision>/part-000` and further, `job.json` says that
  * it is whole, the container writes `status.json` and `out/`, and this class places the result as the new room.
  *

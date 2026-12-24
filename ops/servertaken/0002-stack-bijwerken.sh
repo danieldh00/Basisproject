@@ -177,7 +177,7 @@ resolve() {
   docker pull --quiet "$1:$IMAGE_CHANNEL" >/dev/null || return 1
   docker image inspect --format '{{index .RepoDigests 0}}' "$1:$IMAGE_CHANNEL"
 }
-# Licht van de kamers in het 3D-huis (ADR 0103): een eigen container die deze taak los van de rest bijhoudt. Best effort:
+# Licht van de kamers in het 3D-huis (ADR 0104): een eigen container die deze taak los van de rest bijhoudt. Best effort:
 # wat hier misgaat houdt de update van de app nooit tegen. Hij mag driekwart van de processors gebruiken.
 # De tag `light-1` (versie van het pakketformaat, niet van de app) staat bij het app-image, zodat er geen extra
 # GHCR-package openbaar gemaakt hoeft te worden. Een gewone update onderbreekt het rekenen niet.

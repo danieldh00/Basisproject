@@ -226,7 +226,7 @@ grep -qx 'daemon-reload' "$FAKE_STATE/systemctl" && grep -qx 'enable --now dashb
 pass "units are installed from the repo and the request path unit is enabled"
 rm "$WORK/bin/systemctl"
 
-# Licht van het 3D-huis (ADR 0103): los van de update van de app, en wat er misgaat houdt die nooit tegen.
+# Licht van het 3D-huis (ADR 0104): los van de update van de app, en wat er misgaat houdt die nooit tegen.
 printf 'services:\n  light:\n' >"$STACK_DIR/repo/ops/compose.yaml"
 printf '#!/usr/bin/env bash\necho 6\n' >"$WORK/bin/nproc"; chmod +x "$WORK/bin/nproc"
 echo light1 >"$FAKE_STATE/digest"; run || fail "update with light"

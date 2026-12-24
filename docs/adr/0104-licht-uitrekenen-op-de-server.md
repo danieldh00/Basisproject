@@ -1,4 +1,4 @@
-# ADR 0103: De server rekent het licht van een kamer uit
+# ADR 0104: De server rekent het licht van een kamer uit
 
 Status: aanvaard, 2026-12-24.
 

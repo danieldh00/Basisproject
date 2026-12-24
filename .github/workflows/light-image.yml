@@ -1,4 +1,4 @@
-# The container that computes the light of the 3D house on apps01 (ADR 0103). Apart from images.yml: it is large, changes
+# The container that computes the light of the 3D house on apps01 (ADR 0104). Apart from images.yml: it is large, changes
 # rarely and has no part in a release, so a problem here never holds up an update of the app.
 #  - pull request that touches it: build, compute an invented room and scan, push nothing
 #  - push to master: the same, and then publish that image as :light-1 next to the app image. `1` is the version of the

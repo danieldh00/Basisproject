@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 /**
  * Lets the owner's own Claude place one room file without a browser session (ADR 0093). A ticket belongs to one owner,
  * one room and one revision, lasts minutes and is only kept as a hash. It opens the upload of that file and nothing else.
- * A ticket for a package of light (ADR 0103) does not open the upload of a room, and the other way round.
+ * A ticket for a package of light (ADR 0104) does not open the upload of a room, and the other way round.
  */
 final class HouseRoomTicket
 {

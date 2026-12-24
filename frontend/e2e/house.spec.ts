@@ -173,6 +173,39 @@ test('keeps the house in the picture on a phone when nobody turns it', async ({ 
   expect(failures).toEqual([])
 })
 
+test('stops drawing while nobody touches the house, and goes on at once', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() => {
+    // Nothing is really drawn: only the number of drawn frames counts, at the pace of a graphics card.
+    const counter = window as unknown as { drawn: number; frames: number }
+    counter.drawn = 0
+    counter.frames = 0
+    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+      Object.assign(WebGL2RenderingContext.prototype, { [name]: () => counter.drawn++ })
+    }
+    const request = window.requestAnimationFrame.bind(window)
+    window.requestAnimationFrame = (frame) => request((time) => {
+      const before = counter.drawn
+      frame(time)
+      if (counter.drawn > before) counter.frames++
+    })
+  })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
+  const frames = async (ms: number): Promise<number> => {
+    const read = (): Promise<number> => page.evaluate(() => (window as unknown as { frames: number }).frames)
+    const before = await read()
+    await page.waitForTimeout(ms)
+    return (await read()) - before
+  }
+  // The example has wind and running power. A new value may ask for a frame now and then, but nothing keeps going.
+  await expect.poll(() => frames(4000), { timeout: 60_000 }).toBeLessThan(10)
+  await page.locator('.canvas').focus()
+  await page.keyboard.press('ArrowLeft')
+  expect(await frames(2000)).toBeGreaterThan(20)
+})
+
 test('refuses an owner without 2FA', async ({ page }) => {
   await mockApi(page, 'owner-without-2fa')
   await page.goto('/huis/')

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { LightNote } from './model/lightWork'
 
-/** The light that the server computes: one folded line under the title, with the progress behind it (ADR 0103). */
+/** The light that the server computes: one folded line under the title, with the progress behind it (ADR 0104). */
 defineProps<{ note: LightNote }>()
 const emit = defineEmits<{ show: [] }>()
 </script>

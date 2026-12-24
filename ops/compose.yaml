@@ -230,7 +230,7 @@ services:
     depends_on:
       app: { condition: service_started }
 
-  # Computes the light of the lifelike rooms (ADR 0103). It shares one folder with app (takes the package in) and
+  # Computes the light of the lifelike rooms (ADR 0104). It shares one folder with app (takes the package in) and
   # scheduler (places the result) and nothing else: no network, no secrets, no database. Other work always goes first:
   # LIGHT_CPUS is three quarters of the processors of this host (servertaak 0002 works it out) and on top of that it only
   # gets what others leave. Own profile: 0002 starts it by itself, so it can never hold up or roll back an update.

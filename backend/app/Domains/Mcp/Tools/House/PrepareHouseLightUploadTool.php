@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tool;
 #[Description('Lets the server compute the exact light of a lifelike room in the live 3D house (/huis), so you do not have to wait for it. First place the room with approximate light (prepare-house-room-upload); then send the package (a zip with scene.blend, plan.json, masks.npz and that room.kamer) cut in parts of at most the given size. Send each part as its own multipart POST to the given url with {part} counting from 0, with the ticket in the given header and the fields `revision` and `file`; the last answer says complete: true. After that nothing is left to do: the server computes for an hour or more and places the result by itself, unless the room was changed in the meantime. The owner sees the progress in the house. A new package for the same room replaces the one before. Never write the ticket or the address in a repository, pull request, document or message. The answer also lists what the server is computing now.')]
 final class PrepareHouseLightUploadTool extends Tool
 {
-    /** Owner only: the package holds the private house (ADR 0093, ADR 0103). */
+    /** Owner only: the package holds the private house (ADR 0093, ADR 0104). */
     public function shouldRegister(): bool
     {
         return McpRoles::owner();

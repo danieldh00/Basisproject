@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Computes the light of the lifelike rooms (ADR 0103): Blender as a Python module, without a screen and without network.
+# Computes the light of the lifelike rooms (ADR 0104): Blender as a Python module, without a screen and without network.
 # Build from the repo root: docker build -f ops/docker/light/Dockerfile .
 # Its tag (`light-1`, next to the app image) is the version of the package format, not of the app: it only changes with
 # this folder.

@@ -1,6 +1,6 @@
 import type { LightJob } from '@/api/houseLight'
 
-/** What the page says about the light that the server computes (ADR 0103). */
+/** What the page says about the light that the server computes (ADR 0104). */
 export interface LightNote {
   tone: 'busy' | 'ready' | 'trouble'
   /** The line that is always in sight. */

@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { api, type ApiClient } from './http'
 
-/** How far the server is with the light of the lifelike rooms (ADR 0103). */
+/** How far the server is with the light of the lifelike rooms (ADR 0104). */
 const utcTimestamp = z.iso.datetime()
 const lightJobs = z.object({
   data: z.array(z.object({

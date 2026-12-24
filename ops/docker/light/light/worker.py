@@ -1,4 +1,4 @@
-"""Computes the light of the rooms that the app puts in the shared folder (ADR 0103).
+"""Computes the light of the rooms that the app puts in the shared folder (ADR 0104).
 
 /light/<room>/<revision>/ is one job. The app writes part-000, part-001, … and then job.json; this program unpacks them,
 computes one map after another, writes status.json for the page and leaves the finished parts in out/. The app places

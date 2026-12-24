@@ -5,7 +5,7 @@ namespace App\Domains\House\Console;
 use App\Domains\House\HouseLight;
 use Illuminate\Console\Command;
 
-/** Places the light that the container `light` has finished (ADR 0103). */
+/** Places the light that the container `light` has finished (ADR 0104). */
 final class SettleHouseLightCommand extends Command
 {
     protected $signature = 'house:settle-light';

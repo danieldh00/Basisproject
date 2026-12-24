@@ -16,7 +16,7 @@ use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
-/** The server computes the light of a room and places it by itself (ADR 0103). The container is played by this test. */
+/** The server computes the light of a room and places it by itself (ADR 0104). The container is played by this test. */
 final class HouseLightTest extends TestCase
 {
     use RefreshDatabase;

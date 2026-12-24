@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 
-/** One part of a package for the light of a room; the right and everything about the room come from the ticket (ADR 0103). */
+/** One part of a package for the light of a room; the right and everything about the room come from the ticket (ADR 0104). */
 final class UploadHouseLightRequest extends FormRequest
 {
     /** @var array{owner: User, room: string, level: int, light: array{base: string, parts: int}|null}|null */
