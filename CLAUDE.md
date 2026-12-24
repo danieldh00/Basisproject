@@ -68,3 +68,9 @@ Session tool: Graphify (`graphifyy`, pinned version in `.claude/hooks/graphify-s
 - Mandatory first step for `/nieuwe-route`, `/nieuwe-migratie`, `/nieuw-scherm` and in the subagents `map` and `callers`. PostToolUse hook `graphify-update.sh` refreshes the graph after a change.
 - `graphify-out/` is in `.gitignore` and is never committed. After big changes: `graphify update .`.
 - Guidance: `.claude/hooks/graphify-guard.sh` gives a hint with graph hits on Grep/Read (never blocks). Docs: `graphify section "<heading>"`. No `graphify claude install`.
+
+## External search and research: Firecrawl
+- Use the Firecrawl connector by default for external data and research: web search, reading pages, structured data (Alexandria), developer docs, papers and legislation. So not WebSearch, WebFetch or the `web-fetch` agent.
+- If the Firecrawl tools are deferred, load them first with ToolSearch (query `firecrawl`). Pass the same instruction to subagents that search externally.
+- Fall back to other web tools only when Firecrawl is missing, fails or does not fit (page behind a login, local page). Say so in one line.
+- Never put customer names, personal data, internal hostnames or secrets in queries or in `objective`.
