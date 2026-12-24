@@ -67,6 +67,9 @@ export class Lifelike {
   private lamps: number[]
   private moment: RoomMoment | null = null
   private known = ''
+  /** Whether the last `step` changed anything that throws a shadow. */
+  thrown = true
+  private casts = ''
   private working = false
   private lit = false
   private gone = false
@@ -230,7 +233,8 @@ export class Lifelike {
       geometry.setAttribute('aGroup', new BufferAttribute(groups, 1))
       geometry.setIndex(new BufferAttribute(corners(all, m.index, m.triangles, m.count), 1))
       const mesh = new Mesh(geometry, material)
-      mesh.frustumCulled = false
+      // Out of the picture it costs nothing, except furniture: that is moved on the graphics card, where nobody can tell.
+      mesh.frustumCulled = !m.groups.some(([group]) => this.spares.has(this.room.groups[group]?.id ?? ''))
       const solid = about.clear === undefined && about.bulb === undefined
       mesh.castShadow = solid
       mesh.receiveShadow = solid
@@ -390,6 +394,10 @@ export class Lifelike {
       this.uniforms.uSeen.value[i] = towards(now, next)
       this.cast.value[i] = (g.curtains !== undefined || this.spares.has(g.id)) && this.out[i] === true ? 0 : 1
     })
+    // It throws its shadow as soon as it is there, and the house drops its own version halfway (`parts.ts`).
+    const casts = [this.group.visible, this.share > 0.5, this.taken > 0.5, ...this.cast.value].join()
+    this.thrown = carried || casts !== this.casts
+    this.casts = casts
     const ratio = (want: number, have: number): number => (have > 0.001 ? want / have : 0)
     this.uniforms.uSun.value.setRGB(ratio(this.sun[0], above.sunlight.r), ratio(this.sun[1], above.sunlight.g), ratio(this.sun[2], above.sunlight.b))
     return moving

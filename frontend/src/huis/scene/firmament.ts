@@ -3,7 +3,7 @@ import { Color, DirectionalLight, Fog, Vector2, Vector3, type Camera, type Scene
 import { calmAir, type Air, type Sky } from '../model/air'
 import type { HouseModel } from '../model/schema'
 import { skyward } from '../model/sky'
-import { ALONE } from './finish'
+import { ALONE, LIVE } from './finish'
 import { lookFor } from './look'
 import type { WeatherUniforms } from './parts'
 import { Dome } from './sky'
@@ -60,6 +60,8 @@ export class Firmament {
   /** The sun as it falls on the house; nothing at night. */
   readonly sunlight = new Color(0, 0, 0)
   private drift = 0
+  /** Whether the last `step` moved the lamp that throws the shadows. */
+  shifted = true
   private flash = { at: 6, left: 0 }
   private open = false
   private readonly middle: Vector3
@@ -75,6 +77,8 @@ export class Firmament {
     target.position.copy(this.middle)
     this.light.castShadow = true
     this.light.layers.enable(ALONE)
+    // Three.js prepares every material again when a drawing sees other lights than the one before it.
+    this.light.layers.enable(LIVE)
     shadow.mapSize.set(shadows, shadows)
     shadow.normalBias = 0.025
     shadow.bias = -0.0004
@@ -108,6 +112,7 @@ export class Firmament {
 
   /** Moves on by a frame; true while the light changes. `jump` goes there at once, `open` is a floor seen from above. */
   step(seconds: number, jump: boolean, open: boolean): boolean {
+    this.shifted = false
     if (!jump) this.weather.uTime.value = (this.weather.uTime.value + seconds) % 7200
     this.drift = (this.drift + seconds * (0.002 + this.air.wind * 0.0012)) % 1000
     this.dome.set('uDrift', this.drift)
@@ -181,7 +186,11 @@ export class Firmament {
     const from = moonlit ? { azimuth: now.moonAzimuth, elevation: now.moonElevation } : { azimuth: now.azimuth, elevation: now.elevation }
     // A lamp right on the horizon would draw shadows without end.
     const way = new Vector3(...skyward({ ...from, elevation: Math.max(5, from.elevation) }, this.facing))
-    this.light.position.copy(this.middle).addScaledVector(way, this.reach * 2)
+    const at = this.middle.clone().addScaledVector(way, this.reach * 2)
+    if (!at.equals(this.light.position)) {
+      this.light.position.copy(at)
+      this.shifted = true
+    }
     // In the dark an open floor still has to be readable, like a map under a lamp: neutral light instead of the blue of the night.
     const lamp = this.open ? look.night : 0
     const night = look.top.clone().add(look.side)

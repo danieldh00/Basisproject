@@ -294,6 +294,7 @@ export class HouseScene {
 
   /** The lights and what stands in the house follow the level that is open. */
   private open(): void {
+    this.shadowsDue = true
     this.contents.open()
     this.spots.open(this.viewer.shown)
     this.daylight.open(this.viewer.shown)
@@ -518,12 +519,14 @@ export class HouseScene {
     this.daylight.shine(this.firmament.skylight, 1 - this.firmament.night, shown !== null)
     if (this.kindle(seconds, shown === null ? this.firmament.night : 0)) busy = true
     this.rain.update(this.firmament.air, this.firmament.wind, 1 - 0.72 * this.firmament.night, this.house.parts.weather.uTime.value, this.calm ? 0 : seconds, controls.target, camera, this.renderer.domElement.height)
-    // Shadows only change when the light, a wall or a roof moves, or once after that.
+    // The shadows draw the whole house again from the sun, and cost more than the picture itself. So only when something
+    // that throws one changed, and not because the camera flies.
     this.frames++
-    const often = !this.small || this.frames % SHADOW_FRAMES === 0
-    const moves = busy || sky
-    if (moves ? often : this.shadowsDue) this.renderer.shadowMap.needsUpdate = true
-    this.shadowsDue = moves
+    if (this.firmament.shifted || this.house.parts.cast || this.rooms?.thrown === true) this.shadowsDue = true
+    if (this.shadowsDue && (!(busy || sky) || !this.small || this.frames % SHADOW_FRAMES === 0)) {
+      this.renderer.shadowMap.needsUpdate = true
+      this.shadowsDue = false
+    }
     if (!this.calm && !resting) streams?.advance(seconds)
     const alive = this.alive(now, resting)
     this.contents.fit(camera)
@@ -570,7 +573,7 @@ export class HouseScene {
       return
     }
     this.finish.take(this.scene, this.viewer.camera, { night: this.firmament.night, open: this.viewer.shown !== null, solid: 1 - this.ghost.now }, quick, quick ? this.scale : 1, once)
-    this.finish.show(this.scene, this.viewer.camera)
+    this.finish.show(this.scene, this.viewer.camera, true)
   }
 
   /** Lowers the resolution while something moves when the device cannot keep up; a picture that stands still is always sharp. */

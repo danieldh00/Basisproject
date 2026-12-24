@@ -89,6 +89,9 @@ const BOUNCED = 0.42
 const WINDOW_LIGHT = 34
 /** So many lamps of the devices shine at once; every light costs time on every pixel. */
 export const MAX_LIGHTS = 4
+/** A step smaller than one dot of the shadow, in metres or as a share of a part that fades: nobody sees it. */
+const SHADE_STEP = 0.01
+
 /** A lamp indoors does not shine through the wall on the garden, nor the lamp on the wall into the rooms. */
 const lights = ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', `getPointLightInfo( pointLight, geometryPosition, directLight );
 \t\tdirectLight.color *= abs(uIndoors[ i ] - outdoors);`)
@@ -98,6 +101,8 @@ export class Parts {
   /** The same table for the shadows: there the house stays whole, so the sun only comes in through the windows. */
   private readonly casting: IUniform<Vector4[]> = { value: Array.from({ length: MAX_PARTS }, () => new Vector4(OPEN, 1, 0, 0)) }
   private readonly standing = new Set<number>()
+  /** Whether the last `step` changed anything that throws a shadow. Most of what makes way for the view keeps its shadow. */
+  cast = true
   readonly weather: WeatherUniforms = { uTime: { value: 0 }, uWind: { value: new Vector2() }, uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uOutside: { value: new Vector3(1, 1, 1) } }
   readonly cut: CutUniforms = {
     uCut: { value: new Vector2() }, uOpen: { value: 0 }, uIndoors: { value: Array.from({ length: MAX_LIGHTS }, () => 1) }, uSpotCount: { value: 0 },
@@ -140,6 +145,7 @@ export class Parts {
   step(seconds: number, jump: boolean): boolean {
     const t = jump ? 1 : 1 - Math.exp(-seconds * 7)
     let moving = false
+    this.cast = false
     this.goals.forEach((goal, i) => {
       const now = this.uniform.value[i]
       if (now === undefined) return
@@ -149,7 +155,15 @@ export class Parts {
         return Math.abs(to - from) < 0.004 ? to : from + (to - from) * t
       }
       now.set(next(now.x, goal.cut), next(now.y, goal.fade), next(now.z, goal.lift), goal.shade ? 1 : 0)
-      if (!this.standing.has(i)) this.casting.value[i]?.copy(now)
+      const shade = this.casting.value[i]
+      if (this.standing.has(i) || shade === undefined) return
+      // As in the shader of the shadow: a part with a lasting shadow does not fade there, and what is gone throws none.
+      const [was, is] = [Math.max(shade.y, shade.w), Math.max(now.y, now.w)]
+      const far = Math.max(Math.abs(is - was), was + is === 0 ? 0 : Math.max(Math.abs(now.x - shade.x), Math.abs(now.z - shade.z)))
+      const arrived = now.x === goal.cut && now.y === goal.fade && now.z === goal.lift
+      if (far === 0 || (far < SHADE_STEP && !arrived)) return
+      this.cast = true
+      shade.copy(now)
     })
     return moving
   }
