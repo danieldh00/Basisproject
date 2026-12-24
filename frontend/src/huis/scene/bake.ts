@@ -4,6 +4,8 @@ import {
   WebGLRenderTarget, type Texture,
 } from 'three'
 
+import { fingerprint } from '@/api/houseStore'
+
 /**
  * Soft daylight, worked out once on the visitor's own graphics chip: from many directions of the sky it checks which
  * surfaces see it, and adds that up in the light map. That gives the soft corners and shade of an architect's model at
@@ -11,6 +13,8 @@ import {
  */
 const DIRECTIONS = 144
 const SHADOW = 1024
+/** Raise this when the way the light is worked out changes: kept light of an older way is then not used any more. */
+const WAY = 1
 
 const depthVertex = /* glsl */ `
   attribute vec2 aLight;
@@ -62,6 +66,13 @@ const finishFragment = /* glsl */ `
     float open = total.y > 0.001 ? total.x / total.y : 0.45;
     gl_FragColor = vec4(vec3(mix(0.24, 1.0, open)), 1.0);
   }`
+
+/** The name under which the light of these shapes is kept; null where the browser cannot make one. */
+export async function lightKey(geometry: BufferGeometry, atlas: number): Promise<string | null> {
+  const lists = ['position', 'normal', 'uv1', 'aLight'].map((name) => geometry.getAttribute(name).array as Float32Array<ArrayBuffer>)
+  const shapes = await fingerprint(new Uint8Array(await new Blob(lists).arrayBuffer()))
+  return shapes === null ? null : `${String(WAY)} ${String(atlas)} ${shapes}`
+}
 
 export interface Bake {
   texture: Texture
