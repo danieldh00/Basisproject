@@ -1,13 +1,13 @@
-import { BackSide, DoubleSide, Mesh, MeshDepthMaterial, MeshStandardMaterial, type BufferGeometry, type DataTexture, type Scene, type Texture } from 'three'
+import { BackSide, Color, DoubleSide, Mesh, MeshDepthMaterial, MeshStandardMaterial, type BufferGeometry, type DataTexture, type Scene, type Texture } from 'three'
 
 import type { HouseModel, MaterialName } from '../model/schema'
 import { breath } from './breath'
-import { paintAll, texturesOf, type SurfaceTextures } from './dressing'
+import { paintAll, plainTexture, texturesOf, type SurfaceTextures } from './dressing'
 import { cardNames, drawCard, type CardName } from './foliage'
 import type { Parts, Surface } from './parts'
 import { seeded } from './random'
 import type { InnerName, SurfaceName } from './surfaces'
-import { defaultColours } from './textures'
+import { defaultColours, isPainted } from './textures'
 
 const roughness: Partial<Record<MaterialName, number>> = {
   brick: 0.9, plaster: 0.95, white: 0.45, dark: 0.5, trim: 0.45, glass: 0.06, frosted: 0.5, planks: 0.5, carpet: 1, fabric: 0.95, tiles: 0.4, pavers: 0.9, clinkers: 0.9, corrugated: 0.7,
@@ -26,20 +26,35 @@ export class Skin {
   private readonly geometries: BufferGeometry[] = []
   private readonly shells: Mesh[] = []
   private readonly solids: Mesh[] = []
+  /** What is seen of the closed house; the other materials only show when a floor is open. */
+  private readonly outdoors = new Set<SurfaceName>()
+  /** These stand in until the real pictures are there. */
+  private readonly level = plainTexture([128, 128, 255, 255])
+  private readonly lit = plainTexture([255, 255, 255, 255])
+  private readonly plain: DataTexture[] = [this.level, this.lit]
 
-  constructor(private readonly scene: Scene, private readonly parts: Parts, private readonly colours: HouseModel['colours']) {}
+  constructor(private readonly scene: Scene, private readonly parts: Parts, private readonly colours: HouseModel['colours']) {
+    this.lit.channel = 1
+  }
 
   /** The house itself. */
   house(geometries: Iterable<[SurfaceName, BufferGeometry]>): void {
     for (const [name, geometry] of geometries) {
       this.solids.push(this.solid(geometry, this.material(name), name))
+      const where = geometry.getAttribute('aPart')
+      let outside = 0
+      for (let i = 0; i < where.count; i += 3) if (where.getW(i) >= 1) outside += 3
+      if (outside > where.count * MOSTLY) this.outdoors.add(name)
       if (name !== 'glass' && !isCard(name)) this.shell(geometry, name)
     }
   }
 
   /** What stands around the plot. */
   around(geometries: Iterable<[SurfaceName, BufferGeometry]>): void {
-    for (const [name, geometry] of geometries) this.solid(geometry, this.material(name, this.outer), name)
+    for (const [name, geometry] of geometries) {
+      this.solid(geometry, this.material(name, this.outer), name)
+      this.outdoors.add(name)
+    }
   }
 
   /** One mesh per material, with a shadow that follows the moving parts. */
@@ -51,7 +66,10 @@ export class Skin {
     mesh.castShadow = name !== 'glass' && name !== 'grass'
     const depth = new MeshDepthMaterial({ side: foliage ? DoubleSide : BackSide })
     this.parts.attach(depth, isCard(name) ? 'card-shade' : 'shade')
-    if (isCard(name)) this.holes.set(name, [...(this.holes.get(name) ?? []), depth])
+    if (isCard(name)) {
+      Object.assign(depth, { map: this.lit, alphaTest: HOLES })
+      this.holes.set(name, [...(this.holes.get(name) ?? []), depth])
+    }
     mesh.customDepthMaterial = depth
     this.depths.push(depth)
     this.geometries.push(geometry)
@@ -89,9 +107,25 @@ export class Skin {
       material.forceSinglePass = true
     }
     material.name = name
+    // From the start with the pictures it will have: another program later would hold up the page.
+    if (isCard(name)) Object.assign(material, { map: this.lit, alphaTest: HOLES })
+    else if (isPainted(name)) {
+      material.map = this.stand(colour)
+      material.normalMap = this.level
+      material.color.set('#ffffff')
+    }
+    if (set === this.materials) material.aoMap = this.lit
     this.parts.attach(material, surfaceOf(name))
     set.set(name, material)
     return material
+  }
+
+  /** One pixel in the colour of a material. */
+  private stand(colour: string): DataTexture {
+    const { r, g, b } = new Color(colour).convertLinearToSRGB()
+    const texture = plainTexture([r * 255, g * 255, b * 255, 255], true)
+    this.plain.push(texture)
+    return texture
   }
 
   /** A copy that only fills the depth, so a see-through house shows its nearest side and not every wall behind it. */
@@ -146,18 +180,35 @@ export class Skin {
     }
   }
 
-  /** Draws the materials without holding up the page; stops when `gone` says so. */
-  async draw(anisotropy: number, gone: () => boolean): Promise<void> {
+  /**
+   * Draws the materials without holding up the page; stops when `gone` says so. Those of the closed house come first and
+   * are awaited here; `rest` ends when the ones indoors are there too. `send` gets each new picture.
+   */
+  async draw(anisotropy: number, gone: () => boolean, send: (texture: Texture) => void): Promise<{ rest: Promise<void> }> {
     const names = [...new Set([...this.materials.keys(), ...this.outer.keys()])]
-    const painted = paintAll(names.filter((name) => !isCard(name)).map((name) => ({ name, colour: this.colour(name) })), (name, painting) => {
-      if (painting !== null) this.clothe(name, texturesOf(painting, anisotropy))
-    }, gone)
+    const seen = (name: SurfaceName): boolean => this.outdoors.has(name)
+    const orders = names.filter((name) => !isCard(name)).filter(isPainted).sort((a, b) => Number(seen(b)) - Number(seen(a)))
+    const first = new Set<SurfaceName>(orders.filter(seen))
+    let ready = (): void => undefined
+    const outside = new Promise<void>((resolve) => { ready = resolve })
+    const rest = paintAll(orders.map((name) => ({ name, colour: this.colour(name) })), (name, painting) => {
+      if (painting !== null) {
+        const pictures = texturesOf(painting, anisotropy)
+        this.clothe(name, pictures)
+        send(pictures.map)
+        send(pictures.normalMap)
+      }
+      first.delete(name)
+      if (first.size === 0) ready()
+    }, gone).finally(ready)
+    if (first.size === 0) ready()
     for (const name of names.filter(isCard)) {
-      await new Promise((resolve) => setTimeout(resolve))
-      if (gone()) return
+      await breath()
+      if (gone()) break
       this.dress(name, drawCard(name, seeded(cardNames.indexOf(name) + 3), anisotropy))
     }
-    await painted
+    await outside
+    return { rest }
   }
 
   private clothe(name: SurfaceName, { map, normalMap }: SurfaceTextures): void {
@@ -165,9 +216,6 @@ export class Skin {
       if (material === undefined) continue
       material.map = map
       material.normalMap = normalMap
-      // The colour is in the texture now.
-      material.color.set('#ffffff')
-      material.needsUpdate = true
     }
   }
 
@@ -177,24 +225,20 @@ export class Skin {
     for (const material of [this.materials.get(name), this.outer.get(name), ...(this.holes.get(name) ?? [])]) {
       if (material === undefined) continue
       material.map = map
-      material.alphaTest = 0.3
-      material.needsUpdate = true
     }
   }
 
   /** Puts the soft light on the house. */
   shade(light: Texture): void {
     light.channel = 1
-    for (const material of this.materials.values()) {
-      material.aoMap = light
-      material.needsUpdate = true
-    }
+    for (const material of this.materials.values()) material.aoMap = light
   }
 
   dispose(): void {
     for (const depth of this.depths) depth.dispose()
     for (const { material } of this.shells) if (material instanceof MeshDepthMaterial) material.dispose()
     for (const geometry of this.geometries) geometry.dispose()
+    for (const texture of this.plain) texture.dispose()
     for (const m of [...this.materials.values(), ...this.outer.values()]) {
       m.map?.dispose()
       m.normalMap?.dispose()
@@ -202,6 +246,11 @@ export class Skin {
     }
   }
 }
+
+/** From this share of its surface outdoors a material has to be there for the first picture. */
+const MOSTLY = 0.3
+/** What is fainter than this in the drawing of a card is a hole. */
+const HOLES = 0.3
 
 const isInner = (name: SurfaceName): name is InnerName => name === 'bark' || name === 'slabs' || name === 'cap' || name === 'petals' || name === 'weave'
 const isCard = (name: SurfaceName): name is CardName => (cardNames as readonly string[]).includes(name)

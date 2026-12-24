@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import { ApiError } from '@/api/errors'
 import { fetchHouseDevices, fetchHouseModel } from '@/api/house'
 
+import { answerTo } from './ahead'
 import HouseStage from './HouseStage.vue'
 import LiveHouse from './LiveHouse.vue'
 import LiveValue from './LiveValue.vue'
@@ -59,7 +60,7 @@ async function list(): Promise<void> {
   if (timer !== null) clearTimeout(timer)
   try {
     if (document.visibilityState === 'visible') {
-      const answer = await fetchHouseDevices()
+      const answer = await answerTo('devices', fetchHouseDevices)
       if (answer?.devices != null) known.value = JSON.stringify(answer.devices)
       if (answer !== null) arrange.receive(answer.layout)
       await renew(answer?.house_at)
@@ -80,7 +81,7 @@ async function load(): Promise<void> {
       state.value = { kind: 'house', model: exampleHouse(), source: exampleSource(), at: '' }
       return
     }
-    const [stored] = await Promise.all([fetchHouseModel(), list()])
+    const [stored] = await Promise.all([answerTo('model', fetchHouseModel), list()])
     state.value = stored === null ? { kind: 'none' } : { kind: 'house', model: stored.model, source: dashboardSource, at: stored.uploaded_at }
   } catch (e) {
     state.value = { kind: 'failed', message: e instanceof ApiError ? e.userMessage : 'Laden mislukt.' }

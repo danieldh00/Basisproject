@@ -27,6 +27,14 @@ export function texturesOf({ colour, normal, size: [w, h], period: [pw, ph] }: P
   return { map, normalMap: make(normal) }
 }
 
+/** One pixel that stands in until a surface is painted: its programs are the same, so they can be built meanwhile. */
+export function plainTexture(pixel: [number, number, number, number], coloured = false): DataTexture {
+  const texture = new DataTexture(new Uint8Array(pixel), 1, 1, RGBAFormat)
+  if (coloured) texture.colorSpace = SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
+}
+
 export interface Order<N extends MaterialName | InnerName = MaterialName | InnerName> {
   name: N
   colour: string
@@ -37,7 +45,7 @@ export type Answer = { name: string; painting: Painting | null }
 const WORKERS = 4
 
 /**
- * Paints surfaces in workers, several at the same time, and hands each over as soon as it is there. This is by far the
+ * Paints surfaces in workers, several at the same time and in this order, and hands each over as soon as it is there. This is by far the
  * most work when the page opens, and the page keeps responding meanwhile. Where there are no workers, or one fails, the
  * page paints what is left itself.
  */

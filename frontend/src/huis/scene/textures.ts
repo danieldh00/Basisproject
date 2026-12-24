@@ -557,6 +557,10 @@ export interface Painting {
   period: [number, number]
 }
 
+const plainNames = new Set<MaterialName | InnerName>(['white', 'dark', 'trim', 'glass', 'far-glass', 'frosted', 'metal', 'brass', 'worktop', 'lacquer', 'lime', 'panelling', 'leaves', 'blossom'])
+/** Whether a surface has a drawing; a plain one only needs its colour. A list, because preparing a drawing already takes time. */
+export const isPainted = (name: MaterialName | InnerName): boolean => !plainNames.has(name)
+
 /** Null for a plain surface, which only needs its colour. */
 export function paintSurface(name: MaterialName | InnerName, colour: string): Painting | null {
   const chosen = recipe(name, parseColour(colour))
