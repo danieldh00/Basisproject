@@ -289,18 +289,20 @@ export class Finish {
     const { renderer, stage } = this
     const { shadowMap } = renderer
     const due = shadowMap.needsUpdate
-    const { visible } = object
+    const { visible, frustumCulled } = object
     const { mask } = object.layers
     const eye = camera.clone()
     eye.layers.set(ALONE)
     shadowMap.needsUpdate = false
     object.visible = true
+    object.frustumCulled = false
     object.layers.enable(ALONE)
     renderer.setRenderTarget(stage)
     renderer.render(scene, eye)
     renderer.setRenderTarget(null)
     object.layers.mask = mask
     object.visible = visible
+    object.frustumCulled = frustumCulled
     shadowMap.needsUpdate = due
   }
 
@@ -344,7 +346,10 @@ export class Finish {
       this.once(scene, camera, mood, quick, w, h)
       passes.show.blending = i === 0 ? NoBlending : CustomBlending
       this.run(passes.show, this.done, { uWeight: 1 / steps.length })
+      // Nothing moves between these drawings of one picture.
+      scene.matrixWorldAutoUpdate = false
     })
+    scene.matrixWorldAutoUpdate = true
     projectionMatrix.copy(this.straight)
     projectionMatrixInverse.copy(projectionMatrix).invert()
     renderer.autoClear = true
@@ -380,15 +385,21 @@ export class Finish {
     if (mood.open) spread(this.soft, true, 0.9)
   }
 
-  /** The finished picture on the screen, with what moves on top. */
-  show(scene: Scene, camera: PerspectiveCamera): void {
+  /** The finished picture on the screen, with what moves on top. `placed`: straight after `take`, so everything has its place. */
+  show(scene: Scene, camera: PerspectiveCamera, placed = false): void {
     const { renderer } = this
     const { background } = scene
     this.run(this.passes.screen, null, {})
     renderer.autoClear = false
     scene.background = null
     camera.layers.set(LIVE)
+    // Only the whole house may draw the shadows: here they would hold nothing but what moves.
+    const due = renderer.shadowMap.needsUpdate
+    renderer.shadowMap.needsUpdate = false
+    scene.matrixWorldAutoUpdate = !placed
     renderer.render(scene, camera)
+    scene.matrixWorldAutoUpdate = true
+    renderer.shadowMap.needsUpdate = due
     camera.layers.enable(0)
     scene.background = background
     renderer.autoClear = true

@@ -203,6 +203,39 @@ test('stops drawing while nobody touches the house, and goes on at once', async 
   expect(await frames(2000)).toBeGreaterThan(20)
 })
 
+test('draws the shadows once, not again for every step around the house', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.addInitScript(() => {
+    const counter = window as unknown as { shadows: number }
+    counter.shadows = 0
+    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced']) {
+      Object.assign(WebGL2RenderingContext.prototype, { [name]: () => undefined })
+    }
+    // On software rendering the picture of the shadows is the only one of 1024 by 1024.
+    const viewport = Object.getOwnPropertyDescriptor(WebGL2RenderingContext.prototype, 'viewport')?.value as (...at: number[]) => void
+    Object.assign(WebGL2RenderingContext.prototype, {
+      viewport(this: WebGL2RenderingContext, x: number, y: number, width: number, height: number) {
+        if (width === 1024 && height === 1024) counter.shadows++
+        viewport.call(this, x, y, width, height)
+      },
+    })
+  })
+  await mockApi(page)
+  await page.goto('/huis/voorbeeld')
+  await expect(page.locator('.canvas.shown')).toBeVisible(DRAWN)
+  const shadows = (): Promise<number> => page.evaluate(() => (window as unknown as { shadows: number }).shadows)
+  await page.waitForTimeout(3000)
+  const before = await shadows()
+  expect(before).toBeGreaterThan(0)
+  await page.locator('.canvas').focus()
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press('ArrowLeft')
+    await page.waitForTimeout(100)
+  }
+  // Now and then the sun or the weather of the example moves on.
+  expect(await shadows() - before).toBeLessThan(12)
+})
+
 test('refuses an owner without 2FA', async ({ page }) => {
   await mockApi(page, 'owner-without-2fa')
   await page.goto('/huis/')

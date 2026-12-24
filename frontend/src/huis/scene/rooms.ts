@@ -206,6 +206,11 @@ export class Rooms {
     return this.built.some((room) => room.stands(level, middle))
   }
 
+  /** Whether the last `step` changed a shadow. */
+  get thrown(): boolean {
+    return this.built.some((room) => room.thrown)
+  }
+
   /** Follows the viewer, the sky and the curtains; true while something moves. */
   step(seconds: number, jump: boolean, eye: { x: number; y: number; z: number }, above: Above, curtainsOpen: boolean): boolean {
     const moving = this.built.filter((room) => room.step(seconds, jump, eye, above, curtainsOpen)).length > 0

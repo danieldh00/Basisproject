@@ -102,7 +102,11 @@ export class Devices {
   constructor(private readonly house: HouseModel, file: HouseDevices, private readonly calm: boolean, private readonly indoors: number[] = []) {
     this.haloMap = halo()
     this.lights = Array.from({ length: MAX_LIGHTS }, () => new PointLight('#ffd9a0', 0, 5, 1.6))
-    for (const light of this.lights) light.layers.enable(ALONE)
+    // On every layer: Three.js prepares every material again when a drawing sees other lights than the one before it.
+    for (const light of this.lights) {
+      light.layers.enable(ALONE)
+      light.layers.enable(LIVE)
+    }
     this.group.add(...this.lights)
     for (const device of file.devices.filter((d) => d.placed)) {
       const level = Math.max(0, house.levels.findIndex((l) => l.id === device.level))
