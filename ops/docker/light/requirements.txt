@@ -1,0 +1,32 @@
+# bpy (Blender as a module) and oidn (denoiser) do the work; numpy and pillow read and write the maps. The rest is what bpy asks for.
+# One wheel per package: Python 3.13 on x86-64. Older bpy versions leave PyPI, but stay on download.blender.org.
+--extra-index-url https://download.blender.org/pypi/
+--only-binary :all:
+attrs==26.1.0 \
+    --hash=sha256:c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309
+bpy==5.3.1 \
+    --hash=sha256:840909a6f9295f38a9316372300cf2c98aa27831e1a75bf9e94d41c786c01177
+cattrs==26.2.1 \
+    --hash=sha256:a12aaa3453dc8f633a815293179f08b7421ed18d2575c459c3c736f840beac24
+certifi==2026.11.20 \
+    --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f
+charset-normalizer==3.5.3 \
+    --hash=sha256:96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132
+cython==3.3.2 \
+    --hash=sha256:93ebae3f7d1cd0ce5e49cdc8df2e83c54596fe2f1971767738efb78f43e4032b
+idna==3.22 \
+    --hash=sha256:31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4
+numpy==2.5.5 \
+    --hash=sha256:824025655df929268bfe6b47ed91a00d14209a6f760847cf150be446829e1ce4
+oidn==0.2.1 \
+    --hash=sha256:8ff1719ab1daa00dacecfde783b3d7cf6315fcb9e7d54320e4f1779a87c701ca
+pillow==13.0.0 \
+    --hash=sha256:5f56499c1a74d2b862beb0c33b8016f99d095858455df9d21583bbbc1c15b582
+requests==2.34.2 \
+    --hash=sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0
+typing-extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8
+urllib3==2.8.1 \
+    --hash=sha256:12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435
+zstandard==0.26.0 \
+    --hash=sha256:11a4300b83d33dc531e33f2680750ed336af385c0b8a28152aa8b05cdfd92e82

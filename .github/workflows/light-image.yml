@@ -1,0 +1,67 @@
+# The container that computes the light of the 3D house on apps01 (ADR 0104). Apart from images.yml: it is large, changes
+# rarely and has no part in a release, so a problem here never holds up an update of the app.
+#  - pull request that touches it: build, compute an invented room and scan, push nothing
+#  - push to master: the same, and then publish that image as :light-1 next to the app image. `1` is the version of the
+#    package format (backend HouseLight::FORMAT), so an app and a container that do not fit together never meet.
+name: Light image
+
+on:
+  pull_request:
+    paths: ['ops/docker/light/**', '.github/workflows/light-image.yml']
+  push:
+    branches: [master]
+    paths: ['ops/docker/light/**', '.github/workflows/light-image.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: light-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/basisproject-app
+
+jobs:
+  # Runs PR code, so it only gets read access.
+  light:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: docker build -f ops/docker/light/Dockerfile -t smoke/light:ci .
+      - name: Compute an invented room
+        run: ops/docker/light/tests/smoke.sh smoke/light:ci
+      - name: Trivy image scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: smoke/light:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+  publish:
+    needs: light
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Built again, because the job above has no right to publish; so it is tested again before it gets its tag.
+      - name: Build, test and publish
+        run: |
+          docker build -f ops/docker/light/Dockerfile -t "$IMAGE:light-1" .
+          ops/docker/light/tests/smoke.sh "$IMAGE:light-1"
+          docker push "$IMAGE:light-1"

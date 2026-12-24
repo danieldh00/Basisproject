@@ -44,6 +44,11 @@ ok() { echo "ok - $*"; }
 compose up -d --wait --wait-timeout 180
 ok "stack is up and healthy"
 
+# The folder of the light of the 3D house (ADR 0104) is shared by app and scheduler, both without root.
+compose exec -T app sh -c 'echo x >/light/smoke' && compose exec -T scheduler rm /light/smoke || fail "/light is not shared between app and scheduler"
+compose --profile light config --format json | grep -q '"network_mode": "none"' || fail "light has a network"
+ok "folder for the light shared between app and scheduler"
+
 get() { compose exec -T web wget -S -qO- "http://127.0.0.1:8080$1" 2>&1; }
 
 out="$(get /up)" || fail "/up"

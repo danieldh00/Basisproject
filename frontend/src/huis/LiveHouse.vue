@@ -6,6 +6,7 @@ import type { HouseModel } from './model/schema'
 import type { HouseSource } from './source'
 import type { Arrange } from './useArrange'
 import { useHouse } from './useHouse'
+import { useLightWork } from './useLightWork'
 
 /** The house with its devices: starts the live values and hands them to the stage. Another list or another layout flows through. */
 const props = defineProps<{ model: HouseModel; file: HouseDevices; source: HouseSource; arrange: Arrange; example?: boolean }>()
@@ -17,6 +18,7 @@ const context: HouseContext = {
   source: props.source,
   arrange: props.arrange,
   data: useHouse(props.model, () => props.file, props.source),
+  light: useLightWork(props.source.light),
 }
 </script>
 

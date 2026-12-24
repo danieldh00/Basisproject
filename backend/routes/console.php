@@ -55,3 +55,6 @@ Schedule::command('lists:prune')->hourly()->withoutOverlapping(10);
 
 // Questions and tests that waited for the bundle of a person (ADR 0091). Only hands them to the queue.
 Schedule::command('reports:send-notices')->everyMinute()->withoutOverlapping(5);
+
+// Light of the lifelike rooms (ADR 0104): what the container has finished is placed within a minute.
+Schedule::command('house:settle-light')->everyMinute()->withoutOverlapping(5);

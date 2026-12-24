@@ -1,4 +1,5 @@
 import { fetchHouseRooms, fetchStoredRooms } from '@/api/houseRoom'
+import { fetchHouseLight, type LightJob } from '@/api/houseLight'
 import { api } from '@/api/http'
 import { fetchHouseDay, fetchHouseHistory, fetchHouseStates, saveHousePlacing, sendHouseCommand, type HouseCommand, type HouseDayLog, type HouseStates } from '@/api/house'
 
@@ -19,6 +20,8 @@ export interface HouseSource {
   place: (item: string, placing: Placing) => Promise<Layout>
   /** The lifelike rooms for a small or a large screen. */
   rooms?: (small: boolean) => Promise<RoomSource[]>
+  /** The light of those rooms that is being computed. */
+  light?: () => Promise<LightJob[]>
 }
 export const dashboardSource: HouseSource = {
   states: () => fetchHouseStates(),
@@ -27,4 +30,5 @@ export const dashboardSource: HouseSource = {
   command: (wish) => sendHouseCommand(wish),
   place: (item, placing) => saveHousePlacing(item, placing),
   rooms: (small) => fetchHouseRooms(small ? 'phone' : 'desktop', api, () => answerTo('rooms', fetchStoredRooms)),
+  light: () => fetchHouseLight(),
 }

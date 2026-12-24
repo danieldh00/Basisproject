@@ -2,6 +2,8 @@
 import { computed, useTemplateRef } from 'vue'
 
 import type { HouseContext } from './context'
+import LightWork from './LightWork.vue'
+import type { LightNote } from './model/lightWork'
 import { degrees, watts } from './model/live'
 import type { OverviewLine } from './model/overview'
 import WeatherIcon from './panels/WeatherIcon.vue'
@@ -14,6 +16,7 @@ const props = defineProps<{
   context: HouseContext | null
   connection: { live: boolean; text: string } | null
   line: OverviewLine | null
+  light: LightNote | null
   panels: Panels
   isOpen: (id: string) => boolean
 }>()
@@ -26,7 +29,7 @@ const persons = computed(() => (props.context?.data.persons.value ?? []).filter(
 defineExpose({
   root: head,
   /** What no name in the picture may hang behind. */
-  covers: (): Element[] => [...(head.value?.querySelectorAll('h1, p, .tools, .overview') ?? [])],
+  covers: (): Element[] => [...(head.value?.querySelectorAll('h1, p, .tools, .overview, summary, .box') ?? [])],
 })
 </script>
 
@@ -71,6 +74,12 @@ defineExpose({
           stroke-linejoin="round"
         ><path d="M9 6l6 6-6 6" /></svg>
       </button>
+      <LightWork
+        v-if="light !== null"
+        class="light"
+        :note="light"
+        @show="context?.light.show()"
+      />
     </div>
     <slot />
     <div
@@ -154,6 +163,11 @@ h1 {
   background: linear-gradient(var(--haze) 55%, transparent);
   opacity: 0.88;
   content: '';
+}
+
+/* One more line to read. */
+.head:has(.light)::before {
+  background: linear-gradient(var(--haze) 72%, transparent);
 }
 
 .head > * {
@@ -251,6 +265,7 @@ h1 {
   }
 
   .title p,
+  .light,
   .overview {
     grid-column: 1 / -1;
   }
