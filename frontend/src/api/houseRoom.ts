@@ -45,8 +45,8 @@ async function part({ room, revision }: StoredRoom, name: RoomPart, client: ApiC
 }
 
 /** The rooms there are, each with a way to fetch what a small or a large screen needs of it. */
-export async function fetchHouseRooms(size: 'phone' | 'desktop', client: ApiClient = api): Promise<RoomSource[]> {
-  return (await fetchStoredRooms(client)).map((stored) => ({
+export async function fetchHouseRooms(size: 'phone' | 'desktop', client: ApiClient = api, list = (): Promise<StoredRoom[]> => fetchStoredRooms(client)): Promise<RoomSource[]> {
+  return (await list()).map((stored) => ({
     level: stored.level,
     load: async () => {
       const [shared, own] = await Promise.all([part(stored, 'shared', client), part(stored, size, client)])

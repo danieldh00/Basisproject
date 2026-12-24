@@ -1,6 +1,8 @@
-import { fetchHouseRooms } from '@/api/houseRoom'
+import { fetchHouseRooms, fetchStoredRooms } from '@/api/houseRoom'
+import { api } from '@/api/http'
 import { fetchHouseDay, fetchHouseHistory, fetchHouseStates, saveHousePlacing, sendHouseCommand, type HouseCommand, type HouseDayLog, type HouseStates } from '@/api/house'
 
+import { answerTo } from './ahead'
 import type { RoomSource } from './model/lifelike'
 import type { Wish } from './model/control'
 import type { Layout, Placing } from './model/layout'
@@ -24,5 +26,5 @@ export const dashboardSource: HouseSource = {
   day: (date) => fetchHouseDay(date),
   command: (wish) => sendHouseCommand(wish),
   place: (item, placing) => saveHousePlacing(item, placing),
-  rooms: (small) => fetchHouseRooms(small ? 'phone' : 'desktop'),
+  rooms: (small) => fetchHouseRooms(small ? 'phone' : 'desktop', api, () => answerTo('rooms', fetchStoredRooms)),
 }

@@ -1,10 +1,10 @@
 /**
- * What the 3D house keeps on this device to open quickly (ADR 0084): its last picture and the light that was worked out.
+ * What the 3D house keeps on this device to open quickly (ADR 0084): its last picture, the light that was worked out and its painted surfaces.
  * Private, so it goes away when somebody signs out. Everything here may fail: then the house is simply built again.
  */
 const NAME = 'house'
-/** The parts of a lifelike room (ADR 0092) are kept as they came. */
-type Kept = 'light' | 'picture' | `room-${string}`
+/** The parts of a lifelike room (ADR 0092) are kept as they came, and the painted surfaces of the house (ADR 0100). */
+type Kept = 'light' | 'picture' | `room-${string}` | `paint-${string}`
 const TABLE = 'kept'
 
 function open(): Promise<IDBDatabase | null> {

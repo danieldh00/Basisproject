@@ -2,14 +2,14 @@ import {
   DataTexture, Fog, LinearFilter, NeutralToneMapping, PCFShadowMap, RedFormat, Scene, SRGBColorSpace, WebGLRenderer, type BufferGeometry,
 } from 'three'
 
-import { fingerprint, keep, readKept } from '@/api/houseStore'
+import { keep, readKept } from '@/api/houseStore'
 
 import { isOutdoors, type HouseDevices } from '../model/devices'
 import { roomSize } from '../model/rooms'
 import type { RoomSource } from '../model/lifelike'
 import type { HouseModel, Point3 } from '../model/schema'
 import { Around3D } from './around'
-import { createBake, type Bake } from './bake'
+import { createBake, lightKey, type Bake } from './bake'
 import { Cars } from './cars'
 import { Clearing } from './clearing'
 import { Contents } from './contents'
@@ -334,17 +334,20 @@ export class HouseScene {
 
   /** Draws the materials and works out the soft light, in small pieces so the page keeps responding. */
   private async prepare(): Promise<void> {
-    await this.skin.draw(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), () => this.disposed)
-    if (this.disposed) return
-    await this.bakeLight()
-    if (this.isGone()) return
+    // The three long jobs wait for nothing of each other: workers paint, the graphics card builds its programs in the
+    // background, and the light is read back or worked out here.
+    const painted = this.skin.draw(Math.min(8, this.renderer.capabilities.getMaxAnisotropy()), () => this.disposed, (texture) => {
+      if (!this.isGone()) this.renderer.initTexture(texture)
+    })
+    const lit = this.bakeLight()
     this.clearing.aim(true, this.last, this.now?.open ?? true)
     this.firmament.step(0, true, this.viewer.view.level !== null)
-    // All programs at once and in the background, instead of one by one in the first frame.
-    await this.renderer.compileAsync(this.scene, this.viewer.camera)
+    const [{ rest }] = await Promise.all([painted, lit, this.renderer.compileAsync(this.scene, this.viewer.camera)])
     if (this.isGone()) return
     this.ready = true
     this.request()
+    await rest
+    if (!this.isGone()) this.request()
   }
 
   private isGone(): boolean {
@@ -355,8 +358,8 @@ export class HouseScene {
     this.firmament.reset()
     this.bake?.dispose()
     this.bake = null
-    // The name of this file changes with every version of the code, so light of an older version is never used.
-    const key = await fingerprint(JSON.stringify([this.model, this.atlas, import.meta.url]))
+    // Of the shapes themselves: a new version of the page keeps the light as long as it builds the same house.
+    const key = await lightKey(this.bakeGeometry, this.atlas)
     const kept = key === null ? null : await readKept('light', key)
     if (this.isGone()) return
     if (kept?.length === this.atlas * this.atlas) {
