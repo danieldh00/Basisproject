@@ -4,7 +4,6 @@ namespace App\Domains\Mcp\Tools\House;
 
 use App\Domains\House\HouseFile;
 use App\Domains\House\HousePath;
-use App\Domains\House\HousePlacing;
 use App\Domains\Mcp\McpInput;
 use App\Domains\Mcp\McpRoles;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
@@ -36,7 +35,7 @@ final class GetHouseFileTool extends Tool
         }
         $path = McpInput::string($input, 'path') ?? '';
         if ($path === 'layout') {
-            return Response::json(['path' => $path, 'value' => (object) HousePlacing::layout()]);
+            return Response::json(['path' => $path, 'value' => (object) $file->layout()]);
         }
         $part = $path === '' ? ['found' => true, 'value' => $house->content] : HousePath::read($house->content, $path);
         if (! $part['found']) {

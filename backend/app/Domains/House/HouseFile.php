@@ -56,6 +56,16 @@ final class HouseFile
     }
 
     /**
+     * What the owner moved in the edit mode, next to the file and stronger than it.
+     *
+     * @return array<string, array<string, mixed>> by item
+     */
+    public function layout(): array
+    {
+        return HousePlacing::layout();
+    }
+
+    /**
      * @param  array<string, mixed>  $content
      */
     public function replace(array $content): HouseModel
