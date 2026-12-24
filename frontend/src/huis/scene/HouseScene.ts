@@ -24,6 +24,7 @@ import { HouseBuilder } from './house'
 import { Moving } from './moving'
 import { seasonOf } from './plants'
 import { Rain } from './rain'
+import { REST_MS, seen, type Seen } from './rest'
 import { Rooms } from './rooms'
 import { Skin } from './skin'
 import { Spots } from './spots'
@@ -47,6 +48,8 @@ const ROOMS_WAIT = 4000
 const WARM_AFTER_MS = 1500
 /** Running lights are smooth enough at this pace; it halves the work of a page that is open all day. */
 const CALM_FRAME_MS = 1000 / 31
+/** The first frame after a pause counts for this long, so nothing jumps ahead. */
+const FIRST_FRAME = 1 / 60
 
 /** WebGL that runs on the processor, as in a virtual machine or a browser without hardware acceleration. */
 function isSoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean {
@@ -57,7 +60,8 @@ function isSoftware(gl: WebGLRenderingContext | WebGL2RenderingContext): boolean
 
 /**
  * The live 3D house (ADR 0078). Plain Three.js, owned by one Vue component that only tells it what to show. It draws
- * a frame when something changed and is silent otherwise.
+ * a frame when something changed and is silent otherwise. Leaves, rain and running lights move only while the visitor is
+ * busy with the house, and a moment after that (`rest.ts`).
  *
  * This class builds the scene and draws it. The camera is in `viewer.ts`, fingers and the mouse in `hands.ts`, the devices
  * and power streams in `contents.ts`, the materials in `skin.ts`, and what makes way for the view in `clearing.ts`.
@@ -95,6 +99,11 @@ export class HouseScene {
   private moving = false
   private shown = false
   private idle = false
+  /** When the visitor last did something, and whether the drawing stopped since. */
+  private touched = performance.now()
+  private paused = true
+  /** What of the live values is in the picture. */
+  private seen: Seen = { house: '', lights: '' }
   private shadowsDue = true
   private slow = 0
   /** The kept picture is out of date. */
@@ -197,17 +206,21 @@ export class HouseScene {
     this.rooms?.fetch()
   }
 
-  /** New live values. Draws once, and keeps drawing only while something runs or pulses. */
+  /** New live values. Draws only when they change something that can be seen. */
   update(now: HouseNow): void {
     this.now = now
     this.contents.update(now)
     this.spots.update(this.contents.file, now.devices)
     this.glow.update(this.contents.file, now.devices)
     this.rooms?.update(this.contents.file?.devices ?? [], now.devices)
-    this.firmament.aim(now.sky)
-    if (this.cars.update(now.home)) this.shadowsDue = true
+    const sky = this.firmament.aim(now.sky, performance.now() - this.touched > REST_MS)
+    const cars = this.cars.update(now.home)
+    if (cars) this.shadowsDue = true
     this.ghost.goal = now.ghost ? 1 : 0
-    this.request()
+    const before = this.seen
+    this.seen = seen(now)
+    if (sky || cars || this.seen.house !== before.house) this.request()
+    else if (this.seen.lights !== before.lights) this.again()
   }
 
   /** Another list of devices, or other places for them. The house itself stays as it is. */
@@ -218,6 +231,7 @@ export class HouseScene {
     this.open()
     this.shadowsDue = true
     if (this.now !== null) this.update(this.now)
+    this.request()
   }
 
   /** Other places for the furniture of the lifelike rooms (ADR 0102). */
@@ -426,8 +440,16 @@ export class HouseScene {
       })
     }
     const visible = (): void => {
-      if (document.visibilityState === 'visible') this.request()
+      if (document.visibilityState !== 'visible') return
+      this.touched = performance.now()
+      this.request()
     }
+    // Anywhere on the page: who uses a panel looks at the house too. The kept picture is still good.
+    const wake = (): void => {
+      this.touched = performance.now()
+      if (this.paused) this.again()
+    }
+    for (const type of ['pointerdown', 'wheel', 'keydown']) window.addEventListener(type, wake, { signal, passive: true, capture: true })
     canvas.addEventListener('webglcontextlost', lost, { signal })
     canvas.addEventListener('webglcontextrestored', restored, { signal })
     document.addEventListener('visibilitychange', visible, { signal })
@@ -448,9 +470,9 @@ export class HouseScene {
   }
 
   /** Whether something in the picture runs by itself, while the camera and the house stand still. */
-  private alive(now: number): boolean {
-    const pulsing = this.contents.devices?.advance(now / 1000) ?? false
-    return !this.calm && (pulsing || (this.contents.streams?.running ?? false) || this.firmament.moves(!this.small))
+  private alive(now: number, resting: boolean): boolean {
+    const pulsing = this.contents.devices?.advance(now / 1000, resting) ?? false
+    return !this.calm && !resting && (pulsing || (this.contents.streams?.running ?? false) || this.firmament.moves(!this.small))
   }
 
   private tick(): void {
@@ -464,10 +486,12 @@ export class HouseScene {
       this.again()
       return
     }
-    const seconds = Math.min(0.1, (now - this.last) / 1000)
+    const seconds = this.paused ? FIRST_FRAME : Math.min(0.1, (now - this.last) / 1000)
     let busy = this.haunt(seconds, this.calm)
-    if (this.viewer.fly(now)) busy = true
-    else {
+    if (this.viewer.fly(now)) {
+      busy = true
+      this.touched = now
+    } else {
       this.viewer.roam(seconds)
       if (this.clearing.rise()) busy = true
       camera.lookAt(controls.target)
@@ -479,6 +503,8 @@ export class HouseScene {
     if (this.clearing.aim(false, this.last, this.now?.open ?? true)) busy = true
     const { turned } = this.viewer
     this.viewer.turned = false
+    if (turned || !this.shown) this.touched = now
+    const resting = now - this.touched > REST_MS
     const sky = this.firmament.step(seconds, this.calm || !this.shown, shown !== null)
     if (this.firmament.haze !== this.haze) {
       this.haze = this.firmament.haze
@@ -498,13 +524,13 @@ export class HouseScene {
     const moves = busy || sky
     if (moves ? often : this.shadowsDue) this.renderer.shadowMap.needsUpdate = true
     this.shadowsDue = moves
-    if (!this.calm) streams?.advance(seconds)
-    const alive = this.alive(now)
+    if (!this.calm && !resting) streams?.advance(seconds)
+    const alive = this.alive(now, resting)
     this.contents.fit(camera)
     // The streams come once the house itself is drawn, never on their own.
     if (streams !== null) streams.group.visible = this.shown
     // Nobody turns the house and no leaf moves: it is drawn once, and then only the running lights.
-    const rests = this.finish !== null && !busy && !sky && !turned && (this.small || !this.firmament.moves(true))
+    const rests = this.finish !== null && !busy && !sky && !turned && (this.small || resting || !this.firmament.moves(true))
     const still = !busy && !sky && !turned
     if (!rests || this.stale) {
       this.draw(!still, !rests)
@@ -524,7 +550,8 @@ export class HouseScene {
     this.last = now
     // A turn of the camera comes in as an event and draws at full pace.
     this.idle = !busy && !sky && !turned && alive
-    if (busy || sky || turned || alive) this.again()
+    this.paused = !(busy || sky || turned || alive)
+    if (!this.paused) this.again()
   }
 
   /** What a first tap on another view needs, made ready while nobody waits for it. */

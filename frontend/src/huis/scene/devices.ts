@@ -231,15 +231,15 @@ export class Devices {
     this.shine()
   }
 
-  /** Soft rings on the floor where someone moves; false when there is nothing to animate. */
-  advance(seconds: number): boolean {
+  /** Soft rings on the floor where someone moves; false when there is nothing to animate. `still`: they stay as they are, well visible. */
+  advance(seconds: number, still = false): boolean {
     let moving = false
     for (const p of this.pulses) {
       if (!p.ring.visible) continue
-      const t = this.calm ? 0.55 : (seconds / 2.8) % 1
+      const t = this.calm || still ? 0.55 : (seconds / 2.8) % 1
       p.ring.scale.setScalar(0.15 + 0.95 * t)
       p.ring.material.opacity = 0.5 * (1 - t)
-      moving ||= !this.calm
+      moving ||= !this.calm && !still
     }
     return moving
   }
