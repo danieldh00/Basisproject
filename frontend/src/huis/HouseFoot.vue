@@ -111,7 +111,7 @@ defineExpose({ root: foot })
         Uitleg
       </button>
       <button
-        v-if="context !== null && !editing && screen !== 'phone'"
+        v-if="context !== null && !editing && (screen !== 'phone' || level !== null)"
         type="button"
         class="glass chip"
         @click="visit.startEditing"
@@ -290,6 +290,12 @@ defineExpose({ root: foot })
   .levels button {
     flex: 1;
     padding: 0 6px;
+  }
+}
+
+@media (width < 400px) {
+  .extra {
+    gap: 6px;
   }
 }
 
