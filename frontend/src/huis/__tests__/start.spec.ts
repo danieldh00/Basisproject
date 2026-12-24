@@ -1,11 +1,15 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { BufferAttribute, BufferGeometry, Mesh, MeshDepthMaterial, MeshStandardMaterial, Scene } from 'three'
+
 import { createApiClient } from '@/api/http'
 
 import { answerTo, askAhead } from '../ahead'
 import { materialNames } from '../model/schema'
 import { packPainting, unpackPainting } from '../scene/packing'
+import { Parts } from '../scene/parts'
+import { Skin } from '../scene/skin'
 import { isPainted, paintSurface } from '../scene/textures'
 
 vi.mock('../scene/HouseScene', () => ({}))
@@ -63,5 +67,21 @@ describe('painted surfaces that stay on the device', () => {
     for (const name of plain) expect(paintSurface(name, '#808080')).toBeNull()
     // One of each kind is enough here; painting them all takes seconds.
     for (const name of ['asphalt', 'cream', 'concrete'] as const) expect(isPainted(name)).toBe(true)
+  })
+})
+
+describe('the pictures that stand in at first', () => {
+  it('are read at the same place as the drawings, because a program keeps the coordinates it was built with', () => {
+    const scene = new Scene()
+    const geometry = new BufferGeometry()
+    geometry.setAttribute('aPart', new BufferAttribute(new Float32Array(12), 4))
+    new Skin(scene, new Parts(), {}).house([['foliage', geometry], ['brick', geometry]])
+    const meshes = scene.children.filter((child) => child instanceof Mesh)
+    const maps = meshes.flatMap((mesh) => [mesh.material, mesh.customDepthMaterial])
+      .filter((m) => m instanceof MeshStandardMaterial || m instanceof MeshDepthMaterial)
+      .flatMap((m) => (m instanceof MeshStandardMaterial ? [m.map, m.normalMap] : [m.map]))
+      .filter((map) => map !== null)
+    expect(maps).toHaveLength(4)
+    expect(maps.map((map) => map.channel)).toEqual([0, 0, 0, 0])
   })
 })

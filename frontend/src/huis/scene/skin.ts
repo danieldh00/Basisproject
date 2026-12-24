@@ -67,7 +67,7 @@ export class Skin {
     const depth = new MeshDepthMaterial({ side: foliage ? DoubleSide : BackSide })
     this.parts.attach(depth, isCard(name) ? 'card-shade' : 'shade')
     if (isCard(name)) {
-      Object.assign(depth, { map: this.lit, alphaTest: HOLES })
+      Object.assign(depth, { map: this.stand('#ffffff'), alphaTest: HOLES })
       this.holes.set(name, [...(this.holes.get(name) ?? []), depth])
     }
     mesh.customDepthMaterial = depth
@@ -108,7 +108,7 @@ export class Skin {
     }
     material.name = name
     // From the start with the pictures it will have: another program later would hold up the page.
-    if (isCard(name)) Object.assign(material, { map: this.lit, alphaTest: HOLES })
+    if (isCard(name)) Object.assign(material, { map: this.stand(colour), alphaTest: HOLES })
     else if (isPainted(name)) {
       material.map = this.stand(colour)
       material.normalMap = this.level
@@ -120,7 +120,7 @@ export class Skin {
     return material
   }
 
-  /** One pixel in the colour of a material. */
+  /** One pixel in the colour of a material. On the same coordinates as its drawing: a program keeps those it was built with. */
   private stand(colour: string): DataTexture {
     const { r, g, b } = new Color(colour).convertLinearToSRGB()
     const texture = plainTexture([r * 255, g * 255, b * 255, 255], true)
