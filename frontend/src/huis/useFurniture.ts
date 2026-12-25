@@ -20,8 +20,9 @@ export interface Furnishing {
   others: ComputedRef<Furniture[]>
   /** Something stands otherwise than in the real room. */
   changed: ComputedRef<boolean>
-  /** The arrangement that is tried out is shown; else the room as it really is. */
-  trial: Readonly<Ref<boolean>>
+  /** The real room was put back, but the trial can still be taken up again. */
+  paused: ComputedRef<boolean>
+  /** Puts the room back as it really is, or the trial of before. Saved like any other change, so it stays that way. */
   look: (trial: boolean) => void
   /** The furniture is being arranged, not the devices. */
   on: Readonly<Ref<boolean>>
@@ -49,7 +50,8 @@ const same = (a: Pose, b: Pose): boolean => Math.hypot(a.at[0] - b.at[0], a.at[1
 /** Moving furniture (ADR 0102): tried out in the picture and kept next to the places of the devices, never in the room file. */
 export function useFurniture(context: () => HouseContext | null, open: () => number | null, edit: Edit): Furnishing {
   const rooms = shallowRef<FurnishedRoom[]>([])
-  const trial = ref(true)
+  /** The trial that made way for the real room; only as long as this page is open. */
+  const kept = shallowRef<{ level: string; list: Standing[] } | null>(null)
   const on = ref(false)
   const together = ref(true)
   const proposals = shallowRef<Proposal[] | null>(null)
@@ -61,6 +63,8 @@ export function useFurniture(context: () => HouseContext | null, open: () => num
   const all = computed(() => standing(room.value?.pieces ?? [], saved.value))
   const chosen = computed(() => all.value.find((s) => `piece:${s.piece.id}` === edit.chosen.value) ?? null)
   const changed = computed(() => all.value.some(isMoved))
+  const paused = computed(() => !changed.value && kept.value !== null && kept.value.level === room.value?.level)
+  const real = (): Standing[] => all.value.map(({ piece }) => ({ piece, pose: piece, there: !piece.spare }))
 
   function placing({ piece, pose, there }: Standing): Placing {
     return {
@@ -70,7 +74,7 @@ export function useFurniture(context: () => HouseContext | null, open: () => num
     }
   }
   function save(list: Standing[]): void {
-    trial.value = true
+    kept.value = null
     const now = saved.value
     context()?.arrange.saveAll(list.map((s): [string, Placing] => [itemOf(s.piece.id), placing(s)]).filter(([item, p]) => JSON.stringify(p) !== JSON.stringify(now[item] ?? {})))
   }
@@ -81,11 +85,6 @@ export function useFurniture(context: () => HouseContext | null, open: () => num
     const rest = together.value ? followers(one, all.value).map((f) => ({ ...f, pose: along(one.pose, next, f.pose) })) : []
     save([{ ...one, pose: next }, ...rest])
   }
-
-  // The real room is only there to look at: whoever takes hold of a piece goes on with the trial.
-  watch(chosen, (one) => {
-    if (one !== null) trial.value = true
-  })
 
   // What is in the room decides what can be proposed; where it stands does not.
   const question = computed(() => (on.value && room.value !== null ? `${room.value.level} ${all.value.filter((s) => s.there).map((s) => s.piece.id).join()}` : null))
@@ -102,10 +101,17 @@ export function useFurniture(context: () => HouseContext | null, open: () => num
     all,
     chosen,
     changed,
-    trial,
+    paused,
     look: (next) => {
-      if (!next) edit.choose(null)
-      trial.value = next
+      if (next) {
+        if (paused.value && kept.value !== null) save(kept.value.list)
+        return
+      }
+      if (room.value === null || !changed.value) return
+      const list = all.value
+      edit.choose(null)
+      save(real())
+      kept.value = { level: room.value.level, list }
     },
     on,
     arrange: (next) => {
@@ -122,7 +128,7 @@ export function useFurniture(context: () => HouseContext | null, open: () => num
       const one = chosen.value?.piece
       return one?.swap === undefined ? [] : all.value.filter((s) => !s.there && s.piece.swap === one.swap).map((s) => s.piece)
     }),
-    layout: computed(() => (trial.value ? saved.value : {})),
+    layout: saved,
     tried: computed(() => proposals.value?.find((p) => all.value.every((s) => {
       const pose = p.poses.get(s.piece.id)
       return pose === undefined || same(pose, s.pose)
@@ -155,7 +161,7 @@ export function useFurniture(context: () => HouseContext | null, open: () => num
       }))
     },
     clear: () => {
-      save(all.value.map(({ piece }) => ({ piece, pose: piece, there: !piece.spare })))
+      save(real())
     },
   }
 }

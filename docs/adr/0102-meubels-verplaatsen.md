@@ -18,7 +18,9 @@ achter, en de kamer opnieuw berekenen duurt ruim een half uur.
   is niet per opstelling berekend en volgt de verhouding van het hemellicht.
 - Verplaatsen gebeurt op de grafische kaart, per groep (`uMove`). De vormen blijven zoals ze zijn.
 - De plek van een meubel staat bij de indeling van apparaten (`house_placings`, item `piece-<id>`), dus op elk scherm
-  gelijk en zonder migratie. "Zoals nu" toont de echte opstelling, alleen op dat scherm.
+  gelijk en zonder migratie. "Zoals nu" zet de echte opstelling terug en bewaart dat (aangepast
+  2026-12-25: eerst was het alleen kijken, en stond de proef er na opnieuw openen weer). "Proef" haalt de proef terug
+  zolang de pagina open is.
 - Voorstellen rekent de pagina zelf uit, in een worker (`model/furnish.ts`): plekken proberen, weglaten wat niet past of de
   looproute dichtzet, en per idee de beste bewaren. Elk voorstel noemt ook de nadelen.
 - Blijft een opstelling, dan leest Claude haar over MCP (`get-house-file` met pad `layout`) en berekent het licht precies.

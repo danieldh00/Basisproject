@@ -46,21 +46,21 @@ function nudge(x: number, y: number): void {
 
     <template v-else>
       <div
-        v-if="furniture.changed.value"
+        v-if="furniture.changed.value || furniture.paused.value"
         class="which"
         role="group"
-        aria-label="Welke opstelling zie je?"
+        aria-label="Welke opstelling staat er?"
       >
         <button
           type="button"
-          :aria-pressed="!furniture.trial.value"
+          :aria-pressed="!furniture.changed.value"
           @click="furniture.look(false)"
         >
           Zoals nu
         </button>
         <button
           type="button"
-          :aria-pressed="furniture.trial.value"
+          :aria-pressed="furniture.changed.value"
           @click="furniture.look(true)"
         >
           Proef
