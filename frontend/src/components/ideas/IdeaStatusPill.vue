@@ -13,29 +13,29 @@ defineProps<{ status: IdeaStatus }>()
 .pill {
   display: inline-block;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .new {
-  background: #fff7ed;
-  color: #9a3412;
+  background: var(--tone-orange-bg);
+  color: var(--tone-orange-text);
 }
 
 .exploring {
-  background: #e0f2fe;
-  color: #075985;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-text);
 }
 
 .parked {
-  background: #f5f5f4;
-  color: #44403c;
+  background: var(--tone-gray-bg);
+  color: var(--tone-gray-text);
 }
 
 .converted {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-text);
 }
 </style>

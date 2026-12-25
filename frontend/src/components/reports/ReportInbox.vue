@@ -2,25 +2,44 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { reportCardRoute, waitingLabel, waitsFor, type ReportSummary } from '@/api/reports'
+import { reportCardRoute, waitingLabel, waitsFor, type ReportStatus, type ReportSummary } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
 import ReportStatusPill from './ReportStatusPill.vue'
 
 /**
- * List of the Taken screen (design "Meldingen C", ADR 0033, 0057): what waits for you on top (an open question on your
- * own report), the rest below, most recently changed first (the order the API sends). Every row says for whom an open
- * question waits and opens the task's card on its project's board, where the conversation lives.
+ * The Taken screen (ADR 0033, 0057, 0107): what waits for you first (an open question on your own report, something to
+ * test), then the rest per status. The groups are columns as far as the width allows, so beside an opened conversation and
+ * on a phone they stand below each other. Within a group the order the API sends (most recently changed first). Every row
+ * says for whom an open question waits and opens the task's card on its project's board, where the conversation lives.
  */
 const props = defineProps<{ reports: readonly ReportSummary[]; selectedId: string | null }>()
 
-const waiting = computed(() => props.reports.filter((report) => waitsFor(report)))
-const others = computed(() => props.reports.filter((report) => !waitsFor(report)))
+type GroupKey = 'waiting' | 'todo' | 'doing' | 'others' | 'done' | 'rejected'
+
+const titles: readonly { key: GroupKey; title: string }[] = [
+  { key: 'waiting', title: 'Wacht op jou' },
+  { key: 'todo', title: 'Te doen' },
+  { key: 'doing', title: 'Bezig' },
+  { key: 'others', title: 'Wacht op anderen' },
+  { key: 'done', title: 'Klaar' },
+  { key: 'rejected', title: 'Afgewezen' },
+]
+
+const groupOf: Record<ReportStatus, GroupKey> = {
+  akkoord: 'todo',
+  'in bouw': 'doing',
+  'PR open': 'doing',
+  'vraag open': 'others',
+  'te testen': 'others',
+  klaar: 'done',
+  afgewezen: 'rejected',
+}
+
 const groups = computed(() =>
-  [
-    { key: 'waiting', title: 'Wacht op jou', items: waiting.value },
-    { key: 'others', title: waiting.value.length > 0 ? 'Overige taken' : 'Taken', items: others.value },
-  ].filter((group) => group.items.length > 0),
+  titles
+    .map((group) => ({ ...group, items: props.reports.filter((report) => (waitsFor(report) ? 'waiting' : groupOf[report.status]) === group.key) }))
+    .filter((group) => group.items.length > 0),
 )
 </script>
 
@@ -43,7 +62,7 @@ const groups = computed(() =>
           <RouterLink
             :to="reportCardRoute(report)"
             class="row"
-            :class="{ selected: report.id === props.selectedId }"
+            :class="{ selected: report.id === props.selectedId, lit: waitsFor(report) }"
             :aria-current="report.id === props.selectedId ? 'true' : undefined"
           >
             <span class="top">
@@ -71,38 +90,37 @@ const groups = computed(() =>
 
 <style scoped>
 .inbox {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 16px;
 }
 
 .group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 12px;
+  min-width: 0;
+  padding: 18px 14px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 h2 {
-  margin: 0;
-  font-size: 0.875rem;
+  margin: 0 6px;
+  font-size: 1.0625rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-muted);
-}
-
-.waiting h2 {
-  color: #9a3412;
 }
 
 .count {
-  font-weight: 500;
+  color: var(--color-text-muted);
+  font-weight: 400;
 }
 
 ul {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -111,26 +129,26 @@ ul {
 .row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   min-height: var(--target-min);
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(41 37 36 / 8%);
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--color-raised);
   color: var(--color-text);
   text-decoration: none;
 }
 
-.waiting .row {
-  box-shadow: inset 0 0 0 1px #fdba74;
+.row.lit {
+  background: var(--color-lit);
 }
 
 .row:hover {
-  box-shadow: 0 2px 6px rgb(41 37 36 / 16%);
+  box-shadow: var(--shadow-hover);
 }
 
 .row.selected {
-  outline: 2px solid var(--color-accent);
+  outline: 2px solid var(--color-inverse-bg);
+  outline-offset: 2px;
 }
 
 .top {
@@ -147,23 +165,16 @@ ul {
 }
 
 .title {
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .waiting-on {
   align-self: flex-start;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #f5f5f4;
-  color: #44403c;
-  font-size: 0.75rem;
+  color: var(--color-accent);
+  font-size: 0.8125rem;
   font-weight: 600;
-}
-
-.waiting-on.you {
-  background: #ffedd5;
-  color: #9a3412;
 }
 
 .meta {

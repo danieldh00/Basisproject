@@ -55,15 +55,15 @@ defineProps<{ ideas: readonly Idea[]; selectedId: string | null }>()
   gap: 6px 14px;
   min-height: var(--target-min);
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(41 37 36 / 8%);
+  box-shadow: var(--shadow-card);
   color: var(--color-text);
   text-decoration: none;
 }
 
 .idea:hover {
-  box-shadow: 0 2px 6px rgb(41 37 36 / 16%);
+  box-shadow: var(--shadow-hover);
 }
 
 .idea.selected {

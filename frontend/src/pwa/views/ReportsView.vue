@@ -2,7 +2,7 @@
 import { ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { listReports, type ReportFilter, type ReportSummary } from '@/api/reports'
+import { listReports, waitsFor, type ReportFilter, type ReportSummary } from '@/api/reports'
 import { formatDateTime } from '@/format'
 
 import TaskLabels from '../components/TaskLabels.vue'
@@ -76,6 +76,7 @@ function show(next: ReportFilter): void {
           :to="{ name: 'report', params: { id: report.id } }"
           :replace="embedded"
           class="row"
+          :class="{ lit: waitsFor(report) }"
         >
           <span class="grow">
             <span class="title">{{ report.title }}</span>

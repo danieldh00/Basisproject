@@ -158,7 +158,7 @@ textarea.input {
 
 .names li[aria-selected='true'],
 .names li:hover {
-  background: #ffedd5;
-  color: #9a3412;
+  background: var(--tone-orange-bg);
+  color: var(--tone-orange-text);
 }
 </style>

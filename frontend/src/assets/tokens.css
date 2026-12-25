@@ -1,0 +1,80 @@
+/*
+ * Design tokens of the dashboard and the mobile app: style "Avondlicht" (ADR 0107, approved 2026-12-25). One dark theme, in the
+ * night colours of the house page. `/huis` has its own tokens (`src/huis/theme.css`) and does not load this file.
+ * Components use only these variables, never a colour of their own. The font is self-hosted (strict CSP, no IP leak).
+ */
+@import '@fontsource/sora/latin-400.css';
+@import '@fontsource/sora/latin-500.css';
+@import '@fontsource/sora/latin-600.css';
+@import '@fontsource/sora/latin-700.css';
+
+:root {
+  color-scheme: dark;
+  accent-color: var(--color-accent);
+
+  --font-sans: 'Sora', system-ui, sans-serif;
+
+  /* Layers, from the page up: page, panel or tile, card on a panel. */
+  --color-bg: #141b2b;
+  --color-surface: #222b41;
+  --color-raised: #2b3650;
+  --color-column: #1c2438;
+  --color-input: #182033;
+  --color-border: #333f5a;
+  --color-border-strong: #63718f;
+
+  --color-text: #f1ede6;
+  --color-text-muted: #b7bccb;
+  --color-inverse-bg: #f1ede6;
+  --color-inverse-text: #1a2234;
+  --color-accent: #ffa366;
+  --color-accent-text: #1a2234;
+  --color-danger: #ff9d92;
+  --color-danger-text: #1a2234;
+  --color-ok: #6fd39b;
+  --color-ok-text: #1a2234;
+  --color-highlight: #57402f;
+  /* Fill of what waits for the user (class `lit` below). */
+  --color-lit: #ffa366;
+
+  /* Status and tag colours; every pair reaches 4.5:1 contrast. */
+  --tone-gray-bg: #38445f;
+  --tone-gray-text: #dde1ea;
+  --tone-orange-bg: #573d2c;
+  --tone-orange-text: #ffcba6;
+  --tone-blue-bg: #20466a;
+  --tone-blue-text: #b3dcff;
+  --tone-green-bg: #1f4b3e;
+  --tone-green-text: #a4ebc6;
+  --tone-purple-bg: #443b73;
+  --tone-purple-text: #d9ceff;
+  --tone-yellow-bg: #4d4521;
+  --tone-yellow-text: #f7e08d;
+  --tone-red-bg: #5b2c37;
+  --tone-red-text: #ffc2bc;
+
+  --shadow-card: none;
+  --shadow-hover: 0 0 0 1px var(--color-border-strong);
+  --shadow-float: 0 12px 32px rgb(0 0 0 / 45%);
+
+  --radius-xs: 8px;
+  --radius-sm: 14px;
+  --radius-md: 22px;
+  --radius-lg: 28px;
+  --radius-pill: 22px;
+  --radius-button: 22px;
+  --target-min: 44px;
+}
+
+/* A card or tile that waits for the user lights up: orange with dark text, also for everything inside it. */
+.lit {
+  --color-text: #1a2234;
+  --color-text-muted: #1a2234;
+  --color-accent: #1a2234;
+  --color-danger: #1a2234;
+  --color-border: transparent;
+
+  border-color: transparent;
+  background: var(--color-lit);
+  color: var(--color-text);
+}

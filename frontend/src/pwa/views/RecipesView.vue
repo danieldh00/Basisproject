@@ -98,7 +98,7 @@ const counts = computed(() => {
   display: block;
   width: 100%;
   height: 124px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   object-fit: cover;
 }
 

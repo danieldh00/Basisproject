@@ -1,35 +1,10 @@
 /*
- * Design tokens and base styles: design option C "Bord per status" (approved 2026-12-06).
- * The font is self-hosted (no external requests: strict CSP and no IP leak to third parties).
+ * Base styles and shared building blocks of the dashboard, also used by the house page. Colours, font and radii come from the
+ * tokens (`tokens.css`, or `src/huis/theme.css` on the house page), which are loaded next to this file.
  */
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/ibm-plex-sans/latin-700.css';
-
 :root {
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-
-  --color-bg: #f5f3ef;
-  --color-surface: #ffffff;
-  --color-column: #ebe8e2;
-  --color-border: #e7e5e4;
-  --color-border-strong: #d6d3d1;
-  --color-text: #292524;
-  --color-text-muted: #57534e;
-  --color-inverse-bg: #292524;
-  --color-inverse-text: #fafaf9;
-  --color-accent: #c2410c;
-  --color-accent-text: #ffffff;
-  --color-danger: #b91c1c;
-  --color-highlight: #fed7aa;
-
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-pill: 22px;
   --space-page: 24px;
   --content-max: 1360px;
-  --target-min: 44px;
 
   font-family: var(--font-sans);
   line-height: 1.5;
@@ -62,7 +37,7 @@ h1 {
   font-weight: 700;
 }
 
-/* Shared form building blocks (design C). Components use these classes instead of their own colours. */
+/* Shared form building blocks . Components use these classes instead of their own colours. */
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -86,7 +61,7 @@ h1 {
   padding: 0 12px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: #fafaf9;
+  background: var(--color-input);
   color: var(--color-text);
   font: inherit;
 }
@@ -105,11 +80,17 @@ h1 {
 }
 
 .btn {
+  /* Flex centres the label, also when the button is a link. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   min-height: var(--target-min);
-  padding: 0 18px;
-  border-radius: var(--radius-sm);
+  padding: 0 20px;
+  border-radius: var(--radius-button);
   font: inherit;
   font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
 }
 
@@ -127,7 +108,7 @@ h1 {
 
 .btn-danger {
   background: var(--color-danger);
-  color: #ffffff;
+  color: var(--color-danger-text);
 }
 
 .btn-link {
@@ -159,13 +140,13 @@ h1 {
   border: 0;
 }
 
-/* Tag colours (ADR 0024); every pair reaches 4.5:1 contrast. */
-.tag-gray { background: #e7e5e4; color: #292524; }
-.tag-orange { background: #ffedd5; color: #9a3412; }
-.tag-blue { background: #dbeafe; color: #1e40af; }
-.tag-green { background: #dcfce7; color: #166534; }
-.tag-purple { background: #ede9fe; color: #5b21b6; }
-.tag-red { background: #fee2e2; color: #991b1b; }
+/* Tag colours (ADR 0024). */
+.tag-gray { background: var(--tone-gray-bg); color: var(--tone-gray-text); }
+.tag-orange { background: var(--tone-orange-bg); color: var(--tone-orange-text); }
+.tag-blue { background: var(--tone-blue-bg); color: var(--tone-blue-text); }
+.tag-green { background: var(--tone-green-bg); color: var(--tone-green-text); }
+.tag-purple { background: var(--tone-purple-bg); color: var(--tone-purple-text); }
+.tag-red { background: var(--tone-red-bg); color: var(--tone-red-text); }
 
 /*
  * List + side panel on a phone or tablet (< 1024 px, ADR 0032). Every screen with a panel uses the same structure:

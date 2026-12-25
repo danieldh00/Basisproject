@@ -385,16 +385,16 @@ h2:focus {
   align-items: center;
   gap: 4px 12px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: #e0f2fe;
+  border-radius: var(--radius-sm);
+  background: var(--tone-blue-bg);
 }
 
 .change.conflict {
-  background: #fef3c7;
+  background: var(--tone-yellow-bg);
 }
 
 .change.failed {
-  background: #fee2e2;
+  background: var(--tone-red-bg);
 }
 
 .actions {

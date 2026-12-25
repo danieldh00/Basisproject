@@ -24,17 +24,17 @@ const classes: Record<ReportStatus, string> = {
 .pill {
   display: inline-block;
   padding: 2px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
   white-space: nowrap;
 }
 
-.accepted { background: #f5f5f4; color: #44403c; }
-.question { background: #ffedd5; color: #9a3412; }
-.building { background: #e0f2fe; color: #075985; }
-.pr-open { background: #ede9fe; color: #5b21b6; }
-.testing { background: #fef9c3; color: #854d0e; }
-.done { background: #dcfce7; color: #166534; }
-.rejected { background: #fee2e2; color: #991b1b; }
+.accepted { background: var(--tone-gray-bg); color: var(--tone-gray-text); }
+.question { background: var(--tone-orange-bg); color: var(--tone-orange-text); }
+.building { background: var(--tone-blue-bg); color: var(--tone-blue-text); }
+.pr-open { background: var(--tone-purple-bg); color: var(--tone-purple-text); }
+.testing { background: var(--tone-yellow-bg); color: var(--tone-yellow-text); }
+.done { background: var(--tone-green-bg); color: var(--tone-green-text); }
+.rejected { background: var(--tone-red-bg); color: var(--tone-red-text); }
 </style>

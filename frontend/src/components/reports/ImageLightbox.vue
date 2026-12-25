@@ -75,7 +75,7 @@ function onBackdrop(event: MouseEvent): void {
   max-height: 96vh;
   padding: 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
   overflow: auto;
 }

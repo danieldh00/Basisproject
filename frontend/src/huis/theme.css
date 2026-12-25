@@ -1,5 +1,35 @@
-/* The colours of the house page: warm paper by day, deep night blue after sunset. */
+/*
+ * Tokens of the house page: warm paper by day, deep night blue after sunset. It follows the sun, so it does not load the
+ * tokens of the dashboard (`src/assets/tokens.css`), which are always dark.
+ */
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans/latin-700.css';
+
 :root {
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --color-bg: #f5f3ef;
+  --color-surface: #ffffff;
+  --color-column: #ebe8e2;
+  --color-input: #fafaf9;
+  --color-border: #e7e5e4;
+  --color-border-strong: #d6d3d1;
+  --color-text: #292524;
+  --color-text-muted: #57534e;
+  --color-inverse-bg: #292524;
+  --color-inverse-text: #fafaf9;
+  --color-accent: #c2410c;
+  --color-accent-text: #ffffff;
+  --color-danger: #b91c1c;
+  --color-danger-text: #ffffff;
+  --color-highlight: #fed7aa;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-pill: 22px;
+  --radius-button: 8px;
+  --target-min: 44px;
+
   --ink: 41 37 36;
   --glass: rgb(255 253 250 / 96%);
   --edge: rgb(255 255 255 / 72%);
@@ -29,6 +59,7 @@
   --color-accent: #ffa366;
   --color-accent-text: #1a2234;
   --color-danger: #ff9d92;
+  --color-danger-text: #1a2234;
 
   color: var(--color-text);
 }

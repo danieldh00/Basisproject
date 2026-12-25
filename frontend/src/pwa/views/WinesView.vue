@@ -174,6 +174,6 @@ const value = computed(() => cellarValue(inCellar.value))
   width: 36px;
   height: 52px;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: var(--radius-xs);
 }
 </style>

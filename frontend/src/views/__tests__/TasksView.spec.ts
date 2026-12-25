@@ -56,12 +56,25 @@ describe('TasksView', () => {
     const { wrapper } = await mountAt('/taken', { 'GET /api/reports': [200, { data: [other, waiting].map(summaryOf) }] })
 
     const groups = wrapper.findAll('section.group')
-    expect(groups.map((group) => group.get('h2').text())).toEqual(['Wacht op jou (1)', 'Overige taken (1)'])
+    expect(groups.map((group) => group.get('h2').text())).toEqual(['Wacht op jou (1)', 'Wacht op anderen (1)'])
     expect(groups[0]?.text()).toContain('Kies een kleur')
     expect(groups[0]?.get('.waiting-on').text()).toBe('Wacht op jou')
     expect(groups[1]?.get('.waiting-on').text()).toBe('Wacht op Compagnon')
     expect(wrapper.get('h1').text()).toContain('1 wacht op jou')
     expect(groups[0]?.get('a').attributes('href')).toBe(`/projecten/${waiting.project_id}/melding/${waiting.id}`)
+  })
+
+  it('groups the other tasks per status and lights up only what waits for you', async () => {
+    const all = [
+      makeReport({ title: 'Kies een kleur', status: 'vraag open', waiting_on: 'you' }),
+      makeReport({ title: 'Nog te doen', status: 'akkoord' }),
+      makeReport({ title: 'Wordt gebouwd', status: 'in bouw' }),
+      makeReport({ title: 'Staat in een PR', status: 'PR open' }),
+    ]
+    const { wrapper } = await mountAt('/taken', { 'GET /api/reports': [200, { data: all.map(summaryOf) }] })
+
+    expect(wrapper.findAll('section.group h2').map((title) => title.text())).toEqual(['Wacht op jou (1)', 'Te doen (1)', 'Bezig (2)'])
+    expect(wrapper.findAll('.row.lit .title').map((title) => title.text())).toEqual(['Kies een kleur'])
   })
 
   it('shows the open question on top, with the asker and an answer box for the reporter', async () => {

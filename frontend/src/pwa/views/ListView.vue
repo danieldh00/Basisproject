@@ -332,7 +332,7 @@ function clear(): void {
 h2 { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 6px; font-size: 0.95rem; }
 .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; column-gap: 24px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { padding: 8px 14px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface); font: inherit; }
+.chip { padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); font: inherit; }
 .tick { width: 30px; height: 30px; flex: 0 0 30px; margin: 7px; border: 2px solid var(--color-text-muted); border-radius: 50%; background: none; }
 .tick.on { background: var(--color-text-muted); }
 .item-link { display: flex; flex-direction: column; justify-content: center; min-height: var(--target-min); color: inherit; text-decoration: none; min-width: 0; }

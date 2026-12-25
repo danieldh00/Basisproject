@@ -1,28 +1,9 @@
 /*
- * Styles of the mobile app under /pwa (ADR 0053): same colours and font as the dashboard, but app-like: no sideways
+ * Styles of the mobile app under /pwa (ADR 0053): colours and font from `src/assets/tokens.css`, as the dashboard, but app-like: no sideways
  * scroll, no pull-to-refresh, safe-area insets, a fixed header and a floating tab bar.
  */
-@import '@fontsource/ibm-plex-sans/latin-400.css';
-@import '@fontsource/ibm-plex-sans/latin-500.css';
-@import '@fontsource/ibm-plex-sans/latin-600.css';
-@import '@fontsource/ibm-plex-sans/latin-700.css';
 
 :root {
-  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-  --color-bg: #f5f3ef;
-  --color-surface: #ffffff;
-  --color-column: #ebe8e2;
-  --color-border: #e7e5e4;
-  --color-border-strong: #d6d3d1;
-  --color-text: #292524;
-  --color-text-muted: #57534e;
-  --color-accent: #c2410c;
-  --color-accent-text: #ffffff;
-  --color-danger: #b91c1c;
-  --color-highlight: #fed7aa;
-  --radius-sm: 10px;
-  --radius-md: 16px;
-  --target-min: 44px;
   --header-h: 52px;
   --tabbar-h: 60px;
   --gap-page: 16px;
@@ -36,7 +17,6 @@
   line-height: 1.45;
   color: var(--color-text);
   background: var(--color-bg);
-  color-scheme: light;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -227,14 +207,37 @@ h2 {
 .pill {
   flex: none;
   padding: 2px 10px;
-  border-radius: 999px;
-  background: var(--color-column);
+  border-radius: var(--radius-pill);
+  background: var(--color-raised);
   font-size: 0.8rem;
   white-space: nowrap;
 }
 
 .pill.hot {
   background: var(--color-highlight);
+}
+
+.row:has(> .btn.small) {
+  gap: 4px;
+}
+
+.row .btn.small {
+  min-width: var(--target-min);
+  padding: 0 8px;
+}
+
+/* A task that waits for you (tokens.css). */
+.row.lit {
+  border-color: transparent;
+  background: var(--color-lit);
+  color: var(--color-text);
+}
+
+.row.lit .pill.hot {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
 }
 
 .btn {
@@ -245,7 +248,7 @@ h2 {
   min-height: var(--target-min);
   padding: 0 18px;
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-button);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
@@ -269,7 +272,7 @@ h2 {
   padding: 8px 12px;
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  background: var(--color-input);
   color: inherit;
   /* 16px stops iOS from zooming in on focus. */
   font: inherit;
@@ -302,44 +305,13 @@ label {
 .notice {
   padding: 10px 14px;
   border-radius: var(--radius-sm);
-  background: var(--color-highlight);
+  background: var(--color-raised);
   font-size: 0.9rem;
 }
 
 .notice .btn {
   margin-top: 8px;
   min-height: 40px;
-}
-
-/* Tiles on the start screen sit in the lower half, within thumb reach. */
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  min-height: 96px;
-  padding: 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: inherit;
-  text-decoration: none;
-}
-
-.tile .figure {
-  font-size: 1.8rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.tile.hot {
-  background: var(--color-highlight);
-  border-color: var(--color-highlight);
 }
 
 /* Action bar above the tab bar on detail screens. */
@@ -368,8 +340,8 @@ label {
 
 .segmented {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  /* Wraps to a second row when the options do not fit. */
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
   gap: 4px;
   padding: 4px;
   border-radius: var(--radius-sm);
@@ -379,7 +351,7 @@ label {
 .segmented button {
   min-height: 40px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-xs);
   background: transparent;
   color: var(--color-text);
   font: inherit;
@@ -388,8 +360,8 @@ label {
 }
 
 .segmented button[aria-pressed='true'] {
-  background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+  background: var(--color-raised);
+  box-shadow: var(--shadow-card);
 }
 
 .bubble {
@@ -452,7 +424,7 @@ label {
   padding: 0;
   border: 0;
   background: none;
-  color: var(--color-accent-text, #7c2d12);
+  color: var(--color-accent);
   font: inherit;
   font-weight: 600;
 }
@@ -522,10 +494,6 @@ label {
 
   .page > section > h2 {
     margin-bottom: 8px;
-  }
-
-  .tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .actionbar {

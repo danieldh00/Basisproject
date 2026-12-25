@@ -113,7 +113,7 @@ async function onSave(): Promise<void> {
 <template>
   <li
     class="task-card"
-    :class="{ done: task.done, editing, [`status-${task.status}`]: true }"
+    :class="{ done: task.done, editing, lit: !editing && report?.waiting_on === 'you', [`status-${task.status}`]: true }"
     :draggable="!readonly && !editing && !busy"
     :data-report="report?.code"
     :data-task-id="task.id"
@@ -359,23 +359,13 @@ async function onSave(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 8px 12px 10px;
-  border: 1px solid var(--color-border);
-  border-left: 3px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
+  padding: 10px 14px 12px;
+  border-radius: 18px;
+  background: var(--color-raised);
 }
 
-.status-doing {
-  border-left-color: var(--color-accent);
-}
-
-.status-waiting {
-  border-left-color: var(--color-text-muted);
-}
-
-.done {
-  border-left-color: var(--color-border);
+.task-card.lit {
+  background: var(--color-lit);
 }
 
 .task-card[draggable='true'] {
@@ -503,17 +493,9 @@ a.meta {
 .waiting-on {
   align-self: flex-start;
   margin: 0 0 2px;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: #f5f5f4;
-  color: #44403c;
-  font-size: 0.75rem;
+  color: var(--color-accent);
+  font-size: 0.8125rem;
   font-weight: 600;
-}
-
-.waiting-on.you {
-  background: #ffedd5;
-  color: #9a3412;
 }
 
 .report-kicker {

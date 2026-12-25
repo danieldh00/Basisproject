@@ -12,7 +12,7 @@ test('shows a button with figures for every part', async ({ page }) => {
 
   // The mocked phone app has no recipes part, so the first request decides which buttons stay.
   const buttons = page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link')
-  await expect(buttons).toHaveText([/Lijstjes\s*4 open items op 2 lijstjes/, /Takenbord\s*6 open taken, 1 wacht op jou/, /Projecten\s*2 actief/, /Ideeën\s*3 open ideeën/, /Status/, /Bronnen\s*1 gekoppeld/, /Instellingen/])
+  await expect(buttons).toHaveText([/Takenbord\s*6 open taken, 1 wacht op jou/, /Lijstjes\s*4 open items op 2 lijstjes/, /Projecten\s*2 actief/, /Ideeën\s*3 open ideeën/, /Status/, /Bronnen\s*1 gekoppeld/, /Instellingen/])
 })
 
 test('offers recipes and the wine cellar when the kitchen part is on', async ({ page }) => {

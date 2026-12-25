@@ -24,8 +24,8 @@ const parts = computed(() => splitTags(props.text, props.tags))
 .tagged {
   padding: 0 4px;
   border-radius: 4px;
-  background: #ffedd5;
-  color: #9a3412;
+  background: var(--tone-orange-bg);
+  color: var(--tone-orange-text);
   font-weight: 600;
 }
 </style>

@@ -246,7 +246,7 @@ async function archive(): Promise<void> {
   width: 100%;
   max-height: 260px;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   margin-bottom: 12px;
 }
 
@@ -257,7 +257,7 @@ async function archive(): Promise<void> {
 }
 
 .scaler.changed {
-  background: #fff7ed;
+  background: var(--tone-orange-bg);
   border-color: var(--color-highlight);
 }
 

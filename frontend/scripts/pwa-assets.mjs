@@ -13,7 +13,7 @@ const out = join(root, 'public', 'pwa')
 mkdirSync(join(out, 'icons'), { recursive: true })
 mkdirSync(join(out, 'splash'), { recursive: true })
 
-const BACKGROUND = '#f5f3ef'
+const BACKGROUND = '#141b2b'
 const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
 
 // Sizes in device pixels: [width, height, scale]. iPhone 8 up to 16 Pro Max upright, then iPads upright and on their side.

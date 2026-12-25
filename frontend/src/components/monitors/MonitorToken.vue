@@ -307,7 +307,7 @@ summary {
   gap: 8px;
   align-self: stretch;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: #fee2e2;
+  border-radius: var(--radius-sm);
+  background: var(--tone-red-bg);
 }
 </style>

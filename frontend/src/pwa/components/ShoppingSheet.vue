@@ -240,7 +240,7 @@ function shops(done: IngredientsResult): string {
   z-index: 70;
   display: flex;
   align-items: flex-end;
-  background: rgb(0 0 0 / 40%);
+  background: rgb(0 0 0 / 60%);
 }
 
 .sheet {
@@ -249,7 +249,7 @@ function shops(done: IngredientsResult): string {
   overflow-y: auto;
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
   border-radius: 16px 16px 0 0;
-  background: var(--color-surface, #fff);
+  background: var(--color-surface);
 }
 
 header {
@@ -263,6 +263,7 @@ header {
   min-height: 44px;
   border: 0;
   background: none;
+  color: inherit;
   font-size: 1.6rem;
 }
 
@@ -274,8 +275,8 @@ header {
 }
 
 .pill.on {
-  background: var(--color-highlight);
-  color: #fff;
+  background: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .lines {
@@ -293,7 +294,7 @@ header {
 
 .lines .qty {
   margin-left: auto;
-  color: var(--color-muted, #666);
+  color: var(--color-text-muted);
 }
 
 .done {

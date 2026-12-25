@@ -290,8 +290,8 @@ function onDrop(event: DragEvent): void {
   gap: 8px;
   padding: 12px;
   border: 2px solid transparent;
-  border-radius: var(--radius-md);
-  background: var(--color-column);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
 }
 
 .column.over {
@@ -393,8 +393,8 @@ button.name {
   align-self: flex-start;
   padding: 0 4px;
   font-size: 0.875rem;
-  /* The accent on the column background is 4.2:1; the text colour keeps the link readable (WCAG AA). */
-  color: var(--color-text);
+  color: var(--color-text-muted);
+  text-decoration: none;
   font-weight: 600;
 }
 

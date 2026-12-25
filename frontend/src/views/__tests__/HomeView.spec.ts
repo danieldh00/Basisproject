@@ -52,7 +52,7 @@ describe('HomeView', () => {
 
   it('has a button per part with its figures', async () => {
     const { line, labels } = await mountHome(working)
-    expect(labels()).toEqual(['Lijstjes', 'Takenbord', 'Recepten', 'Wijnkelder', 'Projecten', 'Ideeën', 'Status', 'Bronnen', 'Instellingen'])
+    expect(labels()).toEqual(['Takenbord', 'Lijstjes', 'Recepten', 'Wijnkelder', 'Projecten', 'Ideeën', 'Status', 'Bronnen', 'Instellingen'])
     expect(line('Lijstjes')?.text()).toBe('3 open items op 1 lijstje')
     expect(line('Takenbord')?.text()).toBe('6 open taken')
     expect(line('Takenbord')?.classes()).not.toContain('hot')

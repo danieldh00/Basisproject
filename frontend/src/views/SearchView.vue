@@ -182,15 +182,15 @@ function onTags(names: string[]): void {
   min-height: var(--target-min);
   box-sizing: border-box;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(41 37 36 / 8%);
+  box-shadow: var(--shadow-card);
   color: var(--color-text);
   text-decoration: none;
 }
 
 .hit:hover {
-  box-shadow: 0 2px 6px rgb(41 37 36 / 16%);
+  box-shadow: var(--shadow-hover);
 }
 
 .code {

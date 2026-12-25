@@ -405,7 +405,7 @@ onBeforeUnmount(() => {
   aspect-ratio: 2;
   object-fit: cover;
   border-radius: var(--radius-sm);
-  background: #fff7ed;
+  background: var(--tone-orange-bg);
 }
 
 .body {
@@ -494,7 +494,7 @@ onBeforeUnmount(() => {
 }
 
 .cue {
-  background: #fff7ed;
+  background: var(--tone-orange-bg);
   border-color: var(--color-highlight);
 }
 

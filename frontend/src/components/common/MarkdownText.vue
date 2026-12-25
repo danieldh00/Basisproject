@@ -51,7 +51,7 @@ const Render = () =>
 .markdown :deep(p) { white-space: pre-wrap; }
 .markdown :deep(h3), .markdown :deep(h4), .markdown :deep(h5) { margin: 12px 0 4px; font-size: 1rem; }
 .markdown :deep(ul), .markdown :deep(ol) { padding-left: 1.4em; }
-.markdown :deep(code) { font-family: ui-monospace, monospace; font-size: 0.9em; background: rgb(0 0 0 / 6%); padding: 0 4px; border-radius: 4px; }
-.markdown :deep(pre) { overflow-x: auto; padding: 8px; background: rgb(0 0 0 / 6%); border-radius: 6px; }
+.markdown :deep(code) { font-family: ui-monospace, monospace; font-size: 0.9em; background: rgb(255 255 255 / 9%); padding: 0 4px; border-radius: 4px; }
+.markdown :deep(pre) { overflow-x: auto; padding: 8px; background: rgb(255 255 255 / 9%); border-radius: var(--radius-xs); }
 .markdown :deep(pre code) { background: none; padding: 0; }
 </style>
