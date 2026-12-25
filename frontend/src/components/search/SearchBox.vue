@@ -227,13 +227,15 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   width: 100%;
   padding-right: 36px;
+  border-color: transparent;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
 }
 
 .shortcut {
   position: absolute;
   top: 50%;
-  right: 10px;
+  right: 14px;
   padding: 0 6px;
   border: 1px solid var(--color-border-strong);
   border-radius: 4px;
@@ -257,7 +259,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: 0 8px 24px rgb(41 37 36 / 16%);
+  box-shadow: var(--shadow-float);
 }
 
 .group-title {
@@ -280,7 +282,7 @@ onBeforeUnmount(() => {
 }
 
 .option.active {
-  background: var(--color-bg);
+  background: var(--color-raised);
 }
 
 .code,

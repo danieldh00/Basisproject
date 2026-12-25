@@ -205,9 +205,9 @@ function openCount(source: ExternalSource): number {
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(41 37 36 / 8%);
+  box-shadow: var(--shadow-card);
 }
 
 .source.selected {

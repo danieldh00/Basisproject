@@ -133,6 +133,9 @@ ul {
 }
 
 .settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   flex: 999 1 560px;
   min-width: 0;
 }

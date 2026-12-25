@@ -194,9 +194,9 @@ const checkError = computed(() => {
 .status {
   margin: 0 0 16px;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(41 37 36 / 8%);
+  box-shadow: var(--shadow-card);
 }
 
 .status.update {
@@ -213,9 +213,9 @@ const checkError = computed(() => {
 
 .facts > div {
   padding: 14px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(41 37 36 / 8%);
+  box-shadow: var(--shadow-card);
 }
 
 dt {

@@ -111,7 +111,7 @@ tbody tr:last-child td {
 }
 
 tr.selected td {
-  background: #fff7ed;
+  background: var(--tone-orange-bg);
 }
 
 tr.deleted td {

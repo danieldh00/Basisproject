@@ -46,6 +46,8 @@ In development Vite proxies those paths to `php artisan serve` on port 8000.
 
 - No `any`; ESLint `strictTypeChecked` and `vue-tsc` must be clean.
 - Visual work: a mockup with 3 options first, only then build.
+- Style "Avondlicht" (ADR 0107): colours, radii and shadows only through the variables in `src/assets/tokens.css`, never a literal in a
+  component. Class `lit` (orange fill) only for what waits for the user. Icons of parts in `src/components/icons.ts`. `/huis` has its own theme.
 - UI texts in Dutch. Show times in Europe/Amsterdam.
 
 ## Tests

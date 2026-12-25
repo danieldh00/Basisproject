@@ -127,22 +127,22 @@ async function onSubmit(): Promise<void> {
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
-  border: 1px solid #fdba74;
-  border-left: 4px solid #ea580c;
-  border-radius: 10px;
-  background: #fff7ed;
+  border: 1px solid var(--color-accent);
+  border-left: 4px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
 }
 
 h3 {
   margin: 0;
   font-size: 1rem;
-  color: #9a3412;
+  color: var(--tone-orange-text);
 }
 
 .asked {
   margin: 0;
   font-size: 0.8125rem;
-  color: #7c2d12;
+  color: var(--tone-orange-text);
   overflow-wrap: anywhere;
 }
 
@@ -169,6 +169,6 @@ h3 {
   margin: 0;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #9a3412;
+  color: var(--tone-orange-text);
 }
 </style>

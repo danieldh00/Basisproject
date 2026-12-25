@@ -105,15 +105,15 @@ const counts = computed(() => {
   gap: 8px 20px;
   align-items: start;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
-  box-shadow: 0 1px 2px rgb(41 37 36 / 8%);
+  box-shadow: var(--shadow-card);
   color: var(--color-text);
   text-decoration: none;
 }
 
 .project-row:hover {
-  box-shadow: 0 2px 6px rgb(41 37 36 / 16%);
+  box-shadow: var(--shadow-hover);
 }
 
 .who,

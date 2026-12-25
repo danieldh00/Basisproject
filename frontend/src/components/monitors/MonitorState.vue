@@ -39,11 +39,11 @@ defineProps<{ state: MonitorState }>()
 }
 
 .up {
-  color: #15803d;
+  color: var(--tone-green-text);
 }
 
 .degraded {
-  color: #b45309;
+  color: var(--tone-yellow-text);
 }
 
 .down {

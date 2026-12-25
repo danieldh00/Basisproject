@@ -5,7 +5,7 @@ import { fetchDashboard, type Dashboard } from '@/api/dashboard'
 import { ApiError } from '@/api/errors'
 import { listMonitors, type Monitor } from '@/api/monitors'
 import { fetchPwaConfig, type PwaPartName } from '@/api/pwa'
-import HomeTile from '@/components/home/HomeTile.vue'
+import TileGrid from '@/components/home/TileGrid.vue'
 import { tiles } from '@/components/home/tiles'
 import { formatLongDate, greeting } from '@/format'
 import { session } from '@/session'
@@ -80,16 +80,7 @@ onBeforeUnmount(() => {
   >
     Cijfers laden mislukt: {{ loadError }}
   </p>
-  <nav aria-label="Onderdelen">
-    <ul class="tiles">
-      <li
-        v-for="tile in buttons"
-        :key="tile.key"
-      >
-        <HomeTile :tile="tile" />
-      </li>
-    </ul>
-  </nav>
+  <TileGrid :tiles="buttons" />
 </template>
 
 <style scoped>
@@ -99,18 +90,14 @@ onBeforeUnmount(() => {
   gap: 4px;
 }
 
-.tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.intro h1 {
+  font-size: 2.125rem;
+  line-height: 1.15;
 }
 
 @media (width < 720px) {
-  .tiles {
-    gap: 10px;
+  .intro h1 {
+    font-size: 1.5rem;
   }
 }
 </style>

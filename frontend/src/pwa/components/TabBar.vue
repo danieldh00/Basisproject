@@ -9,14 +9,9 @@ import { hasPart } from '../state'
 
 /**
  * Floating tab bar with a translucent blur: Start first, only the parts the user may open, and "Meer" last.
- * "Vastleggen" is the plus button in the middle of the thumb zone.
+ * "Nieuw" (Vastleggen) is the plus button; the full word does not fit beside six other tabs on a phone.
  */
 const route = useRoute()
-
-/** The tab of the part the screen belongs to (a project page keeps Projecten lit); More has no part. */
-function isActive(tab: { part: string | null; name: string }): boolean {
-  return tab.part === null ? route.name === tab.name : route.meta.part === tab.part
-}
 
 const tabs = computed(() => {
   const all = [
@@ -25,7 +20,7 @@ const tabs = computed(() => {
     { part: 'reports', name: partRoutes.reports, label: 'Taken', icon: 'M4 5h16v11H9l-5 4z' },
     { part: 'recipes', name: partRoutes.recipes, label: 'Keuken', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4' },
     { part: 'lists', name: partRoutes.lists, label: 'Lijstjes', icon: 'M5 6h2M5 12h2M5 18h2M10 6h9M10 12h9M10 18h9' },
-    { part: 'capture', name: partRoutes.capture, label: 'Vastleggen', icon: 'M12 5v14M5 12h14' },
+    { part: 'capture', name: partRoutes.capture, label: 'Nieuw', icon: 'M12 5v14M5 12h14' },
   ] as const
   return all.filter((tab) => hasPart(tab.part))
 })
@@ -43,6 +38,12 @@ const menuItems = computed(() => {
 })
 
 const moreActive = computed(() => route.name === 'more' || route.name === 'status' || route.name === 'wines' || route.name === 'wine' || route.name === 'taste')
+
+/** The tab of the part the screen belongs to (a project page keeps Projecten lit); More has no part. */
+function isActive(tab: { part: string | null; name: string }): boolean {
+  // A screen that opens from "Meer" lights only that tab.
+  return !moreActive.value && (tab.part === null ? route.name === tab.name : route.meta.part === tab.part)
+}
 
 const bar = ref<HTMLElement | null>(null)
 
@@ -145,10 +146,10 @@ watch(() => route.fullPath, () => {
   height: var(--tabbar-h);
   margin: 0 auto;
   padding: 4px;
-  border: 1px solid rgb(255 255 255 / 55%);
-  border-radius: 22px;
-  background: rgb(255 255 255 / 66%);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 14%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--color-raised) 82%, transparent);
+  box-shadow: var(--shadow-float);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
@@ -164,6 +165,7 @@ watch(() => route.fullPath, () => {
   border-radius: 18px;
   color: var(--color-text-muted);
   font-size: 0.64rem;
+  letter-spacing: -0.02em;
   font-weight: 600;
   text-decoration: none;
   border: 0;
@@ -180,17 +182,17 @@ watch(() => route.fullPath, () => {
   flex-direction: column;
   min-width: 200px;
   padding: 6px;
-  border: 1px solid rgb(255 255 255 / 55%);
+  border: 1px solid var(--color-border);
   border-radius: 18px;
-  background: rgb(255 255 255 / 88%);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+  background: color-mix(in srgb, var(--color-raised) 94%, transparent);
+  box-shadow: var(--shadow-float);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
 .menu-item {
   padding: 12px 14px;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
   color: var(--color-text);
   font-weight: 600;
   text-decoration: none;
@@ -201,8 +203,8 @@ watch(() => route.fullPath, () => {
 }
 
 .tab.active {
-  background: var(--color-highlight);
-  color: #7c2d12;
+  background: var(--color-lit);
+  color: var(--color-accent-text);
 }
 
 /* Tablet: the same tabs as a menu on the left, "Meer" at the bottom. */

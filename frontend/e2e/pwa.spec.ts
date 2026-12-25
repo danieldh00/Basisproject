@@ -17,22 +17,21 @@ async function noSidewaysScroll(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 }
 
-test('shows the start screen with the tab bar and tiles in the lower half', async ({ page }) => {
+test('shows the start screen with the tab bar and a tile per part', async ({ page }) => {
   await mockApi(page)
   await page.goto('/pwa/')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Goede(morgen|middag|navond), Eigenaar$/)
 
   const tabs = page.getByRole('navigation', { name: 'Hoofdmenu' })
-  await expect(tabs.getByRole('link')).toHaveText(['Start', 'Projecten', 'Taken', 'Vastleggen'])
+  await expect(tabs.getByRole('link')).toHaveText(['Start', 'Projecten', 'Taken', 'Nieuw'])
   await expect(tabs.getByRole('button', { name: 'Meer' })).toBeVisible()
   await tabs.getByRole('button', { name: 'Meer' }).click()
   await expect(page.getByRole('menuitem')).toHaveText(['Status', 'Account en meldingen'])
   await page.keyboard.press('Escape')
 
-  const viewport = page.viewportSize()
-  const tile = await page.locator('.tile').first().boundingBox()
-  expect(tile).not.toBeNull()
-  if (tile && viewport) expect(tile.y).toBeGreaterThan(viewport.height / 2)
+  const tiles = page.getByRole('navigation', { name: 'Onderdelen' }).getByRole('link')
+  await expect(tiles).toHaveText([/Takenbord\s*6 open taken, 1 wacht op jou/, /Projecten\s*2 actief/, /Vastleggen/])
+  await expect(tiles.first()).toHaveClass(/lit/)
   expect(await noSidewaysScroll(page)).toBe(true)
 })
 

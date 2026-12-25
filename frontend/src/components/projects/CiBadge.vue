@@ -52,18 +52,18 @@ defineProps<{ state: CiState }>()
 }
 
 .success {
-  background: #dcfce7;
-  color: #14532d;
+  background: var(--tone-green-bg);
+  color: var(--tone-green-text);
 }
 
 .failure {
-  background: #fee2e2;
-  color: #7f1d1d;
+  background: var(--tone-red-bg);
+  color: var(--tone-red-text);
 }
 
 .pending {
-  background: #fef3c7;
-  color: #78350f;
+  background: var(--tone-yellow-bg);
+  color: var(--tone-yellow-text);
 }
 
 .none {

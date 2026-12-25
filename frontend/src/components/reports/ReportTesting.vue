@@ -184,14 +184,14 @@ async function withdraw(): Promise<void> {
   flex-direction: column;
   gap: 8px;
   padding: 14px 16px;
-  border: 1px solid #fde047;
-  border-left: 4px solid #ca8a04;
-  border-radius: 10px;
-  background: #fefce8;
-  color: #422006;
+  border: 1px solid var(--tone-yellow-text);
+  border-left: 4px solid var(--tone-yellow-text);
+  border-radius: var(--radius-sm);
+  background: var(--color-raised);
 }
 
 h3 {
+  color: var(--tone-yellow-text);
   margin: 0;
   font-size: 1rem;
 }
@@ -212,8 +212,8 @@ p {
 
 .test-report {
   padding: 4px 12px;
-  border: 1px solid #fde047;
-  border-radius: 8px;
+  border: 1px solid var(--tone-yellow-text);
+  border-radius: var(--radius-xs);
   background: var(--color-surface);
   color: var(--color-text);
   overflow-wrap: anywhere;

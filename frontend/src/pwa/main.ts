@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 
 import PwaApp from './PwaApp.vue'
 import { setAuthFailure } from './client'
+import '../assets/tokens.css'
 import './pwa.css'
 import router from './router'
 import { resetPageAfterKeyboard } from './scroll'

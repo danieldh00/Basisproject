@@ -198,7 +198,7 @@ async function signOut(): Promise<void> {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  box-shadow: var(--shadow-float);
 }
 
 .name {

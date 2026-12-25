@@ -47,7 +47,7 @@ const session = computed(() => (route.name === 'cook' ? null : activeCookSession
   border-radius: var(--radius-sm);
   background: var(--color-accent);
   color: var(--color-accent-text);
-  box-shadow: 0 4px 14px rgb(41 37 36 / 25%);
+  box-shadow: var(--shadow-float);
 }
 
 .go {

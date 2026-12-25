@@ -204,7 +204,7 @@ h3 {
 }
 
 .seg-btn.on {
-  background: var(--color-surface, #fff);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 </style>

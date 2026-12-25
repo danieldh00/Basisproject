@@ -344,7 +344,7 @@ function setStatus(task: Task, next: TaskStatus): void {
 
 .progress-fill {
   height: 100%;
-  background: #15803d;
+  background: var(--color-ok);
 }
 
 .tasklist {
@@ -391,8 +391,8 @@ function setStatus(task: Task, next: TaskStatus): void {
 }
 
 .circle.on {
-  border-color: #15803d;
-  background: #15803d url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E") center / 16px no-repeat;
+  border-color: var(--color-ok);
+  background: var(--color-ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231a2234' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8.5l3.2 3L13 4.5'/%3E%3C/svg%3E") center / 16px no-repeat;
 }
 
 .open {
@@ -442,7 +442,7 @@ function setStatus(task: Task, next: TaskStatus): void {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(0 0 0 / 35%);
+  background: rgb(0 0 0 / 60%);
 }
 
 .sheet {
@@ -510,7 +510,7 @@ function setStatus(task: Task, next: TaskStatus): void {
 
   .sheet {
     padding-bottom: 24px;
-    border-radius: 22px;
+    border-radius: var(--radius-pill);
   }
 }
 

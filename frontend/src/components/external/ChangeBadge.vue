@@ -29,17 +29,17 @@ const label = computed(() => (props.change === null ? '' : labels[props.change.s
 }
 
 .pending {
-  background: #e0f2fe;
-  color: #075985;
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-text);
 }
 
 .conflict {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--tone-yellow-bg);
+  color: var(--tone-yellow-text);
 }
 
 .failed {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--tone-red-bg);
+  color: var(--tone-red-text);
 }
 </style>

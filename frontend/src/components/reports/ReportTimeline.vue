@@ -81,7 +81,7 @@ const rows = computed(() => {
 
 .comment {
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-bg);
 }
 
@@ -100,9 +100,9 @@ const rows = computed(() => {
 
 .via {
   padding: 0 8px;
-  border-radius: 999px;
-  background: #ede9fe;
-  color: #5b21b6;
+  border-radius: var(--radius-pill);
+  background: var(--tone-purple-bg);
+  color: var(--tone-purple-text);
   font-weight: 600;
 }
 

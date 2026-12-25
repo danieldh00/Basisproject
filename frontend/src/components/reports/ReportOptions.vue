@@ -81,7 +81,7 @@ ul {
   gap: 8px;
   padding: 12px;
   border: 1px solid var(--color-border);
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   background: var(--color-surface);
 }
 

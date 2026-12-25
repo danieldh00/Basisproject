@@ -158,9 +158,9 @@ async function onCreated(report: ReportDetail): Promise<void> {
   display: inline-block;
   margin-left: 8px;
   padding: 2px 10px;
-  border-radius: 999px;
-  background: #ffedd5;
-  color: #9a3412;
+  border-radius: var(--radius-pill);
+  background: var(--tone-orange-bg);
+  color: var(--tone-orange-text);
   font-size: 0.8125rem;
   font-weight: 600;
   vertical-align: middle;

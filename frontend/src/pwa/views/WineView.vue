@@ -335,7 +335,7 @@ async function open(): Promise<void> {
   max-height: 220px;
   margin: 0 auto 12px;
   object-fit: contain;
-  border-radius: 12px;
+  border-radius: var(--radius-sm);
 }
 
 .chips {
@@ -352,7 +352,7 @@ async function open(): Promise<void> {
   min-height: 36px;
   padding: 0 12px;
   border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;

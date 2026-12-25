@@ -254,12 +254,12 @@ h2:focus {
   justify-content: space-between;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 10px;
-  background: #fff7ed;
+  border-radius: var(--radius-sm);
+  background: var(--tone-orange-bg);
 }
 
 .convert.done {
-  background: #dcfce7;
+  background: var(--tone-green-bg);
 }
 
 .convert-text {

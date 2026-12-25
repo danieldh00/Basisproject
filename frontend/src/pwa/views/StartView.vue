@@ -2,36 +2,52 @@
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { listMonitors, worstState } from '@/api/monitors'
+import { fetchDashboard } from '@/api/dashboard'
+import { listMonitors } from '@/api/monitors'
 import { listProjects, showsProgress } from '@/api/projects'
-import MonitorState from '@/components/monitors/MonitorState.vue'
-import { listReports } from '@/api/reports'
-import { greeting } from '@/format'
+import { listReports, waitsFor } from '@/api/reports'
+import TileGrid from '@/components/home/TileGrid.vue'
+import { formatLongDate, greeting } from '@/format'
 import { session } from '@/session'
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
-import { hasPart } from '../state'
+import { startTiles } from '../start-tiles'
+import { hasPart, pwaConfig } from '../state'
 
 /**
- * Start (ADR 0053): the active projects and the open questions in one look, with the tiles in the lower half, within
- * thumb reach. Built on the list endpoints that every role already has; no start-screen endpoint of its own.
+ * Start (ADR 0053, 0107): a tile per part the user may open, what waits for you lit, and the active projects below. Built on
+ * the list endpoints that every role already has; the figures of the dashboard are for the owner only.
  */
 const client = clientFor('start')
 const projects = useLive(() => listProjects({ status: 'active' }, client))
 const reports = useLive(() => (hasPart('reports') ? listReports('open', client) : Promise.resolve([])))
-
 const monitors = useLive(() => (hasPart('projects') ? listMonitors(client) : Promise.resolve([])))
-const monitorsDown = computed(() => (monitors.data.value ?? []).filter((monitor) => monitor.state === 'down').length)
+const dashboard = useLive(() => (session.user?.role === 'owner' ? fetchDashboard(client) : Promise.resolve(null)))
 
-const questions = computed(() => (reports.data.value ?? []).filter((report) => report.status === 'vraag open' || (report.status === 'te testen' && report.waiting_on === 'you')))
+const buttons = computed(() => {
+  const open = reports.data.value
+  return startTiles({
+    dashboard: dashboard.data.value,
+    monitors: monitors.data.value,
+    parts: pwaConfig.parts,
+    wineCellar: session.user?.role === 'owner' || session.user?.role === 'recipes',
+    tasks: open === null ? null : { open: open.length, waiting: open.filter((report) => waitsFor(report)).length },
+    activeProjects: projects.data.value?.length ?? null,
+  })
+})
 const firstName = computed(() => session.user?.name.split(/\s+/)[0] ?? '')
 const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
 </script>
 
 <template>
   <main class="page wide start">
-    <h1>{{ greeting(new Date()) }}, {{ firstName }}</h1>
+    <div class="intro">
+      <h1>{{ greeting(new Date()) }}, {{ firstName }}</h1>
+      <p class="hint">
+        {{ formatLongDate(new Date()) }}
+      </p>
+    </div>
     <p
       v-if="projects.error.value && projects.data.value === null"
       class="form-error"
@@ -39,18 +55,7 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
     >
       {{ projects.error.value }}
     </p>
-    <section v-if="(monitors.data.value ?? []).length > 0">
-      <RouterLink
-        :to="{ name: 'status' }"
-        class="row"
-      >
-        <span class="grow">
-          <span class="title">Status</span>
-          <span class="meta">{{ monitorsDown > 0 ? `${monitorsDown} van ${(monitors.data.value ?? []).length} niet bereikbaar` : `${(monitors.data.value ?? []).length} applicaties` }}</span>
-        </span>
-        <MonitorState :state="worstState(monitors.data.value ?? []) ?? 'unknown'" />
-      </RouterLink>
-    </section>
+    <TileGrid :tiles="buttons" />
     <section v-if="shown.length > 0">
       <h2>Actieve projecten</h2>
       <ul class="list">
@@ -67,9 +72,9 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
               <span class="meta">{{ project.tasks_done }}/{{ project.tasks_total }} taken</span>
             </span>
             <span
-            v-if="showsProgress(project)"
-            class="pill"
-          >{{ project.progress }}%</span>
+              v-if="showsProgress(project)"
+              class="pill"
+            >{{ project.progress }}%</span>
           </RouterLink>
         </li>
       </ul>
@@ -80,49 +85,16 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
     >
       Geen actieve projecten.
     </p>
-    <div class="tiles">
-      <RouterLink
-        v-if="hasPart('reports')"
-        :to="{ name: 'reports' }"
-        class="tile"
-        :class="{ hot: questions.length > 0 }"
-      >
-        <span class="figure">{{ questions.length }}</span>
-        <span>Open vragen</span>
-      </RouterLink>
-      <RouterLink
-        v-if="hasPart('projects')"
-        :to="{ name: 'projects' }"
-        class="tile"
-      >
-        <span class="figure">{{ projects.data.value?.length ?? '–' }}</span>
-        <span>Actieve projecten</span>
-      </RouterLink>
-      <RouterLink
-        v-if="hasPart('capture')"
-        :to="{ name: 'capture' }"
-        class="tile"
-      >
-        <span class="figure">+</span>
-        <span>Vastleggen</span>
-      </RouterLink>
-    </div>
   </main>
 </template>
 
 <style scoped>
-.start {
-  min-height: calc(100dvh - var(--header-h) - var(--safe-top));
+.intro h1 {
+  font-size: 1.625rem;
+  line-height: 1.2;
 }
 
-/* Lower half: the tiles sit at the bottom, above the tab bar. */
-.tiles {
-  margin-top: auto;
-}
-
-@media (width >= 744px) and (height >= 600px) {
-  .tiles {
-    margin-top: 0;
-  }
+.intro .hint {
+  margin: 4px 0 0;
 }
 </style>
