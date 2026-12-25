@@ -155,11 +155,22 @@ describe('recipe screens', () => {
     expect(wrapper.get('.needed').text()).toContain('Varkensschouder')
     expect(wrapper.get('.needed').text()).toContain('3,6 kg')
     expect(wrapper.get('.soon').text()).toContain('Nodig: Zout naar smaak')
-    expect(wrapper.get('img.drawing').attributes('src')).toMatch(/^data:image\/svg\+xml/)
+    // The words of the step choose a picture of the app, also when the recipe came with a drawing.
+    expect(wrapper.get('img.picture').attributes('src')).toContain('step-grill-roast')
 
     await wrapper.findAll('button').find((candidate) => candidate.text() === 'Volgende')?.trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.query.s).toBe('2')
+  })
+
+  it('shows the drawing of the recipe when no picture fits the step, and nothing without one', async () => {
+    const steps = recipe.steps.map((step, index) => ({ ...step, body: 'Bel een vriend.', illustration_svg: index === 0 ? '<svg viewBox="0 0 1 1"/>' : null }))
+    vi.mocked(fetchRecipe).mockResolvedValue({ ...recipe, steps })
+    const first = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=0`, { id: recipe.id })
+    expect(first.wrapper.get('img.picture').attributes('src')).toMatch(/^data:image\/svg\+xml/)
+    const second = await mountAt(CookView, `/recepten/${recipe.id}/koken?s=1`, { id: recipe.id })
+    expect(second.wrapper.find('img.picture').exists()).toBe(false)
+    vi.mocked(fetchRecipe).mockResolvedValue(recipe)
   })
 
   it('starts a timer and keeps it visible on the next step', async () => {

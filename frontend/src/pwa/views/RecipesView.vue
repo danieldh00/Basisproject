@@ -6,7 +6,7 @@ import { appliances, applianceLabels, listRecipes } from '@/api/recipes'
 
 import { clientFor } from '../client'
 import { useLive } from '../live'
-import ApplianceArt from '../recipes/ApplianceArt.vue'
+import { artUrl } from '../recipes/scenes'
 
 /** Recepten (ADR 0054): one tile per cooking device, and one for sauces, with the number of recipes. */
 const client = clientFor('recipes')
@@ -63,7 +63,11 @@ const counts = computed(() => {
           :to="{ name: 'recipe-list', params: { appliance } }"
           class="card appliance"
         >
-          <span class="art-box"><ApplianceArt :appliance="appliance" /></span>
+          <img
+            class="art"
+            :src="artUrl(`tile-${appliance}`) ?? undefined"
+            alt=""
+          >
           <span class="line">
             <span class="title">{{ applianceLabels[appliance] }}</span>
             <span class="meta">{{ counts[appliance] ?? 0 }} recepten</span>
@@ -90,9 +94,12 @@ const counts = computed(() => {
   text-decoration: none;
 }
 
-.art-box {
+.art {
   display: block;
-  height: 96px;
+  width: 100%;
+  height: 124px;
+  border-radius: 10px;
+  object-fit: cover;
 }
 
 .line {
@@ -116,8 +123,8 @@ const counts = computed(() => {
     flex-direction: row;
   }
 
-  .art-box {
-    height: 150px;
+  .art {
+    height: 210px;
   }
 }
 </style>

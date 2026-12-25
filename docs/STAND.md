@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Receptentracker, eigen 3D-beelden (ADR 0106, geen migratie, MCP-server 1.27.1): de tegels per apparaat en de stappen in de kookmodus tonen gerenderde beelden uit `frontend/src/pwa/recipes/art/`. `sceneFor()` (`recipes/scenes.ts`) kiest het beeld uit de woorden van de stap, het apparaat en de titel; past er niets, dan blijft een meegestuurde SVG staan. De stapbeelden zitten niet in de offline-bestanden. Niet getest: echte iPhone en iPad.
 - App op een tablet (ADR 0105, geen migratie): `/pwa` gebruikt vanaf 744 × 600 px het hele scherm: menu links, vanaf 1000 px de lijst naast een geopende taak, wijn of lijstje (`MasterPane.vue`), recept en kookmodus in twee kolommen, takenbord met alle statussen. Smal naast een andere app blijft het de telefoonindeling. Opstartbeelden voor iPad 11, 12,9 en 13 inch. De pc-versie had op iPad-maat geen layoutproblemen. Niet getest: echte iPad, `/huis`.
 - Huispagina, "Zoals nu" bij Meubels bewaart de echte opstelling (`useFurniture.ts`); eerst was het alleen kijken en stond de proef er na opnieuw openen weer.
 - Huispagina, minder werk per beeld (geen ADR, geen migratie): de schaduwen worden alleen opnieuw getekend als iets dat schaduw geeft verandert (`Parts.cast`, `Firmament.shifted`, `Rooms.thrown`), kamers buiten beeld worden overgeslagen, en Three.js bereidt de materialen niet meer bij elk beeld opnieuw voor. Bij draaien van 340 naar 4 schaduwtekeningen in ruim 500 beelden en van 9,5 naar 5,8 ms rekenwerk per beeld. Niet getest: echte iPhone, echte videokaart.

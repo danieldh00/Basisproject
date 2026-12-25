@@ -1,6 +1,6 @@
 ---
 name: recept-maken
-description: Use before every create-recipe or update-recipe. Says how a recipe must be delivered so the phone app can scale it and cook it step by step, including heat levels, timers and the step drawings.
+description: Use before every create-recipe or update-recipe. Says how a recipe must be delivered so the phone app can scale it and cook it step by step, including heat levels, timers and the step pictures.
 ---
 
 # Adding a recipe
@@ -49,18 +49,18 @@ whatever pan it is made in. A pan recipe also gets `heat_source`: `ceramic` (the
   a cook would otherwise guess.
 - `total_minutes` is the total time for `scale_amount`; `temperature_c` on the recipe is the main temperature.
 
-## Drawings (`illustration_svg`)
+## Pictures
 
-Draw one small picture per step when it helps, and always for the main steps. Rules:
+The app has its own set of realistic pictures and picks one per step from the words of the step (Dutch), together with the
+device and the title. So the words matter more than a drawing:
 
-- A single `<svg viewBox="0 0 300 150">` starting with a background `<rect width="300" height="150" fill="#fff7ed"/>`.
-- Flat shapes only: `path`, `circle`, `ellipse`, `rect`, `line`, `polygon`, `text`, `g`, gradients. No scripts, links, images,
-  `<style>` or filters: the server removes them and refuses the drawing when it is not a plain SVG.
-- Show the device, the food and what matters in this step: smoke and a thermometer for the kamado, a lit ring under the
-  pan for the hob, the steam valve for the Instant Pot. Palette: warm oranges and browns (#9a3412, #ea580c, #c2410c),
-  greys for steel (#a8a29e, #d6d3d1), dark #292524 for handles and the hob.
-- Maximum 30,000 characters; keep it under 3,000.
-- With `update-recipe` you send the full `steps` list, but a step without `illustration_svg` keeps its current drawing (same position). Send an empty string to remove a drawing and a new SVG to replace it. If you insert or delete a step, positions shift: resend the drawings so they stay with the right step. `get-recipe` leaves the drawings out (it only says `has_illustration`).
+- Name the action, the food and the place in every step: "Leg de entrecote in de pan", "Snijd de ui en de wortel",
+  "Steek de kamado aan", "Laat rusten onder losse folie". Not "Doe hetzelfde met de rest".
+- Leave `illustration_svg` out. The app shows a drawing of yours only for a step where none of its own pictures fits.
+- If you do draw one: a single `<svg viewBox="0 0 300 150">` with a background `<rect width="300" height="150" fill="#fff7ed"/>`
+  and flat shapes only (`path`, `circle`, `ellipse`, `rect`, `line`, `polygon`, `text`, `g`, gradients), under 3,000
+  characters. No scripts, links, images, `<style>` or filters: the server refuses the drawing when it is not a plain SVG.
+- With `update-recipe` a step without `illustration_svg` keeps its drawing (same position); an empty string removes it.
 
 ## Check before sending
 

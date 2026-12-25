@@ -40,7 +40,8 @@ function houseEntry(): Plugin {
 /**
  * Writes /pwa/sw.js from pwa-sw.template.js with the list of every file the app needs offline (the entry, all its lazy
  * chunks, styles and fonts, found by walking the bundle from pwa.html). The version is a hash of that list; the file
- * names carry content hashes, so the worker only changes when the app does.
+ * names carry content hashes, so the worker only changes when the app does. The step pictures of the recipes stay out
+ * (ADR 0106): a few MB for every phone, and the browser keeps the ones it has shown.
  */
 function pwaServiceWorker(): Plugin {
   return {
@@ -71,7 +72,7 @@ function pwaServiceWorker(): Plugin {
         '/pwa/icons/icon-512.png',
         '/icon.svg',
         '/apple-touch-icon.png',
-        ...[...files].filter((name) => name !== '').map((name) => `/${name}`).sort(),
+        ...[...files].filter((name) => name !== '' && !/^assets\/step-.*\.webp$/.test(name)).map((name) => `/${name}`).sort(),
       ]
       const version = createHash('sha256').update(precache.join('\n')).digest('hex').slice(0, 12)
       const template = readFileSync(fileURLToPath(new URL('./pwa-sw.template.js', import.meta.url)), 'utf8')
