@@ -22,7 +22,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent(true)]
 #[Name('link-task-pr')]
-#[Description('Links a pull request to a task (number or GitHub link). The PR then shows on the card and the task moves to "PR open". Same as link-pr. Set the task to done once the PR is merged.')]
+#[Description('Links a pull request to a task (number or GitHub link). The PR then shows on the card and the task moves to "PR open". Same as link-pr. Set the task to done once the PR is merged; in a project with a test environment set testing first (set-request-status).')]
 final class LinkTaskPrTool extends Tool
 {
     use TaskToolSupport;

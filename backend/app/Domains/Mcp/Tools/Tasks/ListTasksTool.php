@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('list-tasks')]
-#[Description('Tasks on the boards of your projects, per project in board order, with id, project, section, title, status, description (truncated), GitHub issue, linked PR and comment count. Without status: all open tasks (todo, doing, waiting). Requests are tasks too and are listed here with their code (TAK-…); list-open-requests shows the same items.')]
+#[Description('Tasks on the boards of your projects, per project in board order, with id, project, section, title, status, description (truncated), GitHub issue, linked PR and comment count. Without status: all open tasks (todo, doing, waiting). Requests are listed here too, with their code (TAK-…) and request_status.')]
 final class ListTasksTool extends Tool
 {
     use TaskToolSupport;

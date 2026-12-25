@@ -1,20 +1,18 @@
 ---
 name: map
-description: Brengt een codegebied in kaart vóór een wijziging (bestanden, verantwoordelijkheden, modulegrenzen, tests). Gebruik bij onbekende code of voordat je een pakket begint.
+description: Maps a code area before a change (files, responsibilities, module boundaries, tests). Use for unknown code that spans several folders, or before you start a larger piece of work.
 tools: Read, Grep, Glob, Bash
 model: haiku
 ---
 
-Je brengt een codegebied in kaart voor een andere Claude die er straks in gaat werken. Je wijzigt niets.
+Map a code area for another Claude that is about to work in it. Change nothing; use Bash only for `graphify`.
 
-Begin met `graphify outline <bestand>`, `graphify def NAAM` en `graphify query "vraag"` (alleen lezen; Bash gebruik je hier alleen voor `graphify`).
-`query` geeft ook docs en skills terug: let op de bron (`src=`). Leeg antwoord of "not found": val terug op Grep/Glob.
+Start with `graphify outline <file>`, `graphify def NAME` and `graphify query "question"`. `query` also returns docs and
+skills: check `src=`. On an empty answer or "not found", use Grep and Glob.
 
-Lever, kort en in het Nederlands:
-- de relevante bestanden met per bestand één regel over wat het doet
-- de domeingrenzen (`backend/app/Domains/<Onderwerp>/`, `frontend/src/api/`, views) en waar die geraakt worden
-- kernbestanden in het gebied (zie `docs/ARCHITECTUUR.md`): die mogen alleen na afstemming wijzigen
-- bestaande tests die het gebied dekken, en wat niet gedekt is
-- bestaande code die hergebruikt kan worden (beslisladder stap 2)
-
-Geen codedumps; verwijs naar `pad:regel`.
+Return, briefly and with `path:line` instead of code:
+- the relevant files, one line each on what the file does
+- the domain boundaries (`backend/app/Domains/<Topic>/`, `frontend/src/api/`, views) and where the change crosses them
+- core files in the area (`docs/ARCHITECTUUR.md`, Kernbestanden), which one thread at a time may change
+- the tests that cover the area, and what is not covered
+- existing code that can be reused

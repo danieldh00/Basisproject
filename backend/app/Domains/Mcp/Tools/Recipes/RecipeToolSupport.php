@@ -19,7 +19,7 @@ final class RecipeToolSupport
     public static function schema(JsonSchema $schema, bool $create): array
     {
         $title = $schema->string()->max(200)->description('Recipe title');
-        $image = $schema->string()->max(1000)->description('REQUIRED for a new recipe: https link to a real photo of this dish from the internet (a direct link to a jpg, png or webp, ideally at least 800 px wide, from a recipe site or Wikimedia Commons). The server downloads it in the background; get-recipe shows image.status (pending, ready or failed with an error). On update: a new link replaces the photo.');
+        $image = $schema->string()->max(1000)->description('Required for a new recipe: https link to a real photo of this dish from the internet (a direct link to a jpg, png or webp, ideally at least 800 px wide, from a recipe site or Wikimedia Commons). The server downloads it in the background; get-recipe shows image.status (pending, ready or failed with an error). On update: a new link replaces the photo.');
         $appliance = $schema->string()->enum(Appliance::values())->description('Cooking device: kamado, instant_pot_pro, le_creuset, stainless_pan or sauce (sauces are a group of their own)');
 
         return [
@@ -40,7 +40,7 @@ final class RecipeToolSupport
                 'sweetness' => $schema->integer()->min(0)->max(5)->description('How sweet the dish is: 0 none to 5 dessert'),
                 'protein' => $schema->string()->enum(RecipePairing::PROTEINS)->description('The main kind of food')->required(),
                 'hint' => $schema->string()->max(300)->description('One sentence in the language of the user on which wine fits, for example "Fris en droog, geen hout"'),
-            ])->description('What this dish asks of a wine (ADR 0066), for the wine-with-meal match. Set it on every recipe; update-recipe can add it later. Send null to remove it.'),
+            ])->description('What this dish asks of a wine, for the wine-with-meal match. Set it on every recipe; update-recipe can add it later. Send null to remove it.'),
             'image_url' => $create ? $image->required() : $image,
             'ingredients' => self::ingredients($schema, $create),
             'steps' => self::steps($schema, $create),

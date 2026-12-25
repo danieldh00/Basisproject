@@ -24,19 +24,14 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 #[IsIdempotent(false)]
 #[Name('create-request')]
 #[Description(<<<'TXT'
-    Creates a request (bug or wish) for a project shared with you. Ask the reporter in their own language, but send every
-    field in English (translate; keep UI labels and error messages verbatim). The request starts as "accepted" and a builder
-    picks it up without asking back. So BEFORE this call, ask the reporter for everything, in plain language:
-    always where (menu path and URL), device, role, current and desired situation step by step, done-when
-    (1 to 3 checkable sentences), what is out of scope, priority and why, and related TAK numbers.
-    For a bug also: numbered steps, what happened (error message verbatim), when and how often, and for which
-    article/customer/order. For a wish also: who uses it and how often, must-have and nice-to-have (in order), what if
-    it cannot be exactly like this, examples, and whether the look changes (screen options first, or builder decides).
-    If the reporter does not know something, enter "don't know" or "doesn't matter"; the builder then decides.
-    Always ask for at least one screenshot of the current situation, and for a bug also of the error message; give each
-    image a short description. Then read the request back to the reporter and ask: "Could someone who was not there
-    build this without questions?" Only then call. If a required answer is missing, the tool creates nothing and
-    names what you still need to ask.
+    Creates a request (bug or wish) for a project shared with you. The request starts as "accepted" and a builder builds it
+    without asking back, so collect every answer first; the skill melding-maken has the full procedure. Talk to the reporter
+    in plain words in their own language, and send every field in English (UI labels and error messages verbatim).
+    The fields say what is required, always and per type. If the reporter does not know something, enter "don't know" or
+    "doesn't matter"; the builder then decides. Ask for at least one screenshot of the current situation, and for a bug also
+    of the error message. Call this tool after you read the request back and the reporter agreed that someone who was not
+    there could build it without questions. If a required answer is missing, nothing is created and the answer names what
+    to ask.
     TXT)]
 final class CreateRequestTool extends Tool
 {

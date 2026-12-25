@@ -1,15 +1,12 @@
 # Werkwijze
 
 Hoe er aan dit project gewerkt wordt, door Daniël en door Claude. Harde regels: `CLAUDE.md`.
-Inrichting van Claude Code: `.claude/CLAUDE.md`.
+Inrichting van Claude Code: `.claude/rules/claude-setup.md`.
 
-## Fases
+## Akkoord
 
-1. **Fase 0** – vragen: doel, doelgroep, hosting, stack, dure keuzes. Afgerond.
-2. **Fase 1** – opzet en pakketplan (P0, P1, …), ook als Excel. Eén akkoordmoment. Afgerond.
-3. **Fase 2** – autonoom bouwen, pakket voor pakket. Geen akkoord per pakket, behalve bij:
-   visueel werk (eerst mockup met 3 opties), onomkeerbare keuzes en afwijkingen van de standaard.
-   Het fundament (P0) staat volledig vóór de eerste feature.
+Claude bouwt autonoom, zonder akkoord per onderdeel. Wel eerst akkoord bij visueel werk (mockup met 3 opties),
+onomkeerbare keuzes en afwijkingen van de standaard.
 
 ## Threads
 
@@ -19,7 +16,7 @@ Inrichting van Claude Code: `.claude/CLAUDE.md`.
 - Migraties zijn achterwaarts compatibel met de vorige image (expand/contract), omdat terugrollen alleen
   de image terugzet en niet de database. `MigrationRollbackTest` bewaakt dit in CI. Details in de skill
   `/nieuwe-migratie`.
-- Elk pakket is een eigen PR of een paar kleine PR's.
+- Elk onderdeel is een eigen PR of een paar kleine PR's.
 
 ## Van wijziging tot merge
 
@@ -32,7 +29,7 @@ Inrichting van Claude Code: `.claude/CLAUDE.md`.
 5. Mergen mag zelfstandig, maar alleen met groene CI en geslaagde Claude code review en Claude
    security review. Per PR draait één echte review (ADR 0038): na een geslaagde review zet de workflow het label
    `claude-review-ok`/`claude-security-ok` en slaat latere pushes over. Alleen blokkerende bevindingen fixen;
-   overige opmerkingen kort beantwoorden en mergen. Geen fix-review-lus. Label weghalen = opnieuw reviewen.
+   overige opmerkingen kort beantwoorden, het draadje oplossen en mergen. Geen fix-review-lus. Label weghalen = opnieuw reviewen.
 6. `docs/STAND.md` werk je bij in dezelfde PR, vóór de merge (geen aparte PR); besluiten staan in `docs/adr/`.
 
 ## Claude Code-inrichting

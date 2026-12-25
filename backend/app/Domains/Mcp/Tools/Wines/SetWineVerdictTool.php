@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(true)]
 #[Name('set-wine-verdict')]
-#[Description("Saves the owner's own verdict on a wine he drank: liked, ok or disliked, optionally would_rebuy and plain words for what stood out. Only what the owner said: never guess a verdict. The taste profile is built from these.")]
+#[Description("Saves the owner's own verdict on a wine they drank: liked, ok or disliked, optionally would_rebuy and plain words for what stood out. Only what the owner said: never guess a verdict. The taste profile is built from these.")]
 final class SetWineVerdictTool extends Tool
 {
     public function shouldRegister(): bool

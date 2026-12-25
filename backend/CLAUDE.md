@@ -16,7 +16,9 @@ Laravel 13 as a pure JSON API. No Blade, no web routes. Everything under `/api`,
 
 - Every route: `auth:sanctum` (unless deliberately public), a `throttle` limit, and a FormRequest for input.
 - Responses contain only explicitly chosen fields (API Resources or arrays), never a whole model.
-- Migrations: new file `NNNN_<description>.php` and update `database/laatste-migratie.txt`.
+- Data model: `$table->uuid('id')->primary()` with `HasUuids`, `timestampTz`/`timestampsTz`, money as `<name>_cents`.
+- `Model::shouldBeStrict` is on outside production: lazy loading and missing attributes throw.
+- Migrations: new file `NNNN_<description>.php` and update `database/laatste-migratie.txt` (skill `/nieuwe-migratie`).
   `tests/Unit/MigrationNumberingTest.php` guards this.
 - `tests/Feature/Fundament/DatabaseConventionsTest.php` guards PostgreSQL, uuid and timestamptz.
 - Tests run on PostgreSQL (`app_test`); set `DB_*` or `DB_URL` via the environment.
