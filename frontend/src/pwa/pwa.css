@@ -28,6 +28,9 @@
   --gap-page: 16px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Room on the left for the menu and the list beside an opened item; only a tablet has them (ADR 0105). */
+  --rail: 0px;
+  --pane-left: var(--rail);
   --tabbar-space: calc(var(--tabbar-h) + var(--safe-bottom) + 20px);
   font-family: var(--font-sans);
   line-height: 1.45;
@@ -105,6 +108,7 @@ body {
 
 .app-scroll {
   position: relative;
+  margin-left: var(--pane-left);
   height: 100%;
   overflow: hidden auto;
   overscroll-behavior: none;
@@ -342,7 +346,7 @@ label {
 .actionbar {
   position: fixed;
   z-index: 20;
-  left: 12px;
+  left: calc(var(--pane-left) + 12px);
   right: 12px;
   bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 16px);
   display: flex;
@@ -459,4 +463,106 @@ label {
   -webkit-line-clamp: 2;
   line-clamp: 2;
   overflow: hidden;
+}
+
+/*
+ * Tablet (ADR 0105, same queries as tablet.ts): the tab bar is a menu on the left, screens marked `.wide` use the width,
+ * and the other ones (forms, a conversation) stay a readable column. The height keeps a phone on its side out of it.
+ */
+@media (width >= 744px) and (height >= 600px) {
+  :root {
+    --gap-page: 24px;
+  }
+
+  /* Sign-in and the "not available" page have no menu. */
+  :root:has(.tabbar) {
+    --rail: 92px;
+    --tabbar-h: 0px;
+  }
+
+  .page {
+    max-width: 760px;
+    padding-top: 20px;
+  }
+
+  .page.wide {
+    max-width: 1320px;
+  }
+
+  .page.wide > .list,
+  .page.wide > section:not(.card) > .list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+    gap: 12px;
+  }
+
+  .page.wide > .list > li {
+    min-width: 0;
+  }
+
+  .page.wide > .list > li > .row {
+    height: 100%;
+  }
+
+  .page.wide > .segmented,
+  .page.wide > .form {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .page.cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .page.cards > h1 {
+    grid-column: 1 / -1;
+  }
+
+  .page > section > h2 {
+    margin-bottom: 8px;
+  }
+
+  .tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .actionbar {
+    max-width: 640px;
+  }
+}
+
+@media (width >= 1000px) and (height >= 600px) {
+  :root:has(.master) {
+    --master: 360px;
+    --pane-left: calc(var(--rail) + var(--master));
+  }
+
+  .master {
+    position: absolute;
+    top: calc(var(--header-h) + var(--safe-top));
+    bottom: 0;
+    left: var(--rail);
+    width: var(--master);
+    overflow: hidden auto;
+    overscroll-behavior: none;
+    border-right: 1px solid var(--color-border);
+  }
+
+  .master .page {
+    padding: 16px 16px 24px;
+  }
+
+  .master .page.wide > .list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* The opened item. */
+  .master .row.router-link-active,
+  .master .row:has(> .router-link-active) {
+    border-color: var(--color-accent);
+    box-shadow: 0 0 0 1px var(--color-accent);
+  }
 }

@@ -23,7 +23,7 @@ function kindName(value: string): string {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page wide cards">
     <h1>Mijn smaak</h1>
     <p
       v-if="taste.error.value && taste.data.value === null"

@@ -16,7 +16,7 @@ const recipes = useLive(() => (known.value === null ? Promise.resolve([]) : list
 </script>
 
 <template>
-  <main class="page">
+  <main class="page wide">
     <h1>{{ known === null ? 'Recepten' : applianceLabels[known] }}</h1>
     <p
       v-if="recipes.error.value && recipes.data.value === null"
@@ -40,6 +40,13 @@ const recipes = useLive(() => (known.value === null ? Promise.resolve([]) : list
           :to="{ name: 'recipe', params: { id: recipe.id } }"
           class="row"
         >
+          <img
+            v-if="recipe.has_image"
+            class="thumb"
+            :src="`/api/recipes/${recipe.id}/image?v=${encodeURIComponent(recipe.updated_at)}`"
+            alt=""
+            loading="lazy"
+          >
           <span class="grow">
             <span class="title">{{ recipe.title }}</span>
             <span class="meta">{{ recipe.total_minutes === null ? 'Geen tijd opgegeven' : formatMinutes(recipe.total_minutes) }}</span>
@@ -55,3 +62,34 @@ const recipes = useLive(() => (known.value === null ? Promise.resolve([]) : list
     </p>
   </main>
 </template>
+
+<style scoped>
+/* The photo is for a tablet: there the recipes stand in columns. A hidden lazy image is never fetched. */
+.thumb {
+  display: none;
+}
+
+@media (width >= 744px) and (height >= 600px) {
+  .row {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 0 12px;
+    overflow: hidden;
+  }
+
+  .row .grow {
+    padding: 0 14px;
+  }
+
+  .row .grow:first-child {
+    padding-top: 12px;
+  }
+
+  .thumb {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+  }
+}
+</style>

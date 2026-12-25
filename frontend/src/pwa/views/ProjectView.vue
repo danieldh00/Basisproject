@@ -14,12 +14,14 @@ import { useLive } from '../live'
 import { lastBoard, rememberBoard } from '../board'
 import { scrollPosition, scrollToPosition } from '../scroll'
 import { hasPart, offline, useDirty } from '../state'
+import { TABLET, useMedia } from '../tablet'
 import { taskDetails, taskSections, taskStatusToShow, taskSummary } from '../taskText'
 
 /**
  * Project (ADR 0053): the task board one status at a time. The owner ticks tasks off and moves them; a member can read
  * and add tasks, as on the desktop. A tap on a task opens its conversation; the sheet with only the text is for who may not
- * open the Taken part. The action bar above the tab bar adds a task to the status you are looking at.
+ * open the Taken part. The action bar above the tab bar adds a task to the status you are looking at; on a tablet, where
+ * all of them are in view, to the first.
  */
 const props = defineProps<{ id: string }>()
 const client = clientFor('projects')
@@ -46,7 +48,11 @@ if (returned !== null) {
 const title = ref('')
 useDirty(() => title.value.trim() !== '')
 
-const tasks = computed(() => (board.data.value?.tasks ?? []).filter((task) => task.status === status.value && task.archived_at === null))
+// A phone shows one status at a time, a tablet the whole board.
+const wide = useMedia(TABLET)
+const columns = computed(() =>
+  (wide.value ? taskStatuses : [status.value]).map((column) => ({ status: column, tasks: (board.data.value?.tasks ?? []).filter((task) => task.status === column && task.archived_at === null) })),
+)
 const cardOf = (task: Task): ReportCard | null => (task.report_id === null ? null : (board.data.value?.reports[task.report_id] ?? null))
 const sectionOf = (task: Task): string | null => board.data.value?.sections.find((section) => section.id === task.section_id)?.name ?? null
 const counts = computed(() => {
@@ -58,7 +64,7 @@ const counts = computed(() => {
 async function add(): Promise<void> {
   const value = title.value.trim()
   if (value === '' || offline.value) return
-  const ok = await run(() => createTask(props.id, { title: value, status: status.value === 'done' ? 'todo' : status.value }, client))
+  const ok = await run(() => createTask(props.id, { title: value, status: wide.value || status.value === 'done' ? 'todo' : status.value }, client))
   if (!ok) return
   title.value = ''
   await board.reload()
@@ -99,7 +105,7 @@ function setStatus(task: Task, next: TaskStatus): void {
 </script>
 
 <template>
-  <main class="page with-actionbar">
+  <main class="page wide with-actionbar">
     <h1 v-if="project.data.value">
       {{ project.data.value.name }}
     </h1>
@@ -111,6 +117,7 @@ function setStatus(task: Task, next: TaskStatus): void {
       {{ project.data.value.description }}
     </ClampText>
     <div
+      v-if="!wide"
       class="segmented"
       role="group"
       aria-label="Status"
@@ -161,58 +168,70 @@ function setStatus(task: Task, next: TaskStatus): void {
         />
       </div>
     </div>
-    <ul
-      v-if="tasks.length > 0"
-      class="tasklist"
-    >
-      <li
-        v-for="task in tasks"
-        :key="task.id"
-        class="taskrow"
+    <div class="board">
+      <section
+        v-for="column in columns"
+        :key="column.status"
+        class="column"
+        :aria-label="taskStatusLabels[column.status]"
       >
-        <button
-          v-if="canEdit"
-          type="button"
-          class="check"
-          :aria-label="task.done ? `${task.title} weer openen` : `${task.title} afronden`"
-          :disabled="busy || offline || task.github_issue_number !== null"
-          @click="change(task, { done: !task.done })"
+        <h2 v-if="wide">
+          {{ taskStatusLabels[column.status] }} <span class="hint">{{ column.tasks.length }}</span>
+        </h2>
+        <ul
+          v-if="column.tasks.length > 0"
+          class="tasklist"
         >
-          <span
-            class="circle"
-            :class="{ on: task.done }"
-          />
-        </button>
-        <component
-          :is="task.report_id !== null && hasPart('reports') ? RouterLink : 'button'"
-          v-bind="task.report_id !== null && hasPart('reports') ? { to: { name: 'report', params: { id: task.report_id } } } : { type: 'button' }"
-          class="open"
-          @click="onOpen(task)"
+          <li
+            v-for="task in column.tasks"
+            :key="task.id"
+            class="taskrow"
+          >
+            <button
+              v-if="canEdit"
+              type="button"
+              class="check"
+              :aria-label="task.done ? `${task.title} weer openen` : `${task.title} afronden`"
+              :disabled="busy || offline || task.github_issue_number !== null"
+              @click="change(task, { done: !task.done })"
+            >
+              <span
+                class="circle"
+                :class="{ on: task.done }"
+              />
+            </button>
+            <component
+              :is="task.report_id !== null && hasPart('reports') ? RouterLink : 'button'"
+              v-bind="task.report_id !== null && hasPart('reports') ? { to: { name: 'report', params: { id: task.report_id } } } : { type: 'button' }"
+              class="open"
+              @click="onOpen(task)"
+            >
+              <span class="title">{{ task.title }}</span>
+              <span
+                v-if="task.description"
+                class="summary"
+              >{{ taskSummary(task.description) }}</span>
+              <TaskLabels
+                :status="taskStatusToShow(cardOf(task)?.status ?? null)"
+                :approved="cardOf(task)?.approved === true"
+                :waiting="cardOf(task) ?? { waiting_on: null, reporter: null }"
+                :details="taskDetails(task, cardOf(task)?.code ?? null, sectionOf(task))"
+              />
+            </component>
+            <span
+              class="chev"
+              aria-hidden="true"
+            >›</span>
+          </li>
+        </ul>
+        <p
+          v-if="board.data.value && column.tasks.length === 0"
+          class="hint"
         >
-          <span class="title">{{ task.title }}</span>
-          <span
-            v-if="task.description"
-            class="summary"
-          >{{ taskSummary(task.description) }}</span>
-          <TaskLabels
-            :status="taskStatusToShow(cardOf(task)?.status ?? null)"
-            :approved="cardOf(task)?.approved === true"
-            :waiting="cardOf(task) ?? { waiting_on: null, reporter: null }"
-            :details="taskDetails(task, cardOf(task)?.code ?? null, sectionOf(task))"
-          />
-        </component>
-        <span
-          class="chev"
-          aria-hidden="true"
-        >›</span>
-      </li>
-    </ul>
-    <p
-      v-if="board.data.value && tasks.length === 0"
-      class="hint"
-    >
-      Geen taken met deze status.
-    </p>
+          Geen taken met deze status.
+        </p>
+      </section>
+    </div>
     <form
       class="actionbar"
       @submit.prevent="add"
@@ -296,6 +315,13 @@ function setStatus(task: Task, next: TaskStatus): void {
 </template>
 
 <style scoped>
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 .progress {
   display: flex;
   flex-direction: column;
@@ -468,5 +494,29 @@ function setStatus(task: Task, next: TaskStatus): void {
 .sheet-section p {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+@media (width >= 744px) and (height >= 600px) {
+  .board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px 16px;
+  }
+
+  .sheet-backdrop {
+    align-items: center;
+  }
+
+  .sheet {
+    padding-bottom: 24px;
+    border-radius: 22px;
+  }
+}
+
+@media (width >= 1200px) and (height >= 600px) {
+  .board {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 </style>

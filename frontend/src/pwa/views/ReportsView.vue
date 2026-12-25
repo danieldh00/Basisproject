@@ -7,10 +7,13 @@ import { formatDateTime } from '@/format'
 
 import TaskLabels from '../components/TaskLabels.vue'
 import { clientFor } from '../client'
+import { useEmbedded } from '../embed'
 import { useLive } from '../live'
 
 /** Meldingen (ADR 0053): the inbox, open ones first; a report with an open question for you is marked. */
 const client = clientFor('reports')
+// Beside an opened item (tablet) the next one takes its place, so "back" leaves the item.
+const { embedded, root } = useEmbedded()
 const filter = ref<ReportFilter>('open')
 const reports = useLive(() => listReports(filter.value, client))
 
@@ -27,7 +30,10 @@ function show(next: ReportFilter): void {
 </script>
 
 <template>
-  <main class="page">
+  <component
+    :is="root"
+    class="page wide"
+  >
     <div
       class="segmented"
       role="group"
@@ -68,6 +74,7 @@ function show(next: ReportFilter): void {
       >
         <RouterLink
           :to="{ name: 'report', params: { id: report.id } }"
+          :replace="embedded"
           class="row"
         >
           <span class="grow">
@@ -89,5 +96,5 @@ function show(next: ReportFilter): void {
     >
       Geen taken.
     </p>
-  </main>
+  </component>
 </template>

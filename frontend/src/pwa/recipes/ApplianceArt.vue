@@ -11,6 +11,7 @@ defineProps<{ appliance: Appliance }>()
   <svg
     viewBox="0 0 300 150"
     class="art"
+    data-layout-ignore
     preserveAspectRatio="xMidYMid slice"
     aria-hidden="true"
   >

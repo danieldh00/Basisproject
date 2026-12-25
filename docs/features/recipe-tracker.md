@@ -5,6 +5,8 @@ Recipes per cooking device (kamado, Instant Pot Pro, Le Creuset, RVS pan) and sa
 Where: `backend/app/Domains/Recipe`, `backend/app/Domains/Mcp/Tools/Recipes`, `frontend/src/pwa/views/Recipe*.vue`, `frontend/src/pwa/views/CookView.vue`, `frontend/src/pwa/recipes`
 ADR: 0054, 0058, 0059, 0060, 0061, 0064
 
+On a tablet the recipe and the cook view have two columns (step and drawing left, ingredients, heat and timer right) and the recipe list shows photos (ADR 0105).
+
 Photo download safety net: `recipes:fetch-images` (every 5 min) re-queues recipes that still wait for their photo; any job failure ends as `image_error` (`download` or `job:<class>`), never as an endless "pending".
 
 Push when a cook-view step timer ends: `CookTimerController` (`POST`/`DELETE /api/recipes/timers`), `CookTimerScheduler`, `SendCookTimerJob` (delayed job, cancelled through a cache token), sent via `PushNotifier`.

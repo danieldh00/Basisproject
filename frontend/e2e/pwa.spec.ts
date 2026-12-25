@@ -8,6 +8,11 @@ import { reportCards, reportIds, reportProjectId } from './support/reports-mock'
 /** The mobile app under /pwa (ADR 0053): own screens, app-like layout, parts that follow the server. */
 const PROJECT = '0193a1c2-7d4e-7f00-8b00-000000000001'
 
+// The phone layout: a wide window gets the tablet one, which `tablet.spec.ts` covers (ADR 0105).
+test.beforeEach(async ({ page, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 700, height: 900 })
+})
+
 async function noSidewaysScroll(page: Page): Promise<boolean> {
   return page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
 }

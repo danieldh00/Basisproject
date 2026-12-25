@@ -71,7 +71,7 @@ async function archive(): Promise<void> {
 </script>
 
 <template>
-  <main class="page with-actionbar">
+  <main class="page wide with-actionbar recipe">
     <p
       v-if="recipe.error.value && recipe.data.value === null"
       class="form-error"
@@ -86,141 +86,143 @@ async function archive(): Promise<void> {
       Laden…
     </p>
     <template v-else-if="amount !== null">
-      <img
-        v-if="recipe.data.value.has_image"
-        class="hero"
-        :src="`/api/recipes/${recipe.data.value.id}/image?v=${encodeURIComponent(recipe.data.value.updated_at)}`"
-        :alt="`Foto van ${recipe.data.value.title}`"
-      >
-      <h1>{{ recipe.data.value.title }}</h1>
-      <p>
-        <a
-          class="btn"
-          :href="searchUrl([recipe.data.value.title, 'recept'])"
-          target="_blank"
-          rel="noopener noreferrer"
-        >Zoek online</a>
-      </p>
-      <p
-        v-if="recipe.data.value.summary"
-        class="hint"
-      >
-        {{ recipe.data.value.summary }}
-      </p>
-      <div class="chips">
-        <span class="pill">{{ applianceLabels[recipe.data.value.appliance] }}</span>
-        <span
-          v-if="recipe.data.value.total_minutes !== null"
-          class="pill"
-        >{{ formatMinutes(recipe.data.value.total_minutes * (recipe.data.value.scale_by === 'weight' ? Math.sqrt(scaleFactor) : 1)) }}</span>
-        <span
-          v-if="recipe.data.value.temperature_c !== null"
-          class="pill"
-        >{{ recipe.data.value.temperature_c }} °C</span>
-        <span
-          v-if="recipe.data.value.heat_source !== null"
-          class="pill"
-        >{{ heatSourceLabels[recipe.data.value.heat_source] }}</span>
-      </div>
-
-      <section
-        class="card scaler"
-        :class="{ changed }"
-        aria-label="Hoeveelheid"
-      >
-        <div class="top">
-          <strong>{{ recipe.data.value.scale_by === 'weight' ? (recipe.data.value.scale_label ?? 'Hoeveelheid') : 'Porties' }}</strong>
-          <button
-            v-if="changed"
-            type="button"
-            class="link"
-            @click="reset"
-          >
-            × {{ new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 2 }).format(scaleFactor) }} · terug naar {{ formatAmount(recipe.data.value.scale_by, recipe.data.value.scale_amount) }}
-          </button>
-        </div>
-        <div class="stepper">
-          <button
-            type="button"
+      <div class="side">
+        <img
+          v-if="recipe.data.value.has_image"
+          class="hero"
+          :src="`/api/recipes/${recipe.data.value.id}/image?v=${encodeURIComponent(recipe.data.value.updated_at)}`"
+          :alt="`Foto van ${recipe.data.value.title}`"
+        >
+        <h1>{{ recipe.data.value.title }}</h1>
+        <p>
+          <a
             class="btn"
-            aria-label="Minder"
-            @click="adjust(-1)"
-          >
-            −
-          </button>
-          <output class="amount">{{ formatAmount(recipe.data.value.scale_by, amount) }}</output>
-          <button
-            type="button"
-            class="btn"
-            aria-label="Meer"
-            @click="adjust(1)"
-          >
-            +
-          </button>
-        </div>
-        <p class="hint">
-          Ingrediënten en tijden rekenen mee. Tijden groeien met de wortel van de factor (vuistregel).
+            :href="searchUrl([recipe.data.value.title, 'recept'])"
+            target="_blank"
+            rel="noopener noreferrer"
+          >Zoek online</a>
         </p>
-      </section>
+        <p
+          v-if="recipe.data.value.summary"
+          class="hint"
+        >
+          {{ recipe.data.value.summary }}
+        </p>
+        <div class="chips">
+          <span class="pill">{{ applianceLabels[recipe.data.value.appliance] }}</span>
+          <span
+            v-if="recipe.data.value.total_minutes !== null"
+            class="pill"
+          >{{ formatMinutes(recipe.data.value.total_minutes * (recipe.data.value.scale_by === 'weight' ? Math.sqrt(scaleFactor) : 1)) }}</span>
+          <span
+            v-if="recipe.data.value.temperature_c !== null"
+            class="pill"
+          >{{ recipe.data.value.temperature_c }} °C</span>
+          <span
+            v-if="recipe.data.value.heat_source !== null"
+            class="pill"
+          >{{ heatSourceLabels[recipe.data.value.heat_source] }}</span>
+        </div>
 
-      <section class="card">
-        <h2>Ingrediënten</h2>
-        <ul class="ingredients">
-          <li
-            v-for="(line, index) in recipe.data.value.ingredients"
-            :key="index"
-          >
-            <span>{{ line.name }}<small v-if="line.note"> · {{ line.note }}</small></span>
-            <span
-              class="qty"
-              :class="{ grown: changed && line.scales && line.quantity !== null }"
-            >{{ line.quantity === null ? 'naar smaak' : ingredientAmount(line, scaleFactor) }}</span>
-          </li>
-        </ul>
-      </section>
+        <section
+          class="card scaler"
+          :class="{ changed }"
+          aria-label="Hoeveelheid"
+        >
+          <div class="top">
+            <strong>{{ recipe.data.value.scale_by === 'weight' ? (recipe.data.value.scale_label ?? 'Hoeveelheid') : 'Porties' }}</strong>
+            <button
+              v-if="changed"
+              type="button"
+              class="link"
+              @click="reset"
+            >
+              × {{ new Intl.NumberFormat('nl-NL', { maximumFractionDigits: 2 }).format(scaleFactor) }} · terug naar {{ formatAmount(recipe.data.value.scale_by, recipe.data.value.scale_amount) }}
+            </button>
+          </div>
+          <div class="stepper">
+            <button
+              type="button"
+              class="btn"
+              aria-label="Minder"
+              @click="adjust(-1)"
+            >
+              −
+            </button>
+            <output class="amount">{{ formatAmount(recipe.data.value.scale_by, amount) }}</output>
+            <button
+              type="button"
+              class="btn"
+              aria-label="Meer"
+              @click="adjust(1)"
+            >
+              +
+            </button>
+          </div>
+          <p class="hint">
+            Ingrediënten en tijden rekenen mee. Tijden groeien met de wortel van de factor (vuistregel).
+          </p>
+        </section>
 
-      <WinePicks
-        :recipe-id="recipe.data.value.id"
-      />
+        <section class="card">
+          <h2>Ingrediënten</h2>
+          <ul class="ingredients">
+            <li
+              v-for="(line, index) in recipe.data.value.ingredients"
+              :key="index"
+            >
+              <span>{{ line.name }}<small v-if="line.note"> · {{ line.note }}</small></span>
+              <span
+                class="qty"
+                :class="{ grown: changed && line.scales && line.quantity !== null }"
+              >{{ line.quantity === null ? 'naar smaak' : ingredientAmount(line, scaleFactor) }}</span>
+            </li>
+          </ul>
+        </section>
 
-      <section class="card">
-        <h2>Stappen</h2>
-        <ol class="steps">
-          <li
-            v-for="step in recipe.data.value.steps"
-            :key="step.position"
-          >
-            {{ step.body }}
-          </li>
-        </ol>
-      </section>
+        <WinePicks
+          :recipe-id="recipe.data.value.id"
+        />
+      </div>
+      <div class="side">
+        <section class="card">
+          <h2>Stappen</h2>
+          <ol class="steps">
+            <li
+              v-for="step in recipe.data.value.steps"
+              :key="step.position"
+            >
+              {{ step.body }}
+            </li>
+          </ol>
+        </section>
 
-      <p
-        v-if="recipe.data.value.notes"
-        class="hint"
-      >
-        {{ recipe.data.value.notes }}
-      </p>
-      <p
-        v-if="error"
-        class="form-error"
-        role="alert"
-      >
-        {{ error }}
-      </p>
-      <ShoppingSheet
-        :recipe="recipe.data.value"
-        :scale-factor="scaleFactor"
-      />
-      <button
-        type="button"
-        class="btn"
-        :disabled="offline"
-        @click="archive"
-      >
-        {{ confirming ? 'Zeker? Tik nogmaals om te archiveren' : 'Archiveren' }}
-      </button>
-
+        <p
+          v-if="recipe.data.value.notes"
+          class="hint"
+        >
+          {{ recipe.data.value.notes }}
+        </p>
+        <p
+          v-if="error"
+          class="form-error"
+          role="alert"
+        >
+          {{ error }}
+        </p>
+        <ShoppingSheet
+          :recipe="recipe.data.value"
+          :scale-factor="scaleFactor"
+        />
+        <button
+          type="button"
+          class="btn"
+          :disabled="offline"
+          @click="archive"
+        >
+          {{ confirming ? 'Zeker? Tik nogmaals om te archiveren' : 'Archiveren' }}
+        </button>
+      </div>
       <div class="actionbar">
         <RouterLink
           :to="{ name: 'cook', params: { id: recipe.data.value.id }, query: { n: String(amount) } }"
@@ -234,6 +236,11 @@ async function archive(): Promise<void> {
 </template>
 
 <style scoped>
+/* On a phone the two halves are one column; the order is the same. */
+.side {
+  display: contents;
+}
+
 .hero {
   display: block;
   width: 100%;
@@ -329,5 +336,30 @@ async function archive(): Promise<void> {
 
 .grow {
   flex: 1 1 auto;
+}
+
+@media (width >= 744px) and (height >= 600px) {
+  .recipe {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 24px;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .hero {
+    max-height: 380px;
+    margin-bottom: 0;
+  }
+
+  .steps {
+    gap: 14px;
+    font-size: 1.1rem;
+  }
 }
 </style>

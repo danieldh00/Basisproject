@@ -6,7 +6,7 @@ import { ApiError } from '@/api/errors'
 import { fetchRecipesForWine, fetchWine, impressionLabels, impressions, openBottle, rateWine, uploadWinePhoto, verdictLabels, verdicts, wineKindLabels, type Impression, type Verdict, type Wine } from '@/api/wines'
 
 import { clientFor } from '../client'
-import { useLive } from '../live'
+import { reloadAll, useLive } from '../live'
 import { shrinkPhoto } from '../recipes/photo'
 import { offline } from '../state'
 import TraitBars from '../wine/TraitBars.vue'
@@ -36,6 +36,7 @@ async function run(action: () => Promise<Wine>, failure: string): Promise<void> 
   error.value = null
   try {
     saved.value = await action()
+    void reloadAll()
   } catch (caught) {
     error.value = caught instanceof ApiError ? caught.userMessage : failure
   }
@@ -289,6 +290,7 @@ async function open(): Promise<void> {
             <input
               id="wine-photo"
               class="sr"
+              data-layout-ignore
               type="file"
               accept="image/jpeg,image/png,image/webp,image/heic"
               :disabled="offline || photoBusy"

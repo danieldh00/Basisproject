@@ -380,6 +380,7 @@ async function save(): Promise<void> {
           <input
             id="r-photo"
             class="sr"
+            data-layout-ignore
             type="file"
             accept="image/jpeg,image/png,image/webp,image/heic"
             :disabled="photoBusy"

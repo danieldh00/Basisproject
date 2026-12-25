@@ -31,6 +31,8 @@ In development Vite proxies those paths to `php artisan serve` on port 8000.
   `pwa-sw.template.js` filled in by the plugin in `vite.config.ts`). Call the API with `clientFor('<part>')` so the server can
   enforce the part switches; never link to the desktop app from there. Writes are disabled offline, never queued.
   Icons and startup images: `node scripts/pwa-assets.mjs`.
+- App on a tablet (ADR 0105): `/pwa` has a tablet layout from 744 x 600 px and a list beside the opened item from 1000 px. The queries are in
+  `src/pwa/tablet.ts` and the same in CSS. A screen that uses the width has the class `wide`; add new screens to `e2e/tablet.spec.ts`.
 - House page (ADR 0077): `huis.html` + `src/huis/` is a third entry under `/huis`, shown inside Home Assistant. The only page that may be
   framed (`@houseApp` in the Caddyfile). Links to the dashboard open in a new tab. The repository is public: never real house data in tests.
 - Start screen (ADR 0075): a new part of the dashboard gets a button in `src/components/home/tiles.ts`.

@@ -129,7 +129,7 @@ async function signOut(): Promise<void> {
   position: absolute;
   z-index: 30;
   top: 0;
-  left: 0;
+  left: var(--rail);
   right: 0;
   display: flex;
   align-items: center;

@@ -60,7 +60,7 @@ async function toggle(): Promise<void> {
         v-if="support === 'needs-home-screen'"
         class="hint"
       >
-        Op een iPhone werken pushmeldingen alleen als de app op je beginscherm staat. Tik op Delen en kies <strong>Zet op beginscherm</strong>, en open de app dan vanaf het icoon.
+        Op een iPhone of iPad werken pushmeldingen alleen als de app op je beginscherm staat. Tik op Delen en kies <strong>Zet op beginscherm</strong>, en open de app dan vanaf het icoon.
       </p>
       <p
         v-else-if="support === 'unsupported'"

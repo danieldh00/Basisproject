@@ -204,4 +204,43 @@ watch(() => route.fullPath, () => {
   background: var(--color-highlight);
   color: #7c2d12;
 }
+
+/* Tablet: the same tabs as a menu on the left, "Meer" at the bottom. */
+@media (width >= 744px) and (height >= 600px) {
+  .tabbar {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    width: var(--rail);
+    height: auto;
+    margin: 0;
+    padding: calc(var(--safe-top) + 12px) 8px calc(var(--safe-bottom) + 12px);
+    border-width: 0 1px 0 0;
+    border-color: var(--color-border);
+    border-radius: 0;
+    background: var(--color-surface);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .tab {
+    flex: 0 0 64px;
+    font-size: 0.75rem;
+  }
+
+  button.tab {
+    margin-top: auto;
+  }
+
+  .menu {
+    right: auto;
+    bottom: calc(var(--safe-bottom) + 12px);
+    left: calc(100% + 8px);
+  }
+}
 </style>
