@@ -1,6 +1,7 @@
 import { deletePushSubscription, fetchPushState, savePushSubscription } from '@/api/push'
 
 import { clientFor } from './client'
+import { isIos } from './tablet'
 
 /**
  * Push in the browser (ADR 0053). iPhone only supports it for an app that is on the home screen ("Zet op beginscherm"),
@@ -9,7 +10,7 @@ import { clientFor } from './client'
 export type PushSupport = 'ready' | 'needs-home-screen' | 'unsupported'
 
 export function pushSupport(): PushSupport {
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
+  const ios = isIos()
   const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true
   if (ios && !standalone) return 'needs-home-screen'
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window ? 'ready' : 'unsupported'

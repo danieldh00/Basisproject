@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import { saveListOrder } from '@/api/lists'
 
 import { clientFor } from '../client'
+import { useEmbedded } from '../embed'
 import { listIcon } from '../lists/icon'
 import { subtitle } from '../lists/project'
 import { adopt, createList, deleteList, loaded, startSync, view } from '../lists/store'
@@ -16,6 +17,8 @@ import { offline } from '../state'
  * Moving a list up or down is shared by everyone who sees it and needs a connection.
  */
 const router = useRouter()
+// Beside an opened item (tablet) the next one takes its place, so "back" leaves the item.
+const { embedded, root } = useEmbedded()
 const name = ref('')
 const error = ref<string | null>(null)
 const lists = computed(() => view.value?.lists ?? [])
@@ -50,7 +53,10 @@ function remove(id: string, title: string): void {
 </script>
 
 <template>
-  <main class="page">
+  <component
+    :is="root"
+    class="page wide"
+  >
     <ListStatus />
     <p
       v-if="!loaded"
@@ -69,6 +75,8 @@ function remove(id: string, title: string): void {
       >
         <RouterLink
           :to="{ name: 'list', params: { id: list.id } }"
+          :replace="embedded"
+          :class="{ 'router-link-active': $route.params.id === list.id }"
           class="grow list-link"
         >
           <span
@@ -80,33 +88,35 @@ function remove(id: string, title: string): void {
             <span class="meta">{{ subtitle(list) }}</span>
           </span>
         </RouterLink>
-        <button
-          type="button"
-          class="btn small"
-          :disabled="offline"
-          :aria-label="`${list.name} omhoog`"
-          @click="move(list.id, -1)"
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          class="btn small"
-          :disabled="offline"
-          :aria-label="`${list.name} omlaag`"
-          @click="move(list.id, 1)"
-        >
-          ↓
-        </button>
-        <button
-          v-if="list.can_manage"
-          type="button"
-          class="btn small"
-          :aria-label="`${list.name} verwijderen`"
-          @click="remove(list.id, list.name)"
-        >
-          ✕
-        </button>
+        <template v-if="!embedded">
+          <button
+            type="button"
+            class="btn small"
+            :disabled="offline"
+            :aria-label="`${list.name} omhoog`"
+            @click="move(list.id, -1)"
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            class="btn small"
+            :disabled="offline"
+            :aria-label="`${list.name} omlaag`"
+            @click="move(list.id, 1)"
+          >
+            ↓
+          </button>
+          <button
+            v-if="list.can_manage"
+            type="button"
+            class="btn small"
+            :aria-label="`${list.name} verwijderen`"
+            @click="remove(list.id, list.name)"
+          >
+            ✕
+          </button>
+        </template>
       </li>
     </ul>
     <p
@@ -137,7 +147,7 @@ function remove(id: string, title: string): void {
         Toevoegen
       </button>
     </form>
-  </main>
+  </component>
 </template>
 
 <style scoped>

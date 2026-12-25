@@ -12,7 +12,7 @@ const projects = useLive(() => listProjects({}, client))
 </script>
 
 <template>
-  <main class="page">
+  <main class="page wide">
     <p
       v-if="projects.error.value && projects.data.value === null"
       class="form-error"

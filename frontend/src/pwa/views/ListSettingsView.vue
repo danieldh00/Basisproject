@@ -268,6 +268,7 @@ function removeList(): void {
 
 <style scoped>
 .switch { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-weight: 600; }
+.switch input { flex: none; width: 24px; height: 24px; margin: 0; }
 .add { display: flex; gap: 8px; margin-top: 8px; }
 .add .input { flex: 1; min-width: 0; }
 .small { min-width: var(--target-min); }

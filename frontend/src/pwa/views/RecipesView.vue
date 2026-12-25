@@ -20,7 +20,7 @@ const counts = computed(() => {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page wide">
     <p
       v-if="recipes.error.value && recipes.data.value === null"
       class="form-error"
@@ -40,18 +40,20 @@ const counts = computed(() => {
     >
       {{ recipes.data.value?.length ?? 0 }} recepten
     </p>
-    <RouterLink
-      :to="{ name: 'recipe-new' }"
-      class="btn primary"
-    >
-      + Nieuw recept
-    </RouterLink>
-    <RouterLink
-      :to="{ name: 'wines' }"
-      class="btn"
-    >
-      Wijnkelder
-    </RouterLink>
+    <div class="actions">
+      <RouterLink
+        :to="{ name: 'recipe-new' }"
+        class="btn primary"
+      >
+        + Nieuw recept
+      </RouterLink>
+      <RouterLink
+        :to="{ name: 'wines' }"
+        class="btn"
+      >
+        Wijnkelder
+      </RouterLink>
+    </div>
     <ul class="list">
       <li
         v-for="appliance in appliances"
@@ -73,6 +75,12 @@ const counts = computed(() => {
 </template>
 
 <style scoped>
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .appliance {
   display: flex;
   flex-direction: column;
@@ -101,5 +109,15 @@ const counts = computed(() => {
 .meta {
   color: var(--color-text-muted);
   font-size: 0.85rem;
+}
+
+@media (width >= 744px) and (height >= 600px) {
+  .actions {
+    flex-direction: row;
+  }
+
+  .art-box {
+    height: 150px;
+  }
 }
 </style>

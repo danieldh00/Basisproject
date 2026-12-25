@@ -177,7 +177,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <main class="page with-actionbar cook">
+  <main class="page wide with-actionbar cook">
     <p
       v-if="recipe.error.value && recipe.data.value === null"
       class="form-error"
@@ -208,137 +208,139 @@ onBeforeUnmount(() => {
         </template>
       </p>
 
-      <img
-        v-if="step.illustration_svg"
-        class="drawing"
-        :src="drawing(step.illustration_svg)"
-        alt=""
-      >
-      <p class="body">
-        {{ step.body }}
-      </p>
+      <div class="side now">
+        <img
+          v-if="step.illustration_svg"
+          class="drawing"
+          :src="drawing(step.illustration_svg)"
+          alt=""
+        >
+        <p class="body">
+          {{ step.body }}
+        </p>
+      </div>
+      <div class="side">
+        <section
+          v-if="needed.length > 0"
+          class="card needed"
+          aria-label="Nodig voor deze stap"
+        >
+          <span class="hint">Nodig voor deze stap</span>
+          <ul>
+            <li
+              v-for="line in needed"
+              :key="line.name"
+            >
+              <span>{{ line.name }}</span>
+              <strong>{{ line.amount }}</strong>
+            </li>
+          </ul>
+        </section>
 
-      <section
-        v-if="needed.length > 0"
-        class="card needed"
-        aria-label="Nodig voor deze stap"
-      >
-        <span class="hint">Nodig voor deze stap</span>
-        <ul>
-          <li
-            v-for="line in needed"
-            :key="line.name"
-          >
-            <span>{{ line.name }}</span>
-            <strong>{{ line.amount }}</strong>
-          </li>
-        </ul>
-      </section>
-
-      <div
-        v-if="step.heat_level !== null || step.temperature_c !== null"
-        class="card heat"
-      >
-        <div class="line">
-          <strong>{{ recipe.data.value.heat_source !== null ? heatSourceLabels[recipe.data.value.heat_source] : 'Warmte' }}</strong>
-          <span
-            v-if="step.heat_level !== null"
-            class="pill hot"
-          >Stand {{ step.heat_level }}<template v-if="recipe.data.value.heat_source === 'ceramic'"> van 9</template></span>
-          <span
-            v-else-if="step.temperature_c !== null"
-            class="pill hot"
-          >{{ step.temperature_c }} °C</span>
-        </div>
         <div
-          v-if="step.heat_level !== null"
-          class="bar"
-          aria-hidden="true"
+          v-if="step.heat_level !== null || step.temperature_c !== null"
+          class="card heat"
         >
-          <span
-            v-for="level in 9"
-            :key="level"
-            :class="{ on: level <= step.heat_level }"
-          />
-        </div>
-      </div>
-
-      <div
-        v-if="secondsOf(step) !== null"
-        class="card timer"
-      >
-        <div>
-          <span class="hint">Timer</span>
-          <output
-            class="clock"
-            :class="{ done: remaining(step.position, secondsOf(step) ?? 0) === 0 }"
-          >{{ formatClock(remaining(step.position, secondsOf(step) ?? 0)) }}</output>
-        </div>
-        <div class="buttons">
-          <button
-            type="button"
-            class="btn primary"
-            @click="toggleTimer(step.position, secondsOf(step) ?? 0)"
+          <div class="line">
+            <strong>{{ recipe.data.value.heat_source !== null ? heatSourceLabels[recipe.data.value.heat_source] : 'Warmte' }}</strong>
+            <span
+              v-if="step.heat_level !== null"
+              class="pill hot"
+            >Stand {{ step.heat_level }}<template v-if="recipe.data.value.heat_source === 'ceramic'"> van 9</template></span>
+            <span
+              v-else-if="step.temperature_c !== null"
+              class="pill hot"
+            >{{ step.temperature_c }} °C</span>
+          </div>
+          <div
+            v-if="step.heat_level !== null"
+            class="bar"
+            aria-hidden="true"
           >
-            {{ timers[step.position]?.endsAt != null ? 'Pauze' : remaining(step.position, secondsOf(step) ?? 0) === 0 ? 'Opnieuw' : 'Start' }}
-          </button>
-          <button
-            v-if="timers[step.position] !== undefined"
-            type="button"
-            class="btn"
-            @click="resetTimer(step.position)"
-          >
-            Reset
-          </button>
+            <span
+              v-for="level in 9"
+              :key="level"
+              :class="{ on: level <= step.heat_level }"
+            />
+          </div>
         </div>
-      </div>
 
-      <div
-        v-if="step.done_when"
-        class="card cue"
-      >
-        <strong>Klaar als</strong>
-        <p>{{ step.done_when }}</p>
-      </div>
-
-      <div
-        v-for="item in running"
-        :key="item.position"
-        class="notice"
-        role="status"
-      >
-        Timer stap {{ item.position }}: {{ item.left === 0 ? 'klaar!' : formatClock(item.left) }}
-      </div>
-
-      <section
-        v-if="next !== null"
-        class="card soon"
-        aria-label="Straks"
-      >
-        <span class="hint">Straks · stap {{ index + 2 }}</span>
-        <p>{{ next.body }}</p>
-        <p
-          v-if="neededNext.length > 0"
-          class="hint"
+        <div
+          v-if="secondsOf(step) !== null"
+          class="card timer"
         >
-          Nodig: {{ neededNext.map((line) => `${line.name} ${line.amount}`).join(', ') }}
-        </p>
-        <p
-          v-if="next.heat_level !== null || next.temperature_c !== null || secondsOf(next) !== null"
-          class="hint"
-        >
-          <template v-if="next.heat_level !== null">
-            Stand {{ next.heat_level }}
-          </template>
-          <template v-else-if="next.temperature_c !== null">
-            {{ next.temperature_c }} °C
-          </template>
-          <template v-if="secondsOf(next) !== null">
-            · {{ formatClock(secondsOf(next) ?? 0) }}
-          </template>
-        </p>
-      </section>
+          <div>
+            <span class="hint">Timer</span>
+            <output
+              class="clock"
+              :class="{ done: remaining(step.position, secondsOf(step) ?? 0) === 0 }"
+            >{{ formatClock(remaining(step.position, secondsOf(step) ?? 0)) }}</output>
+          </div>
+          <div class="buttons">
+            <button
+              type="button"
+              class="btn primary"
+              @click="toggleTimer(step.position, secondsOf(step) ?? 0)"
+            >
+              {{ timers[step.position]?.endsAt != null ? 'Pauze' : remaining(step.position, secondsOf(step) ?? 0) === 0 ? 'Opnieuw' : 'Start' }}
+            </button>
+            <button
+              v-if="timers[step.position] !== undefined"
+              type="button"
+              class="btn"
+              @click="resetTimer(step.position)"
+            >
+              Reset
+            </button>
+          </div>
+        </div>
 
+        <div
+          v-if="step.done_when"
+          class="card cue"
+        >
+          <strong>Klaar als</strong>
+          <p>{{ step.done_when }}</p>
+        </div>
+
+        <div
+          v-for="item in running"
+          :key="item.position"
+          class="notice"
+          role="status"
+        >
+          Timer stap {{ item.position }}: {{ item.left === 0 ? 'klaar!' : formatClock(item.left) }}
+        </div>
+
+        <section
+          v-if="next !== null"
+          class="card soon"
+          aria-label="Straks"
+        >
+          <span class="hint">Straks · stap {{ index + 2 }}</span>
+          <p>{{ next.body }}</p>
+          <p
+            v-if="neededNext.length > 0"
+            class="hint"
+          >
+            Nodig: {{ neededNext.map((line) => `${line.name} ${line.amount}`).join(', ') }}
+          </p>
+          <p
+            v-if="next.heat_level !== null || next.temperature_c !== null || secondsOf(next) !== null"
+            class="hint"
+          >
+            <template v-if="next.heat_level !== null">
+              Stand {{ next.heat_level }}
+            </template>
+            <template v-else-if="next.temperature_c !== null">
+              {{ next.temperature_c }} °C
+            </template>
+            <template v-if="secondsOf(next) !== null">
+              · {{ formatClock(secondsOf(next) ?? 0) }}
+            </template>
+          </p>
+        </section>
+      </div>
       <div class="actionbar">
         <button
           type="button"
@@ -370,6 +372,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+/* On a phone the two halves are one column; the order is the same. */
+.side {
+  display: contents;
+}
+
 .progress {
   height: 6px;
   border-radius: 3px;
@@ -440,6 +447,7 @@ onBeforeUnmount(() => {
 }
 
 .clock {
+  display: block;
   font-size: 2.2rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -488,5 +496,64 @@ onBeforeUnmount(() => {
 
 .grow {
   flex: 1 1 0;
+}
+
+/* A tablet stands further away on the worktop: the step large on the left, everything you need for it on the right. */
+@media (width >= 744px) and (height >= 600px) {
+  .cook {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px 28px;
+  }
+
+  .progress,
+  .cook > .hint {
+    grid-column: 1 / -1;
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .now {
+    position: sticky;
+    top: calc(var(--header-h) + var(--safe-top) + 16px);
+    gap: 20px;
+  }
+
+  .drawing {
+    max-height: 42vh;
+  }
+
+  .body {
+    font-size: 1.9rem;
+  }
+
+  .needed,
+  .cue,
+  .soon {
+    font-size: 1.15rem;
+  }
+
+  .needed li {
+    min-height: 46px;
+  }
+
+  .clock {
+    font-size: 3.6rem;
+    line-height: 1.1;
+  }
+
+  .buttons .btn {
+    min-width: 130px;
+  }
+
+  .cook .btn {
+    min-height: 56px;
+    font-size: 1.1rem;
+  }
 }
 </style>

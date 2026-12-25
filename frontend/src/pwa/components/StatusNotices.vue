@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 
 import { offline } from '../state'
+import { isIos } from '../tablet'
 import { applyUpdate, updateWaiting } from '../updates'
 
 /**
@@ -17,7 +18,7 @@ interface InstallPrompt extends Event {
 const standalone = ref(true)
 const tipSeen = ref(true)
 const installEvent = ref<InstallPrompt | null>(null)
-const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
+const ios = isIos()
 
 onMounted(() => {
   const navigatorStandalone = (navigator as Navigator & { standalone?: boolean }).standalone === true
@@ -82,7 +83,7 @@ async function install(): Promise<void> {
       class="notice"
     >
       <template v-if="ios">
-        Zet de app op je beginscherm: tik op Delen en kies <strong>Zet op beginscherm</strong>. Alleen zo werken pushmeldingen op een iPhone.
+        Zet de app op je beginscherm: tik op Delen en kies <strong>Zet op beginscherm</strong>. Alleen zo werken pushmeldingen op een iPhone of iPad.
       </template>
       <template v-else-if="installEvent">
         Installeer de app voor een eigen icoon en pushmeldingen.

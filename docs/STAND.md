@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- App op een tablet (ADR 0105, geen migratie): `/pwa` gebruikt vanaf 744 × 600 px het hele scherm: menu links, vanaf 1000 px de lijst naast een geopende taak, wijn of lijstje (`MasterPane.vue`), recept en kookmodus in twee kolommen, takenbord met alle statussen. Smal naast een andere app blijft het de telefoonindeling. Opstartbeelden voor iPad 11, 12,9 en 13 inch. De pc-versie had op iPad-maat geen layoutproblemen. Niet getest: echte iPad, `/huis`.
 - Huispagina, "Zoals nu" bij Meubels bewaart de echte opstelling (`useFurniture.ts`); eerst was het alleen kijken en stond de proef er na opnieuw openen weer.
 - Huispagina, minder werk per beeld (geen ADR, geen migratie): de schaduwen worden alleen opnieuw getekend als iets dat schaduw geeft verandert (`Parts.cast`, `Firmament.shifted`, `Rooms.thrown`), kamers buiten beeld worden overgeslagen, en Three.js bereidt de materialen niet meer bij elk beeld opnieuw voor. Bij draaien van 340 naar 4 schaduwtekeningen in ruim 500 beelden en van 9,5 naar 5,8 ms rekenwerk per beeld. Niet getest: echte iPhone, echte videokaart.
 - Huispagina, Indelen op de telefoon: de knop staat op een verdieping in de rij knoppen (`HouseFoot.vue`); van buiten blijft hij onder Uitleg.

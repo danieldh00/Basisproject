@@ -5,11 +5,14 @@ import { RouterLink } from 'vue-router'
 import { listWines, verdictLabels, wineKindLabels, wineKinds, type WineKind } from '@/api/wines'
 
 import { clientFor } from '../client'
+import { useEmbedded } from '../embed'
 import { useLive } from '../live'
 import { cellarValue, drinkText, euros } from '../wine/text'
 
 /** Wijnkelder (ADR 0066): the wines in the cellar, filtered by kind, with the owner's verdict. */
 const client = clientFor('recipes')
+// Beside an opened item (tablet) the next one takes its place, so "back" leaves the item.
+const { embedded, root, title } = useEmbedded()
 const wines = useLive(() => listWines(client))
 const kind = ref<WineKind | null>(null)
 /** What is in the cellar now, or the wines he drank or scanned (no bottle left). */
@@ -27,8 +30,13 @@ const value = computed(() => cellarValue(inCellar.value))
 </script>
 
 <template>
-  <main class="page">
-    <h1>Wijnkelder</h1>
+  <component
+    :is="root"
+    class="page wide"
+  >
+    <component :is="title">
+      Wijnkelder
+    </component>
     <p
       v-if="wines.error.value && wines.data.value === null"
       class="form-error"
@@ -114,6 +122,7 @@ const value = computed(() => cellarValue(inCellar.value))
       >
         <RouterLink
           :to="{ name: 'wine', params: { id: wine.id } }"
+          :replace="embedded"
           class="row"
         >
           <img
@@ -150,7 +159,7 @@ const value = computed(() => cellarValue(inCellar.value))
     >
       Geen wijnen met een fles in de kelder. Gedronken en gescande wijnen staan onder het andere tabblad. Stuur Claude een foto van een etiket of je Vivino-export (cellar.csv), dan zoekt Claude alles op en zet de wijn hier.
     </p>
-  </main>
+  </component>
 </template>
 
 <style scoped>

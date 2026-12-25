@@ -30,7 +30,7 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
 </script>
 
 <template>
-  <main class="page start">
+  <main class="page wide start">
     <h1>{{ greeting(new Date()) }}, {{ firstName }}</h1>
     <p
       v-if="projects.error.value && projects.data.value === null"
@@ -118,5 +118,11 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
 /* Lower half: the tiles sit at the bottom, above the tab bar. */
 .tiles {
   margin-top: auto;
+}
+
+@media (width >= 744px) and (height >= 600px) {
+  .tiles {
+    margin-top: 0;
+  }
 }
 </style>

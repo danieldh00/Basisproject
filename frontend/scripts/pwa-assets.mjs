@@ -16,7 +16,7 @@ mkdirSync(join(out, 'splash'), { recursive: true })
 const BACKGROUND = '#f5f3ef'
 const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`
 
-// Portrait sizes in device pixels (iPhone 8 up to 16 Pro Max): [width, height, scale].
+// Sizes in device pixels: [width, height, scale]. iPhone 8 up to 16 Pro Max upright, then iPads upright and on their side.
 export const splashSizes = [
   [750, 1334, 2],
   [1242, 2208, 3],
@@ -29,6 +29,12 @@ export const splashSizes = [
   [1290, 2796, 3],
   [1206, 2622, 3],
   [1320, 2868, 3],
+  [2048, 2732, 2],
+  [2732, 2048, 2],
+  [2064, 2752, 2],
+  [2752, 2064, 2],
+  [1668, 2388, 2],
+  [2388, 1668, 2],
 ]
 
 const launchOptions = process.env.PW_CHROMIUM_PATH ? { executablePath: process.env.PW_CHROMIUM_PATH } : {}

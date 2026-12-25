@@ -4,6 +4,13 @@ import { ApiError } from '@/api/errors'
 
 import { offline } from './state'
 
+const mounted = new Set<() => Promise<void>>()
+
+/** After an own change that more than one screen shows: on a tablet the list stands beside the opened item. */
+export async function reloadAll(): Promise<void> {
+  await Promise.all([...mounted].map((reload) => reload()))
+}
+
 /**
  * Loads data and keeps it fresh without a refresh button: again when the app comes to the front, when the connection
  * returns and every minute while visible. Offline the service worker answers with the last stored copy, so the screen
@@ -41,6 +48,7 @@ export function useLive<T>(load: () => Promise<T>, intervalMs = 60_000): { data:
 
   onMounted(() => {
     void reload()
+    mounted.add(reload)
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('online', onOnline)
     timer = setInterval(() => {
@@ -49,6 +57,7 @@ export function useLive<T>(load: () => Promise<T>, intervalMs = 60_000): { data:
   })
   onBeforeUnmount(() => {
     sequence += 1
+    mounted.delete(reload)
     document.removeEventListener('visibilitychange', onVisible)
     window.removeEventListener('online', onOnline)
     if (timer !== null) clearInterval(timer)

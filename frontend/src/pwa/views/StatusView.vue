@@ -24,7 +24,7 @@ function percent(value: number | null): string {
 </script>
 
 <template>
-  <main class="page">
+  <main class="page wide">
     <p
       v-if="monitors.error.value && monitors.data.value === null"
       class="form-error"

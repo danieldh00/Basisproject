@@ -304,4 +304,17 @@ header {
   display: flex;
   margin-top: 12px;
 }
+
+@media (width >= 744px) and (height >= 600px) {
+  .backdrop {
+    align-items: center;
+    justify-content: center;
+  }
+
+  .sheet {
+    max-width: 560px;
+    padding-bottom: 16px;
+    border-radius: 16px;
+  }
+}
 </style>

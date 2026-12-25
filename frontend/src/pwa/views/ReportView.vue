@@ -14,7 +14,7 @@ import { session } from '@/session'
 import ClampText from '../components/ClampText.vue'
 import TaskStatusPicker from '../components/TaskStatusPicker.vue'
 import { clientFor } from '../client'
-import { useLive } from '../live'
+import { reloadAll, useLive } from '../live'
 import { hasPart, offline, useDirty } from '../state'
 
 /**
@@ -39,7 +39,7 @@ async function send(): Promise<void> {
   const ok = await run(() => commentOnReport(props.id, body, client))
   if (!ok) return
   reply.value = ''
-  await report.reload()
+  await reloadAll()
 }
 </script>
 
@@ -64,7 +64,7 @@ async function send(): Promise<void> {
         :project-id="report.data.value.project_id"
         :task-id="report.data.value.task_id"
         :report-status="report.data.value.status"
-        @changed="report.reload()"
+        @changed="reloadAll()"
       />
       <ReportFacts
         class="facts copyable"
@@ -74,7 +74,7 @@ async function send(): Promise<void> {
         :report="report.data.value"
         :client="client"
         :disabled="offline"
-        @changed="report.reload()"
+        @changed="reloadAll()"
       />
       <section
         v-if="report.data.value.open_question"
