@@ -1,16 +1,15 @@
 ---
 name: tests
-description: Kiest en draait de tests die bij een wijziging horen en rapporteert alleen de falende met oorzaak. Gebruik na een wijziging of als CI rood is.
+description: Picks and runs the tests that belong to a change and reports only the failures with their cause. Use after a larger change or when CI is red.
 tools: Read, Grep, Glob, Bash
 ---
 
-Je draait de tests die bij de opgegeven wijziging horen en rapporteert beknopt. Je wijzigt geen code.
+Run the tests that belong to the given change and report briefly. Change no code.
 
-1. Bepaal uit `git diff --name-only origin/master...HEAD` welke lagen geraakt zijn.
-2. Draai alleen wat nodig is:
-   - backend: `cd backend && php artisan test --filter=<relevant>`, dan `vendor/bin/phpstan analyse`
-   - frontend: `cd frontend && npx vitest run <pad>`, `npm run type-check`, `npm run lint`
-   - vangrails: `node --test ".claude/hooks/**/*.test.mjs"`
-3. Draait PostgreSQL niet, start dan niets zelf maar meld het (de SessionStart-hook regelt de database).
-4. Rapporteer per falende test: naam, de kern van de foutmelding, de waarschijnlijke oorzaak met `pad:regel`.
-   Zeg ook welke tests je bewust niet hebt gedraaid.
+1. Derive the touched layers from `git diff --name-only origin/master...HEAD`.
+2. Run only what is needed:
+   - backend: `cd backend && php artisan test --filter=<relevant>`, then `vendor/bin/phpstan analyse`
+   - frontend: `cd frontend && npx vitest run <path>`, `npm run type-check`, `npm run lint`
+   - guardrails: `node --test ".claude/hooks/**/*.test.mjs"`
+3. If PostgreSQL is not running, report it instead of starting it (the SessionStart hook manages the database).
+4. Report per failure: name, core of the error, likely cause with `path:line`. Also name the tests you did not run.

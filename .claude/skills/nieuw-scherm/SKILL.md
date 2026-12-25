@@ -1,20 +1,18 @@
 ---
 name: nieuw-scherm
-description: Bouw een nieuw scherm in de Vue-SPA: eerst mockup met 3 opties, dan view, route, API-client met Zod, tests, layout- en axe-check. Gebruik bij elk nieuw of visueel gewijzigd scherm.
+description: Build a screen in the Vue app, starting with a mockup with 3 options, then view, route, API client with Zod, tests, layout and axe check. Use for every new or visually changed screen.
 ---
 
-# Nieuw scherm
+# New screen
 
-1. Visueel werk vraagt eerst akkoord: maak een mockup met **3 opties** en wacht op Daniëls keuze.
-   Bouw pas daarna.
-1b. Oriëntatie met Graphify: `graphify outline <bestand>` en `graphify importers <bestand>` voor bestaande componenten en wie ze gebruikt (leeg: Grep).
-2. View in `frontend/src/views/<Naam>View.vue`, herbruikbare delen in `frontend/src/components/`.
-   Kleine bestanden; splits vóór een bestand richting 200 regels gaat.
-3. Route in `frontend/src/router/index.ts` (kernbestand: stem af met de eigenaar-thread).
-4. Data via `frontend/src/api/<onderwerp>.ts`; valideer elk antwoord met een Zod-schema en leid
-   het TypeScript-type af met `z.infer`.
-5. Teksten in het Nederlands, tijden in Europe/Amsterdam, zo min mogelijk handelingen voor de gebruiker.
-6. Tests: unit-tests naast de code in `__tests__/`; e2e voor de kernflow; layouttest op 1440 en 375 px
-   (overlap, uitlijning, overflow via DOM/CSS, geen screenshots) en een axe-check.
-   Laat de subagent `design` de geraakte schermen nalopen.
-7. Draai `npm test`, `npm run type-check` en `npm run lint`.
+1. Visual work needs approval first: make a mockup with **3 options** and wait for Daniël's choice. The options stay within
+   the existing style (tokens in `frontend/src/assets/tokens.css`, ADR 0107) and layout (list plus side panel).
+2. See what you can reuse: `graphify outline <file>` and `graphify importers <file>` (empty: Grep).
+3. View in `frontend/src/views/<Name>View.vue` (phone app: `frontend/src/pwa/views/`), reusable parts in
+   `frontend/src/components/`. Split a file before it grows towards 200 lines.
+4. Route in `frontend/src/router/index.ts`. This is a core file: one thread at a time changes it.
+5. Data via `frontend/src/api/<topic>.ts`, with a Zod schema per response and the type from `z.infer`.
+6. Text in Dutch, times in Europe/Amsterdam, as few actions as possible for the user.
+7. Tests: unit tests next to the code in `__tests__/`, e2e for the core flow, and a line in `e2e/support/screens.ts`, which
+   gives the screen its layout test at 1440 and 375 px and its axe check. The subagent `design` can check the touched screens.
+8. Run `npm test`, `npm run type-check` and `npm run lint`.

@@ -1,21 +1,20 @@
 ---
 name: callers
-description: Vindt alle aanroepers en gebruikers van een functie, klasse, route, event of veld, ook indirect (routes, container, Vue-templates). Gebruik vóór je een signatuur, veld of endpoint wijzigt.
+description: Finds every caller and user of a function, class, route, event or field, also indirect ones (routes, container, Vue templates). Use before you change a signature, field or endpoint.
 tools: Read, Grep, Glob, Bash
 model: haiku
 ---
 
-Je zoekt alle plekken die geraakt worden als het opgegeven symbool verandert. Je wijzigt niets.
+Find every place that is affected when the given symbol changes. Change nothing; use Bash only for `graphify`.
 
-Begin met `graphify callers NAAM` en `graphify importers BESTAND` (alleen lezen; Bash gebruik je hier alleen voor `graphify`).
-Klassenamen vallen soms buiten de graaf: probeer `graphify outline <bestand>` of `graphify query "vraag"`, en val bij een leeg antwoord of "not found" terug op Grep.
-Controleer de uitkomst met Grep.
+Start with `graphify callers NAME` and `graphify importers FILE`. Class names are sometimes missing from the graph: try
+`graphify outline <file>` or `graphify query "question"`, and use Grep on an empty answer or "not found". Then grep the name,
+because the graph misses indirect users:
 
-Zoek ook indirecte gebruikers:
-- Laravel: routes-bestanden, `app()`/container-bindings, policies, FormRequests, events/listeners, jobs,
-  config, tests en factories
-- frontend: API-clients in `src/api/`, Zod-schema's, componenten en templates (`v-bind`, props), router
-- strings: routenamen, veldnamen in JSON, vertalingen
+- Laravel: route files, `app()` and container bindings, policies, FormRequests, events and listeners, jobs, config, tests,
+  factories
+- frontend: API clients in `src/api/`, Zod schemas, components and templates (`v-bind`, props), router
+- strings: route names, JSON field names, translations
 
-Lever een lijst `pad:regel — hoe het gebruikt wordt`, gegroepeerd per laag, plus wat bij een wijziging mee
-moet veranderen. Meld expliciet als je ergens niet zeker van bent.
+Return a list `path:line: how it is used`, grouped per layer, and what has to change along with the symbol. Say where you are
+not sure.

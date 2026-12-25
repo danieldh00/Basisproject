@@ -1,32 +1,28 @@
 ---
 name: nieuwe-migratie
-description: Maak een nieuwe databasemigratie volgens de projectregels (positioneel nummer, uuid, timestamptz, centen). Gebruik bij elke schemawijziging.
+description: Make a database migration following the project rules (positional number, uuid, timestamptz, cents, backward compatible). Use for every schema change.
 ---
 
-# Nieuwe migratie
+# New migration
 
-Migraties en kernbestanden hebben één eigenaar-thread tegelijk (zie het pakketplan in `docs/STAND.md`).
-Ben je niet de eigenaar, stem dan eerst af.
+One thread at a time owns migrations (`docs/WERKWIJZE.md`, Threads). If another open thread or PR has one, coordinate first.
 
-0. Oriëntatie met Graphify: `graphify callers <Model>` toont wie de tabel gebruikt vóór je een kolom wijzigt (leeg: Grep).
-1. Lees `backend/database/laatste-migratie.txt`. Het nieuwe nummer is dat nummer + 1, vier cijfers.
-2. Maak `backend/database/migrations/NNNN_<omschrijving_in_snake_case>.php`. Wijzig nooit een migratie
-   die al op `master` staat (de vangrail `applied-migrations` blokkeert dat); maak een nieuwe.
-3. Schrijf de migratie met deze regels:
-   - `$table->uuid('id')->primary();` en in het model `use HasUuids;`
-   - tijden: `timestampTz(...)`, `timestampsTz()`, `softDeletesTz()` alleen als het domein dat vraagt
-     (standaard: archiveren via `archived_at`, geen harde deletes)
-   - geld: `bigInteger('<naam>_cents')`, nooit float/decimal
-   - foreign keys met `foreignUuid(...)->constrained()` en een bewuste `onDelete`
-   - indexen op kolommen waarop gefilterd of gesorteerd wordt
-   - een werkende `down()`
-   - achterwaarts compatibel met de vorige image (expand/contract): de servertaak rolt bij een mislukte
-     update alleen de image terug, niet de database. Een kolom of tabel weghalen of hernoemen gaat in twee
-     PR's: eerst stopt de code met gebruiken (en schrijft eventueel naar beide), pas in een latere release
-     verdwijnt hij. Een nieuwe kolom is nullable of heeft een default. `MigrationRollbackTest` controleert dit:
-     haalt `up()` iets weg, hernoemt of verandert die iets, dan staat in de docblock een regel `Rollback: ...` met waarom
-     de vorige image blijft werken.
-4. Zet het nieuwe nummer in `backend/database/laatste-migratie.txt`.
-5. Draai `cd backend && php artisan test --filter='MigrationNumberingTest|DatabaseConventionsTest'`
-   en daarna de volledige backend-tests.
-6. Voeg een fragment toe in `changes/` (skill `/pr-afronden`).
+1. Before you change a column, see who uses the table: `graphify callers <Model>` (empty: Grep).
+2. The number is the one in `backend/database/laatste-migratie.txt` plus 1, four digits. Update that file.
+3. Create `backend/database/migrations/NNNN_<description_in_snake_case>.php`. A migration on `master` never changes (guardrail
+   `applied-migrations`).
+4. Rules:
+   - `$table->uuid('id')->primary();` and `use HasUuids;` in the model
+   - times with `timestampTz(...)` and `timestampsTz()`; archive with `archived_at` instead of deleting, `softDeletesTz()` only
+     when the domain asks for it
+   - money: `bigInteger('<name>_cents')`, never float or decimal
+   - `foreignUuid(...)->constrained()` with a deliberate `onDelete`
+   - indexes on columns that are filtered or sorted on
+   - a working `down()`
+   - backward compatible with the previous image (expand/contract), because a failed update rolls back the image and not the
+     database. A new column is nullable or has a default. Removing or renaming takes two PRs: first the code stops using it
+     (and writes to both where needed), and a later release drops it. When `up()` removes, renames or changes something, the
+     docblock has a line `Rollback: ...` that says why the previous image keeps working; `MigrationRollbackTest` checks this.
+5. Run `cd backend && php artisan test --filter='MigrationNumberingTest|DatabaseConventionsTest|MigrationRollbackTest'`, then
+   the full backend tests.
+6. Finish with `/pr-afronden`.

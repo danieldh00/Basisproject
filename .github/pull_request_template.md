@@ -1,6 +1,6 @@
 ## Wat en waarom
 
-<!-- Korte omschrijving. Verwijs naar het pakket uit docs/STAND.md (bijv. P0.2). -->
+<!-- Korte omschrijving. Verwijs naar de melding of taak (TAK-0001) als die er is. -->
 
 ## Checklist
 
