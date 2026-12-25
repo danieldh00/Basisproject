@@ -5,9 +5,9 @@ description: Use before every create-wine, update-wine or set-wine-verdict, and 
 
 # Adding a wine to the cellar
 
-The owner keeps a wine cellar in the dashboard and matches wines with his recipes. He is not a wine connoisseur: he does
-not recognise tannin, oak or acidity when he drinks, he only knows what he likes. So you do the technical work and you
-talk in plain Dutch (liked, "zacht", "fris", "houtig"), never in jargon without explaining it.
+The owner keeps a wine cellar in the dashboard and matches wines with recipes. Assume no wine knowledge: the owner does
+not recognise tannin, oak or acidity in a glass, only whether they like it. So you do the technical work and you
+talk in plain words in the owner's language (Dutch: "zacht", "fris", "houtig"), never in jargon without explaining it.
 
 ## From a photo of a label
 
@@ -41,23 +41,23 @@ The export is a `cellar.csv` (wine, producer, vintage, region, country, type, bo
 first, `create-wine` per row, the profile from the same web research as above. It can be long: do 10 to 15 rows at a time
 and tell the owner where you are.
 
-Wines he drank earlier (a history or ratings file, if he has one) go in with `bottles: 0`. His own Vivino rating of a wine
-is his own judgement, so you may turn it into a verdict with the mapping he chose on 2026-12-19: rating 4.0 and up is
+Wines the owner drank earlier (a history or ratings file, if there is one) go in with `bottles: 0`. The owner's own Vivino
+rating is their own judgement, so you may turn it into a verdict with this fixed mapping: rating 4.0 and up is
 `liked`, 3.0 to 3.9 is `ok`, below 3.0 is `disliked`. Put the Vivino rating in `notes` ("Vivino 4,2"). Never guess a
-verdict for a wine without his own rating, and never use the average rating of other Vivino users.
+verdict for a wine without the owner's own rating, and never use the average rating of other Vivino users.
 
 ## The owner's verdict
 
 Only the owner decides: `set-wine-verdict` with `liked` (lekker), `ok` (gaat wel) or `disliked` (niet lekker), optionally
-`would_rebuy` and `impressions` (the plain words he used). Ask in plain words: "Was hij lekker, gaat wel, of niet lekker?".
-A wine he drank earlier that is not in the cellar: `create-wine` with `bottles: 0`, then the verdict. From about 8 rated wines
+`would_rebuy` and `impressions` (the plain words the owner used). Ask in plain words: "Was hij lekker, gaat wel, of niet lekker?".
+A wine the owner drank earlier that is not in the cellar: `create-wine` with `bottles: 0`, then the verdict. From about 8 rated wines
 the taste profile (`get-taste-profile`) becomes reliable; below 3 there is none. Say so plainly.
 
 ## In the shop
 
-The owner sends a photo of a bottle and asks if it is for him. Look the wine up (steps 1 and 3), call `get-taste-profile`
+The owner sends a photo of a bottle and asks if it suits them. Look the wine up (steps 1 and 3), call `get-taste-profile`
 and compare. Answer first (yes, maybe, no), then one or two reasons in plain words. When the profile is `none` or
-`preliminary`, say that it is a guess. Do not add the wine to the cellar unless he buys it.
+`preliminary`, say that it is a guess. Do not add the wine to the cellar unless the owner buys it.
 
 ## Pairing with a meal
 

@@ -25,7 +25,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('get-skill')]
-#[Description('Returns the text of a skill with working rules: melding-maken (file a request), melding-bouwen (pick up requests and tasks) reactie-schrijven (how to write a comment) recept-maken (how to deliver a recipe) or wijn-toevoegen (how to add and judge a wine). Read the skill before doing the work if your client does not load skills itself. Without a name you get all skills for your role at once.')]
+#[Description('Returns the text of a skill with working rules: melding-maken (file a request), melding-bouwen (pick up requests and tasks), reactie-schrijven (how to write a comment), recept-maken (how to deliver a recipe) or wijn-toevoegen (how to add and judge a wine). Read the skill before doing the work if your client does not load skills itself. Without a name you get all skills for your role at once.')]
 final class GetSkillTool extends Tool
 {
     /** @var list<class-string<McpSkill>> */

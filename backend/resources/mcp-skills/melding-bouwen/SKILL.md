@@ -50,7 +50,8 @@ Only with `approve-request`, and only if `test.claude_may_approve` in `get-reque
 
 ## Ordinary tasks
 
-- A task the owner put on the board is approved work. Request cards are not included.
+- A task the owner put on the board is approved work.
+- Requests filed by a reporter are in `list-tasks` too. Handle those as described under "Requests": `set-task-status` refuses them.
 - `list-tasks`, pick up only tasks with status `todo` and set them to `doing` immediately with `set-task-status`.
 - In doubt: ask with `comment-task` and set the task to `waiting`.
 - Link the PR with `link-task-pr`.
