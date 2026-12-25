@@ -3,7 +3,7 @@
 # Build from the repo root: docker build -f ops/docker/app/Dockerfile .
 # Base images pinned by digest (refresh via Dependabot or by hand in a PR).
 
-FROM php:8.5-fpm-alpine@sha256:51414d5291758fe27f58a64c7e8a078465d32cc7dcef7bda803f5b36019802e0 AS base
+FROM php:8.5-fpm-alpine@sha256:5773ad51c021843cfb14c27c52b65ac090eb246ff49e46431379dee1b4cefe9c AS base
 # OPcache is built into PHP 8.5; only the other extensions are compiled here. gd re-encodes uploaded screenshots (ADR 0028).
 # apk upgrade: pick up Alpine security fixes released after the base image digest (Trivy gate in CI).
 # APK_REFRESH (the build date, set by CI) changes daily, so the layer cache never keeps an old `apk upgrade`.
