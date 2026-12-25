@@ -7,6 +7,7 @@ import { fetchRecipe, heatSourceLabels, startCookTimer, stopCookTimer } from '@/
 import { clientFor } from '../client'
 import { beginCook, endCook } from '../recipes/cookSession'
 import { useLive } from '../live'
+import { artUrl, sceneFor } from '../recipes/scenes'
 import { factor, formatAmount, formatClock, ingredientAmount, scaledSeconds } from '../recipes/scale'
 
 /**
@@ -85,10 +86,17 @@ function go(target: number): void {
   void router.replace({ query: { ...route.query, s: String(target) } })
 }
 
-/** The drawing of the step as an image: scripts never run in an <img>, and the server cleaned it as well. */
-function drawing(svg: string): string {
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
-}
+/**
+ * The picture of the step: one of the app's own when the words of the step fit one (ADR 0106), else the drawing that came
+ * with the recipe. Scripts never run in an <img>, and the server cleaned the drawing as well.
+ */
+const picture = computed(() => {
+  if (recipe.data.value === null || step.value === null) return null
+  const scene = sceneFor(recipe.data.value, step.value.body)
+  const own = scene === null ? null : artUrl(`step-${scene}`)
+  const svg = step.value.illustration_svg
+  return own ?? (svg === null ? null : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`)
+})
 
 // Timers: one per step, an end time in the clock of the device, so they keep running while you move on (and in the session).
 const now = ref(Date.now())
@@ -210,9 +218,9 @@ onBeforeUnmount(() => {
 
       <div class="side now">
         <img
-          v-if="step.illustration_svg"
-          class="drawing"
-          :src="drawing(step.illustration_svg)"
+          v-if="picture !== null"
+          class="picture"
+          :src="picture"
           alt=""
         >
         <p class="body">
@@ -390,10 +398,11 @@ onBeforeUnmount(() => {
   background: var(--color-accent);
 }
 
-.drawing {
+.picture {
   display: block;
   width: 100%;
-  max-height: 170px;
+  max-height: 200px;
+  aspect-ratio: 2;
   object-fit: cover;
   border-radius: var(--radius-sm);
   background: #fff7ed;
@@ -524,7 +533,7 @@ onBeforeUnmount(() => {
     gap: 20px;
   }
 
-  .drawing {
+  .picture {
     max-height: 42vh;
   }
 

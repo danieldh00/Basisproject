@@ -70,7 +70,7 @@ final class RecipeToolSupport
             'heat_level' => $schema->integer()->min(1)->max(9)->description('Hob level 1 to 9 for pan recipes'),
             'temperature_c' => $schema->integer()->min(0)->description('Temperature in °C for this step'),
             'done_when' => $schema->string()->max(300)->description('How to see that the step is done'),
-            'illustration_svg' => $schema->string()->max(30000)->description('Optional drawing of this step: a plain SVG with viewBox="0 0 300 150" and a warm background (#fff7ed). Only shapes (path, circle, ellipse, rect, line, polygon, text, g, gradients); no scripts, links, images or style. Draw the device, the food and, where it matters, the heat or smoke. On update: leave it out to keep the current drawing of this position, an empty string to remove it.'),
+            'illustration_svg' => $schema->string()->max(30000)->description('Usually leave this out: the app picks a fitting picture of its own from the words of the step and shows your drawing only when none fits. A plain SVG with viewBox="0 0 300 150" and a warm background (#fff7ed). Only shapes (path, circle, ellipse, rect, line, polygon, text, g, gradients); no scripts, links, images or style. Draw the device, the food and, where it matters, the heat or smoke. On update: leave it out to keep the current drawing of this position, an empty string to remove it.'),
         ]));
 
         return $create ? $list->required() : $list;
