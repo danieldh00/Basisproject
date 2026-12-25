@@ -344,6 +344,7 @@ describe('HouseView', () => {
       await click('Zoals nu')
       expect(fake.arrange.mock.lastCall?.[0]).toEqual({})
       await click('Proef')
+      expect(fake.arrange.mock.lastCall?.[0]).toMatchObject({ 'piece-bank': { spot: { at: [2, 1.5, 0] } } })
       await click('Ongedaan maken')
       expect(fake.arrange.mock.lastCall?.[0]).toEqual({})
       wrapper.unmount()

@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Huispagina, "Zoals nu" bij Meubels bewaart de echte opstelling (`useFurniture.ts`); eerst was het alleen kijken en stond de proef er na opnieuw openen weer.
 - Huispagina, minder werk per beeld (geen ADR, geen migratie): de schaduwen worden alleen opnieuw getekend als iets dat schaduw geeft verandert (`Parts.cast`, `Firmament.shifted`, `Rooms.thrown`), kamers buiten beeld worden overgeslagen, en Three.js bereidt de materialen niet meer bij elk beeld opnieuw voor. Bij draaien van 340 naar 4 schaduwtekeningen in ruim 500 beelden en van 9,5 naar 5,8 ms rekenwerk per beeld. Niet getest: echte iPhone, echte videokaart.
 - Huispagina, Indelen op de telefoon: de knop staat op een verdieping in de rij knoppen (`HouseFoot.vue`); van buiten blijft hij onder Uitleg.
 - Huispagina, licht uitrekenen op de server (ADR 0104, geen migratie, MCP-server 1.27.0, eigen image `light-1`): Claude plaatst een kamer met benaderd licht en stuurt daarna een pakket met `prepare-house-light-upload`; de container `light` (Blender, zonder netwerk en geheimen, hooguit driekwart van de processors, laagste voorrang) rekent het licht precies uit en `house:settle-light` plaatst het, tenzij de kamer intussen veranderd is. Voortgang staat dichtgevouwen onder de titel van `/huis` (`LightWork.vue`, `GET /api/house/light`). Eenmalig servertaak 0003 nodig, zie `ops/README.md`.
