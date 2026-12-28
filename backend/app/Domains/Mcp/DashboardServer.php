@@ -66,7 +66,7 @@ use Laravel\Mcp\Server\Attributes\Version;
  * Clients cut long instructions off, so keep them short and put details in the tool descriptions and the skills.
  */
 #[Name('Dashboard')]
-#[Version('1.28.0')]
+#[Version('1.28.1')]
 #[Instructions(<<<'MD'
     Personal dashboard: projects (PRJ-0001), tasks and requests per project (TAK-0001) and ideas (IDE-0001). You see only the projects and tools of your role.
     SKILLS hold the working rules. Read the one that fits first, with get-skill if your client does not load skills (no argument lists the skills of your role): melding-maken before create-request, melding-bouwen before you pick up a request or task, reactie-schrijven before a comment, recept-maken before you write a recipe, wijn-toevoegen before you write a wine.
