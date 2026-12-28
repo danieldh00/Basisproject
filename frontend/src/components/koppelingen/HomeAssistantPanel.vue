@@ -308,7 +308,7 @@ async function remove(): Promise<void> {
           v-if="confirmRemove"
           class="confirm"
         >
-          <span>Het token verdwijnt uit het dashboard en de huispagina stopt. Verwijder het token daarna ook in Home Assistant.</span>
+          <span>Het token verdwijnt uit het dashboard en de huispagina stopt. De bewaarde dagen blijven staan. Verwijder het token daarna ook in Home Assistant.</span>
           <span class="buttons">
             <button
               type="button"
