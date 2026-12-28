@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { findLayoutProblems } from './support/layout'
 import { selectScreens, type Screen } from './support/screens'
+import { expect, test } from './support/test'
 
 /** Self-tests: each layout rule must catch a known-bad page, and pass a known-good one. */
 test.describe('layout checker', () => {

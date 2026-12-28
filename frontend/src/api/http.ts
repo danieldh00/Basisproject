@@ -19,6 +19,8 @@ interface BaseRequestOptions {
   /** JSON-serialisable request body, or a form with a file. */
   body?: unknown
   signal?: AbortSignal
+  /** Gives up after this time, as if the server could not be reached. For what is asked again by itself; `signal` is not used then. */
+  timeoutMs?: number
 }
 
 /** With a schema the result is the validated, typed body. */
@@ -70,6 +72,8 @@ export function normalizePath(path: string): string {
   return pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname
 }
 
+const unreachable = (reason: string): ApiError => new ApiError(`Network error: ${reason}`, 0, 'De server is niet bereikbaar.')
+
 /** Network failures (backend down, DNS, offline) become an ApiError; aborts pass through untouched. */
 function guardNetwork(rawFetch: typeof fetch): typeof fetch {
   return async (input, init) => {
@@ -80,7 +84,7 @@ function guardNetwork(rawFetch: typeof fetch): typeof fetch {
         throw error
       }
       const reason = error instanceof Error ? error.message : 'unknown error'
-      throw new ApiError(`Network error: ${reason}`, 0, 'De server is niet bereikbaar.')
+      throw unreachable(reason)
     }
   }
 }
@@ -179,10 +183,28 @@ export function createApiClient(deps: ApiClientDeps = {}) {
   function request<T>(path: string, options: RequestOptions<T>): Promise<T>
   async function request<T>(path: string, options: RequestOptions<T> | NoContentRequestOptions = {}): Promise<T | undefined> {
     guardPath(path)
+    if (options.timeoutMs === undefined) return answerOf(path, options, options.signal)
+    const { timeoutMs } = options
+    const deadline = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(unreachable('no answer in time'))
+        deadline.abort()
+      }, timeoutMs)
+    })
+    try {
+      return await Promise.race([answerOf(path, options, deadline.signal), late])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  async function answerOf<T>(path: string, options: RequestOptions<T> | NoContentRequestOptions, signal: AbortSignal | undefined): Promise<T | undefined> {
     const method = options.method ?? 'GET'
-    let response = await send(path, method, options.body, options.signal, false)
+    let response = await send(path, method, options.body, signal, false)
     if (response.status === 419 && method !== 'GET') {
-      response = await send(path, method, options.body, options.signal, true)
+      response = await send(path, method, options.body, signal, true)
     }
 
     const payload: unknown = response.status === 204 ? undefined : await response.json().catch(() => undefined)

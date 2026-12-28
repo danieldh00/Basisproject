@@ -1,9 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 import { findLayoutProblems } from './support/layout'
 import { selectScreens } from './support/screens'
+import { expect, test } from './support/test'
 
 /** Layout and accessibility for every (changed) screen, at 1440 and 375 px (see projects). */
 for (const screen of selectScreens(process.env.E2E_CHANGED_FILES)) {

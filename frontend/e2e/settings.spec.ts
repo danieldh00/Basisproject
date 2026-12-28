@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { mainMenu } from './support/phone'
+import { expect, test } from './support/test'
 
 /** Instellingen (ADR 0025): one place for everything set up once, with its own side menu. */
 test('opens Instellingen from the main menu and switches parts in the side menu', async ({ page }) => {

@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { isPhone } from './support/phone'
+import { expect, test } from './support/test'
 
 /** Core flow: Lijstjes on the desktop (ADR 0075), from the start screen to adding and ticking off an item. */
 test('opens the lists from the start screen, adds an item and ticks it off', async ({ page }, testInfo) => {

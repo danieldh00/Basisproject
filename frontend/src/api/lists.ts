@@ -70,12 +70,15 @@ const syncSchema = z.object({
   data: snapshotSchema,
 })
 
+/** Long enough for a slow phone connection; a hanging one is tried again. A change that did arrive is recognised by its id. */
+const SYNC_TIMEOUT_MS = 15_000
+
 export function fetchLists(client: ApiClient = api): Promise<ListSnapshot> {
-  return client.request('/api/lists/content', { schema: dataSchema })
+  return client.request('/api/lists/content', { schema: dataSchema, timeoutMs: SYNC_TIMEOUT_MS })
 }
 
 export function syncLists(mutations: Mutation[], client: ApiClient = api): Promise<z.infer<typeof syncSchema>> {
-  return client.request('/api/lists/sync', { method: 'POST', body: { mutations }, schema: syncSchema })
+  return client.request('/api/lists/sync', { method: 'POST', body: { mutations }, schema: syncSchema, timeoutMs: SYNC_TIMEOUT_MS })
 }
 
 export function saveListOrder(ids: string[], client: ApiClient = api): Promise<ListSnapshot> {

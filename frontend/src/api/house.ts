@@ -199,13 +199,20 @@ export const houseStatesSchema = z.object({
 export type HouseStates = z.infer<typeof houseStatesSchema>
 const oneStates = z.object({ data: houseStatesSchema }).transform((answer) => answer.data)
 
+/** Asked every two seconds, so a connection that hangs is soon known: then the page no longer says "Live". */
+const LIVE_TIMEOUT_MS = 8000
+
 export function fetchHouseStates(client: ApiClient = api): Promise<HouseStates> {
-  return client.request('/api/house/states', { schema: oneStates })
+  return client.request('/api/house/states', { schema: oneStates, timeoutMs: LIVE_TIMEOUT_MS })
 }
+
+/** Whether Home Assistant has more for this period than the answer holds: `coming` = being fetched, ask again shortly; `failed` = not now. */
+const newer = z.enum(['none', 'coming', 'failed']).default('none')
 
 export const houseHistorySchema = z.object({
   /** `pending`: the server is fetching it from Home Assistant, ask again shortly. */
   status: z.enum(['pending', 'ready', 'failed']),
+  newer,
   fetched_at: utcTimestamp.nullable(),
   start: utcTimestamp,
   end: utcTimestamp,
@@ -232,6 +239,7 @@ export function fetchHouseHistory(question: HistoryQuestion, client: ApiClient =
 /** The weather, the lamps and who was at home on one day, as Home Assistant recorded them (ADR 0082). */
 export const houseDaySchema = z.object({
   status: z.enum(['pending', 'ready', 'failed']),
+  newer,
   fetched_at: utcTimestamp.nullable(),
   weather: z.array(z.object({
     /** Seconds since 1970. */

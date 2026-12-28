@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { mainMenu } from './support/phone'
+import { expect, test } from './support/test'
 
 /** Core flow: the start screen is a page of buttons, one per part of the dashboard, with a line of figures. */
 test('shows a button with figures for every part', async ({ page }) => {

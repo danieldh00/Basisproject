@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 import { findLayoutProblems } from './support/layout'
+import { expect, test } from './support/test'
 
 // CI draws WebGL in software: two houses at once starve each other, so the tests here run one after another.
 test.describe.configure({ mode: 'default' })
@@ -93,6 +93,11 @@ test('opens a level, a room and a device in the example house', async ({ page })
   await expect(page.getByRole('region', { name: 'Leeslamp' })).toContainText('Helderheid')
   await page.getByRole('button', { name: 'Leeslamp sluiten' }).click()
   await expect(page.getByRole('region', { name: 'Leeslamp' })).toHaveCount(0)
+
+  // Every line in the picture has its colour in the legend.
+  await page.getByRole('button', { name: 'Uitleg' }).click()
+  const colours = await page.locator('.legend i').evaluateAll((lines) => lines.map((line) => getComputedStyle(line).backgroundColor))
+  expect(colours).toEqual(['rgb(240, 160, 16)', 'rgb(47, 134, 238)', 'rgb(84, 72, 60)', 'rgb(148, 139, 128)'])
 })
 
 test('switches and asks first where needed, from the list that also works without 3D', async ({ page }) => {

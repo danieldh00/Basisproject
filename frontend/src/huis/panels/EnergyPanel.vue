@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 
 import type { HistoryPeriod } from '@/api/house'
+import { formatDateTime } from '@/format'
 
 import type { HouseDevices } from '../model/devices'
 import { energyHistory, periodName, reachesToday, stepDate, withThisHour } from '../model/history'
@@ -26,8 +27,10 @@ const period = ref<HistoryPeriod>('day')
 const anchor = ref(today.value)
 const date = computed(() => (period.value === 'day' ? props.moment.date.value : anchor.value))
 const coming = computed(() => date.value > today.value)
-const { data, status } = useHistory(() => (coming.value ? null : { period: period.value, date: date.value }), props.load)
-/** The answer belongs to the period on the screen; during loading the previous one stays, dimmed. */
+const question = computed(() => (coming.value ? null : { period: period.value, date: date.value }))
+const { data: answer, key, status } = useHistory(() => question.value, props.load)
+/** During loading the previous period stays, dimmed; after a failure only figures of the chosen period may stand here. */
+const data = computed(() => (status.value === 'loading' || key.value === JSON.stringify(question.value) ? answer.value : null))
 const shownPeriod = computed<HistoryPeriod>(() => {
   if (data.value === null) return period.value
   const days = (Date.parse(data.value.end) - Date.parse(data.value.start)) / 86_400_000
@@ -181,6 +184,14 @@ function step(by: number): void {
         Voor deze periode heeft Home Assistant geen meting.
       </p>
       <template v-else>
+        <p
+          v-if="status === 'failed'"
+          role="alert"
+        >
+          Bijwerken lukt nu niet.<template v-if="data?.fetched_at != null">
+            Dit zijn de cijfers tot {{ formatDateTime(data.fetched_at) }}.
+          </template>
+        </p>
         <EnergyBars
           :bars="past.bars"
           :busy="status === 'loading'"

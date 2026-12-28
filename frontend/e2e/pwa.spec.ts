@@ -1,9 +1,10 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 import { findLayoutProblems } from './support/layout'
 import { reportCards, reportIds, reportProjectId } from './support/reports-mock'
+import { expect, test } from './support/test'
 
 /** The mobile app under /pwa (ADR 0053): own screens, app-like layout, parts that follow the server. */
 const PROJECT = '0193a1c2-7d4e-7f00-8b00-000000000001'

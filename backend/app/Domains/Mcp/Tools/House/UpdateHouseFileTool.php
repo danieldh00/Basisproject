@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp\Tools\House;
 
 use App\Domains\House\HouseFile;
+use App\Domains\House\HouseFileSchema;
 use App\Domains\House\HousePath;
 use App\Domains\Mcp\McpAudit;
 use App\Domains\Mcp\McpRoles;
@@ -16,7 +17,7 @@ use Laravel\Mcp\Server\Attributes\Name;
 use Laravel\Mcp\Server\Tool;
 
 #[Name('update-house-file')]
-#[Description('Changes parts of the private house file behind the live 3D house (/huis). Read the part first with get-house-file and keep the shape of its neighbours: the page refuses a file with unknown fields. All changes are saved together or not at all, in the given order. The answer holds the old values, so a change can be put back. Change only what the owner asked for. Places of devices and their power lines are dragged by the owner in the house itself; `routes` holds only a course that is known, such as the solar cable.')]
+#[Description('Changes parts of the private house file behind the live 3D house (/huis). Read the part first with get-house-file and keep the shape of its neighbours. Every value is checked with the rules of the page; one wrong material, shape or number and nothing is saved. A field that the page does not know is saved but does nothing: the answer names those under `ignored`. All changes are saved together or not at all, in the given order. The answer holds the old values, so a change can be put back. Change only what the owner asked for. Places of devices and their power lines are dragged by the owner in the house itself; `routes` holds only a course that is known, such as the solar cable.')]
 final class UpdateHouseFileTool extends Tool
 {
     private const int MAX_CHANGES = 100;
@@ -70,10 +71,15 @@ final class UpdateHouseFileTool extends Tool
         if ($check->fails()) {
             return Response::error(__('mcp.house_invalid', ['reason' => $check->errors()->first()]));
         }
+        // The page draws nothing at all of a file it cannot read, so that is never saved.
+        ['problems' => $problems, 'unknown' => $unknown] = HouseFileSchema::check($content);
+        if ($problems !== []) {
+            return Response::error(__('mcp.house_invalid', ['reason' => implode('; ', $problems)]));
+        }
         $file->replace(self::named($content));
         $audit->record($request, 'house_file_updated', ['changes' => count($before)]);
 
-        return Response::json(['saved' => true, 'before' => $before]);
+        return Response::json(['saved' => true, 'before' => $before, ...($unknown === [] ? [] : ['ignored' => $unknown])]);
     }
 
     /**

@@ -18,7 +18,7 @@ const file = exampleDevices()
 const now = Date.parse('2026-12-22T14:00:00Z')
 const seconds = (iso: string): number => Date.parse(iso) / 1000
 const log: HouseDayLog = {
-  status: 'ready',
+  status: 'ready', newer: 'none',
   fetched_at: '2026-12-22T13:55:00Z',
   weather: [
     { at: seconds('2026-12-22T06:00:00Z'), condition: 'snowy', temperature: -1 },
@@ -82,7 +82,7 @@ describe('another moment', () => {
 
   const at = Date.parse('2026-12-22T11:20:00Z')
   const history: HouseHistory = {
-    status: 'ready',
+    status: 'ready', newer: 'none',
     fetched_at: null,
     readings: {},
     start: '2026-12-21T23:00:00Z',

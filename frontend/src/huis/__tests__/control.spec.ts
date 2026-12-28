@@ -7,7 +7,7 @@ import { exampleDevices, exampleHouse, exampleList, exampleSource } from '../dem
 import { roomAt, snap } from '../model/arrange'
 import { abilityOf, type Wish } from '../model/control'
 import type { Device } from '../model/devices'
-import { layoutSchema, type Layout } from '../model/layout'
+import { layoutSchema, sameLayout, type Layout } from '../model/layout'
 import { placeDevices } from '../model/place'
 import { corners, routes } from '../model/routes'
 import { useArrange } from '../useArrange'
@@ -141,6 +141,28 @@ describe('saving where things stand', () => {
     await vi.advanceTimersByTimeAsync(500)
     expect(arrange.layout.value.oven).toEqual(spot(1))
     expect(arrange.problem.value).toContain('Opslaan mislukt')
+  })
+
+  it('keeps the layout it has when the server says the same in another order', async () => {
+    vi.useFakeTimers()
+    const first = { oven: spot(1), leeslamp: { hidden: true } }
+    const same = (): Layout => ({ leeslamp: { hidden: true }, oven: { spot: { turn: 0, at: [1, 1, 0], level: 'begane-grond' } } })
+    const place = vi.fn(() => Promise.resolve<Layout>({ ...same(), oven: spot(2) }))
+    const arrange = inScope(() => useArrange(() => place))
+    arrange.receive(first)
+    expect(sameLayout(first, same())).toBe(true)
+    arrange.receive(same())
+    expect(arrange.layout.value).toBe(first)
+
+    // Nor does the answer to its own step change anything again.
+    arrange.save('oven', spot(2))
+    const moved = arrange.layout.value
+    await vi.advanceTimersByTimeAsync(500)
+    expect(place).toHaveBeenCalledOnce()
+    expect(arrange.layout.value).toBe(moved)
+
+    arrange.receive({ oven: spot(3) })
+    expect(arrange.layout.value).toEqual({ oven: spot(3) })
   })
 
   it('does not lose a step to an older layout from the server', () => {

@@ -27,10 +27,10 @@ const loose = computed(() => props.file?.devices.filter(isLoose) ?? [])
       >Kamers kleuren naar temperatuur</label>
       <h3>De lijnen</h3>
       <ul class="legend">
-        <li><i style="background: #f0a010" />Eigen zon</li>
-        <li><i style="background: #2f86ee" />Het stroomnet</li>
-        <li><i style="background: #54483c" />Gemeten apparaat</li>
-        <li><i style="background: #948b80" />Niet gemeten</li>
+        <li><i class="sun" />Eigen zon</li>
+        <li><i class="grid" />Het stroomnet</li>
+        <li><i class="measured" />Gemeten apparaat</li>
+        <li><i class="rest" />Niet gemeten</li>
       </ul>
       <p>Hoe dikker en sneller, hoe meer stroom. Geen lijn betekent geen stroom. De route is een illustratie: de echte leidingen lopen anders.</p>
     </template>
@@ -136,6 +136,23 @@ i {
   width: 18px;
   height: 4px;
   border-radius: 2px;
+}
+
+/* The colours of the streams in the picture. Not as a style attribute: the security policy of the page refuses that. */
+.sun {
+  background: #f0a010;
+}
+
+.grid {
+  background: #2f86ee;
+}
+
+.measured {
+  background: #54483c;
+}
+
+.rest {
+  background: #948b80;
 }
 
 p {

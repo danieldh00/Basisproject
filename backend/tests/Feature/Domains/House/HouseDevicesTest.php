@@ -203,6 +203,25 @@ final class HouseDevicesTest extends TestCase
         $this->assertStringContainsString('"period":"hour"', $question);
     }
 
+    public function test_history_says_when_newer_figures_are_on_their_way(): void
+    {
+        $this->travelTo('2026-12-21T19:00:00Z');
+        $this->connect();
+        HouseReading::store('day:2026-12-21', ['readings' => [], 'series' => []]);
+        $url = '/api/house/history?period=day&date=2026-12-21';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready')->assertJsonPath('data.newer', 'none');
+
+        // The next morning the last hours of that day are still missing.
+        $this->travelTo('2026-12-22T07:00:00Z');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready')->assertJsonPath('data.newer', 'coming');
+        HouseReading::failed('day:2026-12-21', 'unreachable');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready')->assertJsonPath('data.newer', 'failed');
+
+        HouseReading::store('day:2026-12-21', ['readings' => [], 'series' => []]);
+        $this->travel(30)->days();
+        $this->getJson($url)->assertOk()->assertJsonPath('data.newer', 'none');
+    }
+
     public function test_a_failed_history_says_so_and_waits(): void
     {
         $this->connect();

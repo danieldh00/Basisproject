@@ -12,11 +12,15 @@ const metre = z.number().min(-200).max(200)
 const size = z.number().min(0.005).max(200)
 const name = z.string().min(1).max(60)
 const id = z.string().regex(/^[a-z0-9-]{1,40}$/)
-const colour = z.string().regex(/^#[0-9a-f]{6}$/i)
+const colour = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+/** An empty part arrives from PHP as [] where an object is meant. */
+const named = <T extends z.ZodType>(record: T) => z.preprocess((value) => (Array.isArray(value) && value.length === 0 ? {} : value), record)
 
 export const point2 = z.tuple([metre, metre])
 export const point3 = z.tuple([metre, metre, metre])
-const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.')
+/** For the server, which checks a change with the same rules (`backend/resources/house/house-file.schema.json`). */
+const ASCENDING = { 'x-ascending': true }
+const range = z.tuple([metre, metre]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.').meta(ASCENDING)
 
 export const materialNames = [
   'brick', 'plaster', 'white', 'dark', 'trim', 'glass', 'frosted', 'planks', 'carpet', 'tiles', 'pavers', 'concrete', 'soil', 'grass',
@@ -34,7 +38,7 @@ export type MaterialName = z.infer<typeof materialName>
 export type { Bloom } from './blooms'
 
 /** A part of a door leaf, as fractions of its width and height. */
-const part = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.')
+const part = z.tuple([z.number().min(0).max(1), z.number().min(0).max(1)]).refine(([a, b]) => b > a, 'Een bereik loopt van klein naar groot.').meta(ASCENDING)
 
 /** `from` and `to` are measured along the wall, `sill` and `head` from the floor of the level. */
 const opening = z.object({
@@ -196,13 +200,13 @@ export const houseModelSchema = z.object({
   name,
   /** What was not measured, in plain Dutch; shown on the page. */
   estimates: z.array(z.string().min(1).max(200)).max(30).default([]),
-  colours: z.partialRecord(materialName, colour).default({}),
+  colours: named(z.partialRecord(materialName, colour)).default({}),
   levels: z.array(level).min(1).max(6),
   places: z.array(place).max(150).default([]),
   /** Where the stream "Niet gemeten" ends. */
   unmeasured: z.object({ level: id, at: point3 }).optional(),
   /** The corners of a power stream whose real course is known, by stream; the ends stay with what they belong to. */
-  routes: z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.array(point3).min(1).max(16)).default({}),
+  routes: named(z.record(z.string().regex(/^[a-z0-9-]{1,40}$/), z.array(point3).min(1).max(16))).default({}),
   /** From what time the curtains and blinds are open on Monday to Friday; without it, and at the weekend, from sunrise. */
   curtains: z.object({ workdays: z.string().regex(/^(0\d|1[01]):[0-5]\d$/) }).optional(),
   roof: gableRoof.optional(),
@@ -243,7 +247,7 @@ export const houseModelSchema = z.object({
     facing: z.number().min(0).max(360).default(0),
     /** Latitude and longitude, for the course of the sun. One decimal is enough. */
     location: z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]).optional(),
-    around: around.default({ land: [], houses: [], trees: [], borders: [] }),
+    around: named(around).default({ land: [], houses: [], trees: [], borders: [] }),
   }),
 })
 

@@ -38,6 +38,26 @@ function houseEntry(): Plugin {
 }
 
 /**
+ * `vite preview` sends the security policy of production, read from the Caddyfile, so a browser test sees what it refuses.
+ */
+function productionPolicy(): Plugin {
+  type Server = { middlewares: { use: (handler: (req: { url?: string }, res: { setHeader: (name: string, value: string) => void }, next: () => void) => void) => void } }
+  return {
+    name: 'production-policy',
+    configurePreviewServer(server: Server): void {
+      const caddyfile = readFileSync(fileURLToPath(new URL('../ops/docker/web/Caddyfile', import.meta.url)), 'utf8')
+      const policies = [...caddyfile.matchAll(/Content-Security-Policy "([^"]+)"/g)].map((match) => match[1].replace(/\{http\.[^}]+\}/, "'self'"))
+      if (policies.length !== 2) throw new Error('The Caddyfile has no two security policies any more.')
+      const [general, house] = policies
+      server.middlewares.use((req, res, next) => {
+        res.setHeader('Content-Security-Policy', /^\/huis(\/|\?|$)/.test(req.url ?? '') ? house : general)
+        next()
+      })
+    },
+  }
+}
+
+/**
  * Writes /pwa/sw.js from pwa-sw.template.js with the list of every file the app needs offline (the entry, all its lazy
  * chunks, styles and fonts, found by walking the bundle from pwa.html). The version is a hash of that list; the file
  * names carry content hashes, so the worker only changes when the app does. The step pictures of the recipes stay out
@@ -91,7 +111,7 @@ function pwaServiceWorker(): Plugin {
 const backendUrl = process.env.VITE_BACKEND_URL ?? 'http://localhost:8000'
 
 export default defineConfig({
-  plugins: [vue(), pwaEntry(), houseEntry(), pwaServiceWorker()],
+  plugins: [vue(), productionPolicy(), pwaEntry(), houseEntry(), pwaServiceWorker()],
   build: {
     rolldownOptions: {
       input: {

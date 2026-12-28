@@ -4,7 +4,6 @@ namespace App\Domains\House\Http;
 
 use App\Domains\House\HouseConnection;
 use App\Domains\House\HouseDevices;
-use App\Domains\House\HouseHistory;
 use App\Domains\House\HouseReading;
 use App\Domains\House\HouseWatch;
 use Illuminate\Http\JsonResponse;
@@ -26,7 +25,9 @@ final class HouseHistoryController
         HouseWatch::touch();
 
         $reading = HouseReading::named($history->key);
-        if (self::outdated($history, $reading)) {
+        $fresh = $reading?->fetched_at !== null && $history->fresh($reading->fetched_at);
+        $resting = $reading?->error !== null && $reading->tried_at?->addSeconds(self::RETRY_SECONDS)->isFuture() === true;
+        if (! $fresh && ! $resting) {
             HouseReading::query()->updateOrCreate(['key' => $history->key], ['wanted_at' => $reading->wanted_at ?? now()]);
         }
 
@@ -36,6 +37,12 @@ final class HouseHistoryController
                 $reading?->error !== null => 'failed',
                 default => 'pending',
             },
+            // More than the kept answer: on its way, or not to be had for the moment.
+            'newer' => match (true) {
+                $fresh => 'none',
+                $resting => 'failed',
+                default => 'coming',
+            },
             'fetched_at' => $reading?->fetched_at?->utc()->toIso8601ZuluString(),
             'start' => $history->start->utc()->toIso8601ZuluString(),
             'end' => $history->end->utc()->toIso8601ZuluString(),
@@ -43,17 +50,5 @@ final class HouseHistoryController
             'readings' => (object) ($reading->content['readings'] ?? []),
             'series' => (object) ($reading->content['series'] ?? []),
         ]], headers: ['Cache-Control' => 'no-store, private']);
-    }
-
-    private static function outdated(HouseHistory $history, ?HouseReading $reading): bool
-    {
-        if ($reading === null) {
-            return true;
-        }
-        if ($reading->error !== null && $reading->tried_at?->addSeconds(self::RETRY_SECONDS)->isFuture() === true) {
-            return false;
-        }
-
-        return $reading->fetched_at === null || ! $history->fresh($reading->fetched_at);
     }
 }

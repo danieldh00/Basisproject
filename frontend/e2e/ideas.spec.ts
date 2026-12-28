@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { isPhone, mainMenu } from './support/phone'
+import { expect, test } from './support/test'
 
 /** Core flow P2: capture, filter, edit, convert into a project, archive with undo, restore. */
 test('captures ideas in a row from the menu', async ({ page }) => {

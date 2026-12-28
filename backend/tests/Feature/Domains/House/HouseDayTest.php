@@ -95,6 +95,20 @@ final class HouseDayTest extends TestCase
         $this->assertDatabaseHas('house_readings', ['key' => 'log:2026-12-21', 'wanted_at' => null]);
     }
 
+    public function test_it_says_when_newer_values_are_on_their_way(): void
+    {
+        $this->connect();
+        $this->travelTo('2026-12-21T19:00:00Z');
+        HouseReading::store('log:2026-12-21', ['weather' => [], 'lamps' => [], 'persons' => []]);
+        $url = '/api/house/day?date=2026-12-21';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.newer', 'none');
+
+        $this->travelTo('2026-12-22T07:00:00Z');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.status', 'ready')->assertJsonPath('data.newer', 'coming');
+        HouseReading::failed('log:2026-12-21', 'unreachable');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.newer', 'failed');
+    }
+
     public function test_a_failure_says_so(): void
     {
         $this->connect();
