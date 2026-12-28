@@ -91,13 +91,13 @@ onBeforeUnmount(() => {
 }
 
 .intro h1 {
-  font-size: 2.125rem;
+  font-size: var(--text-3xl);
   line-height: 1.15;
 }
 
 @media (width < 720px) {
   .intro h1 {
-    font-size: 1.5rem;
+    font-size: var(--text-2xl);
   }
 }
 </style>

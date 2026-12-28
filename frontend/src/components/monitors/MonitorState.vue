@@ -26,7 +26,7 @@ defineProps<{ state: MonitorState }>()
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
   white-space: nowrap;
 }

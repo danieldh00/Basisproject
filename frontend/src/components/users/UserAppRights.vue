@@ -155,7 +155,7 @@ function roleHint(part: PwaPartName): string {
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .row {
@@ -189,7 +189,7 @@ h3 {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   cursor: pointer;
 }

@@ -112,7 +112,7 @@ async function onRestore(task: Task): Promise<void> {
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .rows {

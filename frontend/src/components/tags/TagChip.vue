@@ -39,7 +39,7 @@ const emit = defineEmits<{ remove: [] }>()
   max-width: 100%;
   padding: 1px 10px;
   border-radius: var(--radius-pill);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   line-height: 1.5;
 }

@@ -49,9 +49,9 @@ const Render = () =>
 .markdown :deep(> :last-child) { margin-bottom: 0; }
 .markdown :deep(p), .markdown :deep(ul), .markdown :deep(ol), .markdown :deep(pre) { margin: 0 0 8px; }
 .markdown :deep(p) { white-space: pre-wrap; }
-.markdown :deep(h3), .markdown :deep(h4), .markdown :deep(h5) { margin: 12px 0 4px; font-size: 1rem; }
+.markdown :deep(h3), .markdown :deep(h4), .markdown :deep(h5) { margin: 12px 0 4px; font-size: var(--text-base); }
 .markdown :deep(ul), .markdown :deep(ol) { padding-left: 1.4em; }
-.markdown :deep(code) { font-family: ui-monospace, monospace; font-size: 0.9em; background: rgb(255 255 255 / 9%); padding: 0 4px; border-radius: 4px; }
-.markdown :deep(pre) { overflow-x: auto; padding: 8px; background: rgb(255 255 255 / 9%); border-radius: var(--radius-xs); }
+.markdown :deep(code) { font-family: ui-monospace, monospace; font-size: 0.9em; background: var(--color-code); padding: 0 4px; border-radius: var(--radius-xs); }
+.markdown :deep(pre) { overflow-x: auto; padding: 8px; background: var(--color-code); border-radius: var(--radius-xs); }
 .markdown :deep(pre code) { background: none; padding: 0; }
 </style>

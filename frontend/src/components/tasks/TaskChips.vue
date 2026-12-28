@@ -50,7 +50,7 @@ const emit = defineEmits<{ 'update:modelValue': [chip: TaskChip] }>()
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
@@ -61,7 +61,7 @@ const emit = defineEmits<{ 'update:modelValue': [chip: TaskChip] }>()
 }
 
 .chip-count {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   opacity: 0.8;
 }

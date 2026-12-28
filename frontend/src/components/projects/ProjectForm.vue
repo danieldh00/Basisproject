@@ -272,7 +272,6 @@ async function onSubmit(): Promise<void> {
 
 .range {
   min-height: var(--target-min);
-  accent-color: var(--color-accent);
 }
 
 .auto-status {
@@ -281,7 +280,7 @@ async function onSubmit(): Promise<void> {
   gap: 8px;
   min-height: var(--target-min);
   margin-top: 6px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--color-text-muted);
 }
@@ -291,7 +290,6 @@ async function onSubmit(): Promise<void> {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .progress-from-tasks {
@@ -303,7 +301,7 @@ async function onSubmit(): Promise<void> {
 
 .progress-from-tasks .label {
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .optional {

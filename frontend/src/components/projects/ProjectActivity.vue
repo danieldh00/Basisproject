@@ -261,12 +261,12 @@ h4 {
 }
 
 h3 {
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 h4 {
   margin-bottom: 4px;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .facts {
@@ -289,7 +289,7 @@ h4 {
 
 .label,
 .meta {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 

@@ -47,14 +47,14 @@ defineProps<{
 }
 
 .waiting-on {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
 .details {
   min-width: 0;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 </style>

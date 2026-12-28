@@ -360,7 +360,7 @@ async function onExport(): Promise<void> {
 .crumb {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .crumb a {
@@ -413,7 +413,7 @@ async function onExport(): Promise<void> {
 }
 
 .count {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 400;
   color: var(--color-text-muted);
 }
@@ -453,7 +453,6 @@ async function onExport(): Promise<void> {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .pager {

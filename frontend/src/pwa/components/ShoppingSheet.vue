@@ -238,7 +238,7 @@ function shops(done: IngredientsResult): string {
   z-index: 70;
   display: flex;
   align-items: flex-end;
-  background: rgb(0 0 0 / 60%);
+  background: var(--color-backdrop);
 }
 
 .sheet {
@@ -246,7 +246,7 @@ function shops(done: IngredientsResult): string {
   max-height: 85vh;
   overflow-y: auto;
   padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--color-surface);
 }
 
@@ -262,7 +262,7 @@ header {
   border: 0;
   background: none;
   color: inherit;
-  font-size: 1.6rem;
+  font-size: var(--text-2xl);
 }
 
 .chips {
@@ -273,8 +273,8 @@ header {
 }
 
 .pill.on {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--color-fill);
+  color: var(--color-fill-text);
 }
 
 .lines {
@@ -313,7 +313,7 @@ header {
   .sheet {
     max-width: 560px;
     padding-bottom: 16px;
-    border-radius: 16px;
+    border-radius: var(--radius-md);
   }
 }
 </style>

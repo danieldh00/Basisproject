@@ -459,7 +459,7 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 
@@ -469,7 +469,7 @@ h2:focus {
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .close {
@@ -517,7 +517,6 @@ h3 {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .buttons {

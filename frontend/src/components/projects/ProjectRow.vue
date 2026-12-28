@@ -129,7 +129,7 @@ const counts = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 
@@ -160,7 +160,7 @@ const counts = computed(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 14px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
@@ -170,7 +170,7 @@ const counts = computed(() => {
 
 .count b {
   color: var(--color-text);
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
 
@@ -179,7 +179,7 @@ const counts = computed(() => {
   border-radius: var(--radius-pill);
   background: var(--color-highlight);
   color: var(--color-text);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -188,7 +188,7 @@ const counts = computed(() => {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.4;
 }
 
@@ -202,7 +202,7 @@ const counts = computed(() => {
   border-radius: 4px;
   background: var(--color-column);
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -214,7 +214,7 @@ const counts = computed(() => {
 }
 
 .hint {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 /* Below 900 px the three parts stack in one column (ADR 0032: one column at a time on a phone). */

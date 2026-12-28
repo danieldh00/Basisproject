@@ -194,7 +194,7 @@ async function withdraw(): Promise<void> {
 h3 {
   color: var(--tone-yellow-text);
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 p {
@@ -207,7 +207,7 @@ p {
 }
 
 .approved {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 

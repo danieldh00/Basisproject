@@ -149,7 +149,7 @@ async function onSubmit(): Promise<void> {
 <style scoped>
 h3 {
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
 }
 
 .pick {
@@ -167,7 +167,7 @@ h3 {
 }
 
 .name {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   overflow-wrap: anywhere;
 }
 

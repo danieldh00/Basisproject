@@ -104,3 +104,10 @@ async function onConfirmed(): Promise<void> {
     />
   </section>
 </template>
+
+<style scoped>
+h2 {
+  margin: 0 0 12px;
+  font-size: var(--text-lg);
+}
+</style>

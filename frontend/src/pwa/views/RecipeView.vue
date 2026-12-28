@@ -274,7 +274,7 @@ async function archive(): Promise<void> {
   padding: 0;
   color: var(--color-accent);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-align: right;
 }
 
@@ -287,12 +287,12 @@ async function archive(): Promise<void> {
 }
 
 .stepper .btn {
-  font-size: 1.5rem;
+  font-size: var(--text-2xl);
 }
 
 .amount {
   text-align: center;
-  font-size: 1.6rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
 }
 
@@ -359,7 +359,7 @@ async function archive(): Promise<void> {
 
   .steps {
     gap: 14px;
-    font-size: 1.1rem;
+    font-size: var(--text-lg);
   }
 }
 </style>

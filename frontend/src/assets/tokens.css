@@ -1,7 +1,8 @@
 /*
- * Design tokens of the dashboard and the mobile app: style "Avondlicht" (ADR 0107, approved 2026-12-25). One dark theme, in the
- * night colours of the house page. `/huis` has its own tokens (`src/huis/theme.css`) and does not load this file.
- * Components use only these variables, never a colour of their own. The font is self-hosted (strict CSP, no IP leak).
+ * Design tokens of the dashboard and the mobile app: style "Avondlicht" (ADR 0107), dark by default and light when the user
+ * switches (ADR 0109, `src/theme.ts`). `/huis` has its own tokens (`src/huis/theme.css`) and does not load this file.
+ * Components use only these variables, never a colour of their own: a colour in a component is wrong in one of the two modes.
+ * Sizes of text are in `scale.css`. The font is self-hosted (strict CSP, no IP leak).
  */
 @import '@fontsource/sora/latin-400.css';
 @import '@fontsource/sora/latin-500.css';
@@ -18,6 +19,8 @@
   --color-bg: #141b2b;
   --color-surface: #222b41;
   --color-raised: #2b3650;
+  /* The chosen one of a few: menu item, segment. */
+  --color-selected: #2b3650;
   --color-column: #1c2438;
   --color-input: #182033;
   --color-border: #333f5a;
@@ -27,8 +30,10 @@
   --color-text-muted: #b7bccb;
   --color-inverse-bg: #f1ede6;
   --color-inverse-text: #1a2234;
+  /* Accent as text, line or bar; as a fill with text on it (buttons) it is `fill` + `fill-text`. */
   --color-accent: #ffa366;
-  --color-accent-text: #1a2234;
+  --color-fill: #ffa366;
+  --color-fill-text: #1a2234;
   --color-danger: #ff9d92;
   --color-danger-text: #1a2234;
   --color-ok: #6fd39b;
@@ -36,6 +41,9 @@
   --color-highlight: #57402f;
   /* Fill of what waits for the user (class `lit` below). */
   --color-lit: #ffa366;
+  --color-lit-text: #1a2234;
+  --color-code: rgb(255 255 255 / 9%);
+  --color-backdrop: rgb(0 0 0 / 60%);
 
   /* Status and tag colours; every pair reaches 4.5:1 contrast. */
   --tone-gray-bg: #38445f;
@@ -66,12 +74,59 @@
   --target-min: 44px;
 }
 
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --color-bg: #f6f3ed;
+  --color-surface: #ffffff;
+  --color-raised: #f0eadf;
+  --color-selected: #ffffff;
+  --color-column: #ebe5d9;
+  --color-input: #ffffff;
+  --color-border: #e2dacc;
+  --color-border-strong: #857c6d;
+
+  --color-text: #1a2234;
+  --color-text-muted: #545b6d;
+  --color-inverse-bg: #1a2234;
+  --color-inverse-text: #f6f3ed;
+  --color-accent: #a54307;
+  --color-danger: #b3261e;
+  --color-danger-text: #ffffff;
+  --color-ok: #1c7a4b;
+  --color-ok-text: #ffffff;
+  --color-highlight: #ffdfc6;
+  --color-code: rgb(26 34 52 / 7%);
+  --color-backdrop: rgb(26 34 52 / 55%);
+
+  --tone-gray-bg: #e3e6ec;
+  --tone-gray-text: #3d4659;
+  --tone-orange-bg: #ffdfc6;
+  --tone-orange-text: #7d3203;
+  --tone-blue-bg: #d5e8fa;
+  --tone-blue-text: #17476f;
+  --tone-green-bg: #d0eedd;
+  --tone-green-text: #13512f;
+  --tone-purple-bg: #e5dfff;
+  --tone-purple-text: #483690;
+  --tone-yellow-bg: #f8e9a8;
+  --tone-yellow-text: #5b4900;
+  --tone-red-bg: #ffdcd8;
+  --tone-red-text: #8b1f1c;
+
+  --shadow-card: 0 1px 2px rgb(26 34 52 / 8%);
+  --shadow-hover: 0 0 0 1px var(--color-border-strong);
+  --shadow-float: 0 12px 32px rgb(26 34 52 / 18%);
+}
+
 /* A card or tile that waits for the user lights up: orange with dark text, also for everything inside it. */
 .lit {
-  --color-text: #1a2234;
-  --color-text-muted: #1a2234;
-  --color-accent: #1a2234;
-  --color-danger: #1a2234;
+  --color-text: var(--color-lit-text);
+  --color-text-muted: var(--color-lit-text);
+  --color-accent: var(--color-lit-text);
+  --color-danger: var(--color-lit-text);
+  --color-fill: var(--color-lit-text);
+  --color-fill-text: var(--color-lit);
   --color-border: transparent;
 
   border-color: transparent;

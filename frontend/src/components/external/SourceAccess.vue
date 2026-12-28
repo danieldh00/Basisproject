@@ -451,7 +451,7 @@ async function followSync(latest: ExternalSource, attemptedBefore: string | null
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .access-form {

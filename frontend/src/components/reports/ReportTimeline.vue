@@ -90,7 +90,7 @@ const rows = computed(() => {
   flex-wrap: wrap;
   gap: 4px 10px;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .who time,
@@ -115,7 +115,7 @@ const rows = computed(() => {
 .status-line {
   margin: 0;
   padding: 0 14px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }

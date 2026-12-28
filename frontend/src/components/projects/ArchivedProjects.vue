@@ -105,7 +105,7 @@ async function onRestore(project: Project): Promise<void> {
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 .rows {
@@ -135,7 +135,7 @@ h2 {
 }
 
 .code {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
 }

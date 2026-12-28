@@ -92,7 +92,7 @@ legend {
   margin: 0;
   padding: 8px 0;
   border-bottom: 1px solid var(--color-border);
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .text {
@@ -110,7 +110,6 @@ legend {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .topics > .hint {

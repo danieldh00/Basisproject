@@ -130,7 +130,7 @@ const described = computed(() => [props.error ? errorId.value : null, hint.value
 
 .mono {
   font-family: ui-monospace, monospace;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .input[readonly],
@@ -150,6 +150,5 @@ const described = computed(() => [props.error ? errorId.value : null, hint.value
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 </style>

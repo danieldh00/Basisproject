@@ -91,6 +91,7 @@ function pwaServiceWorker(): Plugin {
         '/pwa/icons/icon-192.png',
         '/pwa/icons/icon-512.png',
         '/icon.svg',
+        '/theme.js',
         '/apple-touch-icon.png',
         ...[...files].filter((name) => name !== '' && !/^assets\/step-.*\.webp$/.test(name)).map((name) => `/${name}`).sort(),
       ]

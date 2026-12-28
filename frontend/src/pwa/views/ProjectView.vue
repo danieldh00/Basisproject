@@ -332,7 +332,7 @@ function setStatus(task: Task, next: TaskStatus): void {
   display: flex;
   justify-content: space-between;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .progress-track {
@@ -424,7 +424,7 @@ function setStatus(task: Task, next: TaskStatus): void {
 .open .summary {
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -432,7 +432,7 @@ function setStatus(task: Task, next: TaskStatus): void {
 .chev {
   flex: none;
   color: var(--color-border-strong);
-  font-size: 1.4rem;
+  font-size: var(--text-xl);
 }
 
 .sheet-backdrop {
@@ -442,7 +442,7 @@ function setStatus(task: Task, next: TaskStatus): void {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(0 0 0 / 60%);
+  background: var(--color-backdrop);
 }
 
 .sheet {
@@ -454,7 +454,7 @@ function setStatus(task: Task, next: TaskStatus): void {
   max-height: 85dvh;
   overflow-y: auto;
   padding: 16px 18px calc(var(--safe-bottom, 0px) + 24px);
-  border-radius: 22px 22px 0 0;
+  border-radius: var(--radius-md) var(--radius-md) 0 0;
   background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -472,14 +472,14 @@ function setStatus(task: Task, next: TaskStatus): void {
 }
 
 .sheet-title {
-  font-size: 1.1rem;
+  font-size: var(--text-lg);
   line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .sheet h3 {
   color: var(--color-text-muted);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;

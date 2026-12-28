@@ -286,7 +286,7 @@ async function open(): Promise<void> {
               class="btn"
               :class="{ disabled: offline || photoBusy }"
               for="wine-photo"
-            >{{ photoBusy ? 'Foto opslaan…' : shown.image.status === 'ready' ? 'Andere foto' : 'Foto toevoegen' }}</label>
+            >{{ photoBusy ? 'Foto opslaan…' : shown.image.status === 'ready' ? 'Andere foto' : '+ Foto' }}</label>
             <input
               id="wine-photo"
               class="sr"
@@ -356,7 +356,7 @@ async function open(): Promise<void> {
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .chip[aria-pressed='true'] {
@@ -372,7 +372,7 @@ async function open(): Promise<void> {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 .btn.grow {

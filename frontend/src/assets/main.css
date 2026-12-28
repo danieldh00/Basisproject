@@ -2,6 +2,8 @@
  * Base styles and shared building blocks of the dashboard, also used by the house page. Colours, font and radii come from the
  * tokens (`tokens.css`, or `src/huis/theme.css` on the house page), which are loaded next to this file.
  */
+@import './scale.css';
+
 :root {
   --space-page: 24px;
   --content-max: 1360px;
@@ -33,8 +35,23 @@ a {
 
 h1 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: var(--text-2xl);
   font-weight: 700;
+}
+
+/* Top of a screen: title on the left, actions on the right. Only in the shell of App.vue: the house page has its own `.head`. */
+:where(.app-main) .head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+/* An empty live region stays in the page for screen readers, but takes no gap of its own. */
+.app-main > :empty,
+.settings-content > :empty {
+  position: absolute;
 }
 
 /* Shared form building blocks . Components use these classes instead of their own colours. */
@@ -53,7 +70,7 @@ h1 {
 
 .form label {
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .input {
@@ -70,13 +87,13 @@ h1 {
 .form-error {
   margin: 0;
   color: var(--color-danger);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .hint {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .btn {
@@ -96,8 +113,9 @@ h1 {
 
 .btn-primary {
   border: 0;
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  /* The house page has no fill of its own. */
+  background: var(--color-fill, var(--color-accent));
+  color: var(--color-fill-text, var(--color-accent-text));
 }
 
 .btn-secondary {

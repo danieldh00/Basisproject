@@ -63,7 +63,7 @@ const emit = defineEmits<{ choose: [attachment: ReportAttachment] }>()
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 ul {
@@ -94,7 +94,7 @@ ul {
   display: inline-flex;
   align-items: center;
   min-height: var(--target-min);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .option .btn {

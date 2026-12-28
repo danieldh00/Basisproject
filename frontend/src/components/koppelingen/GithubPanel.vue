@@ -434,7 +434,7 @@ function onRemove(): void {
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 h2:focus {

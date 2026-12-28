@@ -137,13 +137,13 @@ async function onSubmit(): Promise<void> {
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
   color: var(--tone-orange-text);
 }
 
 .asked {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--tone-orange-text);
   overflow-wrap: anywhere;
 }
@@ -169,7 +169,7 @@ h3 {
 
 .waiting {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--tone-orange-text);
 }

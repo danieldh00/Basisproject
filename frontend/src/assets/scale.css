@@ -1,0 +1,23 @@
+/*
+ * Sizes shared by the dashboard, the mobile app and the house page: one scale for text, no colours. Components pick a step
+ * and never write a font size of their own.
+ */
+:root {
+  /* Badges and the labels of a menu button. */
+  --text-2xs: 0.6875rem;
+  /* Codes, chips and counters. */
+  --text-xs: 0.75rem;
+  /* Second line under a title, hints in a list. */
+  --text-sm: 0.8125rem;
+  /* Labels, hints, small buttons. */
+  --text-md: 0.875rem;
+  --text-base: 1rem;
+  /* Heading of a card or panel. */
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  /* Title of a screen. */
+  --text-2xl: 1.5rem;
+  --text-3xl: 2rem;
+  /* A figure to read from a distance: the cooking timer. */
+  --text-4xl: 3.5rem;
+}

@@ -400,7 +400,7 @@ function onSave(): void {
 <style scoped>
 .archive {
   align-self: flex-end;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .task-card {
@@ -408,7 +408,7 @@ function onSave(): void {
   flex-direction: column;
   gap: 2px;
   padding: 10px 14px 12px;
-  border-radius: 18px;
+  border-radius: var(--radius-sm);
   background: var(--color-raised);
 }
 
@@ -438,7 +438,7 @@ function onSave(): void {
 .kicker {
   min-width: 0;
   overflow: hidden;
-  font-size: 0.6875rem;
+  font-size: var(--text-2xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -453,7 +453,7 @@ function onSave(): void {
   min-width: 24px;
   min-height: 24px;
   margin-left: auto;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -462,7 +462,7 @@ function onSave(): void {
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
   white-space: nowrap;
@@ -487,14 +487,13 @@ a.meta {
   width: 24px;
   height: 24px;
   margin: 10px 0 0;
-  accent-color: var(--color-accent);
 }
 
 .title {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.35;
   overflow-wrap: anywhere;
@@ -529,7 +528,7 @@ a.meta {
 }
 
 .code {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -542,13 +541,13 @@ a.meta {
   align-self: flex-start;
   margin: 0 0 2px;
   color: var(--color-accent);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
 .report-kicker {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 
@@ -559,7 +558,7 @@ a.meta {
 
 .description {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
@@ -586,7 +585,7 @@ a.meta {
 }
 
 .label {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 

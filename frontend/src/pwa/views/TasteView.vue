@@ -199,7 +199,7 @@ function kindName(value: string): string {
 <style scoped>
 .lead {
   margin: 0 0 8px;
-  font-size: 1.15rem;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -210,7 +210,7 @@ dl {
 dt {
   margin-top: 8px;
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 dd {

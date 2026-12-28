@@ -113,7 +113,7 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
   align-items: center;
   gap: 4px 12px;
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
@@ -125,7 +125,7 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
 
 .facts {
   margin: 0;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   overflow-wrap: anywhere;
 }
 
@@ -140,7 +140,7 @@ const descriptionOpen = computed(() => props.report.comments.length === 0 && pro
 
 .caption {
   margin: 4px 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }

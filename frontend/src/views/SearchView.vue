@@ -162,7 +162,7 @@ function onTags(names: string[]): void {
 
 .group h2 {
   margin: 0 0 8px;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .hits {
@@ -196,7 +196,7 @@ function onTags(names: string[]): void {
 .code {
   min-width: 72px;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -213,6 +213,6 @@ function onTags(names: string[]): void {
 
 .meta {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 </style>

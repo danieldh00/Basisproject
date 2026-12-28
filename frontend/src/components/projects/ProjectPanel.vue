@@ -226,7 +226,7 @@ async function onArchive(): Promise<void> {
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 /* Focus is moved here by script for screen readers; the heading is not a control, so no focus ring. */
@@ -270,7 +270,7 @@ h2:focus {
 
 .tasks h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 

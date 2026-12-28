@@ -81,7 +81,7 @@ function onBackdrop(event: MouseEvent): void {
 }
 
 .lightbox::backdrop {
-  background: rgb(0 0 0 / 70%);
+  background: var(--color-backdrop);
 }
 
 .lightbox img {

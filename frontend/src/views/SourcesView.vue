@@ -164,14 +164,6 @@ function openCount(source: ExternalSource): number {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
 .head .btn {
   display: inline-flex;
   align-items: center;
@@ -223,7 +215,7 @@ function openCount(source: ExternalSource): number {
 
 h2 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 
@@ -255,7 +247,7 @@ h2 {
 
 .count {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .panel-area {

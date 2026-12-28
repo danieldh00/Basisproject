@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import { session, signOut as endSession } from '@/session'
+import { theme, toggleTheme } from '@/theme'
 
 import { clientFor } from '../client'
 import { endPushOnSignOut } from '../push'
@@ -11,7 +12,7 @@ import { clearCachedData } from '../updates'
 
 /**
  * Fixed header: back arrow on detail screens, the logo (= start screen), the screen title and an avatar with the
- * initials that opens a small menu with sign-out.
+ * initials that opens a small menu with the light mode and sign-out.
  */
 const route = useRoute()
 const router = useRouter()
@@ -114,6 +115,13 @@ async function signOut(): Promise<void> {
       <button
         type="button"
         class="btn"
+        @click="toggleTheme"
+      >
+        {{ theme === 'light' ? 'Donkere modus' : 'Lichte modus' }}
+      </button>
+      <button
+        type="button"
+        class="btn"
         @click="signOut"
       >
         Uitloggen
@@ -159,7 +167,7 @@ async function signOut(): Promise<void> {
 }
 
 .logo img {
-  border-radius: 7px;
+  border-radius: var(--radius-xs);
 }
 
 .screen {
@@ -176,10 +184,10 @@ async function signOut(): Promise<void> {
   height: 38px;
   border: 0;
   border-radius: 50%;
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--color-fill);
+  color: var(--color-fill-text);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   font-weight: 700;
 }
 

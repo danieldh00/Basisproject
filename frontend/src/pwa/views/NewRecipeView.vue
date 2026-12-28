@@ -519,7 +519,7 @@ async function save(): Promise<void> {
   padding: 0;
   border-radius: 50%;
   background: var(--color-highlight);
-  font-size: 0.8rem;
+  font-size: var(--text-sm);
   font-weight: 700;
 }
 
@@ -564,6 +564,6 @@ async function save(): Promise<void> {
   padding: 10px 14px 10px 30px;
   border-radius: var(--radius-sm);
   background: var(--color-highlight);
-  font-size: 0.9rem;
+  font-size: var(--text-md);
 }
 </style>
