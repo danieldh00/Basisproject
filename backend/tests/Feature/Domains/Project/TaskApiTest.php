@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Domains\Project;
 
+use App\Domains\Audit\AuditEntry;
 use App\Domains\Project\Project;
 use App\Domains\Project\Task;
 use App\Models\User;
@@ -180,6 +181,9 @@ final class TaskApiTest extends TestCase
         $task = $this->task($project);
 
         $this->deleteJson("/api/projects/{$project->id}/tasks/{$task}")->assertNoContent();
+        $entry = AuditEntry::query()->where('event', 'task.deleted')->sole();
+        $this->assertNotNull($entry->user_id);
+        $this->assertSame($project->id, $entry->context['project_id'] ?? null);
         $this->deleteJson("/api/projects/{$project->id}/tasks/{$task}")->assertNotFound();
         $this->assertSame(0, Task::query()->count());
     }

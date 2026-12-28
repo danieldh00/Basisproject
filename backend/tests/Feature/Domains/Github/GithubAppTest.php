@@ -227,6 +227,30 @@ final class GithubAppTest extends TestCase
         $this->assertSame('daniel/dashboard-nieuw', Project::query()->whereKey($manual->id)->value('github_repo'));
     }
 
+    public function test_a_rename_leaves_a_repository_the_owner_chose_since_alone(): void
+    {
+        $this->storedApp(77);
+        $this->fakeInstallation([self::repo(1, 'daniel/website'), self::repo(2, 'daniel/shop'), self::repo(3, 'daniel/Blog')]);
+        Queue::fake();
+        $import = app(ImportGithubRepos::class);
+        $import->import();
+        $byName = Project::query()->pluck('id', 'name');
+        Project::query()->whereKey($byName['website'])->update(['github_repo' => 'daniel/website-v2']);
+        Project::query()->whereKey($byName['shop'])->update(['github_repo' => null]);
+        Project::query()->whereKey($byName['Blog'])->update(['github_repo' => 'daniel/blog']);
+
+        // A new repository takes the old name of a renamed one, and comes first in the answer.
+        $this->repositories = [self::repo(4, 'daniel/blog'), self::repo(1, 'daniel/website-old'), self::repo(2, 'daniel/shop-old'), self::repo(3, 'daniel/blog-old')];
+        $created = $import->import();
+
+        $this->assertSame('daniel/website-v2', Project::query()->whereKey($byName['website'])->value('github_repo'));
+        $this->assertNull(Project::query()->whereKey($byName['shop'])->value('github_repo'));
+        $this->assertSame('daniel/blog-old', Project::query()->whereKey($byName['Blog'])->value('github_repo'));
+        $this->assertCount(1, $created);
+        $this->assertSame('daniel/blog', Project::query()->whereKey($created[0])->value('github_repo'));
+        $this->assertDatabaseHas('github_repo_imports', ['repo_id' => 1, 'full_name' => 'daniel/website-old']);
+    }
+
     public function test_without_app_the_file_token_is_the_fallback(): void
     {
         config(['services.github.token' => 'bestand-token']);

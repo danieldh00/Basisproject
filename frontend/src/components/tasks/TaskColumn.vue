@@ -4,7 +4,7 @@ import { computed, nextTick, ref } from 'vue'
 import type { ReportCard, Task, TaskSection } from '@/api/tasks'
 
 import TaskCard from './TaskCard.vue'
-import type { TaskChange } from './task-board'
+import type { Settle, TaskChange } from './task-board'
 
 /**
  * One column of the task board (ADR 0031): a status (Te doen, Bezig, Wacht, Klaar) or a section, with its cards,
@@ -37,15 +37,15 @@ const props = defineProps<{
   readonly?: boolean
 }>()
 const emit = defineEmits<{
-  add: [title: string]
+  add: [title: string, settle: Settle]
   toggle: [task: Task]
-  save: [task: Task, change: TaskChange]
+  save: [task: Task, change: TaskChange, settle: Settle]
   remove: [task: Task]
   archive: [task: Task]
   dragstart: [task: Task, event: DragEvent]
   dragend: []
   drop: [beforeId: string | null]
-  rename: [name: string]
+  rename: [name: string, settle: Settle]
   shift: [position: number]
   removeSection: []
 }>()
@@ -54,6 +54,8 @@ const headingId = computed(() => `kolom-${props.columnId}`)
 
 const adding = ref(false)
 const newTitle = ref('')
+const sending = ref(false)
+const addError = ref<string | null>(null)
 const addField = ref<HTMLInputElement | null>(null)
 
 async function openAdd(): Promise<void> {
@@ -64,18 +66,25 @@ async function openAdd(): Promise<void> {
 
 function onAdd(): void {
   const title = newTitle.value.trim()
-  if (title === '') return
-  emit('add', title)
-  newTitle.value = ''
+  if (title === '' || sending.value) return
+  sending.value = true
+  addError.value = null
+  emit('add', title, (error) => {
+    sending.value = false
+    addError.value = error
+    if (error === null) newTitle.value = ''
+  })
 }
 
 const renaming = ref(false)
 const draftName = ref('')
+const renameError = ref<string | null>(null)
 const nameField = ref<HTMLInputElement | null>(null)
 
 async function openRename(): Promise<void> {
   if (props.section === null) return
   draftName.value = props.section.name
+  renameError.value = null
   renaming.value = true
   await nextTick()
   nameField.value?.focus()
@@ -83,8 +92,14 @@ async function openRename(): Promise<void> {
 
 function onRename(): void {
   const next = draftName.value.trim()
-  if (next !== '' && next !== props.section?.name) emit('rename', next)
-  renaming.value = false
+  if (next === '' || next === props.section?.name) {
+    renaming.value = false
+    return
+  }
+  emit('rename', next, (error) => {
+    renameError.value = error
+    if (error === null) renaming.value = false
+  })
 }
 
 const over = ref(false)
@@ -161,6 +176,13 @@ function onDrop(event: DragEvent): void {
           Sectie verwijderen
         </button>
       </div>
+      <p
+        v-if="renameError"
+        class="form-error"
+        role="alert"
+      >
+        Hernoemen mislukt: {{ renameError }}
+      </p>
       <p class="hint">
         Verwijderen houdt de taken; ze komen bij "Zonder sectie".
       </p>
@@ -206,7 +228,7 @@ function onDrop(event: DragEvent): void {
         :busy="busyIds.has(task.id)"
         :readonly="readonly"
         @toggle="emit('toggle', task)"
-        @save="(change) => emit('save', task, change)"
+        @save="(change, settle) => emit('save', task, change, settle)"
         @remove="emit('remove', task)"
         @archive="emit('archive', task)"
         @dragstart="(event) => emit('dragstart', task, event)"
@@ -238,7 +260,7 @@ function onDrop(event: DragEvent): void {
           :busy="busyIds.has(task.id)"
           :readonly="readonly"
           @toggle="emit('toggle', task)"
-          @save="(change) => emit('save', task, change)"
+          @save="(change, settle) => emit('save', task, change, settle)"
           @remove="emit('remove', task)"
           @archive="emit('archive', task)"
           @dragstart="(event) => emit('dragstart', task, event)"
@@ -267,10 +289,17 @@ function onDrop(event: DragEvent): void {
       <button
         type="submit"
         class="btn btn-secondary"
-        :disabled="newTitle.trim() === ''"
+        :disabled="sending || newTitle.trim() === ''"
       >
         Toevoegen
       </button>
+      <p
+        v-if="addError"
+        class="form-error"
+        role="alert"
+      >
+        Toevoegen mislukt: {{ addError }}
+      </p>
     </form>
     <button
       v-else-if="canAdd"
@@ -381,12 +410,17 @@ button.name {
 
 .add {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
 .add .input {
-  flex: 1 1 auto;
+  flex: 1 1 120px;
   min-width: 0;
+}
+
+.add .form-error {
+  flex-basis: 100%;
 }
 
 .add-open {

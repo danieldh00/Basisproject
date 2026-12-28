@@ -32,8 +32,9 @@ const refusing = ref(false)
 const reason = ref('')
 const { busy, error, fieldError, attempt } = useSubmit()
 
+// Two sources, not one list: a list is new on every refresh of the report, which would wipe a half typed reason.
 watch(
-  () => [props.report.id, props.report.test?.round],
+  [() => props.report.id, () => props.report.test?.round],
   () => {
     refusing.value = false
     reason.value = ''

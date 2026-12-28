@@ -236,6 +236,20 @@ describe('TasksView', () => {
     expect(wrapper.find('.row').exists()).toBe(false)
   })
 
+  it('keeps the conversation when only the hash of the address changes, as "Antwoord geven" does (B-023)', async () => {
+    const report = makeReport({ mine: false })
+    const { calls, router, wrapper } = await mountAt(
+      `/taken/${report.id}`,
+      { 'GET /api/reports': [200, { data: [summaryOf(report)] }], [`GET /api/reports/${report.id}`]: [200, { data: report }] },
+      'owner',
+    )
+    await wrapper.get('#report-reply').setValue('Half getypt')
+    await router.push(`/taken/${report.id}#report-reply`)
+    await flushPromises()
+    expect(calls.filter((call) => call === `GET /api/reports/${report.id}`)).toHaveLength(1)
+    expect((wrapper.get('#report-reply').element as HTMLTextAreaElement).value).toBe('Half getypt')
+  })
+
   it('starts fresh when another report is opened', async () => {
     const first = makeReport({ mine: false })
     const second = makeReport({ title: 'Tweede', mine: false })

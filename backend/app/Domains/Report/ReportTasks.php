@@ -81,8 +81,9 @@ final class ReportTasks
     }
 
     /**
-     * Open reports (tasks a reporter filed, ADR 0057) per project and how many of them wait for the viewer (an open question on a report they filed), for
-     * the projects overview (ADR 0036). One query, however many projects.
+     * Open reports (tasks a reporter filed, ADR 0057) per project, and how many open tasks wait for the viewer: an open
+     * question on a report they filed or a task to test, also one nobody filed. For the projects overview (ADR 0036). One
+     * query, however many projects.
      *
      * @param  list<string>  $projectIds
      * @return array{open: array<string, int>, waiting: array<string, int>, waiting_ids: list<string>}
@@ -95,12 +96,13 @@ final class ReportTasks
         }
         $reports = Report::query()->select(['id', 'project_id', 'reporter_id', 'status', 'approved_at'])
             ->whereIn('project_id', $projectIds)
-            ->whereNotNull('reporter_id')
             ->whereIn('status', ReportStatus::OPEN)
             ->get();
         $testerOf = $this->testerProjectIds($viewer);
         foreach ($reports as $report) {
-            $result['open'][$report->project_id] = ($result['open'][$report->project_id] ?? 0) + 1;
+            if ($report->reporter_id !== null) {
+                $result['open'][$report->project_id] = ($result['open'][$report->project_id] ?? 0) + 1;
+            }
             if (ReportReader::waitingOn($report, $viewer, $testerOf) === 'you') {
                 $result['waiting'][$report->project_id] = ($result['waiting'][$report->project_id] ?? 0) + 1;
                 $result['waiting_ids'][] = $report->id;

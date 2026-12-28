@@ -192,7 +192,7 @@ function onActivity(found: ActivitySummary): void {
       <component
         :is="Component"
         v-if="Component"
-        :key="reportOpen ? route.fullPath : undefined"
+        :key="reportOpen ? String(route.params.reportId) : undefined"
         :projects="reportOpen ? undefined : (project ? [project] : null)"
         class="panel-area"
         @changed="onPanelChanged"

@@ -122,6 +122,32 @@ describe('IdeasView', () => {
     expect(wrapper.get('.idea').text()).toContain('Omgezet')
   })
 
+  it('saves typed text before converting or archiving, and stops when that fails (B-019)', async () => {
+    const idea = makeIdea({ title: 'Oud' })
+    const saved = { ...idea, title: 'Nieuw' }
+    const converted = { ...saved, status: 'converted' as const, project: { id: '0193a1c2-7d4e-7f00-8a00-000000000099', code: 'PRJ-0007', name: 'Nieuw' }, converted_at: '2026-12-06T12:00:00Z' }
+    const routes: Routes = {
+      'GET /api/ideas': [200, { data: [idea] }],
+      [`PATCH /api/ideas/${idea.id}`]: [503, {}],
+      [`POST /api/ideas/${idea.id}/convert`]: [201, { data: converted }],
+    }
+    const { calls, wrapper } = await mountAt(`/ideeen/${idea.id}`, routes)
+    await wrapper.get('#idea-title').setValue('Nieuw')
+    await button(wrapper, 'Omzetten naar project')?.trigger('click')
+    await flushPromises()
+    await button(wrapper, 'Archiveren')?.trigger('click')
+    await flushPromises()
+    expect(calls.filter((call) => call.startsWith('POST'))).toEqual([])
+    expect((wrapper.get('#idea-title').element as HTMLInputElement).value).toBe('Nieuw')
+    expect(wrapper.get('.idea-form [role="alert"]').text()).toContain('Er ging iets mis')
+
+    routes[`PATCH /api/ideas/${idea.id}`] = [200, { data: saved }]
+    await button(wrapper, 'Omzetten naar project')?.trigger('click')
+    await flushPromises()
+    expect(calls.slice(-3)).toContain(`POST /api/ideas/${idea.id}/convert`)
+    expect(wrapper.get('.project-link').text()).toBe('PRJ-0007 Nieuw')
+  })
+
   it('reports a failed conversion', async () => {
     const idea = makeIdea()
     const { wrapper } = await mountAt(`/ideeen/${idea.id}`, {

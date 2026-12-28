@@ -25,25 +25,44 @@ const { attempt, busy, error, fieldError } = useSubmit()
 const tagInput = ref<{ add: () => boolean } | null>(null)
 const { refresh: refreshTags } = useTags()
 
-async function onSubmit(): Promise<void> {
+/** Saves the form; false when it could not be saved (the form then shows why). */
+async function save(): Promise<boolean> {
   // A tag still in the field counts; an invalid one stops the save with its message.
-  if (tagInput.value?.add() === false) return
+  if (tagInput.value?.add() === false) return false
   const description = form.description.trim()
   const input: Partial<IdeaInput> = { title: form.title.trim(), description: description === '' ? null : description, tags: form.tags }
   if (!converted) input.status = form.status
   const saved = await attempt(() => updateIdea(props.idea.id, input))
-  if (saved !== null) {
-    emit('saved', saved)
-    void refreshTags()
-  }
+  if (saved === null) return false
+  emit('saved', saved)
+  void refreshTags()
+  return true
 }
+
+function changed(): boolean {
+  const { title, description, status, tags } = props.idea
+  return (
+    form.title.trim() !== title ||
+    form.description.trim() !== (description ?? '').trim() ||
+    (!converted && form.status !== status) ||
+    form.tags.join('\n') !== tags.map((tag) => tag.name).join('\n')
+  )
+}
+
+/** Before the idea is converted or archived: saves what was typed. False stops that action. */
+async function saveChanges(): Promise<boolean> {
+  if (tagInput.value?.add() === false) return false
+  return changed() ? save() : true
+}
+
+defineExpose({ saveChanges })
 </script>
 
 <template>
   <form
     class="idea-form"
     novalidate
-    @submit.prevent="onSubmit"
+    @submit.prevent="save"
   >
     <div class="form">
       <label for="idea-title">Titel</label>

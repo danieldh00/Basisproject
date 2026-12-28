@@ -44,8 +44,8 @@ describe('ideas api', () => {
   })
 
   it('turns a 409 on convert into a Dutch message', async () => {
-    const client = fakeApi({ [`POST /api/ideas/${id}/convert`]: [409, { message: 'x', code: 'already_converted' }] })
-    await expect(convertIdea(id, client)).rejects.toMatchObject({ status: 409, userMessage: expect.stringContaining('Vernieuw') as unknown })
+    const client = fakeApi({ [`POST /api/ideas/${id}/convert`]: [409, { message: 'Dit idee is al omgezet naar een project.', code: 'already_converted' }] })
+    await expect(convertIdea(id, client)).rejects.toMatchObject({ status: 409, userMessage: 'Dit idee is al omgezet naar een project.' })
   })
 
   it.each([

@@ -158,6 +158,30 @@ final class ProjectSummariesApiTest extends TestCase
         $this->assertSame('Iets bezig', $owner('top_tasks.0.title'));
     }
 
+    public function test_a_test_of_a_task_nobody_filed_waits_for_the_owner_and_the_tester(): void
+    {
+        $project = $this->project('Dashboard');
+        app(ProjectMembers::class)->sync($this->member->id, [$project->id]);
+        app(ProjectMembers::class)->sync($this->builder->id, [$project->id]);
+        $this->task($project, 'Iets bezig', 'doing');
+        $task = Report::query()->select(['id', 'project_id', 'number', 'reporter_id', 'status', 'stage'])->findOrFail($this->task($project, 'Eigen taak'));
+        $task->status = ReportStatus::Testing;
+        $task->stage = 'waiting';
+        $task->save();
+
+        $this->actingAs($this->owner);
+        $owner = $this->summaryOf($project);
+        $this->assertSame(0, $owner('reports_open'));
+        $this->assertSame(1, $owner('waiting_on_you'));
+        $this->assertSame('Eigen taak', $owner('top_tasks.0.title'));
+
+        // A member who is no tester has nothing to do here; a tester has.
+        $this->actingAs($this->member);
+        $this->assertSame(0, $this->summaryOf($project)('waiting_on_you'));
+        DB::table('project_members')->where('user_id', $this->member->id)->update(['is_tester' => true]);
+        $this->assertSame(1, $this->summaryOf($project)('waiting_on_you'));
+    }
+
     public function test_a_member_only_sees_shared_projects_and_a_builder_is_refused(): void
     {
         $shared = $this->project('Gedeeld');
