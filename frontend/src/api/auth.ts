@@ -11,7 +11,7 @@ import { api, type ApiClient } from './http'
 export const meSchema = z.object({
   id: z.uuid(),
   name: z.string(),
-  email: z.email(),
+  email: z.string(),
   // owner | member | builder (ADR 0026): a member only sees the projects shared with them, a builder only its own account.
   role: z.enum(['owner', 'member', 'builder', 'recipes']),
   two_factor_enabled: z.boolean(),
@@ -46,9 +46,12 @@ export function completeTwoFactorChallenge(input: { code: string } | { recovery_
 
 const endedSessionsSchema = z.object({ ended_sessions: z.number().int().nonnegative() })
 
-/** "Overal elders uitloggen" (ADR 0030): withdraws "Ingelogd blijven" everywhere and ends the other sessions. */
-export async function endOtherSessions(client: ApiClient = api): Promise<number> {
-  const result = await client.request('/api/account/sessions/end-others', { method: 'POST', schema: endedSessionsSchema })
+/**
+ * "Overal elders uitloggen" (ADR 0030): withdraws "Ingelogd blijven" everywhere and ends the other sessions and their push
+ * messages. `pushEndpoint` is the subscription of this browser, which stays.
+ */
+export async function endOtherSessions(pushEndpoint: string | null, client: ApiClient = api): Promise<number> {
+  const result = await client.request('/api/account/sessions/end-others', { method: 'POST', body: { push_endpoint: pushEndpoint }, schema: endedSessionsSchema })
   return result.ended_sessions
 }
 
@@ -87,8 +90,9 @@ export function regenerateRecoveryCodes(client: ApiClient = api): Promise<void> 
   return client.request('/api/auth/user/two-factor-recovery-codes', { method: 'POST' })
 }
 
+/** Also ends push messages on the other devices; `push_endpoint` is the subscription of this browser, which stays. */
 export function updatePassword(
-  input: { current_password: string; password: string; password_confirmation: string },
+  input: { current_password: string; password: string; password_confirmation: string; push_endpoint: string | null },
   client: ApiClient = api,
 ): Promise<void> {
   return client.request('/api/auth/user/password', { method: 'PUT', body: input })

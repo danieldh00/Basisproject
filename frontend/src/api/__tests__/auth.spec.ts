@@ -32,13 +32,17 @@ describe('auth api', () => {
     await expect(fetchMe(fakeApi({ 'GET /api/me': [200, withoutFlag] }))).rejects.toBeInstanceOf(ApiContractError)
   })
 
+  it('accepts an address it would not accept itself: that is up to the server', async () => {
+    await expect(fetchMe(fakeApi({ 'GET /api/me': [200, { ...owner, email: 'jan@gmail' }] }))).resolves.toMatchObject({ email: 'jan@gmail' })
+  })
+
   it('reports whether a second step is needed after the password', async () => {
     await expect(login('a@b.nl', 'x', false, fakeApi({ 'POST /api/auth/login': [200, { two_factor: true }] }))).resolves.toEqual({ two_factor: true })
   })
 
   it('reports how many other sessions were ended', async () => {
-    await expect(endOtherSessions(fakeApi({ 'POST /api/account/sessions/end-others': [200, { ended_sessions: 2 }] }))).resolves.toBe(2)
-    await expect(endOtherSessions(fakeApi({ 'POST /api/account/sessions/end-others': [200, { ended_sessions: -1 }] }))).rejects.toBeInstanceOf(ApiContractError)
+    await expect(endOtherSessions(null, fakeApi({ 'POST /api/account/sessions/end-others': [200, { ended_sessions: 2 }] }))).resolves.toBe(2)
+    await expect(endOtherSessions(null, fakeApi({ 'POST /api/account/sessions/end-others': [200, { ended_sessions: -1 }] }))).rejects.toBeInstanceOf(ApiContractError)
   })
 
   it('validates the QR code answer', async () => {
@@ -81,7 +85,7 @@ describe('auth api', () => {
     await enableTwoFactor(client)
     await confirmTwoFactor('123456', client)
     await regenerateRecoveryCodes(client)
-    await updatePassword({ current_password: 'a', password: 'b', password_confirmation: 'b' }, client)
+    await updatePassword({ current_password: 'a', password: 'b', password_confirmation: 'b', push_endpoint: null }, client)
     expect(calls).toEqual([
       'POST /api/auth/two-factor-challenge',
       'POST /api/auth/logout',

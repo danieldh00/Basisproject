@@ -24,9 +24,9 @@ zelfstandig veilig zijn (eigen 2FA). De SPA praat via Sanctum-sessiecookies met 
 
 - Fortify 1.44 trekt `laravel/passkeys` en de WebAuthn-bibliotheken mee als harde dependency, ook al staat de
   passkeys-feature uit. Geaccepteerd: officieel Laravel-pakket, geen eigen 2FA-code.
-- De wachtwoordcheck vraagt de eerste 5 tekens van de SHA-1-hash op bij Have I Been Pwned (k-anonymity) en faalt open.
+- De wachtwoordcheck gebruikt sinds ADR 0108 een meegeleverde lijst in plaats van Have I Been Pwned.
 - Een verloren authenticator zonder herstelcodes vergt serverwerk (noodrem), bewust zonder webroute.
 - Na een wachtwoordwijziging blijft de eigen sessie geldig (`AuthenticateSession` slaat de nieuwe hash op). Alle andere sessies worden bij hun volgende verzoek (`/api` en `/api/auth`) afgemeld door Sanctums `AuthenticateSession`, die ook in `fortify.middleware` staat (ASVS 3.3.3).
 - Afwijking op de FormRequest-regel (`backend/CLAUDE.md`): `/api/auth/*` valideert in de controllers van Fortify en in de actions (`Validator::make`). Bouw daar geen FormRequests omheen; eigen routes blijven FormRequests gebruiken.
 - 2FA is verplicht: middleware `RequireConfirmedTwoFactor` op de hele `api`-groep geeft 403 (`code: two_factor_required`) zolang `two_factor_confirmed_at` leeg is. Alleen `/api/me` en `/api/status` blijven open, plus de Fortify-routes voor het instellen. Nieuwe routes zijn daardoor standaard beschermd. In tests: `User::factory()->withTwoFactor()`.
-- Bewust geen login-limiet per account over alle IP's heen. Cloudflare Access staat vóór de app, dus een aanvaller met veel IP's bereikt de login niet zonder Access-MFA. Een accountlimiet zou vooral de mogelijkheid geven om de eigenaar buiten te sluiten. 2FA en de HIBP-check dekken de rest.
+- Bewust geen login-limiet per account over alle IP's heen. Cloudflare Access staat vóór de app, dus een aanvaller met veel IP's bereikt de login niet zonder Access-MFA. Een accountlimiet zou vooral de mogelijkheid geven om de eigenaar buiten te sluiten. 2FA en de wachtwoordcheck dekken de rest. Aanvulling 2026-12-28: veel foute wachtwoorden op één account geven een mail aan dat account, nog steeds zonder te blokkeren. IPv6 telt in de limieten per /64.

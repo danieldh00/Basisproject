@@ -24,7 +24,7 @@ Route::middleware(['auth:sanctum'])->prefix('users')->name('users.')->group(func
     });
 });
 
-// The invited member is not signed in yet: no auth, tight limit per IP.
-Route::middleware(['throttle:10,1,invitation-accept'])->group(function (): void {
+// The invited member is not signed in yet: no auth, tight limit per network (FortifyServiceProvider).
+Route::middleware('throttle:invitation-accept')->group(function (): void {
     Route::post('invitations/accept', AcceptInvitationController::class)->name('invitations.accept');
 });

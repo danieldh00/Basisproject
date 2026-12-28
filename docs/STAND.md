@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Accounts en beveiliging uit de audit van 27 december (B-010 t/m B-017, B-083, B-087; ADR 0108, geen migratie): nieuwe wachtwoorden worden tegen een meegeleverde lijst gecontroleerd (`NewPassword`), limieten tellen IPv6 per netwerk (`ClientNetwork`), push stopt mee bij "Overal elders uitloggen" en een nieuw wachtwoord, getypte tekst overleeft een verlopen sessie (`useKeptDraft.ts`) en een receptenaccount kan zijn eigen Claude koppelen.
 - Dagboek van het huis blijft bewaard (B-001 uit de audit van 27 december, geen ADR, geen migratie): de Home Assistant-koppeling opnieuw opslaan of verwijderen wist alleen nog de tijdelijke metingen, niet de bewaarde dagen (`HouseReading::forget()`). De bevestigingsvraag bij verwijderen noemt dat nu.
 - Claude code review en security review draaien op `claude-opus-5-6` (geen ADR, geen migratie, geen app-wijziging). De prompts zijn nagelopen en ongewijzigd.
 - Instructies voor Claude opgeschoond (geen ADR, geen migratie, MCP-server 1.27.2): `CLAUDE.md`'s, skills en subagents zijn korter, Engels en zonder verouderde verwijzingen; `AGENTS.md` verwijst naar `CLAUDE.md` en de regels voor `.claude/` laden alleen nog bij werk daaraan (`.claude/rules/claude-setup.md`). De MCP-serverinstructies zijn ruim gehalveerd, omdat Claude het einde niet meer te zien kreeg; de vragenlijst voor meldingen staat alleen nog in de skill `melding-maken` en in de velden van `create-request`. Ook de toolbeschrijvingen en de skills over MCP zijn nagelopen: tegenspraak (stapillustraties, meldingen in `list-tasks`) en dubbele uitleg weg.
@@ -147,7 +148,6 @@ Bijwerken na elke gemergde PR.
 - Eigenaar-account en full-stack e2e (audit M0-07): `auth:create-owner` (registratie staat uit, dit is de enige weg naar
   binnen; weigert als er al een account is). De rooktest in `images` doorloopt nu via Caddy: account aanmaken, inloggen met
   CSRF en Secure-cookies, 2FA instellen (QR-geheim, TOTP), uitloggen, inloggen met 2FA-challenge.
-  Open punt: de `app`-container heeft geen egress, dus de HIBP-controle bij wachtwoord wijzigen faalt open (gelogd als fout).
 - PHP-SAST (audit M0-06): workflow `semgrep` met de open PHP- en Laravel-regels op een vaste commit; sessiecookie altijd
   host-only. **Actie Daniël:** ruleset-JSON opnieuw importeren (check `semgrep`).
 - Dreigingsmodel (PR 30): STRIDE per vertrouwensgrens in `docs/beveiliging/DREIGINGSMODEL.md` (audit M0-02).

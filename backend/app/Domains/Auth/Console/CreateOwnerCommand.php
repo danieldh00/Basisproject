@@ -3,13 +3,13 @@
 namespace App\Domains\Auth\Console;
 
 use App\Domains\Audit\AuditLog;
+use App\Domains\Auth\NewPassword;
 use App\Domains\Team\UserRole;
 use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 
 /**
  * Creates the single owner account. Registration is off (ADR 0009), so this server CLI command is the only way in.
@@ -39,13 +39,12 @@ final class CreateOwnerCommand extends Command
             return self::FAILURE;
         }
 
-        // Same password rule as a password change (UpdateUserPassword), plus a valid address.
         $validator = Validator::make(
             ['email' => $email, 'name' => $name, 'password' => $password],
             [
-                'email' => ['required', 'string', 'email:rfc', 'max:255'],
+                'email' => ['required', 'string', 'email:rfc,filter', 'max:255'],
                 'name' => ['required', 'string', 'max:255'],
-                'password' => ['required', 'string', Password::min(12)->max(72)->uncompromised()],
+                'password' => NewPassword::rules(),
             ],
         );
         if ($validator->fails()) {

@@ -7,6 +7,7 @@ import TaggedText from '@/components/common/TaggedText.vue'
 import ImageLightbox from '@/components/reports/ImageLightbox.vue'
 import ReportFacts from '@/components/reports/ReportFacts.vue'
 import ReportTesting from '@/components/reports/ReportTesting.vue'
+import { useKeptText } from '@/composables/useKeptDraft'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 import { session } from '@/session'
@@ -31,6 +32,7 @@ const canMove = computed(() => session.user?.role === 'owner' && hasPart('projec
 const options = computed(() => report.data.value?.attachments.filter((attachment) => attachment.kind === 'option') ?? [])
 
 const reply = ref('')
+useKeptText(() => `reply:${props.id}`, reply)
 useDirty(() => reply.value.trim() !== '')
 
 async function send(): Promise<void> {

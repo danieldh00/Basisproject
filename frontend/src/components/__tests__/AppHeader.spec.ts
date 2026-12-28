@@ -1,5 +1,4 @@
-import { mount } from '@vue/test-utils'
-import { flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -32,6 +31,9 @@ function makeRouter() {
     ],
   })
 }
+
+// A header that stays mounted keeps reacting to the shared session in the next test.
+enableAutoUnmount(afterEach)
 
 describe('AppHeader', () => {
   beforeEach(() => {
@@ -124,7 +126,6 @@ describe('AppHeader', () => {
     await flushPromises()
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(toggle.element)
-    wrapper.unmount()
   })
 
   it('closes the unfolded menu after navigating', async () => {
@@ -156,5 +157,30 @@ describe('AppHeader', () => {
     await router.push('/ideeen')
     await flushPromises()
     expect(wrapper.find('.nav-badge').exists()).toBe(false)
+  })
+
+  it('asks for the number once, however often the same user is loaded again', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    const calls = stubFetch({ 'GET /api/reports/waiting': [200, { data: { count: 0 } }] })
+    const router = makeRouter()
+    await router.push('/projecten')
+    mount(AppHeader, { global: { plugins: [router] } })
+    await flushPromises()
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner }] }))
+    await flushPromises()
+    expect(calls).toEqual(['GET /api/reports/waiting'])
+  })
+
+  it('asks for nothing until 2FA is on', async () => {
+    await refreshSession(fakeApi({ 'GET /api/me': [200, { ...owner, two_factor_enabled: false }] }))
+    const calls = stubFetch({ 'GET /api/reports/waiting': [200, { data: { count: 0 } }] })
+    const router = makeRouter()
+    await router.push('/instellingen/beveiliging')
+    mount(AppHeader, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(calls).toEqual([])
+    await refreshSession(fakeApi({ 'GET /api/me': [200, owner] }))
+    await flushPromises()
+    expect(calls).toEqual(['GET /api/reports/waiting'])
   })
 })

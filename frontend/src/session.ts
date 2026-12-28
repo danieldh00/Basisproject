@@ -10,6 +10,8 @@ import type { ApiClient } from './api/http'
  */
 const user = ref<Me | null>(null)
 const loaded = ref(false)
+/** The server ended the session while someone was working, unlike a sign-out; text on the screen is kept then (useKeptDraft). */
+const expired = ref(false)
 /** Bumped on every authoritative change (reload, sign-out, expiry), so an older background answer is ignored. */
 let generation = 0
 /** Bumped only when the session ends locally (sign-out, expiry): a reload sent before that must not undo it. */
@@ -18,7 +20,7 @@ let sessionEnds = 0
 let reloadsSent = 0
 let reloadApplied = 0
 
-export const session = readonly({ user, loaded })
+export const session = readonly({ user, loaded, expired })
 
 /** A member only sees projects (ADR 0026); everything else is the owner's. The backend enforces the same. */
 export const isMember = computed(() => user.value?.role === 'member')
@@ -49,6 +51,7 @@ export async function refreshSession(client?: ApiClient): Promise<Me | null> {
   // This answer is newer than any background resync still on its way: those are now ignored.
   generation += 1
   user.value = fresh
+  if (fresh !== null) expired.value = false
   return user.value
 }
 
@@ -68,6 +71,7 @@ export async function signOut(client?: ApiClient): Promise<void> {
   generation += 1
   sessionEnds += 1
   user.value = null
+  expired.value = false
 }
 
 /** The API reported the session as gone (expired elsewhere): forget the user without a request. */
@@ -75,6 +79,7 @@ export function forgetUser(): void {
   generation += 1
   sessionEnds += 1
   user.value = null
+  expired.value = true
 }
 
 /** The API says 2FA is missing although the local session thinks otherwise: align it, so /instellingen/beveiliging offers the setup. */
@@ -137,4 +142,5 @@ export function resetSessionForTests(): void {
   reloadApplied = 0
   user.value = null
   loaded.value = false
+  expired.value = false
 }

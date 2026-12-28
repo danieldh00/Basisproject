@@ -79,7 +79,7 @@ Wissel je later van modus (`TUNNEL_MODE` in `.env`), draai dan `0002-stack-bijwe
 - [ ] `sudo /opt/dashboard/dashboard-test/repo/ops/servertaken/0002-stack-bijwerken.sh dashboard-test`
 - [ ] Timer: `sudo cp /opt/dashboard/dashboard-test/repo/ops/systemd/dashboard-update@.* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now dashboard-update@dashboard-test.timer`
 - [ ] Controle: `https://<hostnaam>/up` geeft 200; `systemctl list-timers 'dashboard-update@*'`.
-- [ ] Account aanmaken (eenmalig; vraagt het wachtwoord twee keer, min. 12 tekens, gecontroleerd tegen HIBP):
+- [ ] Account aanmaken (eenmalig; vraagt het wachtwoord twee keer, min. 12 tekens, niet een veelgebruikt wachtwoord):
       `sudo docker compose -p dashboard-test exec queue php artisan auth:create-owner <jouw adres> --name=Daniël`.
       Log daarna in via `https://<hostnaam>/inloggen` en stel direct 2FA in (verplicht).
 - [ ] Back-ups en bewaking: zie hieronder (eenmalig per host, daarna timers per stack).

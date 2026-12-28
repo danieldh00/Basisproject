@@ -26,7 +26,7 @@ de controle aan staat, dan geeft elk verzoek 403 en komt niemand er meer in, ook
 
 ## Gevolgen en risico
 
-- Zonder Access is de inlogpagina openbaar. Bescherming: wachtwoordregels met HIBP-controle, verplichte TOTP, limieten op
+- Zonder Access is de inlogpagina openbaar. Bescherming: wachtwoordregels met een lijst van veelgebruikte wachtwoorden (ADR 0108), verplichte TOTP, limieten op
   inloggen (per account+IP en per IP) en op 2FA, blokkeren per gebruiker. Aanvullende verharding van de inlog is vervolgwerk.
 - De MCP-machinepaden stonden al buiten Access (ADR 0019); daar verandert niets.
 - De Access-env (`CF_ACCESS_*`) mag blijven staan; met de schakelaar uit wordt hij niet gebruikt.

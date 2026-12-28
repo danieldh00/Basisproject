@@ -52,6 +52,18 @@ test('forces an owner without 2FA to the security screen', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Tweestapsverificatie instellen' })).toBeVisible()
 })
 
+test('asks for the account once while 2FA is not set up', async ({ page }) => {
+  await mockApi(page, 'owner-without-2fa')
+  const asked: string[] = []
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/me')) asked.push(request.url())
+  })
+  await page.goto('/instellingen/beveiliging')
+  await expect(page.getByRole('button', { name: 'Tweestapsverificatie instellen' })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(asked).toHaveLength(1)
+})
+
 test('signs out and returns to the login screen', async ({ page }) => {
   await mockApi(page)
   await page.goto('/')

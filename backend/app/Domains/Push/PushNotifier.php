@@ -5,6 +5,7 @@ namespace App\Domains\Push;
 use App\Domains\Pwa\PwaPart;
 use App\Domains\Pwa\PwaSettings;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The one call other domains use to push to someone (ADR 0053). Only a user the owner has given the push part (module
@@ -14,10 +15,16 @@ final class PushNotifier
 {
     public function __construct(private readonly PwaSettings $settings, private readonly PushPreferences $preferences) {}
 
-    /** Every device of the user stops getting push messages, for example when the account is blocked. */
-    public function forget(User $user): void
+    /**
+     * Every device of the user stops getting push messages, for example when the account is blocked.
+     *
+     * @param  string|null  $except  endpoint of the browser that asks for it, which keeps its messages
+     */
+    public function forget(User $user, ?string $except = null): void
     {
-        PushSubscription::query()->where('user_id', $user->id)->delete();
+        PushSubscription::query()->where('user_id', $user->id)
+            ->when($except !== null, static fn (Builder $query): Builder => $query->where('endpoint_hash', '!=', PushSubscription::hashOf((string) $except)))
+            ->delete();
     }
 
     /**

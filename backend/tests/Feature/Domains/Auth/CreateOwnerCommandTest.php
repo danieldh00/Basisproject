@@ -6,7 +6,6 @@ use App\Domains\Audit\AuditEntry;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\PendingCommand;
 use Tests\TestCase;
 
@@ -15,15 +14,6 @@ final class CreateOwnerCommandTest extends TestCase
     use RefreshDatabase;
 
     private const PASSWORD = 'een-lang-genoeg-wachtwoord';
-
-    /** Body of the faked HIBP range API; empty = no suffix matches, so the password counts as not leaked. */
-    private string $hibpBody = '';
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-        Http::fake(['api.pwnedpasswords.com/*' => fn () => Http::response($this->hibpBody)]);
-    }
 
     private function command(string $email, string $password, ?string $repeat = null): PendingCommand
     {
@@ -72,13 +62,9 @@ final class CreateOwnerCommandTest extends TestCase
         $this->assertFalse(User::query()->exists());
     }
 
-    public function test_leaked_password_is_refused(): void
+    public function test_a_common_password_is_refused(): void
     {
-        // HIBP returns the SHA-1 suffix of the password: it appears in a breach.
-        $suffix = strtoupper(substr(sha1(self::PASSWORD), 5));
-        $this->hibpBody = "{$suffix}:42\n";
-
-        $this->command('eigenaar@example.com', self::PASSWORD)->assertFailed()->run();
+        $this->command('eigenaar@example.com', 'password1234')->assertFailed()->run();
 
         $this->assertFalse(User::query()->exists());
     }

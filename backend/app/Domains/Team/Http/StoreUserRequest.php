@@ -23,7 +23,8 @@ final class StoreUserRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')],
+            // `filter` also wants a dot in the domain: jan@gmail is a typo nobody can sign in with.
+            'email' => ['required', 'string', 'email:rfc,filter', 'max:255', Rule::unique('users', 'email')],
             'role' => ['required', 'string', Rule::in(UserRole::INVITABLE)],
             'project_ids' => ['present', 'array', 'max:200'],
             'project_ids.*' => ['uuid', 'distinct', Rule::exists('projects', 'id')],

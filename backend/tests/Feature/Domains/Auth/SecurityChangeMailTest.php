@@ -5,7 +5,6 @@ namespace Tests\Feature\Domains\Auth;
 use App\Domains\Auth\SecurityChangeMail;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Laravel\Fortify\Events\PasswordUpdatedViaController;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
@@ -22,7 +21,6 @@ final class SecurityChangeMailTest extends TestCase
     public function test_owner_gets_a_mail_after_a_password_change(): void
     {
         Mail::fake();
-        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
         $user = User::factory()->create();
 
         $this->actingAs($user)->putJson('/api/auth/user/password', [

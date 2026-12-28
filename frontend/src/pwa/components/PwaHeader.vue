@@ -2,8 +2,7 @@
 import { computed, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { logout } from '@/api/auth'
-import { session, forgetUser } from '@/session'
+import { session, signOut as endSession } from '@/session'
 
 import { clientFor } from '../client'
 import { endPushOnSignOut } from '../push'
@@ -35,12 +34,11 @@ async function signOut(): Promise<void> {
   error.value = null
   await endPushOnSignOut()
   try {
-    await logout(clientFor(null))
+    await endSession(clientFor(null))
   } catch {
     error.value = 'Uitloggen mislukt. Controleer je verbinding.'
     return
   }
-  forgetUser()
   resetConfig()
   await clearCachedData()
   menuOpen.value = false

@@ -3,6 +3,7 @@
 namespace App\Domains\Mcp;
 
 use App\Models\User;
+use App\Support\ClientNetwork;
 use Carbon\CarbonInterval;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
@@ -71,12 +72,12 @@ final class McpServiceProvider extends ServiceProvider
         RateLimiter::for('mcp', function (Request $request): Limit {
             $user = $request->user();
 
-            return Limit::perMinute(60)->by('mcp:'.($user instanceof User ? $user->id : (string) $request->ip()));
+            return Limit::perMinute(60)->by('mcp:'.($user instanceof User ? $user->id : ClientNetwork::of($request)));
         });
-        // Anyone on the internet can reach these two, so per IP and tight. The limit for everybody together only guards the
+        // Anyone on the internet can reach these two, so per network and tight. The limit for everybody together only guards the
         // table (unused registrations are removed after a day) and is wide, so a few strangers cannot use up the day.
         RateLimiter::for('oauth-register', fn (Request $request): array => [
-            Limit::perHour(10)->by('oauth-register:'.$request->ip()),
+            Limit::perHour(10)->by('oauth-register:'.ClientNetwork::of($request)),
             Limit::perDay(self::REGISTRATIONS_PER_DAY)->by('oauth-register')->response(static function (Request $request, array $headers): JsonResponse {
                 if (Cache::add('oauth-register:full', true, 3600)) {
                     Log::warning('Registratie van nieuwe AI-koppelingen: daglimiet bereikt');
@@ -85,6 +86,6 @@ final class McpServiceProvider extends ServiceProvider
                 return new JsonResponse(['message' => __('auth.too_many_attempts', ['seconds' => is_scalar($headers['Retry-After'] ?? null) ? (string) $headers['Retry-After'] : '3600'])], 429, $headers);
             }),
         ]);
-        RateLimiter::for('oauth-token', fn (Request $request): Limit => Limit::perMinute(20)->by('oauth-token:'.$request->ip()));
+        RateLimiter::for('oauth-token', fn (Request $request): Limit => Limit::perMinute(20)->by('oauth-token:'.ClientNetwork::of($request)));
     }
 }

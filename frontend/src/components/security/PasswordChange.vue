@@ -3,8 +3,9 @@ import { ref } from 'vue'
 
 import { updatePassword } from '@/api/auth'
 import { useSubmit } from '@/composables/useSubmit'
+import { devicePushEndpoint } from '@/pwa/push'
 
-/** Change the password. The backend enforces at least 12 characters and a data-breach check (ADR 0009). */
+/** Change the password. The backend enforces at least 12 characters and refuses passwords everybody tries first (ADR 0108). */
 const { busy, error, fieldError, run } = useSubmit()
 const current = ref('')
 const next = ref('')
@@ -13,9 +14,10 @@ const saved = ref(false)
 
 async function submit(): Promise<void> {
   saved.value = false
-  const ok = await run(() =>
-    updatePassword({ current_password: current.value, password: next.value, password_confirmation: repeat.value }),
-  )
+  const ok = await run(async () => {
+    const pushEndpoint = await devicePushEndpoint()
+    await updatePassword({ current_password: current.value, password: next.value, password_confirmation: repeat.value, push_endpoint: pushEndpoint })
+  })
   current.value = ''
   next.value = ''
   repeat.value = ''
@@ -66,7 +68,7 @@ async function submit(): Promise<void> {
         id="new-password-hint"
         class="hint"
       >
-        Minimaal 12 tekens. Wachtwoorden uit bekende datalekken worden geweigerd.
+        Minimaal 12 tekens. Veelgebruikte wachtwoorden worden geweigerd. Op je andere apparaten word je uitgelogd en stoppen de meldingen.
       </p>
       <p
         v-if="fieldError('password')"

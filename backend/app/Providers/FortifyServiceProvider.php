@@ -6,10 +6,12 @@ use App\Domains\Audit\AuditLog;
 use App\Domains\Audit\FailedPasswordConfirmationResponse;
 use App\Domains\Audit\RecordAuthEvents;
 use App\Domains\Auth\DummyHash;
+use App\Domains\Auth\EndStaleSignIn;
 use App\Domains\Auth\NotifyOwnerOfSecurityChanges;
 use App\Domains\Auth\SecurityChangeMail;
 use App\Domains\Auth\UpdateUserPassword;
 use App\Models\User;
+use App\Support\ClientNetwork;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +30,9 @@ use Laravel\Fortify\Fortify;
  */
 final class FortifyServiceProvider extends ServiceProvider
 {
+    /** Wrong passwords for one account within an hour. A person who forgot theirs stays far below this. */
+    private const int GUESSES_BEFORE_MAIL = 50;
+
     public function register(): void
     {
         // In register(), so it is bound before any provider's boot() could resolve the contract.
@@ -52,25 +57,29 @@ final class FortifyServiceProvider extends ServiceProvider
             // addresses have an account (Fortify's own attempt() has a Timebox for this; this callback replaces it).
             $valid = Hash::check($password, $user === null ? DummyHash::value() : $user->password);
             if ($user === null || ! $valid || $user->blocked_at !== null) {
+                self::countGuess(Str::lower($email), $user);
+
                 return null;
             }
             // "Ingelogd blijven" (ADR 0030) only once 2FA is confirmed: the remember cookie skips the 2FA step later, so
             // without confirmed 2FA it would stand for a sign-in with the password alone.
             if ($user->two_factor_confirmed_at === null) {
                 $request->merge(['remember' => false]);
+            } else {
+                EndStaleSignIn::remember($request, $user);
             }
 
             return $user;
         });
 
-        // ASVS 2.2.1: slow down guessing. Per account+IP, and per IP over all accounts.
+        // ASVS 2.2.1: slow down guessing. Per account+network, and per network over all accounts (IPv6: ClientNetwork).
         RateLimiter::for('login', function (Request $request): array {
             $username = $request->input(Fortify::username());
             $email = Str::lower(is_string($username) ? $username : '');
 
             return [
-                Limit::perMinute(5)->by($email.'|'.$request->ip())->response(self::lockout('login')),
-                Limit::perMinute(20)->by('ip:'.$request->ip())->response(self::lockout('login')),
+                Limit::perMinute(5)->by($email.'|'.ClientNetwork::of($request))->response(self::lockout('login')),
+                Limit::perMinute(20)->by('ip:'.ClientNetwork::of($request))->response(self::lockout('login')),
             ];
         });
 
@@ -84,7 +93,7 @@ final class FortifyServiceProvider extends ServiceProvider
             $userId = $request->user()?->getAuthIdentifier();
 
             return Limit::perMinute(10)
-                ->by(is_string($userId) ? 'user:'.$userId : 'ip:'.$request->ip())
+                ->by(is_string($userId) ? 'user:'.$userId : 'ip:'.ClientNetwork::of($request))
                 ->response(self::lockout('fortify'));
         });
 
@@ -95,13 +104,16 @@ final class FortifyServiceProvider extends ServiceProvider
         // reaching the hour limit also mails the account.
         RateLimiter::for('two-factor', function (Request $request): array {
             $loginId = $request->session()->get('login.id');
-            $key = is_string($loginId) ? $loginId : 'ip:'.$request->ip();
+            $key = EndStaleSignIn::limitKey($request) ?? 'ip:'.ClientNetwork::of($request);
 
             return [
                 Limit::perHour(20)->by('hour:'.$key)->response(self::lockout('two-factor', static fn () => self::mailCodesBlocked($loginId))),
                 Limit::perMinute(5)->by($key)->response(self::lockout('two-factor')),
             ];
         });
+
+        // The invited person is not signed in yet.
+        RateLimiter::for('invitation-accept', static fn (Request $request): Limit => Limit::perMinute(10)->by('invitation-accept:'.ClientNetwork::of($request)));
 
         Event::subscribe(RecordAuthEvents::class);
         Event::subscribe(NotifyOwnerOfSecurityChanges::class);
@@ -117,8 +129,8 @@ final class FortifyServiceProvider extends ServiceProvider
     {
         return static function (Request $request, array $headers) use ($scope, $also): JsonResponse {
             $also?->__invoke();
-            // One entry per scope+IP per minute, so a flood of blocked requests cannot flood the audit log.
-            if (Cache::add('audit:lockout:'.$scope.':'.$request->ip(), true, 60)) {
+            // One entry per scope+network per minute, so a flood of blocked requests cannot flood the audit log.
+            if (Cache::add('audit:lockout:'.$scope.':'.ClientNetwork::of($request), true, 60)) {
                 app(AuditLog::class)->record('auth.lockout', null, ['scope' => $scope]);
             }
             $retryAfter = $headers['Retry-After'] ?? null;
@@ -129,6 +141,20 @@ final class FortifyServiceProvider extends ServiceProvider
                 $headers,
             );
         };
+    }
+
+    /**
+     * Counts wrong passwords per address whatever network they come from, because the limits above stop one network only.
+     * It never blocks, or anybody could lock somebody else out; the account gets a mail instead, at most once a day.
+     */
+    private static function countGuess(string $email, ?User $user): void
+    {
+        // Also for an unknown address: the same work, so the response time says nothing.
+        $guesses = RateLimiter::hit('login-guesses:'.hash('sha256', $email), 3600);
+        if ($user === null || $user->blocked_at !== null || $guesses < self::GUESSES_BEFORE_MAIL || ! Cache::add('login:guessed:'.$user->id, true, 86400)) {
+            return;
+        }
+        Mail::to($user->email)->queue(new SecurityChangeMail('veel mislukte inlogpogingen; mogelijk probeert iemand je wachtwoord te raden'));
     }
 
     /** Tells the account, at most once an hour, that signing in with a code is blocked for a while. */

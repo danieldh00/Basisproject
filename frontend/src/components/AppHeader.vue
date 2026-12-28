@@ -90,7 +90,8 @@ let waitingRequest = 0
 
 async function refreshWaiting(): Promise<void> {
   const request = ++waitingRequest
-  if (!session.user || isBuilder.value || isRecipes.value) {
+  // Without 2FA the server refuses everything but the account itself.
+  if (!session.user?.two_factor_enabled || isBuilder.value || isRecipes.value) {
     waitingCount.value = 0
     return
   }
@@ -102,7 +103,8 @@ async function refreshWaiting(): Promise<void> {
   }
 }
 
-watch(() => [route.fullPath, session.user?.id], () => void refreshWaiting(), { immediate: true })
+// Separate sources: one getter with an array would also fire when only the user object was replaced.
+watch([() => route.fullPath, () => session.user?.id, () => session.user?.two_factor_enabled], () => void refreshWaiting(), { immediate: true })
 function onWindowFocus(): void {
   void refreshWaiting()
 }
