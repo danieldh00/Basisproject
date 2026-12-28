@@ -247,7 +247,7 @@ export const houseModelSchema = z.object({
     facing: z.number().min(0).max(360).default(0),
     /** Latitude and longitude, for the course of the sun. One decimal is enough. */
     location: z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)]).optional(),
-    around: around.default({ land: [], houses: [], trees: [], borders: [] }),
+    around: named(around).default({ land: [], houses: [], trees: [], borders: [] }),
   }),
 })
 

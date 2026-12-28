@@ -37,6 +37,7 @@ describe('house file', () => {
     expect(houseModelSchema.safeParse({ ...house, colours: { gold: '#ffffff' } }).success).toBe(false)
     // PHP makes an empty list of an empty part.
     expect(houseModelSchema.parse({ ...house, colours: [], routes: [] })).toMatchObject({ colours: {}, routes: {} })
+    expect(houseModelSchema.parse({ ...house, outside: { ...house.outside, around: [] } }).outside.around).toEqual({ land: [], houses: [], trees: [], borders: [] })
     expect(houseModelSchema.safeParse({ ...house, routes: [[1, 1, 0]] }).success).toBe(false)
     expect(houseModelSchema.safeParse({ ...house, outside: { ground: { x: [5, -5], y: [0, 1] } } }).success).toBe(false)
   })
