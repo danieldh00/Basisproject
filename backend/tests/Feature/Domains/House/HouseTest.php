@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\House;
 use App\Domains\House\HomeAssistantSocket;
 use App\Domains\House\HouseConnection;
 use App\Domains\House\HouseListener;
+use App\Domains\House\HouseReading;
 use App\Domains\House\HouseState;
 use App\Domains\House\HouseWatch;
 use App\Domains\Monitor\MonitorUrl;
@@ -94,6 +95,35 @@ final class HouseTest extends TestCase
 
         $this->putJson('/api/house/connection', $this->input(['token' => '', 'base_url' => 'https://elsewhere.example.com']))
             ->assertUnprocessable()->assertJsonValidationErrors('token');
+    }
+
+    /** The kept days (ADR 0082) cannot be read again; everything else belongs to the old connection. */
+    #[DataProvider('connectionChanges')]
+    public function test_the_kept_days_survive_a_change_of_the_connection(string $method): void
+    {
+        $this->confirmedOwner();
+        $this->putJson('/api/house/connection', $this->input())->assertOk();
+        HouseReading::store('log:2026-12-01', ['weather' => [], 'lamps' => [], 'persons' => []]);
+        HouseReading::store('log:2026-12-02', ['weather' => [], 'lamps' => [], 'persons' => []]);
+        HouseReading::failed('log:2026-12-02', 'unauthorized');
+        HouseReading::failed('log:2026-12-03', 'unauthorized');
+        HouseReading::store(HouseReading::DEVICES, []);
+        HouseReading::store(HouseReading::STATES, []);
+        HouseReading::store(HouseReading::FORECAST, []);
+        HouseReading::store('day:2026-12-01', []);
+
+        $this->json($method, '/api/house/connection', $method === 'PUT' ? $this->input(['token' => str_repeat('b', 40)]) : [])->assertOk();
+
+        $this->assertSame(['log:2026-12-01', 'log:2026-12-02'], HouseReading::query()->orderBy('key')->pluck('key')->all());
+        $this->assertSame(['weather' => [], 'lamps' => [], 'persons' => []], HouseReading::named('log:2026-12-01')?->content);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function connectionChanges(): array
+    {
+        return ['saved again' => ['PUT'], 'removed' => ['DELETE']];
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Domains\House;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -65,5 +66,11 @@ final class HouseReading extends Model
     public static function failed(string $key, string $error): void
     {
         self::query()->updateOrCreate(['key' => $key], ['error' => $error, 'wanted_at' => null, 'tried_at' => now()]);
+    }
+
+    /** For another connection or none: only the kept days stay (ADR 0082), because Home Assistant has forgotten most of them. */
+    public static function forget(): void
+    {
+        self::query()->where(static fn (Builder $query): Builder => $query->whereNot('key', 'like', HouseDay::PREFIX.'%')->orWhereNull('content'))->delete();
     }
 }
