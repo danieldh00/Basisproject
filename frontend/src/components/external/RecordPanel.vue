@@ -19,7 +19,7 @@ import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 
 import FieldInput from './FieldInput.vue'
-import { buildPayload, recordTitle, toFormValue, type FormValue } from './fields'
+import { buildPayload, formatValue, recordTitle, toFormValue, type FormValue } from './fields'
 
 /**
  * Side panel for one record (design A, like the project and idea panels). The form is generated from the
@@ -45,16 +45,26 @@ const notice = ref<string | null>(null)
 const saving = useSubmit()
 const removing = useSubmit()
 const resolving = useSubmit()
+const confirmDelete = ref(false)
+/** Counts loads of the single record, so a late answer does not replace a newer one. */
+let request = 0
 
 const isNew = computed(() => props.recordId === undefined)
+const listed = (records: readonly ExternalRecord[] | null): ExternalRecord | null => records?.find((row) => row.remote_id === props.recordId) ?? null
+/** From the list, or loaded on its own when it is not on the page that shows (a direct link, another page). */
 const record = computed<ExternalRecord | null>(() => {
   if (props.recordId === undefined) return null
-  return props.records?.find((row) => row.remote_id === props.recordId) ?? (loaded.value?.remote_id === props.recordId ? loaded.value : null)
+  return listed(props.records) ?? (loaded.value?.remote_id === props.recordId ? loaded.value : null)
 })
 const fields = computed(() => props.meta?.fields ?? [])
 const canSave = computed(() => props.meta !== null && (isNew.value ? props.meta.creatable : props.meta.writable && record.value?.deleted === false))
 const canDelete = computed(() => props.meta?.deletable === true && record.value?.deleted === false)
 const busyChange = computed(() => record.value?.change?.status === 'pending')
+/** What the owner had filled in, in words: a conflict replaces the form with the newer version. */
+const mine = computed(() => {
+  const payload = record.value?.change?.payload ?? {}
+  return fields.value.filter((field) => field.name in payload).map((field) => ({ name: field.name, label: field.label, text: formatValue(field, payload[field.name]) }))
+})
 const title = computed(() => {
   if (isNew.value) return 'Nieuw record'
   if (record.value === null || props.meta === null) return 'Record'
@@ -71,13 +81,14 @@ function fill(): void {
 
 async function load(): Promise<void> {
   loadError.value = null
-  if (props.recordId === undefined || props.records === null || record.value !== null) return
-  const id = props.recordId
+  if (props.recordId === undefined || props.records === null || listed(props.records) !== null) return
+  const own = ++request
   try {
-    const fetched = await fetchRecord(props.sourceId, props.collection, id)
-    if (props.recordId === id) loaded.value = fetched
+    const fetched = await fetchRecord(props.sourceId, props.collection, props.recordId)
+    if (own === request) loaded.value = fetched
   } catch (e) {
-    if (props.recordId === id) loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
+    // What is on the screen stays there: the next refresh of the list tries again.
+    if (own === request && record.value === null) loadError.value = e instanceof ApiError ? e.userMessage : 'Onbekende fout'
   }
 }
 
@@ -91,14 +102,23 @@ onMounted(async () => {
   await load()
   await focusHeading()
 })
-// A primitive key: the list is replaced on every refresh, which must not clear the notice or move focus.
 watch(
-  () => `${props.recordId ?? ''}|${String(props.records === null)}`,
-  async (key, before) => {
-    const switched = key.split('|')[0] !== before.split('|')[0]
-    if (switched) notice.value = null
+  () => props.recordId,
+  async () => {
+    notice.value = null
+    confirmDelete.value = false
     await load()
-    if (switched) await focusHeading()
+    await focusHeading()
+  },
+)
+// The list is replaced on every refresh, and keeps refreshing while a change is on its way. A record that is not in it
+// (any more) is loaded on its own, until the outcome of its change is known.
+watch(
+  () => props.records,
+  (_, before) => {
+    const left = listed(before)
+    if (left !== null) loaded.value = left
+    if (left !== null || record.value === null || record.value.change?.status === 'pending') void load()
   },
 )
 watch(
@@ -112,7 +132,10 @@ function fieldError(name: string): string | undefined {
 
 function afterQueued(change: ExternalChange, text: string): void {
   notice.value = text
-  if (record.value !== null && loaded.value?.remote_id === record.value.remote_id) loaded.value = { ...record.value, change }
+  if (record.value !== null) {
+    request += 1
+    loaded.value = { ...record.value, change }
+  }
   emit('queued', change)
 }
 
@@ -144,7 +167,9 @@ async function onDelete(): Promise<void> {
   const current = record.value
   if (current === null) return
   const change = await removing.attempt(() => deleteRecord(props.sourceId, props.collection, current.remote_id, current.version))
-  if (change !== null) afterQueued(change, 'Verwijderen staat in de wachtrij.')
+  if (change === null) return
+  confirmDelete.value = false
+  afterQueued(change, 'Verwijderen staat in de wachtrij.')
 }
 
 async function onRetry(change: ExternalChange): Promise<void> {
@@ -213,15 +238,38 @@ async function onDismiss(change: ExternalChange): Promise<void> {
           De wijziging wordt naar de bron verstuurd.
         </template>
         <template v-else-if="record.change.status === 'conflict'">
-          <span>De bron had intussen een nieuwere versie. Het formulier toont die versie; pas aan en sla opnieuw op, of verwerp je wijziging.</span>
-          <button
-            type="button"
-            class="btn-link"
-            :disabled="resolving.busy.value"
-            @click="onDismiss(record.change)"
-          >
-            Verwerpen
-          </button>
+          <span v-if="record.change.action === 'delete'">De bron had intussen een nieuwere versie, dus het record is niet verwijderd. Het formulier toont die versie.</span>
+          <template v-else>
+            <span>De bron had intussen een nieuwere versie. Het formulier toont die versie; jouw wijziging is niet verstuurd:</span>
+            <dl class="mine">
+              <template
+                v-for="field in mine"
+                :key="field.name"
+              >
+                <dt>{{ field.label }}</dt>
+                <dd>{{ field.text === '' ? '(leeg)' : field.text }}</dd>
+              </template>
+            </dl>
+            <span>Wil je iets anders opslaan, verwerp deze wijziging dan eerst.</span>
+          </template>
+          <span class="actions">
+            <button
+              type="button"
+              class="btn-link"
+              :disabled="resolving.busy.value"
+              @click="onRetry(record.change)"
+            >
+              {{ record.change.action === 'delete' ? 'Toch verwijderen' : 'Mijn wijziging toch versturen' }}
+            </button>
+            <button
+              type="button"
+              class="btn-link"
+              :disabled="resolving.busy.value"
+              @click="onDismiss(record.change)"
+            >
+              Verwerpen
+            </button>
+          </span>
         </template>
         <template v-else>
           <span>Versturen mislukt: {{ record.change.message ?? sourceErrorLabel(record.change.error) }}</span>
@@ -304,14 +352,38 @@ async function onDismiss(change: ExternalChange): Promise<void> {
             {{ isNew ? 'Toevoegen' : 'Opslaan' }}
           </button>
           <button
-            v-if="canDelete"
+            v-if="canDelete && !confirmDelete"
             type="button"
             class="btn btn-secondary"
-            :disabled="removing.busy.value || busyChange"
-            @click="onDelete"
+            :disabled="busyChange"
+            @click="confirmDelete = true"
           >
             Verwijderen
           </button>
+        </div>
+        <div
+          v-if="canDelete && confirmDelete"
+          class="confirm"
+          role="alert"
+        >
+          <p>Dit verwijdert het record ook in de andere applicatie. Terugzetten kan niet vanuit het dashboard.</p>
+          <div class="buttons">
+            <button
+              type="button"
+              class="btn btn-danger"
+              :disabled="removing.busy.value || busyChange"
+              @click="onDelete"
+            >
+              Definitief verwijderen
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="confirmDelete = false"
+            >
+              Annuleren
+            </button>
+          </div>
         </div>
         <p
           v-if="removing.error.value"
@@ -400,6 +472,27 @@ h2:focus {
 .actions {
   display: inline-flex;
   gap: 16px;
+}
+
+.mine {
+  display: grid;
+  flex-basis: 100%;
+  gap: 4px;
+  margin: 0;
+}
+
+.mine dt {
+  font-weight: 600;
+}
+
+.mine dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.confirm p {
+  margin: 0 0 10px;
 }
 
 .change .form-error {

@@ -107,12 +107,24 @@ export function fromLocalInput(text: string): number | null {
   return instant + (second !== undefined && Number.isFinite(second) ? second : 0) * 1000
 }
 
+/** `1234.5` → `1234,5`: as the table shows it, without the dots that split thousands. */
+function toNumberInput(value: number): string {
+  return String(value).replace('.', ',')
+}
+
+/** Reads a Dutch number: a comma for decimals, dots only between groups of three digits. Null when it is something else. */
+export function parseNumber(text: string): number | null {
+  const plain = /^[+-]?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(text) ? text.replace(/\./g, '') : text
+  return /^[+-]?(\d+(,\d*)?|,\d+)(e[+-]?\d+)?$/i.test(plain) ? Number(plain.replace(',', '.')) : null
+}
+
 /** Starting value of a form control for a field. */
 export function toFormValue(field: ExternalField, value: unknown): FormValue {
   if (field.type === 'boolean') return value === true
   if (value === null || value === undefined) return ''
   if (field.type === 'datetime' && typeof value === 'number') return toLocalInput(value)
   if (field.type === 'duration' && typeof value === 'number') return formatDuration(value)
+  if ((field.type === 'number' || field.type === 'integer') && typeof value === 'number') return toNumberInput(value)
   if (field.type === 'json') return JSON.stringify(value, null, 2)
   return stringify(value)
 }
@@ -126,11 +138,11 @@ export function fromFormValue(field: ExternalField, raw: FormValue): Parsed {
   if (text === '') return field.required ? { ok: false, error: 'Dit veld is verplicht.' } : { ok: true, value: null }
   switch (field.type) {
     case 'number': {
-      const value = Number(text.replace(',', '.'))
-      return Number.isFinite(value) ? { ok: true, value } : { ok: false, error: 'Vul een getal in.' }
+      const value = parseNumber(text)
+      return value !== null && Number.isFinite(value) ? { ok: true, value } : { ok: false, error: 'Vul een getal in, met een komma voor decimalen.' }
     }
     case 'integer': {
-      const value = Number(text)
+      const value = parseNumber(text)
       return Number.isInteger(value) ? { ok: true, value } : { ok: false, error: 'Vul een geheel getal in.' }
     }
     case 'datetime': {
@@ -163,13 +175,15 @@ export interface Payload {
 
 /**
  * Data to send for the editable fields. With `original` (an update) only changed fields are sent, which keeps
- * a write small and avoids overwriting fields the owner did not touch.
+ * a write small and avoids overwriting fields the owner did not touch. A control that still shows what it started with
+ * is untouched, also when it cannot show the whole value (seconds, an empty yes/no, an option that no longer exists).
  */
 export function buildPayload(fields: readonly ExternalField[], form: Record<string, FormValue>, original?: Record<string, unknown>): Payload {
   const data: Record<string, unknown> = {}
   const errors: Record<string, string> = {}
   for (const field of fields) {
     if (!field.editable) continue
+    if (original && form[field.name] === toFormValue(field, original[field.name])) continue
     const parsed = fromFormValue(field, form[field.name] ?? '')
     if (!parsed.ok) {
       errors[field.name] = parsed.error

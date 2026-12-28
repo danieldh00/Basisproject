@@ -82,6 +82,59 @@ describe('SourceCollectionView', () => {
     expect(wrapper.text()).toContain('De wijziging gaat via de wachtrij naar de bron.')
   })
 
+  it('follows a change of a record that left the page', async () => {
+    vi.useFakeTimers()
+    const list = `GET ${records}?page=1&per_page=25`
+    const routes: Routes = {
+      [`GET ${base}`]: [200, { data: makeSource({ open_changes: { pending: 1, conflict: 0, failed: 0 } }) }],
+      [list]: [200, makePage([makeRecord()])],
+      [`PUT ${records}/b1`]: [202, { data: makeChange() }],
+      [`GET ${records}/b1`]: [200, { data: makeRecord({ change: makeChange() }) }],
+    }
+    const { wrapper } = await mountAt(`/bronnen/${sourceId}/books/r/b1`, routes)
+    await wrapper.get('#veld-title').setValue('Nieuwe titel')
+    routes[list] = [200, makePage([makeRecord({ remote_id: 'b2' })])]
+    await wrapper.get('form.record-form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.get('.change').text()).toContain('wordt naar de bron verstuurd')
+
+    routes[`GET ${base}`] = [200, { data: makeSource() }]
+    routes[`GET ${records}/b1`] = [200, { data: makeRecord({ change: makeChange({ status: 'failed', error: 'rejected', message: 'Te lang' }) }) }]
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(wrapper.get('.change').text()).toContain('Te lang')
+  })
+
+  it('shows after a conflict what was filled in, and sends it anyway on request', async () => {
+    const conflict = makeChange({ status: 'conflict', payload: { title: 'Mijn titel', pages: 1500 } })
+    const { calls, wrapper } = await mountAt(`/bronnen/${sourceId}/books/r/b1`, {
+      [`GET ${base}`]: [200, { data: makeSource() }],
+      [`GET ${records}?page=1&per_page=25`]: [200, makePage([makeRecord({ change: conflict })])],
+      [`POST ${base}/changes/${conflict.id}/retry`]: [202, { data: makeChange() }],
+    })
+    expect((wrapper.get('#veld-title').element as HTMLInputElement).value).toBe('Dune')
+    expect(wrapper.findAll('.mine dd').map((item) => item.text())).toEqual(['Mijn titel', '1.500'])
+    await button(wrapper, 'Mijn wijziging toch versturen')?.trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`POST ${base}/changes/${conflict.id}/retry`)
+  })
+
+  it('asks before deleting a record', async () => {
+    const { calls, wrapper } = await mountAt(`/bronnen/${sourceId}/books/r/b1`, {
+      [`GET ${base}`]: [200, { data: makeSource() }],
+      [`GET ${records}?page=1&per_page=25`]: [200, makePage([makeRecord()])],
+      [`DELETE ${records}/b1`]: [202, { data: makeChange({ action: 'delete', payload: null, status: 'done' }) }],
+    })
+    await button(wrapper, 'Verwijderen')?.trigger('click')
+    await button(wrapper, 'Annuleren')?.trigger('click')
+    await button(wrapper, 'Verwijderen')?.trigger('click')
+    expect(calls).not.toContain(`DELETE ${records}/b1`)
+    await button(wrapper, 'Definitief verwijderen')?.trigger('click')
+    await flushPromises()
+    expect(calls).toContain(`DELETE ${records}/b1`)
+    expect(wrapper.text()).toContain('Verwijderen staat in de wachtrij.')
+  })
+
   it('checks input before sending and shows server field errors', async () => {
     const { calls, router, wrapper } = await mountAt(`/bronnen/${sourceId}/books/nieuw`, {
       [`GET ${base}`]: [200, { data: makeSource() }],

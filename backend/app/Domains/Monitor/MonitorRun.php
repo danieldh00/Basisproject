@@ -20,7 +20,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 final class MonitorRun
 {
     /** Errors a second call cannot fix. */
-    private const array NO_RETRY = ['blocked_url', 'no_secret', 'unauthorized', 'forbidden', 'unsupported_contract'];
+    private const array NO_RETRY = ['blocked_url', 'unauthorized', 'forbidden', 'unsupported_contract'];
 
     /** At most this many new log tickets per run; a flood of different lines never floods the board. */
     private const int MAX_NEW_LOG_TICKETS = 5;
@@ -35,6 +35,11 @@ final class MonitorRun
     public function run(Monitor $monitor): void
     {
         $credential = $monitor->kind === 'health' ? MonitorCredential::query()->select(['id', 'monitor_id', 'token', 'access_client_id', 'access_client_secret'])->where('monitor_id', $monitor->id)->first() : null;
+        if ($monitor->kind === 'health' && $credential === null) {
+            $monitor->rest('no_secret'); // Not an outage: the owner still has to set the token.
+
+            return;
+        }
         $result = $this->client->check($monitor, $credential);
         if ($result->failed() && ! in_array($result->error, self::NO_RETRY, true)) {
             usleep(max(0, config()->integer('services.monitors.retry_delay_ms')) * 1000);

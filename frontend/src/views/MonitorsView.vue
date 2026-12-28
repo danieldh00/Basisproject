@@ -27,8 +27,9 @@ const summary = computed(() => {
   if (list.length === 0) return null
   if (down > 0) return `${String(down)} van ${String(list.length)} niet bereikbaar`
   if (worst.value === 'degraded') return 'Alles bereikbaar, een deel beperkt'
+  if (worst.value === null) return 'Alle controles staan uit'
   if (worst.value === 'unknown') return 'Nog niet alles gecontroleerd'
-  return `Alle ${String(list.length)} werken`
+  return `Alle ${String(list.filter((monitor) => monitor.enabled !== false).length)} werken`
 })
 
 async function load(): Promise<void> {

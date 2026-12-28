@@ -56,12 +56,12 @@ final class MonitorFollowUpTest extends TestCase
         $this->assertSame('down', $monitor->state);
         $this->assertSame([], $this->tickets($project->id));
         $this->assertSame(0, MonitorIncident::query()->count());
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
 
         $monitor->forceFill(['muted_until' => CarbonImmutable::now()->subMinute()])->save();
         $this->run_($monitor);
         $this->assertCount(1, $this->tickets($project->id));
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
     }
 
     public function test_the_mute_can_be_set_and_cleared_over_the_api_and_has_a_limit(): void
@@ -89,7 +89,7 @@ final class MonitorFollowUpTest extends TestCase
         $tickets = $this->tickets($project->id);
         $this->assertCount(1, $tickets);
         $this->assertStringContainsString('certificate expires', $tickets[0]['title']);
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
 
         // Checked at most every 6 hours: no second ticket, and no second call.
         $monitor = $this->run_($monitor);
@@ -149,6 +149,22 @@ final class MonitorFollowUpTest extends TestCase
             ->assertSee('Up one')
             ->assertDontSee('Down one');
         DashboardServer::actingAs($owner)->tool(ListMonitorsTool::class, ['project' => 'Bestaat niet'])->assertHasErrors();
+    }
+
+    public function test_a_monitor_that_is_switched_off_does_not_count_for_the_worst_state(): void
+    {
+        $owner = $this->owner();
+        $on = $this->monitor('http', ['name' => 'On']);
+        $on->forceFill(['state' => 'up'])->save();
+        $this->monitor('http', ['name' => 'Off', 'url' => 'https://off.example/', 'enabled' => false])->forceFill(['state' => 'unknown'])->save();
+
+        DashboardServer::actingAs($owner)->tool(ListMonitorsTool::class, [])->assertOk()
+            ->assertStructuredContentPath('worst_state', 'up')
+            ->assertSee('Off');
+
+        $on->forceFill(['enabled' => false])->save();
+        DashboardServer::actingAs($owner)->tool(ListMonitorsTool::class, [])->assertOk()
+            ->assertStructuredContentPath('worst_state', null);
     }
 
     public function test_the_mcp_tool_is_for_the_owner_only(): void

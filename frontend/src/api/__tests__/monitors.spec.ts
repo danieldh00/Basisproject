@@ -94,6 +94,10 @@ describe('monitors api', () => {
     expect(worstState([make('up'), make('up')])).toBe('up')
     expect(worstState([make('up'), make('degraded')])).toBe('degraded')
     expect(worstState([make('unknown'), make('degraded'), make('down')])).toBe('down')
+    // One that is switched off is not checked, so its state says nothing.
+    const off = { ...make('unknown'), enabled: false }
+    expect(worstState([make('up'), off])).toBe('up')
+    expect(worstState([off])).toBeNull()
     expect(errorLabel(null)).toBeNull()
     expect(errorLabel('timeout')).toContain('10 seconden')
     expect(errorLabel('from_the_future')).toBe('Fout (from_the_future).')

@@ -102,7 +102,8 @@ final class MonitorUrl
         }
         $addresses = gethostbynamel($host);
         $found = $addresses === false ? [] : $addresses;
-        foreach (dns_get_record($host, DNS_AAAA) ?: [] as $record) {
+        // A name server that is down gives a PHP warning; here that only means: no address found.
+        foreach (@dns_get_record($host, DNS_AAAA) ?: [] as $record) {
             if (isset($record['ipv6']) && is_string($record['ipv6'])) {
                 $found[] = $record['ipv6'];
             }

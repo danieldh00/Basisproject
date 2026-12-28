@@ -6,6 +6,7 @@ use App\Domains\Monitor\Client\MonitorClient;
 use App\Domains\Monitor\Monitor;
 use App\Domains\Monitor\MonitorAlertMail;
 use App\Domains\Monitor\MonitorCheck;
+use App\Domains\Monitor\MonitorCredential;
 use App\Domains\Monitor\MonitorIncident;
 use App\Domains\Monitor\MonitorRun;
 use App\Domains\Monitor\MonitorTickets;
@@ -79,7 +80,7 @@ final class MonitorRunTest extends TestCase
         $monitor = $this->run_($monitor);
         $this->assertSame('unknown', $monitor->state);
         $this->assertSame([], $this->tickets($project->id));
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
         // The first failed call is repeated at once.
         Http::assertSentCount(2);
 
@@ -90,13 +91,13 @@ final class MonitorRunTest extends TestCase
         $this->assertSame('[Monitor] Site is down', $tickets[0]['title']);
         $this->assertStringContainsString('Last HTTP status: 500', $tickets[0]['description']);
         $this->assertSame('accepted', $tickets[0]['status'], 'nothing in it was written by the application');
-        Mail::assertSent(MonitorAlertMail::class, 1);
-        Mail::assertSent(MonitorAlertMail::class, static fn (MonitorAlertMail $mail): bool => $mail->hasTo('ops@example.com') && str_contains($mail->subjectLine, 'Site'));
+        Mail::assertQueued(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, static fn (MonitorAlertMail $mail): bool => $mail->hasTo('ops@example.com') && str_contains($mail->subjectLine, 'Site'));
 
         // Still down: no second ticket, no second mail, the incident counts up.
         $this->run_($monitor);
         $this->assertCount(1, $this->tickets($project->id));
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
         $this->assertSame(2, MonitorIncident::query()->where('monitor_id', $monitor->id)->firstOrFail()->occurrences);
     }
 
@@ -113,7 +114,7 @@ final class MonitorRunTest extends TestCase
         $this->assertSame('up', $monitor->state);
         $this->assertStringContainsString('Recovered', $this->tickets($project->id)[0]['description']);
         $this->assertNotNull(MonitorIncident::query()->where('monitor_id', $monitor->id)->firstOrFail()->resolved_at);
-        Mail::assertSent(MonitorAlertMail::class, 2);
+        Mail::assertQueued(MonitorAlertMail::class, 2);
 
         // Down again later: a new incident and a new ticket.
         $this->fakeHttp(['site.example/*' => Http::response('', 503)]);
@@ -128,7 +129,7 @@ final class MonitorRunTest extends TestCase
         $this->run_($this->run_($monitor));
 
         $this->assertSame(0, DB::table('project_tasks')->count());
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
     }
 
     public function test_the_health_call_sends_the_bearer_token_and_never_follows_a_redirect(): void
@@ -227,7 +228,7 @@ final class MonitorRunTest extends TestCase
         $this->assertSame('[Monitor] Site logged: "Payment failed for order 1202"', $tickets[0]['title']);
         $this->assertStringContainsString('Seen 2 times', $tickets[0]['description']);
         $this->assertSame('c1', $monitor->log_cursor);
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
         Http::assertSent(static fn (Request $request): bool => str_contains($request->url(), '/health/logs') && ($request->data()['min_level'] ?? null) === 'critical' && isset($request->data()['since_time']));
 
         // Same problem again while its ticket is open: counted, no new ticket, no new mail.
@@ -237,7 +238,7 @@ final class MonitorRunTest extends TestCase
         ]);
         $monitor = $this->run_($monitor);
         $this->assertCount(2, $this->tickets($project->id));
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
         $this->assertSame(3, MonitorIncident::query()->where('kind', 'log')->orderBy('first_seen_at')->orderBy('occurrences', 'desc')->firstOrFail()->occurrences);
         Http::assertSent(static fn (Request $request): bool => ($request->data()['cursor'] ?? null) === 'c1');
 
@@ -386,5 +387,51 @@ final class MonitorRunTest extends TestCase
 
         $this->assertSame('unreachable', $this->run_($this->monitor('http'))->last_error);
         Http::assertNothingSent();
+
+        // The real lookup; without a name server PHP warns about it, which must not stop the check.
+        MonitorUrl::$resolver = null;
+        $this->assertSame([], MonitorUrl::addresses('https://monitor-test.invalid/'));
+    }
+
+    public function test_the_mail_is_tried_again_when_mailing_fails(): void
+    {
+        $mail = new MonitorAlertMail('Status', 'Site is niet bereikbaar', ['Oorzaak'], 'https://dashboard.example/status', 'Openen');
+
+        $this->assertSame(5, $mail->tries);
+        $this->assertSame([60, 300, 900, 3600], $mail->backoff);
+    }
+
+    public function test_a_health_monitor_without_a_token_is_no_outage(): void
+    {
+        $project = $this->project();
+        $monitor = $this->monitor('health', ['project_id' => $project->id, 'notify_emails' => ['ops@example.com']]);
+        MonitorCredential::query()->where('monitor_id', $monitor->id)->delete();
+        $this->fakeHttp([]);
+
+        $monitor = $this->run_($this->run_($this->run_($monitor)));
+
+        $this->assertSame(['unknown', 'no_secret', 0], [$monitor->state, $monitor->last_error, $monitor->failures]);
+        $this->assertSame([], $this->tickets($project->id));
+        $this->assertSame(0, MonitorCheck::query()->count());
+        Mail::assertNothingOutgoing();
+        Http::assertNothingSent();
+    }
+
+    public function test_switching_a_monitor_off_ends_its_outage_and_the_next_one_is_told_again(): void
+    {
+        $this->owner();
+        $this->fakeHttp(['site.example/*' => Http::response('', 500)]);
+        $monitor = $this->run_($this->run_($this->monitor('http', ['notify_emails' => ['ops@example.com']])));
+        $this->assertSame('down', $monitor->state);
+
+        $this->patchJson("/api/monitors/{$monitor->id}", ['enabled' => false])->assertOk()
+            ->assertJsonPath('data.state', 'unknown')->assertJsonPath('data.last_error', null);
+        $this->assertSame(0, MonitorIncident::query()->whereNull('resolved_at')->count());
+        Mail::assertQueued(MonitorAlertMail::class, 1);
+
+        // On again: the queue of the tests runs the first check at once.
+        $this->patchJson("/api/monitors/{$monitor->id}", ['enabled' => true])->assertOk();
+        $this->assertSame('down', $this->run_($monitor)->state);
+        Mail::assertQueued(MonitorAlertMail::class, 2);
     }
 }

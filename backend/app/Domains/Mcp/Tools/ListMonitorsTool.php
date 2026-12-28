@@ -53,10 +53,11 @@ final class ListMonitorsTool extends Tool
      */
     private static function worst(array $monitors): ?string
     {
-        if ($monitors === []) {
+        // One that is switched off says nothing about how things are.
+        $states = array_column(array_filter($monitors, static fn (array $monitor): bool => $monitor['enabled'] !== false), 'state');
+        if ($states === []) {
             return null;
         }
-        $states = array_column($monitors, 'state');
         foreach (['down', 'degraded', 'unknown'] as $state) {
             if (in_array($state, $states, true)) {
                 return $state;

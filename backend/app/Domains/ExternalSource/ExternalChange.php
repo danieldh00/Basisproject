@@ -41,7 +41,7 @@ final class ExternalChange extends Model
     {
         return [
             'action' => ChangeAction::class,
-            'payload' => 'array',
+            'payload' => FieldValues::class,
             'base_version' => 'integer',
             'status' => ChangeStatus::class,
             'error' => SourceError::class,

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use stdClass;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Tests\TestCase;
 
@@ -123,6 +124,52 @@ final class RecordApiTest extends TestCase
         $change = ExternalChange::query()->firstOrFail();
         $this->assertSame([$change->request_id], $put->header('X-Request-Id'));
         $this->assertDatabaseHas('audit_log', ['event' => 'external_source.change_done']);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function jsonShapes(): array
+    {
+        return [
+            'empty object' => ['{"options":{}}'],
+            'keys that count from 0' => ['{"0":"a","1":"b"}'],
+            'empty object as the value' => ['{}'],
+            'empty list' => ['[]'],
+            'list of objects' => ['[{"a":" x "},{}]'],
+        ];
+    }
+
+    #[DataProvider('jsonShapes')]
+    public function test_a_json_field_keeps_its_shape(string $json): void
+    {
+        $this->books->put('books', 'b4', ['title' => 'Vorm', 'extra' => json_decode($json)]);
+        $this->resync();
+        $shown = json_decode((string) $this->getJson($this->url('/b4'))->assertOk()->getContent());
+        $this->assertSame($json, json_encode(data_get($shown, 'data.data.extra')));
+
+        // Untouched: it goes back to the source with the other fields.
+        $this->putJson($this->url('/b4'), ['data' => ['title' => 'Vorm 2'], 'version' => $this->version('b4')])->assertAccepted();
+        $this->assertStringContainsString('"extra":'.$json, $this->lastWrite());
+
+        // Typed in the form: also stored with the change and sent as it was typed.
+        $this->putJson($this->url('/b4'), ['data' => ['extra' => ['before' => json_decode($json)]], 'version' => $this->version('b4')])->assertAccepted();
+        $this->assertStringContainsString('"extra":{"before":'.$json.'}', $this->lastWrite());
+    }
+
+    public function test_an_empty_object_instead_of_an_empty_list_is_a_change(): void
+    {
+        $this->books->put('books', 'b4', ['title' => 'Vorm', 'extra' => []]);
+        $this->resync();
+        $this->putJson($this->url('/b4'), ['data' => ['extra' => []], 'version' => $this->version('b4')])->assertUnprocessable();
+        $this->putJson($this->url('/b4'), ['data' => ['extra' => new stdClass], 'version' => $this->version('b4')])->assertAccepted();
+        $this->assertStringContainsString('"extra":{}', $this->lastWrite());
+    }
+
+    private function lastWrite(): string
+    {
+        $put = collect($this->books->requests)->last(fn ($request) => $request->method() === 'PUT');
+        $this->assertNotNull($put);
+
+        return $put->body();
     }
 
     public function test_conflict_keeps_the_change_and_mirrors_the_current_version(): void

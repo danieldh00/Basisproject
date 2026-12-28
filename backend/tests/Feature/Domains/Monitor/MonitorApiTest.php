@@ -136,7 +136,8 @@ final class MonitorApiTest extends TestCase
         $monitor = $this->monitor('health');
         $this->assertTrue(MonitorCredential::query()->where('monitor_id', $monitor->id)->exists());
 
-        $this->patchJson("/api/monitors/{$monitor->id}", ['url' => 'https://other.example/health'])->assertOk();
+        $this->patchJson("/api/monitors/{$monitor->id}", ['url' => 'https://other.example/health'])->assertOk()
+            ->assertJsonPath('data.token', null)->assertJsonPath('data.state', 'unknown')->assertJsonPath('data.last_error', 'no_secret');
         $this->assertFalse(MonitorCredential::query()->where('monitor_id', $monitor->id)->exists());
         Queue::assertNothingPushed();
     }

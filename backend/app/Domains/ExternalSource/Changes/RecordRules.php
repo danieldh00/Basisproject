@@ -4,6 +4,7 @@ namespace App\Domains\ExternalSource\Changes;
 
 use App\Domains\ExternalSource\Client\FieldType;
 use App\Domains\ExternalSource\ExternalCollection;
+use App\Domains\ExternalSource\FieldValues;
 use Closure;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -179,22 +180,22 @@ final class RecordRules
 
     /**
      * A value in a comparable form: whole floats as integers (jsonb gives 5.0 where the form sends 5) and object keys
-     * sorted, so a different key order of a json field does not count as a change.
+     * sorted, so a different key order of a json field does not count as a change. An object is wrapped, so {} differs
+     * from [].
      */
     private static function normalized(mixed $value): mixed
     {
         if (is_float($value) && floor($value) === $value && abs($value) < PHP_INT_MAX) {
             return (int) $value;
         }
-        if (! is_array($value)) {
-            return $value;
-        }
-        $normal = array_map(self::normalized(...), $value);
-        if (! array_is_list($normal)) {
-            ksort($normal);
+        $keys = FieldValues::of($value);
+        if ($keys !== null) {
+            ksort($keys, SORT_STRING);
+
+            return ['object' => array_map(self::normalized(...), $keys)];
         }
 
-        return $normal;
+        return is_array($value) ? array_map(self::normalized(...), $value) : $value;
     }
 
     /**
