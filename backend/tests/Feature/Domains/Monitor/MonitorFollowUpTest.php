@@ -56,12 +56,12 @@ final class MonitorFollowUpTest extends TestCase
         $this->assertSame('down', $monitor->state);
         $this->assertSame([], $this->tickets($project->id));
         $this->assertSame(0, MonitorIncident::query()->count());
-        Mail::assertNothingSent();
+        Mail::assertNothingOutgoing();
 
         $monitor->forceFill(['muted_until' => CarbonImmutable::now()->subMinute()])->save();
         $this->run_($monitor);
         $this->assertCount(1, $this->tickets($project->id));
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
     }
 
     public function test_the_mute_can_be_set_and_cleared_over_the_api_and_has_a_limit(): void
@@ -89,7 +89,7 @@ final class MonitorFollowUpTest extends TestCase
         $tickets = $this->tickets($project->id);
         $this->assertCount(1, $tickets);
         $this->assertStringContainsString('certificate expires', $tickets[0]['title']);
-        Mail::assertSent(MonitorAlertMail::class, 1);
+        Mail::assertQueued(MonitorAlertMail::class, 1);
 
         // Checked at most every 6 hours: no second ticket, and no second call.
         $monitor = $this->run_($monitor);

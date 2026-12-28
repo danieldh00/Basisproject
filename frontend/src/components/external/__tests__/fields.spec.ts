@@ -57,6 +57,30 @@ describe('external source fields', () => {
     expect(fromFormValue({ ...field('title'), type: 'datetime', required: false }, local)).toEqual({ ok: true, value: Date.UTC(2026, 11, 6, 11, 40) })
   })
 
+  it('reads and shows numbers the Dutch way', () => {
+    const number = { ...field('pages'), type: 'number' }
+    expect(fromFormValue(field('pages'), '10.000')).toEqual({ ok: true, value: 10_000 })
+    expect(fromFormValue(number, '1.250')).toEqual({ ok: true, value: 1250 })
+    expect(fromFormValue(number, '-1.250.000,75')).toEqual({ ok: true, value: -1_250_000.75 })
+    expect(['1.5', '10.00', '0.125', '1,2,3', '0x10', 'abc'].filter((text) => fromFormValue(number, text).ok)).toEqual([])
+    expect(fromFormValue(field('pages'), '1,5')).toMatchObject({ ok: false })
+    const values = [0, 1.25, -0.5, 10_000, 1.5e-7, 1e21]
+    expect(values.map((value) => fromFormValue(number, toFormValue(number, value)))).toEqual(values.map((value) => ({ ok: true, value })))
+    expect(toFormValue(number, 1.25)).toBe('1,25')
+  })
+
+  it('leaves out a field nobody touched, also when its control cannot show the whole value', () => {
+    const make = (type: string, extra: object = {}) => ({ ...field('notes'), type, ...extra })
+    const samples: [ReturnType<typeof make>, unknown][] = [
+      [make('datetime'), 1_766_800_123_456], [make('boolean'), null], [make('text'), ''], [make('text', { required: true }), ''],
+      [make('duration'), 90.5], [make('enum', { options: [{ value: 'a', label: 'A' }] }), 'old'], [make('json'), {}],
+    ]
+    for (const [sample, value] of samples) {
+      expect({ type: sample.type, ...buildPayload([sample], { notes: toFormValue(sample, value) }, { notes: value }) }).toEqual({ type: sample.type, data: {}, errors: {} })
+    }
+    expect(buildPayload([make('boolean')], { notes: true }, { notes: null }).data).toEqual({ notes: true })
+  })
+
   it('shows and reads date and time in Europe/Amsterdam, whatever the browser zone', () => {
     expect(toLocalInput(Date.UTC(2026, 11, 6, 11, 40))).toBe('2026-12-06T12:40')
     expect(toLocalInput(Date.UTC(2026, 6, 1, 11, 40))).toBe('2026-07-01T13:40')

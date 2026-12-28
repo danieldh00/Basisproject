@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
 import { isPasswordConfirmed } from '@/api/auth'
 import { ApiError } from '@/api/errors'
@@ -24,6 +24,13 @@ const notice = ref<string | null>(null)
 const saving = useSubmit()
 const removing = useSubmit()
 let afterConfirm: (() => Promise<void>) | null = null
+
+// A new address drops the token on the server: ask for the new one right away.
+watch(() => props.monitor.token, (token) => {
+  if (token !== null && token !== undefined) return
+  editing.value = true
+  notice.value = null
+})
 
 function clear(): void {
   form.token = ''

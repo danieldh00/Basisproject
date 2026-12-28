@@ -2,11 +2,13 @@
 
 namespace App\Domains\ExternalSource\Client;
 
+use App\Domains\ExternalSource\FieldValues;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Validator;
+use stdClass;
 
 /**
  * Talks to one source's admin API, contract v1 (ADR 0018): GET /meta, list with since + cursor (tombstones
@@ -54,12 +56,12 @@ final class AdminApiClient
         $response = $this->send(fn (PendingRequest $http) => $http->get('/'.rawurlencode($collection), $query), $baseUrl, $credentials, $requestId);
         $this->guard($response);
 
-        $body = $response->json();
-        $validator = Validator::make(is_array($body) ? $body : [], [
+        $body = self::body($response);
+        $validator = Validator::make($body ?? [], [
             'items' => ['present', 'array', 'list', 'max:'.self::PAGE_SIZE],
             'nextCursor' => ['nullable', 'string', 'max:500'],
         ]);
-        if (! is_array($body) || $validator->fails()) {
+        if ($body === null || $validator->fails()) {
             throw new SourceRequestFailed(SourceError::InvalidResponse, 'list: '.implode(', ', $validator->errors()->keys()));
         }
         /** @var array{items: list<mixed>, nextCursor?: string|null} $valid */
@@ -82,7 +84,7 @@ final class AdminApiClient
         $response = $this->send(fn (PendingRequest $http) => $http->post('/'.rawurlencode($collection), $data), $baseUrl, $credentials, $requestId);
         $this->guardWrite($response, $fields);
 
-        return $this->item($response->json(), $fields);
+        return $this->item(json_decode($response->body()), $fields);
     }
 
     /**
@@ -99,7 +101,7 @@ final class AdminApiClient
         );
         $this->guardWrite($response, $fields);
 
-        return $this->item($response->json(), $fields);
+        return $this->item(json_decode($response->body()), $fields);
     }
 
     /**
@@ -142,14 +144,24 @@ final class AdminApiClient
     {
         $status = $response->status();
         if ($status === 412) {
-            $current = $response->json('current');
-            throw new VersionConflict(is_array($current) ? $this->item($current, $fields) : null);
+            $current = self::body($response)['current'] ?? null;
+            throw new VersionConflict($current instanceof stdClass ? $this->item($current, $fields) : null);
         }
         if ($status === 400 || $status === 422) {
             $message = $response->json('message');
             throw new WriteRejected($this->clean(is_string($message) ? $message : ''), $status);
         }
         $this->guard($response);
+    }
+
+    /**
+     * The answer with its objects as objects (FieldValues), not as arrays like Response::json() does.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function body(Response $response): ?array
+    {
+        return FieldValues::of(json_decode($response->body()));
     }
 
     private function guard(Response $response): void
@@ -174,7 +186,8 @@ final class AdminApiClient
      */
     private function item(mixed $item, array $fields): RemoteItem
     {
-        if (! is_array($item)) {
+        $item = FieldValues::of($item);
+        if ($item === null) {
             throw new SourceRequestFailed(SourceError::InvalidResponse, 'item: not an object');
         }
         $validator = Validator::make($item, [

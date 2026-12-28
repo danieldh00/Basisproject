@@ -82,6 +82,22 @@ final class Monitor extends Model
         return $this->muted_until !== null && $this->muted_until->isFuture();
     }
 
+    /**
+     * Nothing is known about the application: the monitor is switched off, or a health API without a token cannot be
+     * asked. An outage that was open ends without a word, so the next real one is told again.
+     */
+    public function rest(?string $error = null): void
+    {
+        $now = CarbonImmutable::now();
+        MonitorIncident::query()->where('monitor_id', $this->id)->where('kind', 'down')->whereNull('resolved_at')->update(['resolved_at' => $now]);
+        $this->forceFill([
+            'state_since' => $this->state === 'unknown' ? $this->state_since : $now,
+            'state' => 'unknown',
+            'failures' => 0,
+            'last_error' => $error,
+        ])->save();
+    }
+
     public static function findForApi(string $id): self
     {
         return self::query()->select(self::COLUMNS)->findOrFail($id);

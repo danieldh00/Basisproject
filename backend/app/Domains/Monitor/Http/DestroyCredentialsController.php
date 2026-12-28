@@ -17,6 +17,7 @@ final class DestroyCredentialsController
     {
         $model = Monitor::findForApi($monitor);
         MonitorCredential::query()->where('monitor_id', $model->id)->delete();
+        $model->rest('no_secret');
         $audit->record('monitor.token_removed', StoreMonitorController::userId($request), ['monitor' => $model->name]);
 
         return new Response(null, 204);

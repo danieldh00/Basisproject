@@ -34,7 +34,7 @@ final class ExternalRecord extends Model
         return [
             'remote_version' => 'integer',
             'deleted' => 'boolean',
-            'data' => 'array',
+            'data' => FieldValues::class,
             'synced_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

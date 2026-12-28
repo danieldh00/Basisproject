@@ -21,8 +21,7 @@ final class UpdateRecordController
         if ($found->deleted) {
             throw new NotFoundHttpException;
         }
-        /** @var array<string, mixed> $data */
-        $data = $request->validated('data');
+        $data = RecordData::of($request);
         // Validated as a whole, stored as only what changed: the sender lays it over the newest mirror (RecordRules::updateBody).
         $values = RecordRules::changed($rules->validate($model, $data, $found->data), $found->data);
         if ($values === []) {

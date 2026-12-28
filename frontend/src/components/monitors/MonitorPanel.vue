@@ -125,6 +125,7 @@ async function onSubmit(): Promise<void> {
     min_level: form.min_level,
     notify_emails: parsedEmails(),
   }
+  const hadToken = Boolean(detail.value?.token)
   const saved = await saving.attempt(() => (isNew.value ? createMonitor({ ...input, kind: form.kind }) : updateMonitor(props.monitorId ?? '', input)))
   if (saved === null) return
   emit('saved', saved)
@@ -132,7 +133,13 @@ async function onSubmit(): Promise<void> {
     await router.replace({ name: 'monitor', params: { monitorId: saved.id } })
     return
   }
-  notice.value = 'Opgeslagen. Een nieuwe controle staat klaar.'
+  if (saved.kind === 'health' && !saved.token) {
+    notice.value = hadToken
+      ? 'Opgeslagen. Het token hoorde bij het oude adres en is gewist; vul hieronder een nieuw token in.'
+      : 'Opgeslagen. Vul hieronder het token in; daarna begint de controle.'
+  } else {
+    notice.value = saved.enabled === false ? 'Opgeslagen. De controle staat uit.' : 'Opgeslagen. Een nieuwe controle staat klaar.'
+  }
   await reloadDetail()
 }
 

@@ -347,6 +347,13 @@ const actionLabels = { create: 'Nieuw', update: 'Wijzigen', delete: 'Verwijderen
               v-if="change.status === 'failed' || change.status === 'conflict'"
               class="change-actions"
             >
+              <RouterLink
+                v-if="change.status === 'conflict' && change.collection && change.remote_id"
+                :to="{ name: 'external-record', params: { sourceId: source.id, collection: change.collection, recordId: change.remote_id } }"
+                class="btn-link"
+              >
+                Bekijken
+              </RouterLink>
               <button
                 v-if="change.status === 'failed'"
                 type="button"

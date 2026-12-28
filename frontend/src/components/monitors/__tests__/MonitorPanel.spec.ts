@@ -111,6 +111,19 @@ describe('MonitorPanel', () => {
     expect(wrapper.emitted('saved')).toBeTruthy()
   })
 
+  it('asks for a new token after a new address, and promises no check without one', async () => {
+    const health = { ...detail, kind: 'health', token: { hint: 'abcd', updated_at: '2026-12-21T05:00:00Z' } }
+    const routes: Routes = { [`GET /api/monitors/${id}`]: [200, { data: health }], [`PATCH /api/monitors/${id}`]: [200, { data: { ...health, token: null } }] }
+    const { wrapper } = await mountPanel(routes)
+    expect(wrapper.find('#monitor-token').exists()).toBe(false)
+    stubFetch({ ...routes, [`GET /api/monitors/${id}`]: [200, { data: { ...health, token: null } }] })
+    await wrapper.get('#monitor-adres').setValue('https://new.example/health')
+    await wrapper.get('form.monitor-form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Het token hoorde bij het oude adres en is gewist')
+    expect(wrapper.find('#monitor-token').exists()).toBe(true)
+  })
+
   it('shows field errors from the server', async () => {
     const { wrapper } = await mountPanel({
       [`GET /api/monitors/${id}`]: [200, { data: detail }],

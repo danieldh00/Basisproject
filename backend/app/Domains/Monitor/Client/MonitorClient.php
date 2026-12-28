@@ -34,9 +34,6 @@ final class MonitorClient
         if ($addresses === null) {
             return new CheckResult('down', error: 'blocked_url');
         }
-        if ($monitor->kind === 'health' && $credential === null) {
-            return new CheckResult('down', error: 'no_secret');
-        }
         if ($addresses === []) {
             return new CheckResult('down', error: 'unreachable');
         }

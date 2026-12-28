@@ -161,11 +161,12 @@ export async function checkMonitorNow(id: string, client: ApiClient = api): Prom
   await client.request(`${base(id)}/check`, { method: 'POST', schema: queued })
 }
 
-/** Worst state first, for lists and the "everything works" line. */
+/** Worst state first, for lists and the "everything works" line. One that is switched off says nothing. */
 export function worstState(monitors: readonly Monitor[]): MonitorState | null {
-  if (monitors.length === 0) return null
+  const checked = monitors.filter((monitor) => monitor.enabled !== false)
+  if (checked.length === 0) return null
   for (const wanted of ['down', 'degraded', 'unknown'] as const) {
-    if (monitors.some((monitor) => monitor.state === wanted)) return wanted
+    if (checked.some((monitor) => monitor.state === wanted)) return wanted
   }
   return 'up'
 }
