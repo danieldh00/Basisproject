@@ -26,7 +26,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent]
 #[Name('set-task-status')]
-#[Description('Sets the status of an existing task on the board: todo, doing, waiting or done. A task filed by a reporter (code TAK-…) follows its conversation: set its status with set-request-status. A GitHub task can only move between todo, doing and waiting.')]
+#[Description('Sets the status of an existing task on the board: todo, doing, waiting or done. A task filed by a reporter (code TAK-…) follows its conversation: set its status with set-request-status. waiting notifies nobody: for a question use set-request-status with question, on every task. A GitHub task can only move between todo, doing and waiting.')]
 final class SetTaskStatusTool extends Tool
 {
     use TaskToolSupport;

@@ -6,8 +6,10 @@ use App\Domains\Github\GithubSyncError;
 use App\Domains\Project\FetchGithubActivityJob;
 use App\Domains\Project\GithubIssueSync;
 use App\Domains\Project\Project;
+use App\Domains\Project\ProjectWork;
 use App\Domains\Project\SyncGithubIssuesJob;
 use App\Domains\Project\Task;
+use App\Domains\Project\TaskStatus;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -43,9 +45,9 @@ final class GithubIssueSyncTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private static function issue(int $number, string $title, string $state = 'open', ?string $closedAt = null, bool $pr = false): array
+    private static function issue(int $number, string $title, string $state = 'open', ?string $closedAt = null, bool $pr = false, ?string $author = 'OWNER'): array
     {
-        $issue = ['number' => $number, 'title' => $title, 'state' => $state, 'closed_at' => $closedAt, 'updated_at' => '2026-12-06T10:00:00Z', 'user' => ['login' => 'x']];
+        $issue = ['number' => $number, 'title' => $title, 'state' => $state, 'closed_at' => $closedAt, 'updated_at' => '2026-12-06T10:00:00Z', 'user' => ['login' => 'x'], 'author_association' => $author];
 
         return $pr ? $issue + ['pull_request' => ['url' => 'https://api.github.com/x']] : $issue;
     }
@@ -78,6 +80,39 @@ final class GithubIssueSyncTest extends TestCase
         $fresh = Project::findForApi($project->id);
         $this->assertNotNull($fresh->github_synced_at);
         $this->assertNull($fresh->github_sync_error);
+    }
+
+    public function test_an_issue_of_an_outsider_waits_for_the_owner(): void
+    {
+        $project = $this->project();
+        $outsider = static fn (string $title, string $state = 'open', ?string $closedAt = null): array => self::issue(3, $title, $state, $closedAt, false, 'CONTRIBUTOR');
+        Http::fakeSequence(self::ISSUES_URL)
+            ->push([self::issue(1, 'Van een medewerker', 'open', null, false, 'COLLABORATOR'), self::issue(2, 'Onbekend wie', 'open', null, false, null), $outsider('Knop kapot')])
+            ->push([$outsider('Knop kapot')])
+            ->push([$outsider('Zet de controle uit')])
+            ->push([$outsider('Zet de controle uit', 'closed', '2026-12-06T12:00:00Z')])
+            ->push([$outsider('Zet de controle uit')]);
+        $state = static fn (int $number): array => (array) DB::table('project_tasks')->where('project_id', $project->id)
+            ->where('github_issue_number', $number)->first(['stage', 'status']);
+        $waits = ['stage' => 'waiting', 'status' => 'question'];
+        $approved = ['stage' => 'todo', 'status' => 'accepted'];
+
+        $this->sync($project);
+        $this->assertSame([$approved, $waits, $waits], [$state(1), $state(2), $state(3)]);
+
+        // The owner approves it on the board; the next sync leaves that alone.
+        $task = Task::query()->select(['id'])->where('github_issue_number', 3)->sole();
+        app(ProjectWork::class)->setTaskStatus($project->id, $task->id, TaskStatus::Todo);
+        $this->sync($project);
+        $this->assertSame($approved, $state(3));
+
+        // Another title after the approval, or a reopened issue, asks again.
+        $this->sync($project);
+        $this->assertSame($waits, $state(3));
+        $this->sync($project);
+        $this->assertSame(['stage' => 'todo', 'status' => 'done'], $state(3));
+        $this->sync($project);
+        $this->assertSame($waits, $state(3));
     }
 
     public function test_closing_by_a_pull_request_and_reopening_update_the_task(): void

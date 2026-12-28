@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Pulls a project's GitHub issues into its tasks (ADR 0017), through the Github domain's client. GitHub is the source for these tasks:
  * open issue = open task, closed issue (also via a PR with "closes #n") = done, reopened = open again,
- * title follows. Tasks made in the app are never touched. Nothing is written to GitHub.
+ * title follows. An issue of an outsider waits for the owner (firstStage()). Tasks made in the app are never touched. Nothing is written to GitHub.
  */
 final class GithubIssueSync
 {
@@ -112,9 +112,13 @@ final class GithubIssueSync
                     $task = new Task;
                     $task->project_id = $projectId;
                     $task->github_issue_number = $issue->number;
-                    $task->stage = TaskStatus::Todo->value;
+                    $task->stage = self::firstStage($issue);
                     $task->position = $position++;
                     $count++;
+                }
+                if ($issue->fromOutsider && $task->exists && $task->title !== $issue->title && $task->stage === TaskStatus::Todo->value) {
+                    // The author can change the title after the owner approved it: ask again.
+                    $task->stage = TaskStatus::Waiting->value;
                 }
                 $task->title = $issue->title;
                 // Keep the first closing time; GitHub reports the latest close. Opening or closing resets the
@@ -122,7 +126,7 @@ final class GithubIssueSync
                 $wasDone = $task->done_at !== null;
                 $task->done_at = $issue->closedAt === null ? null : ($task->done_at ?? $issue->closedAt);
                 if ($wasDone !== ($task->done_at !== null)) {
-                    $task->stage = TaskStatus::Todo->value;
+                    $task->stage = $task->done_at === null ? self::firstStage($issue) : TaskStatus::Todo->value;
                 }
                 if ($task->done_at === null) {
                     // A reopened issue comes back from the archive (ADR 0039).
@@ -136,6 +140,15 @@ final class GithubIssueSync
 
             return $complete;
         });
+    }
+
+    /**
+     * A task on "te doen" is approved work for a builder. An issue of somebody who does not work on the repository
+     * therefore starts on "wacht"; the owner moves it to "te doen" when it may be built.
+     */
+    private static function firstStage(GithubIssue $issue): string
+    {
+        return ($issue->fromOutsider ? TaskStatus::Waiting : TaskStatus::Todo)->value;
     }
 
     /**

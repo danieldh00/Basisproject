@@ -37,7 +37,8 @@ final class ProjectWork
     }
 
     /**
-     * One project (archived included) with its tasks in list order, or null when unknown.
+     * One project (archived included) with its tasks in list order, or null when unknown. A long task description is cut,
+     * as in list-tasks: the board of a busy project would fill the conversation of a chat client.
      *
      * @return array<string, mixed>|null the ProjectResource shape plus `sections` and `tasks`
      */
@@ -54,7 +55,11 @@ final class ProjectWork
         return [
             ...ProjectResource::make(Project::findForApi($id)),
             'sections' => array_values($sections->map(TaskSectionResource::make(...))->all()),
-            'tasks' => array_values($tasks->map(TaskResource::make(...))->all()),
+            'tasks' => array_values($tasks->map(static function (Task $task): array {
+                $row = TaskResource::make($task);
+
+                return ['description' => TaskQueries::preview($row['description'])] + $row;
+            })->all()),
         ];
     }
 

@@ -20,7 +20,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
  */
 #[IsReadOnly]
 #[Name('get-task')]
-#[Description('One task with full description, section, status, linked PR and comments (oldest first). Read this before starting a task, and again if it was on waiting: the answer from the owner is in the comments.')]
+#[Description('One task with full description, section, status, linked PR and comments (oldest first). Read this before starting a task, and again if it was on waiting or question: the answer from the owner is in the comments.')]
 final class GetTaskTool extends Tool
 {
     use TaskToolSupport;

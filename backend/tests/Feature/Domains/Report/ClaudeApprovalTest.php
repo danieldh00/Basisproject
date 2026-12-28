@@ -358,7 +358,7 @@ final class ClaudeApprovalTest extends TestCase
         $claude = $this->toTest();
         $this->approve($this->builder, $claude)->assertHasNoErrors();
         $waiting = $this->toTest();
-        $keys = ['id', 'project_id', 'code', 'project', 'type', 'priority', 'status', 'reported', 'title', 'page', 'device', 'pr', 'version', 'rejection_reason', 'created_at', 'updated_at', 'approval', 'comments', 'mine', 'reporter', 'waiting_on'];
+        $keys = ['id', 'project_id', 'code', 'project', 'type', 'priority', 'status', 'reported', 'title', 'github_issue_number', 'page', 'device', 'pr', 'version', 'rejection_reason', 'created_at', 'updated_at', 'approval', 'comments', 'mine', 'reporter', 'waiting_on'];
 
         $list = collect(app(Reports::class)->list($this->builder, [ReportStatus::Testing], null, null))->keyBy('code');
         foreach ([[$person, 'approved', 'Melder', 'dashboard', null], [$claude, 'approved', 'Bouwer', 'mcp', 'Bouwer'], [$waiting, 'waiting', null, null, null]] as [$report, $state, $by, $via, $account]) {

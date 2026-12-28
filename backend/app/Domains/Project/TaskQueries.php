@@ -19,6 +19,14 @@ final class TaskQueries
 
     public function __construct(private readonly ProjectWork $work, private readonly TaskComments $comments) {}
 
+    /** The first part of a long description, for every answer with more than one task. */
+    public static function preview(?string $description): ?string
+    {
+        return $description !== null && mb_strlen($description) > self::PREVIEW_LENGTH
+            ? mb_substr($description, 0, self::PREVIEW_LENGTH).'…'
+            : $description;
+    }
+
     /**
      * Tasks of one project or of every non-archived project in $within (null = every project), in board order.
      * $status null = all open tasks. One extra row is read, so the caller can tell the list was cut off.
@@ -63,9 +71,7 @@ final class TaskQueries
         $rows = [];
         foreach ($tasks as $task) {
             $row = $this->row($task, $labels, $sections);
-            if ($row['description'] !== null && mb_strlen($row['description']) > self::PREVIEW_LENGTH) {
-                $row['description'] = mb_substr($row['description'], 0, self::PREVIEW_LENGTH).'…';
-            }
+            $row['description'] = self::preview($row['description']);
             $rows[] = $row;
         }
 

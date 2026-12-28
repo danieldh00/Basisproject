@@ -51,3 +51,12 @@ app-container heeft geen internet.
 - Alleen hoofdletters wijzigen in `github_repo` (GitHub is daar ongevoelig voor) telt niet als repowissel; issuetaken en volgorde blijven.
 - Een verwijderd issue (zeldzaam, alleen door beheerders) blijft als taak staan; ontkoppelen en opnieuw koppelen ruimt op.
 - Terugschrijven naar GitHub (taak afvinken sluit issue) vraagt schrijfrechten en komt pas als daar behoefte aan is.
+
+## Aanvulling 2026-12-28 (audit B-045)
+
+- Een issue van iemand die niet aan de repository werkt (`author_association` anders dan `OWNER`, `MEMBER` of
+  `COLLABORATOR`, of afwezig) begint op "Wacht" in plaats van "Te doen". "Te doen" is voor een bouwer goedgekeurd werk, en op een
+  openbare repository kan iedereen een issue openen. De eigenaar zet hem op "Te doen" als het gebouwd mag worden.
+- Ook na heropenen, of als de titel verandert terwijl de taak op "Te doen" staat, gaat zo'n issue terug naar "Wacht": de
+  schrijver kan de titel na het akkoord nog aanpassen.
+- Issues van de eigenaar en medewerkers, en tickets van de statusmonitor, veranderen niet: die staan meteen op akkoord.
