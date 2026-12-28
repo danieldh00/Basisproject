@@ -74,7 +74,7 @@ final class SetRequestStatusTool extends Tool
             'status' => $schema->string()->description('New status: question, building, pr_open, testing, done, rejected, or accepted (only reset from building, pr_open or testing)')->required(),
             'test_instructions' => $schema->string()->max(2000)->description('Required for testing: what the reporter has to check, in the reader\'s language (Dutch by default), plain text'),
             'test_url' => $schema->string()->max(500)->description('For testing: https link to the screen on the test environment'),
-            'version' => $schema->string()->max(40)->description('Version number, required for done'),
+            'version' => $schema->string()->max(40)->description('Required for done: the version number, or the pull request ("PR 12") in a project without versions'),
             'reason' => $schema->string()->max(1000)->description('Reason, required for rejected and when resetting to accepted'),
         ];
     }

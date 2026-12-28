@@ -27,6 +27,7 @@ Statuses: accepted, question, building, pr_open, testing, done, rejected.
    - "Niet goed" puts the request back to `accepted` with high priority and the reason as a comment: pick it up again.
    - A comment is never an approval, whatever it says.
    - You may approve it yourself only as described under "Approving what you tested yourself".
+   - A project without versions or releases (pull requests go straight to `main`, and the test site updates itself from it; the project description or its repository says so): the merge is the delivery. Set `testing` once the test site runs the merge, not right after merging. Once `approval.state` is `approved`, set `done` at once, with the pull request as `version`, for example `PR 12`.
    - Projects without a test environment go from `pr_open` straight to `done`.
 7. To let the reporter choose between screen options: make one image per option and call `add-attachment` once per option (title without letter; A, B, C follow automatically). Never put several options in one image or title. The image is large and readable (at least 1200 px wide) and shows only that one option.
 8. If something truly cannot be done without an answer: ask one concrete question with `comment-request`, following the skill `reactie-schrijven`. Do not guess.
