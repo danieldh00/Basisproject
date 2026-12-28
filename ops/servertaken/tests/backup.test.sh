@@ -77,7 +77,13 @@ case "$1" in
     if [[ "$args" == *" pg_restore "* ]]; then cat >"$FAKE_STATE/restored"; exit 0; fi
     if [[ "$args" == *"count(*) from migrations"* ]]; then cat "$FAKE_STATE/migrations" 2>/dev/null || echo 5; exit 0; fi
     if [[ "$args" == *"count(*) from audit_log"* ]]; then echo 3; exit 0; fi
-    if [[ "$args" == *"to_regclass"* || "$args" == *"set role app"* ]]; then echo t; exit 0; fi
+    if [[ "$args" == *"to_regclass"* ]]; then echo t; exit 0; fi
+    # Like the real psql: without -q the tag of `set role` is printed too.
+    if [[ "$args" == *"set role app"* ]]; then
+      [ ! -e "$FAKE_STATE/app_denied" ] || exit 1
+      [[ "$args" == *" -q"* ]] || echo SET
+      cat "$FAKE_STATE/users" 2>/dev/null || echo 2; exit 0
+    fi
     if [[ "$args" == *" psql -v ON_ERROR_STOP=1 "* ]]; then cat >"$FAKE_STATE/prep_sql"; exit 0; fi
     exit 0 ;;
 esac
@@ -137,6 +143,16 @@ echo s >"$FAKE_STATE/snap/secrets/app_key"; pass "snapshot without a secret fail
 echo 0 >"$FAKE_STATE/migrations"
 if run 0005-hersteltest.sh; then fail "empty schema must fail"; fi
 rm "$FAKE_STATE/migrations"; pass "restored database without migrations fails"
+
+echo 0 >"$FAKE_STATE/users"
+if run 0005-hersteltest.sh; then fail "no users must fail"; fi
+grep -q 'geen gebruikers' "$WORK/out" || fail "no users reason"
+rm "$FAKE_STATE/users"; pass "restored database without users fails"
+
+touch "$FAKE_STATE/app_denied"
+if run 0005-hersteltest.sh; then fail "app without rights must fail"; fi
+grep -q 'rol app kan users niet lezen' "$WORK/out" || fail "app role reason"
+rm "$FAKE_STATE/app_denied"; pass "a role app that cannot read fails"
 
 # 0006 health
 run 0006-gezondheid.sh || fail "healthy"

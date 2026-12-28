@@ -9,6 +9,7 @@ use Illuminate\Bus\UniqueLock;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -47,6 +48,24 @@ final class AppVersionTest extends TestCase
         $this->getJson('/api/app/version')->assertOk()->assertJson(['data' => [
             'installed' => '1.3.9', 'channel' => 'release', 'commit' => null, 'update_available' => true,
         ]])->assertJsonPath('data.mcp', fn (mixed $mcp): bool => is_string($mcp) && $mcp !== '');
+    }
+
+    public function test_it_says_when_the_stack_on_the_server_is_older(): void
+    {
+        $folder = sys_get_temp_dir().'/stack-'.bin2hex(random_bytes(4));
+        mkdir($folder);
+        config(['app.stack' => ['shipped' => "$folder/shipped.yaml", 'server' => "$folder/server.yaml"]]);
+        $this->owner();
+
+        // A build outside an image has no file of its own to compare.
+        $this->getJson('/api/app/version')->assertOk()->assertJsonPath('data.stack_outdated', null);
+        file_put_contents("$folder/shipped.yaml", 'image: postgres:17@sha256:new');
+        $this->getJson('/api/app/version')->assertJsonPath('data.stack_outdated', true);
+        file_put_contents("$folder/server.yaml", 'image: postgres:17@sha256:old');
+        $this->getJson('/api/app/version')->assertJsonPath('data.stack_outdated', true);
+        file_put_contents("$folder/server.yaml", 'image: postgres:17@sha256:new');
+        $this->getJson('/api/app/version')->assertJsonPath('data.stack_outdated', false);
+        File::deleteDirectory($folder);
     }
 
     public function test_release_build_on_latest_has_no_update(): void

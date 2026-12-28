@@ -22,6 +22,16 @@ return [
     'version' => env('APP_VERSION', '0.0.0'),
 
     /*
+    | The compose file this image was built with, and the one the server runs (ops/compose.yaml). They differ when an update
+    | of PostgreSQL, cloudflared or the stack itself still waits for server task 0003.
+    */
+
+    'stack' => [
+        'shipped' => '/usr/share/dashboard/compose.yaml',
+        'server' => '/run/ops/compose.yaml',
+    ],
+
+    /*
     | The public GitHub repository this app is built from (ADR 0044): where the latest release and master commit are read.
     */
 

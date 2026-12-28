@@ -136,6 +136,12 @@ services:
         source: '${SECRETS_DIR}/../update/status'
         target: /run/update/status
         read_only: true
+      # This folder itself (public, no secrets), so the app can say when servertaak 0003 is due. The folder and not the
+      # file: a bind mount of one file keeps showing the old one after a git checkout.
+      - type: bind
+        source: .
+        target: /run/ops
+        read_only: true
     # No egress: outgoing mail and HTTP calls run in queue jobs.
     networks: [data, web]
     mem_limit: 512m

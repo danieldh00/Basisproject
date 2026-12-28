@@ -22,6 +22,7 @@ final class VersionController
             'channel' => AppVersion::channel(),
             'mcp' => AppVersion::mcp(),
             'latest' => $latest,
+            'stack_outdated' => AppVersion::stackOutdated(),
             'update_available' => AppVersion::updateAvailable($latest),
         ]]);
     }

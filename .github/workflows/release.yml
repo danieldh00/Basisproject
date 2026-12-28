@@ -1,4 +1,6 @@
-# Release on every push to master that brings new fragments in changes/ (ADR 0006).
+# Release after a green CI run on master that brings new fragments in changes/ (ADR 0006). Two PRs that each passed can
+# still break each other: then CI on master is red and nothing is released. A run that is red or was cancelled loses
+# nothing, because the script counts every fragment since the last tag.
 # The version is the last tag (vX.Y.Z) bumped by the largest fragment; notes come from the fragments.
 # The release starts as a pre-release: its images do not exist yet. images.yml makes it the latest release once they can
 # be pulled, so the dashboard never offers a version the server cannot install (ADR 0047).
@@ -6,7 +8,9 @@
 name: Release
 
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [master]
 
 permissions:
@@ -21,10 +25,16 @@ env:
 
 jobs:
   release:
+    # Only the run of a push to master itself, never one of a PR from a branch that is called master too.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-24.04
+    env:
+      # The commit CI tested. GITHUB_SHA is the newest commit of master here, which may not be tested yet.
+      TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ env.TESTED_SHA }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -42,5 +52,5 @@ jobs:
           VERSION: ${{ steps.next.outputs.version }}
         run: |
           test -n "$GH_TOKEN" || { echo "::error::Secret RELEASE_TOKEN ontbreekt (docs/RELEASE.md)"; exit 1; }
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$TESTED_SHA" --prerelease \
             --title "v$VERSION" --notes-file "$RUNNER_TEMP/notes.md"

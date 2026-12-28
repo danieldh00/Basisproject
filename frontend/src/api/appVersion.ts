@@ -24,6 +24,8 @@ export const appVersionSchema = z.object({
     })
     .nullable(),
   update_available: z.boolean().nullable(),
+  /** The stack on the server (PostgreSQL, tunnel) is another one than this version was tested with; null when that cannot be said. */
+  stack_outdated: z.boolean().nullable().default(null),
 })
 export type AppVersion = z.infer<typeof appVersionSchema>
 

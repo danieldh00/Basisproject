@@ -49,6 +49,10 @@ compose exec -T app sh -c 'echo x >/light/smoke' && compose exec -T scheduler rm
 compose --profile light config --format json | grep -q '"network_mode": "none"' || fail "light has a network"
 ok "folder for the light shared between app and scheduler"
 
+# Instellingen → Versie compares the stack on the server with the one in the image: here they are the same.
+compose exec -T app cmp /usr/share/dashboard/compose.yaml /run/ops/compose.yaml || fail "app cannot see ops/compose.yaml of the server"
+ok "app sees the stack it runs in"
+
 get() { compose exec -T web wget -S -qO- "http://127.0.0.1:8080$1" 2>&1; }
 
 out="$(get /up)" || fail "/up"
@@ -111,6 +115,13 @@ ok "queued mail is processed by the queue worker with the default log mailer"
 # (localhost is a secure context) and Sanctum treats the request as stateful (SANCTUM_STATEFUL_DOMAINS=localhost).
 CURL_IMAGE=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
 mkdir -m 777 "$WORK/jar"
+# A build file that is gone is a plain 404, never index.html under its name (a browser would keep that for a year).
+# With curl: the wget of the image stops at the status line of a 404, before the headers.
+gone="$(docker run --rm --network "${STACK_NAME}_web" "$CURL_IMAGE" -sS -D - -o /dev/null http://web:8080/assets/gone-123.js)" ||
+  fail "GET /assets/gone-123.js"
+grep -q '^HTTP/1.1 404' <<<"$gone" || fail "/assets/ of an older build must answer 404: $gone"
+grep -qi '^cache-control: no-store' <<<"$gone" || fail "a missing asset must not be kept: $gone"
+ok "missing asset is a 404 that is not kept"
 OWNER=owner@example.test OWNER_PW="smoke-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 printf '%s\n' "$OWNER_PW" | compose exec -T queue php artisan auth:create-owner "$OWNER" --password-stdin >/dev/null ||
   fail "auth:create-owner"

@@ -121,13 +121,20 @@
 		}
 	}
 
+	# Hashed build assets can be cached forever. One that is gone (a tab from before an update asks for it) is a plain 404:
+	# with index.html under its name a browser would keep the wrong file for a year. The app then loads itself again.
+	handle /assets/* {
+		root * /srv
+		@asset file
+		header @asset Cache-Control "public, max-age=31536000, immutable"
+		@gone not file
+		header @gone Cache-Control "no-store"
+		file_server
+	}
+
 	handle {
 		root * /srv
-		# Hashed build assets can be cached forever; index.html never.
-		@assets path /assets/*
-		header @assets Cache-Control "public, max-age=31536000, immutable"
-		@html not path /assets/*
-		header @html Cache-Control "no-cache"
+		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
 	}

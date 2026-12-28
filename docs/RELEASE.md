@@ -26,7 +26,7 @@ Korte omschrijving voor de releasenotes, in het Nederlands.
 | Onderdeel | Wat het doet |
 |---|---|
 | `version-must-increase` (CI) | Faalt bij app-wijziging zonder fragment, bij een ongeldig fragment, of als de nieuwe versie niet hoger is dan de laatste release. Lokaal: `node scripts/release/check.mjs origin/master` |
-| `release.yml` | Bij elke push naar `master` met nieuwe fragmenten: tag `vX.Y.Z` en een GitHub Release met de notes, eerst als pre-release |
+| `release.yml` | Na een groene CI-run van een push naar `master`, op precies die commit, met nieuwe fragmenten: tag `vX.Y.Z` en een GitHub Release met de notes, eerst als pre-release |
 | `images.yml` | Bouwt, test en publiceert de images van de tag en maakt de release daarna pas "latest". Mislukt de build, dan blijft het een pre-release en biedt het dashboard de versie niet aan |
 | `release-token-reminder.yml` | Opent dagelijks een issue als de token binnen 14 dagen verloopt of geen datum heeft |
 
