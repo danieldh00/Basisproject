@@ -222,6 +222,7 @@ h1 {
   width: 24px;
   height: 24px;
   margin: 0;
+  /* The house page shows this screen with the native checkbox. */
   accent-color: var(--color-accent);
 }
 </style>

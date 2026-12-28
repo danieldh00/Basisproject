@@ -237,14 +237,6 @@ function onChanged(update: GithubAppStatus | MicrosoftStatus | number): void {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
 .layout {
   display: flex;
   flex-direction: column;
@@ -295,7 +287,7 @@ function onChanged(update: GithubAppStatus | MicrosoftStatus | number): void {
 
 h2 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
 }
 
 .hint,

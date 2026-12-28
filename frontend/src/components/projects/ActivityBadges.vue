@@ -34,7 +34,7 @@ const pulls = computed(() => {
   align-items: center;
   gap: 4px 8px;
   min-width: 0;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }

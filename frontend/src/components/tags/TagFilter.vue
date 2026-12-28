@@ -66,7 +66,7 @@ function toggle(name: string): void {
 
 .label {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .chip {
@@ -75,7 +75,7 @@ function toggle(name: string): void {
   border: 2px solid transparent;
   border-radius: var(--radius-pill);
   font: inherit;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   cursor: pointer;
 }
@@ -87,7 +87,7 @@ function toggle(name: string): void {
 
 .clear {
   min-height: 32px;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 </style>

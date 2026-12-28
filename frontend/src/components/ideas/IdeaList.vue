@@ -72,7 +72,7 @@ defineProps<{ ideas: readonly Idea[]; selectedId: string | null }>()
 
 .code {
   min-width: 72px;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -86,7 +86,7 @@ defineProps<{ ideas: readonly Idea[]; selectedId: string | null }>()
 
 .project,
 .date {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 </style>

@@ -333,7 +333,7 @@ function onDrop(event: DragEvent): void {
   align-items: center;
   gap: 8px;
   margin: 0;
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
@@ -361,7 +361,7 @@ button.name {
   flex: none;
   color: var(--color-text-muted);
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .progress {
@@ -391,7 +391,7 @@ button.name {
   margin: 0;
   padding: 0 4px;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .done summary {
@@ -400,7 +400,7 @@ button.name {
   min-height: var(--target-min);
   padding: 0 4px;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
@@ -426,7 +426,7 @@ button.name {
 .add-open {
   align-self: flex-start;
   padding: 0 4px;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   text-decoration: none;
   font-weight: 600;
@@ -446,7 +446,7 @@ button.name {
 }
 
 .label {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 

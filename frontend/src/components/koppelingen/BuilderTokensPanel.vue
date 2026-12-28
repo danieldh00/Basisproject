@@ -368,14 +368,18 @@ function inactiveLabel(token: BuilderToken): string {
   gap: 12px;
 }
 
+.token-head .btn-link {
+  flex: none;
+}
+
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .close {

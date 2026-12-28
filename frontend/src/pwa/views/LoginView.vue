@@ -164,7 +164,7 @@ async function submitCode(): Promise<void> {
 <style scoped>
 .logo {
   align-self: center;
-  border-radius: 14px;
+  border-radius: var(--radius-sm);
 }
 
 .check {

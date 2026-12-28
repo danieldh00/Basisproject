@@ -119,13 +119,15 @@ function clear(): void {
     </p>
     <template v-else>
       <header class="head">
-        <component
-          :is="title"
-          class="list-name"
-        >
-          {{ listIcon(list.name) }} {{ list.name }}
-        </component>
-        <span class="meta">{{ subtitle(list) }}</span>
+        <div class="names">
+          <component
+            :is="title"
+            class="list-name"
+          >
+            {{ listIcon(list.name) }} {{ list.name }}
+          </component>
+          <span class="hint">{{ subtitle(list) }}</span>
+        </div>
         <RouterLink
           :to="{ name: 'list-settings', params: { id } }"
           class="btn small"
@@ -322,14 +324,16 @@ function clear(): void {
 
 <style scoped>
 .head { display: flex; align-items: center; gap: 10px; }
-.head .list-name { flex: 1; margin: 0; font-size: 1.3rem; }
-.add { display: flex; gap: 8px; }
-.add .input { flex: 1; min-width: 0; }
-.add .shop { flex: 0 0 38%; }
+.names { flex: 1; min-width: 0; }
+.head .list-name { margin: 0; font-size: var(--text-xl); }
+.add { flex-flow: row wrap; gap: 8px; }
+.add .input { flex: 1 1 130px; min-width: 0; }
+.add .shop { flex: 1 1 120px; }
+.add .btn { flex: none; }
 .suggest { margin: 0; padding: 4px; list-style: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); }
 .suggest button { width: 100%; padding: 10px; border: 0; background: none; text-align: left; font: inherit; border-radius: var(--radius-sm); }
 .suggest button.on { background: var(--color-highlight); }
-h2 { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 6px; font-size: 0.95rem; }
+h2 { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 6px; font-size: var(--text-base); }
 .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); align-items: start; column-gap: 24px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 8px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface); font: inherit; }
@@ -338,8 +342,4 @@ h2 { display: flex; align-items: center; justify-content: space-between; margin:
 .item-link { display: flex; flex-direction: column; justify-content: center; min-height: var(--target-min); color: inherit; text-decoration: none; min-width: 0; }
 .row.done .title { text-decoration: line-through; color: var(--color-text-muted); }
 .small { min-width: var(--target-min); }
-
-@media (width >= 744px) and (height >= 600px) {
-  .add { flex-direction: row; }
-}
 </style>

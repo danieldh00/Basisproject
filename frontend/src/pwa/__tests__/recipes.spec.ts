@@ -95,7 +95,7 @@ describe('recipe screens', () => {
     const { wrapper } = await mountAt(RecipesView, '/recepten', {})
     expect(wrapper.findAll('li')).toHaveLength(5)
     expect(wrapper.text()).toContain('Kamado')
-    expect(wrapper.text()).toContain('1 recepten')
+    expect(wrapper.text()).toMatch(/\b1 recept\b/)
     expect(wrapper.text()).toContain('Sauzen')
   })
 

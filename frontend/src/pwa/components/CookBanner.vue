@@ -45,8 +45,8 @@ const session = computed(() => (route.name === 'cook' ? null : activeCookSession
   display: flex;
   align-items: stretch;
   border-radius: var(--radius-sm);
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--color-fill);
+  color: var(--color-fill-text);
   box-shadow: var(--shadow-float);
 }
 
@@ -63,7 +63,7 @@ const session = computed(() => (route.name === 'cook' ? null : activeCookSession
 .go .hint {
   color: inherit;
   opacity: 0.85;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
 }
 
 .go strong {
@@ -77,6 +77,6 @@ const session = computed(() => (route.name === 'cook' ? null : activeCookSession
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 1.5rem;
+  font-size: var(--text-2xl);
 }
 </style>

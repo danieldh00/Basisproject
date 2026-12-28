@@ -17,6 +17,10 @@ const counts = computed(() => {
   for (const recipe of recipes.data.value ?? []) result[recipe.appliance] = (result[recipe.appliance] ?? 0) + 1
   return result
 })
+
+function recipeCount(count: number): string {
+  return `${String(count)} ${count === 1 ? 'recept' : 'recepten'}`
+}
 </script>
 
 <template>
@@ -38,7 +42,7 @@ const counts = computed(() => {
       v-else
       class="hint"
     >
-      {{ recipes.data.value?.length ?? 0 }} recepten
+      {{ recipeCount(recipes.data.value?.length ?? 0) }}
     </p>
     <div class="actions">
       <RouterLink
@@ -70,7 +74,7 @@ const counts = computed(() => {
           >
           <span class="line">
             <span class="title">{{ applianceLabels[appliance] }}</span>
-            <span class="meta">{{ counts[appliance] ?? 0 }} recepten</span>
+            <span class="meta">{{ recipeCount(counts[appliance] ?? 0) }}</span>
           </span>
         </RouterLink>
       </li>
@@ -81,8 +85,15 @@ const counts = computed(() => {
 <style scoped>
 .actions {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Two beside each other on a phone, so all appliances fit on the screen. */
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
 .appliance {
@@ -104,8 +115,7 @@ const counts = computed(() => {
 
 .line {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  flex-direction: column;
   padding: 0 6px 2px;
 }
 
@@ -115,12 +125,18 @@ const counts = computed(() => {
 
 .meta {
   color: var(--color-text-muted);
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
 }
 
 @media (width >= 744px) and (height >= 600px) {
-  .actions {
+  .list {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  }
+
+  .line {
     flex-direction: row;
+    align-items: baseline;
+    justify-content: space-between;
   }
 
   .art {

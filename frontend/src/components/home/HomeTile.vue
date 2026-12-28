@@ -95,13 +95,13 @@ svg {
 }
 
 .name {
-  font-size: 1.3125rem;
+  font-size: var(--text-xl);
   font-weight: 600;
   line-height: 1.2;
 }
 
 .line {
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
@@ -117,11 +117,11 @@ svg {
   }
 
   .large .name {
-    font-size: 2.125rem;
+    font-size: var(--text-3xl);
   }
 
   .large .line {
-    font-size: 1.0625rem;
+    font-size: var(--text-lg);
   }
 }
 
@@ -137,11 +137,11 @@ svg {
   }
 
   .name {
-    font-size: 1rem;
+    font-size: var(--text-base);
   }
 
   .line {
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
   }
 }
 </style>

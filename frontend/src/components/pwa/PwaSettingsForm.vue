@@ -187,7 +187,7 @@ fieldset {
 
 legend {
   margin-bottom: 4px;
-  font-size: 0.9rem;
+  font-size: var(--text-md);
   font-weight: 500;
 }
 </style>

@@ -239,7 +239,7 @@ async function onDelete(): Promise<void> {
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 
@@ -290,7 +290,6 @@ h2:focus {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .actions {

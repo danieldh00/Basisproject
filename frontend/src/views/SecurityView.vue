@@ -48,9 +48,13 @@ async function onChanged(): Promise<void> {
 
 <style scoped>
 .sections {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 20px;
-  align-items: start;
+  columns: 380px 2;
+  column-gap: 20px;
+}
+
+/* Cards of unequal height fill the columns, instead of leaving a hole beside the tallest. */
+.sections > * {
+  margin-bottom: 20px;
+  break-inside: avoid;
 }
 </style>

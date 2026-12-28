@@ -108,7 +108,7 @@ const groups = computed(() =>
 
 h2 {
   margin: 0 6px;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   font-weight: 600;
 }
 
@@ -132,7 +132,7 @@ ul {
   gap: 6px;
   min-height: var(--target-min);
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: var(--radius-sm);
   background: var(--color-raised);
   color: var(--color-text);
   text-decoration: none;
@@ -159,7 +159,7 @@ ul {
 }
 
 .code {
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
   color: var(--color-text-muted);
 }
@@ -173,12 +173,12 @@ ul {
 .waiting-on {
   align-self: flex-start;
   color: var(--color-accent);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
 .meta {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }

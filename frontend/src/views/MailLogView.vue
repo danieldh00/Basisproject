@@ -138,7 +138,7 @@ watch(failedOnly, load)
 }
 
 .badge {
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 

@@ -229,7 +229,7 @@ async function move(id: string, by: -1 | 1): Promise<void> {
 }
 
 .icon {
-  font-size: 1.375rem;
+  font-size: var(--text-xl);
 }
 
 .text {
@@ -346,7 +346,7 @@ async function move(id: string, by: -1 | 1): Promise<void> {
 
 .phone-screen .meta {
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .phone-screen .groups {
@@ -370,8 +370,8 @@ async function move(id: string, by: -1 | 1): Promise<void> {
 
 .phone-screen .btn.primary {
   border-color: var(--color-accent);
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--color-fill);
+  color: var(--color-fill-text);
 }
 
 .phone-screen .btn:disabled {

@@ -457,6 +457,7 @@ function onDismiss(): void {
       </div>
     </div>
 
+    <div class="filters">
     <div
       class="views"
       role="group"
@@ -485,6 +486,7 @@ function onDismiss(): void {
       :counts="chipCounts"
       label="Welke taken op het bord"
     />
+    </div>
 
     <form
       v-if="addingSection"
@@ -671,7 +673,7 @@ function onDismiss(): void {
 
 h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
 }
 
 .head-actions {
@@ -682,6 +684,13 @@ h2 {
   margin-left: auto;
 }
 
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
 
 .views {
   display: inline-flex;
@@ -700,13 +709,13 @@ h2 {
   background: none;
   color: var(--color-text-muted);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
 .view-btn[aria-pressed='true'] {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--color-fill);
+  color: var(--color-fill-text);
   font-weight: 600;
 }
 
@@ -731,7 +740,7 @@ h2 {
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
   background: var(--color-surface);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .suggest span {
@@ -760,6 +769,16 @@ h2 {
 
 /* Phone (ADR 0032): one column at a time, picked with a row of buttons (same pattern as the project board). */
 @media (width < 720px) {
+  .head-actions {
+    gap: 6px;
+    margin-left: 0;
+  }
+
+  .head-actions .btn {
+    padding: 0 10px;
+    font-size: var(--text-sm);
+  }
+
   .column-picker {
     display: flex;
     flex-wrap: wrap;
@@ -782,14 +801,14 @@ h2 {
     background: none;
     color: var(--color-text-muted);
     font: inherit;
-    font-size: 0.8125rem;
+    font-size: var(--text-sm);
     line-height: 1.2;
     overflow-wrap: anywhere;
     cursor: pointer;
   }
 
   .pick[aria-pressed='true'] {
-    background: var(--color-surface);
+    background: var(--color-selected);
     color: var(--color-text);
     font-weight: 600;
   }

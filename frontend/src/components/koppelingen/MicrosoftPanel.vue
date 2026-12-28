@@ -443,7 +443,7 @@ async function remove(): Promise<void> {
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 h2:focus {
@@ -476,7 +476,7 @@ h2:focus {
 
 .code {
   font-family: ui-monospace, monospace;
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
   letter-spacing: 0.08em;
   overflow-wrap: anywhere;
 }

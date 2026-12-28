@@ -113,7 +113,7 @@ async function submit(): Promise<void> {
 <style scoped>
 h2 {
   margin: 0 0 12px;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 .btn-primary {

@@ -229,7 +229,7 @@ h1 {
   display: inline-flex;
   align-items: center;
   min-height: 1.5rem;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .meta {
@@ -237,7 +237,7 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 8px;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   color: var(--color-text-muted);
 }
 
@@ -257,7 +257,7 @@ h1 {
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 14px;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   color: var(--color-text-muted);
 }
 
@@ -267,7 +267,7 @@ h1 {
 
 .counts b {
   color: var(--color-text);
-  font-size: 0.9375rem;
+  font-size: var(--text-md);
   font-variant-numeric: tabular-nums;
 }
 
@@ -276,7 +276,7 @@ h1 {
   border-radius: var(--radius-pill);
   background: var(--color-highlight);
   color: var(--color-text);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -303,6 +303,20 @@ h1 {
   flex-direction: column;
   gap: 20px;
   min-width: 0;
+}
+
+/* Phone: the button beside the name, so the board starts higher on the screen. */
+@media (width < 720px) {
+  .head {
+    flex-wrap: nowrap;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .edit {
+    padding: 0 14px;
+    font-size: var(--text-md);
+  }
 }
 
 @media (width >= 1024px) {

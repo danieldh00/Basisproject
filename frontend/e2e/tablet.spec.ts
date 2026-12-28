@@ -6,6 +6,7 @@ import { mockKitchen, RECIPE, WINE } from './support/kitchen-mock'
 import { findLayoutProblems } from './support/layout'
 import { reportIds, reportProjectId } from './support/reports-mock'
 import { expect, test } from './support/test'
+import { useLight } from './support/theme'
 
 /** The app on an iPad of 12.9 inch, upright and on its side, and beside another app (ADR 0105). */
 const LIST = '0193a1c2-7d4e-7f00-9000-000000000001'
@@ -50,7 +51,9 @@ for (const [name, viewport] of Object.entries(sizes)) {
     test.use({ viewport })
 
     for (const path of screens) {
+      // Dark upright and light on its side: both modes are checked without a double run.
       test(`layout and accessibility of ${path}`, async ({ page }) => {
+        if (name === 'on its side') await useLight(page)
         await open(page, path)
         await expect(page.locator('.form-error')).toHaveCount(0)
         expect(await findLayoutProblems(page)).toEqual([])

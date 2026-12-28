@@ -46,7 +46,7 @@ const options: { value: IdeaFilter; label: string }[] = [
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 

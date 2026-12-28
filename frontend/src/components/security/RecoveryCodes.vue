@@ -78,7 +78,7 @@ code {
   padding: 6px 10px;
   border-radius: var(--radius-sm);
   background: var(--color-column);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .actions {

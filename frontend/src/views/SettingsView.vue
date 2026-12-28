@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
+import { computed, nextTick, onMounted, useTemplateRef, watch } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { isBuilder, isMember, isRecipes, session } from '@/session'
 
 /**
  * Instellingen (ADR 0025): everything that is set up once lives here, apart from the daily screens.
- * A side menu on the left (a row of buttons on a narrow screen), the chosen part on the right with its own
+ * A side menu on the left (on a narrow screen one row that scrolls sideways), the chosen part on the right with its own
  * list and side panel. Add a part here and as a child route of `/instellingen`.
  */
 const parts = [
@@ -24,6 +24,23 @@ const parts = [
 // A member or builder only has their own account here (ADR 0026).
 const onlyAccount = computed(() => session.user?.two_factor_enabled === false || isMember.value || isBuilder.value || isRecipes.value)
 const visibleParts = computed(() => (onlyAccount.value ? parts.filter((part) => part.to.name === 'security') : parts))
+
+const route = useRoute()
+const list = useTemplateRef<HTMLUListElement>('list')
+
+/** The row of a narrow screen starts at the left; bring the open part into view. Only the row moves, never the page. */
+function showActive(): void {
+  const row = list.value
+  const active = row?.querySelector<HTMLElement>('.active')
+  if (row && active) row.scrollLeft = active.offsetLeft - (row.clientWidth - active.offsetWidth) / 2
+}
+
+watch(() => route.path, () => nextTick(showActive))
+onMounted(() => {
+  showActive()
+  // The names are wider once the font is there.
+  void (document as { fonts?: FontFaceSet }).fonts?.ready.then(showActive)
+})
 </script>
 
 <template>
@@ -35,7 +52,10 @@ const visibleParts = computed(() => (onlyAccount.value ? parts.filter((part) => 
       <p class="eyebrow">
         Instellingen
       </p>
-      <ul>
+      <ul
+        ref="list"
+        data-layout-scroll-x
+      >
         <li
           v-for="part in visibleParts"
           :key="part.label"
@@ -84,7 +104,7 @@ const visibleParts = computed(() => (onlyAccount.value ? parts.filter((part) => 
 .eyebrow {
   margin: 0 0 8px;
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -115,8 +135,12 @@ ul {
 }
 
 .part.active {
-  background: var(--color-inverse-bg);
-  color: var(--color-inverse-text);
+  background: var(--color-selected);
+  box-shadow: var(--shadow-card);
+}
+
+.part.active .label {
+  color: var(--color-accent);
 }
 
 .label {
@@ -125,11 +149,7 @@ ul {
 
 .hint {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
-}
-
-.part.active .hint {
-  color: var(--color-inverse-text);
+  font-size: var(--text-sm);
 }
 
 .settings-content {
@@ -140,10 +160,24 @@ ul {
   min-width: 0;
 }
 
-/* Narrow screen: the parts as a wrapping row of buttons above the content, without the explanation. */
+/* Narrow screen: the parts as one row above the content that scrolls sideways, without the explanation. */
 @media (width < 1024px) {
+  .eyebrow,
   .hint {
     display: none;
+  }
+
+  ul {
+    position: relative;
+    flex-wrap: nowrap;
+    margin: 0 calc(-1 * var(--space-page));
+    padding: 4px var(--space-page);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .part {
+    white-space: nowrap;
   }
 }
 

@@ -76,7 +76,7 @@ async function toggle(event: Event): Promise<void> {
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .switch {
@@ -91,7 +91,6 @@ h3 {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .hint {

@@ -1,16 +1,19 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+
 import HomeTile from './HomeTile.vue'
-import type { Tile } from './tiles'
+import { fillRows, type Tile } from './tiles'
 
 /** The buttons of a start screen, on the dashboard and in the phone app. */
-defineProps<{ tiles: readonly Tile[] }>()
+const props = defineProps<{ tiles: readonly Tile[] }>()
+const filled = computed(() => fillRows(props.tiles))
 </script>
 
 <template>
   <nav aria-label="Onderdelen">
     <ul class="tiles">
       <li
-        v-for="tile in tiles"
+        v-for="tile in filled"
         :key="tile.key"
         :class="tile.size"
       >
@@ -33,7 +36,9 @@ defineProps<{ tiles: readonly Tile[] }>()
   list-style: none;
 }
 
-.large {
+.large,
+.tiles:not(:has(.large)) > :last-child:nth-child(odd),
+.tiles:has(.large) > :last-child:nth-child(even) {
   grid-column: span 2;
 }
 
@@ -49,11 +54,15 @@ defineProps<{ tiles: readonly Tile[] }>()
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
-  .large {
+  .tiles > .large {
     grid-row: span 2;
   }
 
-  .wide {
+  .tiles > li:not(.large) {
+    grid-column: span 1;
+  }
+
+  .tiles > li.wide {
     grid-column: span 2;
   }
 }

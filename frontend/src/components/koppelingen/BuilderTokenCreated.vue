@@ -98,7 +98,7 @@ function selectAll(event: Event): void {
 
 h3 {
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .status {
@@ -107,7 +107,7 @@ h3 {
 
 .mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 textarea.mono {

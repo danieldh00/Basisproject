@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 
 import { useSubmit } from '@/composables/useSubmit'
 import { session } from '@/session'
+import { setTheme, theme } from '@/theme'
 
 import PushTopics from '../components/PushTopics.vue'
 import { disablePush, enablePush, pushEnabled, pushSupport } from '../push'
@@ -97,6 +98,31 @@ async function toggle(): Promise<void> {
         <PushTopics v-if="enabled" />
       </template>
     </section>
+    <section class="card stack">
+      <h2 id="weergave">
+        Weergave
+      </h2>
+      <div
+        class="segmented themes"
+        role="group"
+        aria-labelledby="weergave"
+      >
+        <button
+          type="button"
+          :aria-pressed="theme === 'dark'"
+          @click="setTheme('dark')"
+        >
+          Donker
+        </button>
+        <button
+          type="button"
+          :aria-pressed="theme === 'light'"
+          @click="setTheme('light')"
+        >
+          Licht
+        </button>
+      </div>
+    </section>
     <section class="card">
       <h2>Offline</h2>
       <p class="hint">
@@ -105,3 +131,10 @@ async function toggle(): Promise<void> {
     </section>
   </main>
 </template>
+
+<style scoped>
+.themes {
+  width: 100%;
+  max-width: 320px;
+}
+</style>

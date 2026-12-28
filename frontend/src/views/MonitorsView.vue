@@ -186,14 +186,6 @@ function percent(value: number | null): string {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
 .head .btn {
   display: inline-flex;
   align-items: center;
@@ -254,7 +246,7 @@ function percent(value: number | null): string {
 
 h2 {
   margin: 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 
@@ -269,7 +261,7 @@ h2 {
   gap: 4px 16px;
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .figures strong {

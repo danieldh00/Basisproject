@@ -203,7 +203,7 @@ describe('wine screens', () => {
   it('adds a photo to an existing wine and shows it', async () => {
     const wrapper = await mountAt(WineView, `/wijn/${wine.id}`, { id: wine.id })
     expect(wrapper.find('img.bottle').exists()).toBe(false)
-    expect(wrapper.text()).toContain('Foto toevoegen')
+    expect(wrapper.text()).toContain('+ Foto')
 
     const input = wrapper.find('#wine-photo')
     Object.defineProperty(input.element, 'files', { value: [new File(['x'], 'fles.jpg', { type: 'image/jpeg' })], configurable: true })

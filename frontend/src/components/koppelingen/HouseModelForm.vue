@@ -151,7 +151,7 @@ p {
 }
 
 h3 {
-  font-size: 1rem;
+  font-size: var(--text-base);
 }
 
 .file {

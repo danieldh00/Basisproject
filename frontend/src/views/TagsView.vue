@@ -153,7 +153,7 @@ function usage(projects: number, ideas: number): string {
 
 .usage {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .panel-area {

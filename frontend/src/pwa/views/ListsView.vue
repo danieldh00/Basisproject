@@ -127,7 +127,7 @@ function remove(id: string, title: string): void {
       {{ error }}
     </p>
     <form
-      class="form"
+      class="form add"
       @submit.prevent="add"
     >
       <input
@@ -152,6 +152,8 @@ function remove(id: string, title: string): void {
 
 <style scoped>
 .list-link { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }
-.icon { font-size: 1.5rem; }
+.add { flex-direction: row; gap: 8px; }
+.add .input { flex: 1; min-width: 0; }
+.icon { font-size: var(--text-2xl); }
 .small { min-width: var(--target-min); }
 </style>

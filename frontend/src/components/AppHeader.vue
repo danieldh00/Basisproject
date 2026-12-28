@@ -10,6 +10,7 @@ import { endPushOnSignOut } from '@/pwa/push'
 import { clearCachedData } from '@/pwa/updates'
 
 import { isBuilder, isMember, isRecipes, session, signOut } from '@/session'
+import { theme, toggleTheme } from '@/theme'
 
 interface NavItem {
   label: string
@@ -190,7 +191,21 @@ async function onSignOut(): Promise<void> {
         </li>
         <li>
           <button
-            class="nav-link sign-out"
+            class="nav-link action"
+            type="button"
+            @click="toggleTheme"
+          >
+            <svg
+              class="nav-icon"
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+            ><path :d="theme === 'light' ? partIcons.moon : partIcons.sun" /></svg>
+            {{ theme === 'light' ? 'Donker' : 'Licht' }}<span class="visually-hidden">, {{ theme === 'light' ? 'donkere modus' : 'lichte modus' }} aanzetten</span>
+          </button>
+        </li>
+        <li>
+          <button
+            class="nav-link action"
             type="button"
             :disabled="busy"
             @click="onSignOut"
@@ -231,7 +246,7 @@ async function onSignOut(): Promise<void> {
   gap: 12px;
   min-height: var(--target-min);
   font-weight: 700;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 /* With a menu the logo is enough; the name is for the sign-in page. */
@@ -290,18 +305,19 @@ ul {
   padding: 0 5px;
   border-radius: var(--radius-pill);
   background: var(--color-lit);
-  color: var(--color-accent-text);
-  font-size: 0.75rem;
+  color: var(--color-lit-text);
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 
 .nav-link.router-link-active {
-  background: var(--color-raised);
+  background: var(--color-selected);
+  box-shadow: var(--shadow-card);
   color: var(--color-accent);
   font-weight: 500;
 }
 
-.sign-out {
+.action {
   border: 0;
   background: none;
   font: inherit;
@@ -365,8 +381,8 @@ ul {
     gap: 4px;
     min-height: 60px;
     padding: 0 2px;
-    border-radius: 16px;
-    font-size: 0.75rem;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-xs);
     font-weight: 500;
     text-align: center;
   }

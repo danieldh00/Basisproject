@@ -102,7 +102,16 @@ async function onSubmit(): Promise<void> {
         class="close"
         aria-label="Nieuwe melding sluiten"
       >
-        ✕
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          width="20"
+          height="20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+        ><path d="M6 6l12 12M18 6L6 18" /></svg>
       </RouterLink>
     </div>
     <p
@@ -311,7 +320,7 @@ async function onSubmit(): Promise<void> {
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 .close {

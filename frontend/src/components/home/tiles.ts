@@ -80,3 +80,21 @@ export function tiles({ dashboard, monitors, parts }: TileData): Tile[] {
   const kitchen = parts === null || parts.includes('recipes')
   return all.filter((tile) => kitchen || (tile.key !== 'recipes' && tile.key !== 'wines'))
 }
+
+/** Columns of the grid on a wide screen (TileGrid.vue); a large tile takes two by two of them. */
+const COLUMNS = 4
+const CELLS = { large: 4, wide: 2, small: 1 } as const
+
+/** Makes the last small tiles wide until the rows are full, so the grid ends without a hole. */
+export function fillRows(tiles: readonly Tile[]): Tile[] {
+  const cells = tiles.reduce((sum, tile) => sum + CELLS[tile.size ?? 'small'], 0)
+  let missing = (COLUMNS - (cells % COLUMNS)) % COLUMNS
+  return [...tiles]
+    .reverse()
+    .map((tile) => {
+      if (missing === 0 || tile.size !== undefined) return tile
+      missing -= 1
+      return { ...tile, size: 'wide' as const }
+    })
+    .reverse()
+}

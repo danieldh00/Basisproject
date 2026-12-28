@@ -102,7 +102,7 @@ td {
 
 th {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
@@ -111,7 +111,11 @@ tbody tr:last-child td {
 }
 
 tr.selected td {
-  background: var(--tone-orange-bg);
+  background: var(--color-raised);
+}
+
+tr.selected td:first-child {
+  box-shadow: inset 3px 0 var(--color-accent);
 }
 
 tr.deleted td {
@@ -132,6 +136,6 @@ tr.deleted td {
 
 .muted {
   color: var(--color-text-muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 </style>

@@ -241,7 +241,7 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   color: var(--color-text-muted);
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   transform: translateY(-50%);
   pointer-events: none;
 }
@@ -266,7 +266,7 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 10px 16px 4px;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
@@ -288,7 +288,7 @@ onBeforeUnmount(() => {
 .code,
 .meta {
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 

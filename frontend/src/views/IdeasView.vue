@@ -184,14 +184,6 @@ async function onUndo(): Promise<void> {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
 .notice {
   display: flex;
   flex-wrap: wrap;
@@ -244,6 +236,6 @@ async function onUndo(): Promise<void> {
   align-items: center;
   min-height: 32px;
   margin-left: auto;
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 </style>

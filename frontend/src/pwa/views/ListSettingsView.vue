@@ -272,6 +272,6 @@ function removeList(): void {
 .add { display: flex; gap: 8px; margin-top: 8px; }
 .add .input { flex: 1; min-width: 0; }
 .small { min-width: var(--target-min); }
-h2 { margin: 0 0 4px; font-size: 0.95rem; }
+h2 { margin: 0 0 4px; font-size: var(--text-base); }
 h2.all { margin-top: 12px; }
 </style>

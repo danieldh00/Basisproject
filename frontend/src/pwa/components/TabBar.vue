@@ -148,7 +148,7 @@ watch(() => route.fullPath, () => {
   padding: 4px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-pill);
-  background: color-mix(in srgb, var(--color-raised) 82%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 96%, transparent);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
@@ -156,15 +156,16 @@ watch(() => route.fullPath, () => {
 
 .tab {
   display: flex;
-  flex: 1 1 0;
+  /* By the length of the label, so the longest one also fits its pill with seven tabs. */
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
   min-width: 0;
-  border-radius: 18px;
+  border-radius: calc(var(--radius-pill) - 4px);
   color: var(--color-text-muted);
-  font-size: 0.64rem;
+  font-size: var(--text-2xs);
   letter-spacing: -0.02em;
   font-weight: 600;
   text-decoration: none;
@@ -183,8 +184,8 @@ watch(() => route.fullPath, () => {
   min-width: 200px;
   padding: 6px;
   border: 1px solid var(--color-border);
-  border-radius: 18px;
-  background: color-mix(in srgb, var(--color-raised) 94%, transparent);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
   box-shadow: var(--shadow-float);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
@@ -204,7 +205,7 @@ watch(() => route.fullPath, () => {
 
 .tab.active {
   background: var(--color-lit);
-  color: var(--color-accent-text);
+  color: var(--color-lit-text);
 }
 
 /* Tablet: the same tabs as a menu on the left, "Meer" at the bottom. */
@@ -232,7 +233,7 @@ watch(() => route.fullPath, () => {
 
   .tab {
     flex: 0 0 64px;
-    font-size: 0.75rem;
+    font-size: var(--text-xs);
   }
 
   button.tab {

@@ -69,7 +69,7 @@ async function install(): Promise<void> {
       class="notice"
       role="status"
     >
-      Update beschikbaar.
+      <p>Update beschikbaar.</p>
       <button
         type="button"
         class="btn primary"
@@ -82,15 +82,15 @@ async function install(): Promise<void> {
       v-if="showTip"
       class="notice"
     >
-      <template v-if="ios">
+      <p v-if="ios">
         Zet de app op je beginscherm: tik op Delen en kies <strong>Zet op beginscherm</strong>. Alleen zo werken pushmeldingen op een iPhone of iPad.
-      </template>
-      <template v-else-if="installEvent">
+      </p>
+      <p v-else-if="installEvent">
         Installeer de app voor een eigen icoon en pushmeldingen.
-      </template>
-      <template v-else>
+      </p>
+      <p v-else>
         Installeer de app via het browsermenu: <strong>App installeren</strong>.
-      </template>
+      </p>
       <button
         v-if="installEvent"
         type="button"
@@ -121,7 +121,18 @@ async function install(): Promise<void> {
   padding: 8px var(--gap-page) 0;
 }
 
-.notices .btn + .btn {
-  margin-left: 8px;
+div.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+div.notice > p {
+  flex: 1 1 180px;
+}
+
+.notice .btn {
+  margin: 0;
 }
 </style>

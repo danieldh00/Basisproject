@@ -409,7 +409,7 @@ onBeforeUnmount(() => {
 }
 
 .body {
-  font-size: 1.35rem;
+  font-size: var(--text-xl);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -422,8 +422,8 @@ onBeforeUnmount(() => {
 }
 
 .pill.hot {
-  background: var(--color-accent);
-  color: var(--color-accent-text);
+  background: var(--color-fill);
+  color: var(--color-fill-text);
   font-weight: 600;
 }
 
@@ -457,7 +457,7 @@ onBeforeUnmount(() => {
 
 .clock {
   display: block;
-  font-size: 2.2rem;
+  font-size: var(--text-3xl);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -538,13 +538,13 @@ onBeforeUnmount(() => {
   }
 
   .body {
-    font-size: 1.9rem;
+    font-size: var(--text-3xl);
   }
 
   .needed,
   .cue,
   .soon {
-    font-size: 1.15rem;
+    font-size: var(--text-lg);
   }
 
   .needed li {
@@ -552,7 +552,7 @@ onBeforeUnmount(() => {
   }
 
   .clock {
-    font-size: 3.6rem;
+    font-size: var(--text-4xl);
     line-height: 1.1;
   }
 
@@ -562,7 +562,7 @@ onBeforeUnmount(() => {
 
   .cook .btn {
     min-height: 56px;
-    font-size: 1.1rem;
+    font-size: var(--text-lg);
   }
 }
 </style>

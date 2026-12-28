@@ -98,7 +98,6 @@ async function onCreated(report: ReportDetail): Promise<void> {
 
   <TaskChips
     v-model="chip"
-    class="filters"
     :counts="chipCounts"
   />
 
@@ -146,14 +145,6 @@ async function onCreated(report: ReportDetail): Promise<void> {
 </template>
 
 <style scoped>
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-}
-
 .badge {
   display: inline-block;
   margin-left: 8px;
@@ -161,13 +152,9 @@ async function onCreated(report: ReportDetail): Promise<void> {
   border-radius: var(--radius-pill);
   background: var(--tone-orange-bg);
   color: var(--tone-orange-text);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 600;
   vertical-align: middle;
-}
-
-.filters {
-  margin: 16px 0;
 }
 
 .layout {

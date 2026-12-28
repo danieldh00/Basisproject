@@ -226,13 +226,13 @@ const checkError = computed(() => {
 }
 
 dt {
-  font-size: 0.875rem;
+  font-size: var(--text-md);
   color: var(--color-text-muted, inherit);
 }
 
 dd {
   margin: 4px 0 0;
-  font-size: 1.0625rem;
+  font-size: var(--text-lg);
   overflow-wrap: anywhere;
 }
 

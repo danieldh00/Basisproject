@@ -16,7 +16,7 @@
   padding: 5px var(--space-page);
   background: var(--color-column);
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   text-align: center;
 }
 </style>

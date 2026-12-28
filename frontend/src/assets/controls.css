@@ -1,0 +1,103 @@
+/*
+ * Form controls in the style of the dashboard and the mobile app, in both modes. Native elements, only drawn differently.
+ * The house page does not load this file.
+ */
+input:where([type='checkbox'], [type='radio']) {
+  display: inline-grid;
+  flex: none;
+  place-content: center;
+  /* The smallest target (WCAG 2.2). */
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  appearance: none;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: 7px;
+  background: var(--color-input);
+  cursor: pointer;
+}
+
+input:where([type='radio']) {
+  border-radius: 50%;
+}
+
+input:where([type='checkbox'], [type='radio']):checked {
+  border-color: var(--color-accent);
+  background: var(--color-fill);
+}
+
+input:where([type='checkbox'], [type='radio'])::before {
+  width: 14px;
+  height: 14px;
+  background: var(--color-fill-text);
+  clip-path: polygon(8% 52%, 20% 40%, 40% 60%, 80% 16%, 93% 28%, 41% 84%);
+  content: none;
+}
+
+input:where([type='radio'])::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  clip-path: none;
+}
+
+input:where([type='checkbox'], [type='radio']):checked::before {
+  content: '';
+}
+
+input:where([type='checkbox'], [type='radio']):disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+select.input {
+  padding-right: 38px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--color-text-muted) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--color-text-muted) 50%);
+  background-repeat: no-repeat;
+  background-position:
+    right 20px center,
+    right 14px center;
+  background-size: 6px 6px;
+}
+
+/* Room between a field and the label of the next one; the label stays close to its own field. */
+.form > :not(label) + label:not(:has(input)),
+.form > :not(label) + fieldset {
+  margin-top: 10px;
+}
+
+input[type='file'] {
+  max-width: 100%;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+input[type='file']::file-selector-button {
+  min-height: var(--target-min);
+  margin-right: 12px;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-button);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+::placeholder {
+  color: var(--color-text-muted);
+  opacity: 0.8;
+}
+
+/* Windows high contrast draws its own controls. */
+@media (forced-colors: active) {
+  input:where([type='checkbox'], [type='radio']),
+  select.input {
+    appearance: auto;
+  }
+}

@@ -1,6 +1,7 @@
 # ADR 0107: Avondlicht, één donkere stijl voor dashboard en app
 
 Status: aanvaard, 2026-12-25. Vervangt de vormgeving uit ADR 0007 en de plek van de tegels op Start uit ADR 0053.
+Het punt "alleen donker, geen schakelaar" is vervangen door ADR 0109.
 
 ## Aanleiding
 

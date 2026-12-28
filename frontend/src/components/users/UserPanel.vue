@@ -467,7 +467,7 @@ async function copyLink(): Promise<void> {
 
 h2 {
   margin: 0;
-  font-size: 1.125rem;
+  font-size: var(--text-lg);
 }
 
 .close {
@@ -520,7 +520,6 @@ h2 {
   width: 24px;
   height: 24px;
   margin: 0;
-  accent-color: var(--color-accent);
 }
 
 .tester {

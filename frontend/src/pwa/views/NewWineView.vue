@@ -125,7 +125,10 @@ async function save(): Promise<void> {
         </p>
       </div>
       <div>
-        <span id="w-kind">Soort</span>
+        <span
+          id="w-kind"
+          class="label"
+        >Soort</span>
         <div
           class="segmented"
           role="group"
@@ -225,6 +228,10 @@ async function save(): Promise<void> {
 </template>
 
 <style scoped>
+.card > div + div {
+  margin-top: 14px;
+}
+
 .hero {
   display: block;
   width: 100%;

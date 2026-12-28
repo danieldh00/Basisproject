@@ -90,7 +90,7 @@ const shown = computed(() => (projects.data.value ?? []).slice(0, 5))
 
 <style scoped>
 .intro h1 {
-  font-size: 1.625rem;
+  font-size: var(--text-2xl);
   line-height: 1.2;
 }
 
