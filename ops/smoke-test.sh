@@ -71,11 +71,6 @@ ok "/api/status"
 expect / '<div id="app"' "SPA index.html"
 expect /some/client/route '<div id="app"' "SPA history fallback"
 ok "SPA and history fallback"
-# A build file that is gone is a plain 404, never index.html under its name (a browser would keep that for a year).
-gone="$(compose exec -T web wget -S -qO- http://127.0.0.1:8080/assets/gone-123.js 2>&1 || true)"
-grep -q 'HTTP/1.1 404' <<<"$gone" || fail "/assets/ of an older build must answer 404"
-grep -qi 'cache-control: no-store' <<<"$gone" || fail "a missing asset must not be kept"
-ok "missing asset is a 404"
 expect /robots.txt 'Disallow: /' "robots.txt"
 ok "robots.txt disallows all"
 # MCP connector (ADR 0019): metadata reachable through Caddy, /mcp refuses without a token.
@@ -120,6 +115,13 @@ ok "queued mail is processed by the queue worker with the default log mailer"
 # (localhost is a secure context) and Sanctum treats the request as stateful (SANCTUM_STATEFUL_DOMAINS=localhost).
 CURL_IMAGE=curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
 mkdir -m 777 "$WORK/jar"
+# A build file that is gone is a plain 404, never index.html under its name (a browser would keep that for a year).
+# With curl: the wget of the image stops at the status line of a 404, before the headers.
+gone="$(docker run --rm --network "${STACK_NAME}_web" "$CURL_IMAGE" -sS -D - -o /dev/null http://web:8080/assets/gone-123.js)" ||
+  fail "GET /assets/gone-123.js"
+grep -q '^HTTP/1.1 404' <<<"$gone" || fail "/assets/ of an older build must answer 404: $gone"
+grep -qi '^cache-control: no-store' <<<"$gone" || fail "a missing asset must not be kept: $gone"
+ok "missing asset is a 404 that is not kept"
 OWNER=owner@example.test OWNER_PW="smoke-$(head -c 12 /dev/urandom | base64 | tr -d '/+=')"
 printf '%s\n' "$OWNER_PW" | compose exec -T queue php artisan auth:create-owner "$OWNER" --password-stdin >/dev/null ||
   fail "auth:create-owner"
