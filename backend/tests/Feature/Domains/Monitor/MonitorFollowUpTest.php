@@ -151,6 +151,22 @@ final class MonitorFollowUpTest extends TestCase
         DashboardServer::actingAs($owner)->tool(ListMonitorsTool::class, ['project' => 'Bestaat niet'])->assertHasErrors();
     }
 
+    public function test_a_monitor_that_is_switched_off_does_not_count_for_the_worst_state(): void
+    {
+        $owner = $this->owner();
+        $on = $this->monitor('http', ['name' => 'On']);
+        $on->forceFill(['state' => 'up'])->save();
+        $this->monitor('http', ['name' => 'Off', 'url' => 'https://off.example/', 'enabled' => false])->forceFill(['state' => 'unknown'])->save();
+
+        DashboardServer::actingAs($owner)->tool(ListMonitorsTool::class, [])->assertOk()
+            ->assertStructuredContentPath('worst_state', 'up')
+            ->assertSee('Off');
+
+        $on->forceFill(['enabled' => false])->save();
+        DashboardServer::actingAs($owner)->tool(ListMonitorsTool::class, [])->assertOk()
+            ->assertStructuredContentPath('worst_state', null);
+    }
+
     public function test_the_mcp_tool_is_for_the_owner_only(): void
     {
         $member = User::factory()->withTwoFactor()->create(['role' => 'member']);
