@@ -24,6 +24,12 @@ async function show(data: object) {
 describe('VersionView', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('says when the server itself still needs an update by hand', async () => {
+    expect((await show({ ...base, stack_outdated: true })).text()).toContain('0003-repo-bijwerken.sh')
+    expect((await show({ ...base, stack_outdated: false })).text()).not.toContain('0003-repo-bijwerken.sh')
+    expect((await show(base)).text()).not.toContain('0003-repo-bijwerken.sh')
+  })
+
   it('shows installed, latest and MCP version with an update notice', async () => {
     const wrapper = await show(base)
     expect(wrapper.get('.status').text()).toContain('Update beschikbaar')

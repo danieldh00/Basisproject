@@ -37,6 +37,8 @@ ENV APP_ENV=production \
 COPY ops/docker/app/php.ini /usr/local/etc/php/conf.d/zz-app.ini
 COPY ops/docker/app/fpm.conf /usr/local/etc/php-fpm.d/zz-app.conf
 COPY ops/docker/app/entrypoint.sh /usr/local/bin/app-entrypoint
+# The stack this version was tested with; Instellingen → Versie compares it with the one on the server.
+COPY ops/compose.yaml /usr/share/dashboard/compose.yaml
 COPY --from=vendor --chown=root:root /var/www/html /var/www/html
 # Code is read-only for the runtime user; only storage/ and bootstrap/cache/ are writable.
 RUN chmod 0755 /usr/local/bin/app-entrypoint \

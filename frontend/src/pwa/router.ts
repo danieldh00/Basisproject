@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteLocationRaw } from 'vue-router'
 
 import type { PwaPartName } from '@/api/pwa'
+import { reloadOnStaleBuild } from '@/router/staleBuild'
 import { refreshSession, session } from '@/session'
 
 import { clientFor } from './client'
@@ -159,6 +160,7 @@ router.beforeEach(async (to) => {
   return true
 })
 
+reloadOnStaleBuild(router)
 router.afterEach(() => {
   scrollToTop()
 })

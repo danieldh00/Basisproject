@@ -4,6 +4,7 @@ namespace App\Domains\Status;
 
 use App\Domains\Mcp\DashboardServer;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
 use Laravel\Mcp\Server\Attributes\Version;
 use ReflectionClass;
 
@@ -45,6 +46,22 @@ final class AppVersion
         }
 
         return preg_match('/^\d+\.\d+\.\d+$/', self::installed()) === 1 && self::installed() !== '0.0.0' ? self::RELEASE : self::UNKNOWN;
+    }
+
+    /**
+     * Whether the stack on the server (ops/compose.yaml: PostgreSQL, cloudflared, mounts) is another one than this version
+     * was tested with. Images of the app install themselves, that file only with server task 0003. Null outside an image.
+     */
+    public static function stackOutdated(): ?bool
+    {
+        $shipped = config()->string('app.stack.shipped');
+        $server = config()->string('app.stack.server');
+        if (! is_file($shipped)) {
+            return null;
+        }
+
+        // A stack from before this check does not show its file to the app, so it is older for sure.
+        return ! is_file($server) || File::hash($shipped, 'sha256') !== File::hash($server, 'sha256');
     }
 
     /** The version of the MCP server, read from its attribute so there is one source. */

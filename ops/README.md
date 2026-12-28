@@ -197,8 +197,12 @@ processors, hooguit 3 GB geheugen, en krijgt alleen tijd die andere containers n
 | `0008-vanaf-pve-inrichten.sh <sha> [opties]` | op de PVE-host: alles hieronder in één keer, via de guest agent |
 | `0009-apps01-inrichten.sh` | in de VM (aangeroepen door 0008): Docker, 0001, `.env`, tunnel, 0002, timer, `/up` |
 
-App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/` vragen servertaak 0003 met
-de nieuwe SHA (staat in de PR).
+App-wijzigingen komen vanzelf binnen via images. Wijzigingen in `ops/`, ook nieuwe images van PostgreSQL en cloudflared in
+`ops/compose.yaml`, vragen servertaak 0003 met de nieuwe SHA. Instellingen → Versie meldt dat zolang het nodig is. De SHA is
+de commit van de geïnstalleerde versie: op GitHub bij Releases, `vX.Y.Z`, klik op de commit en kopieer de volledige SHA.
+
+- [ ] `sudo /opt/dashboard/<stack>/repo/ops/servertaken/0003-repo-bijwerken.sh <stack> <sha>`
+- Controle: de melding op Instellingen → Versie is weg; `docker ps --filter name=<stack>-db` toont `healthy`.
 
 ## Host beveiligen (audit M0-03)
 

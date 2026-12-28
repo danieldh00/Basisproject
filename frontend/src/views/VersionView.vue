@@ -126,6 +126,13 @@ const checkError = computed(() => {
     >
       {{ status.text }}
     </p>
+    <p
+      v-if="info.stack_outdated === true"
+      class="status update"
+      role="status"
+    >
+      De serverinrichting (<code>ops/compose.yaml</code>, met PostgreSQL en de tunnel) hoort bij een andere versie en werkt zichzelf niet bij. Draai op de server <code>0003-repo-bijwerken.sh</code> met de commit van deze versie; de stappen staan in <code>ops/README.md</code>.
+    </p>
     <dl class="facts">
       <div>
         <dt>Geïnstalleerd</dt>

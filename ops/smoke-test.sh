@@ -49,6 +49,10 @@ compose exec -T app sh -c 'echo x >/light/smoke' && compose exec -T scheduler rm
 compose --profile light config --format json | grep -q '"network_mode": "none"' || fail "light has a network"
 ok "folder for the light shared between app and scheduler"
 
+# Instellingen → Versie compares the stack on the server with the one in the image: here they are the same.
+compose exec -T app cmp /usr/share/dashboard/compose.yaml /run/ops/compose.yaml || fail "app cannot see ops/compose.yaml of the server"
+ok "app sees the stack it runs in"
+
 get() { compose exec -T web wget -S -qO- "http://127.0.0.1:8080$1" 2>&1; }
 
 out="$(get /up)" || fail "/up"
@@ -67,6 +71,11 @@ ok "/api/status"
 expect / '<div id="app"' "SPA index.html"
 expect /some/client/route '<div id="app"' "SPA history fallback"
 ok "SPA and history fallback"
+# A build file that is gone is a plain 404, never index.html under its name (a browser would keep that for a year).
+gone="$(compose exec -T web wget -S -qO- http://127.0.0.1:8080/assets/gone-123.js 2>&1 || true)"
+grep -q 'HTTP/1.1 404' <<<"$gone" || fail "/assets/ of an older build must answer 404"
+grep -qi 'cache-control: no-store' <<<"$gone" || fail "a missing asset must not be kept"
+ok "missing asset is a 404"
 expect /robots.txt 'Disallow: /' "robots.txt"
 ok "robots.txt disallows all"
 # MCP connector (ADR 0019): metadata reachable through Caddy, /mcp refuses without a token.

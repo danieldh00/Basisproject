@@ -70,15 +70,18 @@ ALTER DEFAULT PRIVILEGES FOR ROLE app_migrate IN SCHEMA public GRANT EXECUTE ON 
 SQL
 docker exec -i "$CONTAINER" pg_restore -U postgres -d app --no-owner --role=app_migrate --exit-on-error <"$DUMP"
 
-query() { docker exec "$CONTAINER" psql -U postgres -d app -tAc "$1"; }
+# -q: without it psql also prints the tag of every command, such as SET.
+query() { docker exec "$CONTAINER" psql -U postgres -d app -qtAc "$1"; }
 migrations="$(query 'select count(*) from migrations')"
 [[ "$migrations" =~ ^[0-9]+$ ]] && [ "$migrations" -gt 0 ] || die "geen migraties in de teruggezette database"
 for table in users audit_log sessions; do
   [ "$(query "select to_regclass('public.$table') is not null")" = t ] || die "tabel $table ontbreekt"
 done
 
-# The app role must be able to read again (privileges came back with the dump).
-[ "$(query 'set role app; select count(*) >= 0 from users')" = t ] || die "rol app kan users niet lezen"
+# The app role must be able to read again (privileges came back with the dump), and there is at least the owner's account.
+users="$(query 'set role app; select count(*) from users')" || die "rol app kan users niet lezen"
+[[ "$users" =~ ^[0-9]+$ ]] || die "rol app kan users niet lezen"
+[ "$users" -gt 0 ] || die "geen gebruikers in de teruggezette database"
 
-log "hersteltest geslaagd ($migrations migraties, $(query 'select count(*) from audit_log') auditregels)"
+log "hersteltest geslaagd ($migrations migraties, $users gebruikers, $(query 'select count(*) from audit_log') auditregels)"
 ping_url "${RESTORE_PING_URL:-}"

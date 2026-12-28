@@ -9,6 +9,7 @@ import { forgetUser, markTwoFactorMissing, resyncSession } from '@/session'
 import ProjectsView from '../views/ProjectsView.vue'
 import { authGuard, onAuthFailure } from './guard'
 import { panelScroll } from './scroll'
+import { reloadOnStaleBuild } from './staleBuild'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -342,6 +343,7 @@ const router = createRouter({
 })
 
 router.beforeEach(authGuard)
+reloadOnStaleBuild(router)
 
 // List + panel on a narrow screen (ADR 0032): open a panel at the top, close it back at the same spot in the list.
 // A hook instead of `scrollBehavior` (deprecated in this router version); it runs after the new screen rendered.

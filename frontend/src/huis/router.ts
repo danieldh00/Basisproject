@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router'
 
+import { reloadOnStaleBuild } from '@/router/staleBuild'
 import { refreshSession, session } from '@/session'
 
 import HouseView from './HouseView.vue'
@@ -33,5 +34,6 @@ const router = createRouter({
 })
 
 router.beforeEach(houseGuard)
+reloadOnStaleBuild(router)
 
 export default router
