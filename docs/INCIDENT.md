@@ -15,9 +15,9 @@ staat in een servertaak.
 
 | Situatie | Actie |
 |---|---|
-| Account vermoedelijk overgenomen | `dc exec app php artisan auth:revoke-sessions <email>`, wachtwoord wijzigen, `audit_log` nalopen |
-| Apparaat met "Ingelogd blijven" kwijt | in de app: Instellingen → Beveiliging → "Overal elders uitloggen" (ADR 0030); bij twijfel ook wachtwoord wijzigen |
-| Telefoon met authenticator kwijt | met herstelcode inloggen en 2FA opnieuw instellen; zonder herstelcode `auth:reset-2fa <email>` |
+| Account vermoedelijk overgenomen | `dc exec app php artisan auth:revoke-sessions <email>`, wachtwoord wijzigen, `audit_log` nalopen. Het commando stopt ook de pushmeldingen en half afgemaakte inlogpogingen |
+| Apparaat met "Ingelogd blijven" kwijt | in de app: Instellingen → Beveiliging → "Overal elders uitloggen" (ADR 0030), dat stopt daar ook de pushmeldingen; bij twijfel ook wachtwoord wijzigen |
+| Telefoon met authenticator kwijt | met herstelcode inloggen en 2FA opnieuw instellen; zonder herstelcode `auth:reset-2fa <email>` (stopt ook de pushmeldingen; zet ze daarna per toestel weer aan) |
 | Geheim gelekt | zie `docs/beveiliging/SLEUTELBELEID.md` (kolom "Bij lek") |
 | Update maakt de site kapot | servertaak 0002 rolt zelf terug; anders `images.prev.env` → `images.env` en 0002 `--force` |
 | Schijf vol | `docker system df`, `docker image prune -a --filter until=168h`, logs (`journalctl --vacuum-time=14d`) |

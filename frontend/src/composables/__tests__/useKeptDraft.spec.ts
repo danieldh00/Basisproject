@@ -9,7 +9,10 @@ import { forgetUser, refreshSession, resetSessionForTests, signOut } from '@/ses
 import { forgetKeptDrafts } from '../useKeptDraft'
 
 const project = {
-  id: '0193a1c2-7d4e-7f00-8b00-000000000001', code: 'PRJ-0001', name: 'Dashboard', status: 'active', progress: 10,
+  id: '0193a1c2-7d4e-7f00-8b00-000000000001', code: 'PRJ-0001', name: 'Dashboard', description: null, status: 'active', status_auto: false,
+  priority: 'normal', progress: 10, manual_progress: 10, progress_from_tasks: false, tasks_done: 0, tasks_doing: 0, tasks_total: 0,
+  github_repo: null, github_synced_at: null, github_sync_attempted_at: null, github_sync_error: null, tags: [],
+  archived_at: null, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-01T10:00:00Z',
 }
 const other = { ...owner, id: '0193a1c2-7d4e-7f00-8a00-0000000000ff' }
 

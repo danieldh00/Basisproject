@@ -1,5 +1,4 @@
-import { mount } from '@vue/test-utils'
-import { flushPromises } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
@@ -32,6 +31,9 @@ function makeRouter() {
     ],
   })
 }
+
+// A header that stays mounted keeps reacting to the shared session in the next test.
+enableAutoUnmount(afterEach)
 
 describe('AppHeader', () => {
   beforeEach(() => {
@@ -124,7 +126,6 @@ describe('AppHeader', () => {
     await flushPromises()
     expect(toggle.attributes('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(toggle.element)
-    wrapper.unmount()
   })
 
   it('closes the unfolded menu after navigating', async () => {
