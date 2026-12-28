@@ -78,6 +78,12 @@ final class UserAdminTest extends TestCase
         $this->assertArrayNotHasKey('password', (array) $response->json('data'));
     }
 
+    public function test_an_address_without_a_dot_in_the_domain_is_refused(): void
+    {
+        $this->confirmed()->postJson('/api/users', ['name' => 'Jan', 'email' => 'jan@gmail', 'role' => 'member', 'project_ids' => []])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+    }
+
     public function test_email_must_be_unique_and_projects_must_exist(): void
     {
         $this->confirmed()->postJson('/api/users', ['name' => 'X', 'email' => $this->owner->email, 'role' => 'owner', 'project_ids' => ['00000000-0000-4000-8000-000000000000']])

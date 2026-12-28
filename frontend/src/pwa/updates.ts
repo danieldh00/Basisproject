@@ -1,6 +1,9 @@
 import { ref } from 'vue'
 
+import { forgetKeptDrafts } from '@/composables/useKeptDraft'
+
 import { claimLists, clearLists } from './lists/store'
+import { endPushOfOthers } from './push'
 import { forgetCook } from './recipes/cookSession'
 import { formOpen } from './state'
 
@@ -77,11 +80,14 @@ export async function registerServiceWorker(): Promise<void> {
 export async function clearCachedData(): Promise<void> {
   clearLists()
   forgetCook()
+  forgetKeptDrafts()
   await clearCachedAnswers()
 }
 
 /** Signed in: what someone else left on this device goes; the same person keeps their lists and waiting changes. */
 export async function claimCachedData(userId: string): Promise<void> {
+  forgetKeptDrafts(userId)
+  await endPushOfOthers()
   if (!claimLists(userId)) return
   forgetCook()
   await clearCachedAnswers()

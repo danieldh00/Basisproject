@@ -9,7 +9,8 @@ import { api, type ApiClient } from './http'
 export const userSchema = z.object({
   id: z.uuid(),
   name: z.string().max(100),
-  email: z.email(),
+  // The server checks an address when it is typed in. One odd address must never hide the whole list.
+  email: z.string().max(255),
   role: z.enum(['owner', 'member', 'builder', 'recipes']),
   two_factor_enabled: z.boolean(),
   blocked_at: z.iso.datetime().nullable(),

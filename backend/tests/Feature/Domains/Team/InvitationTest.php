@@ -7,7 +7,6 @@ use App\Domains\Team\Invitations;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
@@ -26,8 +25,6 @@ final class InvitationTest extends TestCase
     {
         parent::setUp();
         $this->password = 'Wachtwoord-'.Str::random(24);
-        // HIBP check of the password rule: answer "not found".
-        Http::fake(['api.pwnedpasswords.com/*' => Http::response('')]);
     }
 
     /** @return array{User, string} */

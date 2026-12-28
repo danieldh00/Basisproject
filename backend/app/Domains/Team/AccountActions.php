@@ -31,7 +31,8 @@ final class AccountActions
     public function block(User $member, User $owner): void
     {
         DB::transaction(function () use ($member, $owner): void {
-            $member->forceFill(['blocked_at' => now(), 'remember_token' => null])->save();
+            // A new token instead of none, so a sign-in that waited for its code stays over after unblocking (EndStaleSignIn).
+            $member->forceFill(['blocked_at' => now(), 'remember_token' => Str::random(60)])->save();
             // An open invitation must not work again after unblocking; the owner sends a new link.
             $this->dropInvitation($member);
             $counts = $this->signOutEverywhere($member);

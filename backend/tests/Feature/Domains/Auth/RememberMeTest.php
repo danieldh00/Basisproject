@@ -15,6 +15,7 @@ use Illuminate\Testing\TestResponse;
 use PragmaRX\Google2FA\Google2FA;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Feature\Domains\Push\PushTestSubscription;
 use Tests\TestCase;
 
 /**
@@ -107,15 +108,28 @@ final class RememberMeTest extends TestCase
         $this->insertSession(Str::random(40), $user->id);
         $othersSession = Str::random(40);
         $this->insertSession($othersSession, $other->id);
+        PushTestSubscription::of($user, 'https://fcm.googleapis.com/fcm/send/this-browser');
+        PushTestSubscription::of($user, 'https://fcm.googleapis.com/fcm/send/lost-phone');
+        PushTestSubscription::of($other, 'https://fcm.googleapis.com/fcm/send/of-another-user');
 
         $this->actingAs($user)
             ->withCookie(config()->string('session.cookie'), $ownSession)
-            ->postJson('/api/account/sessions/end-others')
+            ->postJson('/api/account/sessions/end-others', ['push_endpoint' => 'https://fcm.googleapis.com/fcm/send/this-browser'])
             ->assertOk()
             ->assertJsonPath('ended_sessions', 2);
 
         $this->assertSame([$ownSession], DB::table('sessions')->where('user_id', $user->id)->pluck('id')->all());
         $this->assertTrue(DB::table('sessions')->where('id', $othersSession)->exists());
+        $this->assertDatabaseMissing('push_subscriptions', ['endpoint' => 'https://fcm.googleapis.com/fcm/send/lost-phone']);
+        $this->assertDatabaseCount('push_subscriptions', 2);
+    }
+
+    public function test_ending_other_sessions_refuses_a_push_address_that_is_no_text(): void
+    {
+        config(['session.driver' => 'database']);
+        $this->actingAs(User::factory()->withTwoFactor()->create())
+            ->postJson('/api/account/sessions/end-others', ['push_endpoint' => ['x']])
+            ->assertUnprocessable()->assertJsonValidationErrors('push_endpoint');
     }
 
     public function test_without_database_sessions_nothing_is_changed_and_it_says_so(): void

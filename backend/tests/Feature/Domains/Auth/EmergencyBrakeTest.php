@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Tests\Feature\Domains\Push\PushTestSubscription;
 use Tests\TestCase;
 
 final class EmergencyBrakeTest extends TestCase
@@ -28,8 +29,10 @@ final class EmergencyBrakeTest extends TestCase
         $this->insertSession('s2', $user->id);
         $this->insertSession('other', null);
         $token = $this->createConnectorToken($user->id);
+        PushTestSubscription::of($user, 'https://fcm.googleapis.com/fcm/send/lost-phone');
 
         $this->assertSame(0, Artisan::call('auth:revoke-sessions', ['email' => 'Eigenaar@Example.com']));
+        $this->assertDatabaseCount('push_subscriptions', 0);
 
         $this->assertSame(0, DB::table('sessions')->where('user_id', $user->id)->count());
         $this->assertSame(1, DB::table('sessions')->count());
@@ -43,8 +46,10 @@ final class EmergencyBrakeTest extends TestCase
         $user->forceFill(['two_factor_secret' => encrypt('x'), 'two_factor_confirmed_at' => now()])->save();
         $this->insertSession('s1', $user->id);
         $token = $this->createConnectorToken($user->id);
+        PushTestSubscription::of($user, 'https://fcm.googleapis.com/fcm/send/lost-phone');
 
         $this->assertSame(0, Artisan::call('auth:reset-2fa', ['email' => 'eigenaar@example.com']));
+        $this->assertDatabaseCount('push_subscriptions', 0);
 
         $fresh = $user->fresh();
         $this->assertNull($fresh?->two_factor_secret);

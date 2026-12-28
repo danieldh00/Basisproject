@@ -1,3 +1,4 @@
+import { ApiError } from '@/api/errors'
 import { deletePushSubscription, fetchPushState, savePushSubscription } from '@/api/push'
 
 import { clientFor } from './client'
@@ -48,17 +49,55 @@ export async function disablePush(): Promise<void> {
   await subscription.unsubscribe()
 }
 
+/** The subscription of this browser, if it has one. Also works on the desktop screens. */
+async function deviceSubscription(): Promise<PushSubscription | null> {
+  if (!('serviceWorker' in navigator)) return null
+  // Not `ready`: that one never answers in a browser where the phone app was never opened.
+  const registration = await navigator.serviceWorker.getRegistration('/pwa/')
+  return (await registration?.pushManager.getSubscription()) ?? null
+}
+
+/** For "Overal elders uitloggen" and a new password: the one subscription that stays. */
+export async function devicePushEndpoint(): Promise<string | null> {
+  try {
+    return (await deviceSubscription())?.endpoint ?? null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * After signing in: the previous person on this device may never have signed out (an expired session), so their messages
+ * would keep coming in. The server knows whose subscription it is. Never stops the sign-in.
+ */
+export async function endPushOfOthers(): Promise<void> {
+  try {
+    const subscription = await deviceSubscription()
+    if (subscription === null || (await isMine(subscription.endpoint))) return
+    await subscription.unsubscribe()
+  } catch {
+    // No answer: the screen "Meer" still shows that push is off for this person.
+  }
+}
+
+async function isMine(endpoint: string): Promise<boolean> {
+  try {
+    return (await fetchPushState(endpoint, clientFor(null))).subscribed
+  } catch (error) {
+    // Someone without the push part never has a subscription.
+    if (error instanceof ApiError && error.status === 403) return false
+    throw error
+  }
+}
+
 /**
  * Before sign-out: this device no longer gets the notifications of the person who leaves. Never stops the sign-out: a
  * browser without push, without a service worker or without connection simply has nothing to end.
  */
 export async function endPushOnSignOut(): Promise<void> {
   try {
-    if (!('serviceWorker' in navigator)) return
-    // Not `ready`: that one never answers in a browser where the phone app was never opened.
-    const registration = await navigator.serviceWorker.getRegistration('/pwa/')
-    const subscription = await registration?.pushManager.getSubscription()
-    if (!subscription) return
+    const subscription = await deviceSubscription()
+    if (subscription === null) return
     // First on the device itself: that also works when the server cannot be reached.
     await subscription.unsubscribe()
     await deletePushSubscription(subscription.endpoint, clientFor(null))

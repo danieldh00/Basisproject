@@ -357,6 +357,7 @@ async function copyLink(): Promise<void> {
 
       <UserAppRights
         v-if="user && user.role === 'member'"
+        :key="user.id"
         :user-id="user.id"
       />
 

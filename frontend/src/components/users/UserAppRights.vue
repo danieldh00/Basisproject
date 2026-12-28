@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
 import { fetchPwaUserRights, pwaPartLabels, pwaPartNames, pwaRightModes, savePwaUserRights, type PwaPartName, type PwaRightMode, type PwaUserRights } from '@/api/pwa'
@@ -9,6 +9,7 @@ import { useSubmit } from '@/composables/useSubmit'
 /**
  * Per-user rights for the mobile app (ADR 0065), part of the user panel: per part follow the role, always allow or
  * never allow. The role's own answer is shown as a hint so an exception is easy to spot. The server enforces it.
+ * Give it the user as `key`: every user gets a fresh form, so a late answer never lands with somebody else.
  */
 const props = defineProps<{ userId: string }>()
 
@@ -21,21 +22,11 @@ const saved = ref(false)
 
 const modeLabels: Record<PwaRightMode, string> = { follow: 'Volgt rol', allow: 'Aan', deny: 'Uit' }
 
-async function load(): Promise<void> {
-  rights.value = null
-  draft.value = null
-  saved.value = false
-  const id = props.userId
-  await loading.run(async () => {
-    const answer = await fetchPwaUserRights(id)
-    // The panel may have switched to another user while this was loading.
-    if (id !== props.userId) return
-    rights.value = answer
-    draft.value = { ...answer.parts }
-  })
-}
-
-watch(() => props.userId, load, { immediate: true })
+onMounted(() => loading.run(async () => {
+  const answer = await fetchPwaUserRights(props.userId)
+  rights.value = answer
+  draft.value = { ...answer.parts }
+}))
 
 async function save(): Promise<void> {
   const current = draft.value

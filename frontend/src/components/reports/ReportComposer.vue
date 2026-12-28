@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 
 import { commentOnReport, type ReportDetail, type ReportPerson } from '@/api/reports'
 import MentionField from '@/components/common/MentionField.vue'
+import { useKeptText } from '@/composables/useKeptDraft'
 import { useSubmit } from '@/composables/useSubmit'
 
 /** Reply box under the conversation. A reply of the reporter on an open question answers it (back to akkoord). */
@@ -10,6 +11,7 @@ const props = defineProps<{ reportId: string; answersQuestion: boolean; people: 
 const emit = defineEmits<{ changed: [report: ReportDetail] }>()
 
 const body = ref('')
+useKeptText(() => `reply:${props.reportId}`, body)
 const canTag = computed(() => props.people.some((person) => !person.you))
 const describedBy = computed(() => [canTag.value ? 'report-reply-tag' : '', props.answersQuestion ? 'report-reply-hint' : ''].filter((id) => id !== '').join(' ') || undefined)
 const { busy, error, fieldError, attempt } = useSubmit()

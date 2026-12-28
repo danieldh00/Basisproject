@@ -52,6 +52,18 @@ describe('ConnectView', () => {
     resetSessionForTests()
   })
 
+  it('names recipes and wines, not projects, for a recipes account', async () => {
+    resetSessionForTests()
+    stubFetch({ 'GET /api/me': [200, { ...owner, role: 'recipes' }], 'GET /api/oauth/pending': [200, { data: pending }] })
+    await refreshSession()
+    const wrapper = mount(ConnectView)
+    await flushPromises()
+    expect(wrapper.text()).toContain('Je eigen recepten en wijnen lezen en bijwerken')
+    expect(wrapper.text()).toContain('Recepten en wijnen verwijderen of archiveren kan Claude niet.')
+    expect(wrapper.text()).not.toContain('rojecten')
+    resetSessionForTests()
+  })
+
   it('explains that nothing is pending', async () => {
     stubFetch({})
     const wrapper = mount(ConnectView)

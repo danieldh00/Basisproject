@@ -124,9 +124,13 @@ const summary = (report: typeof waiting | typeof other) => ({
 /** A 1x1 PNG, enough to load as an image. */
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/eL9ZWQAAAABJRU5ErkJggg==', 'base64')
 
-export async function mockReports(page: Page): Promise<void> {
+/** `refuses`: whether the server turns the visitor away, as it does until 2FA is on. */
+export async function mockReports(page: Page, refuses: () => boolean): Promise<void> {
   await page.route(/\/api\/reports\/[^/]+\/attachments\/[^/]+$/, (route) => route.fulfill({ contentType: 'image/png', body: pixel }))
   await page.route(/\/api\/reports(\/[^/?]+)?(\?.*)?$/, (route) => {
+    if (refuses()) {
+      return route.fulfill({ status: 403, json: { message: 'Tweestapsverificatie is verplicht.', code: 'two_factor_required' } })
+    }
     const path = new URL(route.request().url()).pathname
     const id = path.split('/')[3]
     if (id === undefined) {

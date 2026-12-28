@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 
 import { ApiError } from '@/api/errors'
 import { fetchPendingAuthorization, type PendingAuthorization } from '@/api/oauth'
-import { session } from '@/session'
+import { isRecipes, session } from '@/session'
 
 /**
  * Consent screen of the MCP connector (ADR 0019): Claude asks for access, the owner allows or refuses.
@@ -60,7 +60,16 @@ onMounted(async () => {
           </template>
           vraagt toegang tot je dashboard:
         </p>
-        <ul class="scopes">
+        <ul
+          v-if="isRecipes"
+          class="scopes"
+        >
+          <li>Je eigen recepten en wijnen lezen en bijwerken</li>
+        </ul>
+        <ul
+          v-else
+          class="scopes"
+        >
           <li
             v-for="scope in pending.scopes"
             :key="scope.id"
@@ -69,7 +78,7 @@ onMounted(async () => {
           </li>
         </ul>
         <p class="hint">
-          Projecten, taken, ideeën en recepten verwijderen of archiveren kan Claude niet<template v-if="isOwner">; onderdelen van je huis
+          {{ isRecipes ? 'Recepten en wijnen' : 'Projecten, taken, ideeën en recepten' }} verwijderen of archiveren kan Claude niet<template v-if="isOwner">; onderdelen van je huis
             (/huis) aanpassen en weghalen wel</template>. Elke wijziging komt in het auditlog.
           <template v-if="isOwner">
             Intrekken kan per app bij Instellingen → AI-koppeling.

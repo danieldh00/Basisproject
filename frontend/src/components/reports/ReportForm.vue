@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
+import { z } from 'zod'
 
 import { ApiError } from '@/api/errors'
 import { listProjects, type Project } from '@/api/projects'
 import { createReport, type ReportDetail, type ReportInput } from '@/api/reports'
+import { useKeptDraft } from '@/composables/useKeptDraft'
 import { useSubmit } from '@/composables/useSubmit'
 
 import { imagesFromClipboard, readAsBase64, screenshotProblem } from './screenshots'
@@ -26,6 +28,26 @@ const form = reactive<Omit<ReportInput, 'screenshots'>>({
   device: null,
 })
 const { busy, error, fieldError, attempt } = useSubmit()
+
+const keptSchema = z.object({
+  project: z.string(),
+  type: z.enum(['bug', 'wish']),
+  priority: z.enum(['low', 'normal', 'high']),
+  title: z.string(),
+  body: z.string(),
+  page: z.string().nullable(),
+  device: z.enum(['phone', 'pc']).nullable(),
+  /** Files cannot be kept, so the screen asks for them again. */
+  files: z.number(),
+})
+const lostFiles = ref(0)
+const restored = useKeptDraft(() => 'new-report', keptSchema, {
+  read: () => (form.title.trim() === '' && form.body.trim() === '' ? null : { ...form, files: files.value.length }),
+  write: ({ files: count, ...kept }) => {
+    Object.assign(form, kept)
+    lostFiles.value = count
+  },
+})
 
 onMounted(async () => {
   try {
@@ -90,8 +112,17 @@ async function onSubmit(): Promise<void> {
     >
       Projecten laden mislukt: {{ loadError }}
     </p>
+    <p
+      v-if="restored"
+      class="hint"
+      role="status"
+    >
+      Je tekst van voor het uitloggen staat er weer.<template v-if="lostFiles > 0">
+        Kies de schermafbeeldingen opnieuw.
+      </template>
+    </p>
     <form
-      v-else
+      v-if="!loadError"
       class="fields"
       @submit.prevent="onSubmit"
       @paste="onPaste"

@@ -4,6 +4,7 @@ import MentionField from '@/components/common/MentionField.vue'
 import { computed, ref } from 'vue'
 
 import { authorNote, commentOnReport, type ReportDetail } from '@/api/reports'
+import { useKeptText } from '@/composables/useKeptDraft'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 import { session } from '@/session'
@@ -31,6 +32,7 @@ const asker = computed(() => {
 const ownerAnswers = computed(() => session.user?.role === 'owner' && question.value?.owner_answers === true)
 
 const answer = ref('')
+useKeptText(() => `answer:${props.report.id}`, answer)
 const { busy, error, fieldError, attempt } = useSubmit()
 
 async function onSubmit(): Promise<void> {
