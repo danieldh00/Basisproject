@@ -6,7 +6,7 @@ Where: `backend/app/Domains/Lists` (`ListSync`, `ListWriter`, `ListSnapshot`, `A
 Frontend: `frontend/src/pwa/lists` (wachtrij `store.ts`, `project.ts`), schermen `frontend/src/pwa/views/List*View.vue`, tab Lijstjes in `/pwa`; op de pc `/lijstjes` (`frontend/src/views/ListsView.vue`, toont dezelfde schermen in een paneel)
 ADR: 0073, 0075, 0089, 0090
 
-- `GET /api/lists/content` geeft alles in één antwoord; `POST /api/lists/sync` is de offline wachtrij (mutaties met eigen uuid, idempotent, veldniveau).
+- `GET /api/lists/content` geeft alles in één antwoord; `POST /api/lists/sync` is de offline wachtrij (mutaties met eigen uuid, idempotent, veldniveau). Na 15 seconden zonder antwoord geldt de verbinding als weg en volgt een nieuwe poging.
 - Een wijziging die de database om de inhoud weigert (SQLSTATE 22 of 23) wordt `dropped`, zodat de rest van de wachtrij doorloopt; bij elke andere databasefout blijft hij staan (`ListSync`). De productnaam in het winkelgeheugen is hoogstens 100 tekens. Een item bewerken stuurt alleen de aangeraakte velden.
 - Winkels, sjablonen, instellingen en delen: `/api/lists/{list}/stores|templates|settings|members` (online, antwoord = nieuwe snapshot).
 - `POST /api/lists/{list}/ingredients` zet receptingrediënten op een lijst ("Naam (hoeveelheid)", ontdubbelen, heropenen, winkel via product of standaard). De app telt een ingrediënt dat in twee stappen zit eerst op; verschillende eenheden blijven allebei in de tekst (`shoppingLines`).

@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { mainMenu } from './support/phone'
+import { expect, test } from './support/test'
 
 test('sends a guest to the login screen and back to the requested page afterwards', async ({ page }) => {
   const state = await mockApi(page, 'guest')

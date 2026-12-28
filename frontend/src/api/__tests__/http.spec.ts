@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { z } from 'zod'
 
 import { ApiContractError, ApiError, ApiValidationError } from '../errors'
@@ -72,6 +72,37 @@ describe('api client', () => {
     const error: unknown = await client.request('/api/items/1', { schema: itemSchema }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiContractError)
     expect((error as ApiContractError).status).toBe(200)
+  })
+
+  it('gives up on a connection that hangs, as if the server were gone', async () => {
+    vi.useFakeTimers()
+    try {
+      const hangs: typeof fetch = () => new Promise(() => undefined)
+      const client = createApiClient({ fetcher: hangs, readCookies: () => '' })
+      const errors: unknown[] = []
+      const keep = (error: unknown): void => void errors.push(error)
+      // The second one already waits for its CSRF cookie.
+      void client.request('/api/items/1', { schema: itemSchema, timeoutMs: 8000 }).catch(keep)
+      void client.request('/api/items', { method: 'POST', body: {}, schema: itemSchema, timeoutMs: 8000 }).catch(keep)
+      await vi.advanceTimersByTimeAsync(7900)
+      expect(errors).toEqual([])
+      await vi.advanceTimersByTimeAsync(200)
+      expect(errors).toHaveLength(2)
+      for (const error of errors) expect(error).toMatchObject({ status: 0, userMessage: 'De server is niet bereikbaar.' })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('leaves no timer behind after an answer in time', async () => {
+    vi.useFakeTimers()
+    try {
+      const { client } = fakeBackend([json(200, item)])
+      await expect(client.request('/api/items/1', { schema: itemSchema, timeoutMs: 8000 })).resolves.toEqual(item)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('fetches the CSRF cookie before the first mutating request', async () => {

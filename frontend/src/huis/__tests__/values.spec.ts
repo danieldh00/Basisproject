@@ -110,7 +110,7 @@ describe('history', () => {
 
   it('adds up a day and leaves missing hours missing', () => {
     const history: HouseHistory = {
-      status: 'ready', fetched_at: null, readings: {}, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z',
+      status: 'ready', newer: 'none', fetched_at: null, readings: {}, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z',
       series: { [s('net_totaal')]: [row(start, 1), row(start + 3600, 0.5)], [s('terug_totaal')]: [row(start, 0), row(start + 3600, 0.2)], [s('zon_totaal')]: [row(start, 0), row(start + 3600, 0.9)] },
     }
     const day = energyHistory(file, history, 'day')
@@ -125,7 +125,7 @@ describe('history', () => {
 
   it('leaves the use unknown when the solar meter says nothing', () => {
     const history: HouseHistory = {
-      status: 'ready', fetched_at: null, readings: {}, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z',
+      status: 'ready', newer: 'none', fetched_at: null, readings: {}, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z',
       series: { [s('net_totaal')]: [row(start, 1)], [s('terug_totaal')]: [row(start, 0)] },
     }
     const day = energyHistory(file, history, 'day')
@@ -134,7 +134,7 @@ describe('history', () => {
   })
 
   it('adds the running hour from the live meters, and never a guess after a reset', () => {
-    const day: HouseHistory = { status: 'ready', fetched_at: null, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z', readings: { a: 100, b: 100, gone: 5 }, series: { a: [row(start, 1)] } }
+    const day: HouseHistory = { status: 'ready', newer: 'none', fetched_at: null, start: '2026-06-08T22:00:00Z', end: '2026-06-09T22:00:00Z', readings: { a: 100, b: 100, gone: 5 }, series: { a: [row(start, 1)] } }
     const live = withThisHour(day, (id) => ({ a: 100.4, b: 2 })[id] ?? null, (start + 3600 + 1800) * 1000)
     expect(counted(live, 'a')).toBeCloseTo(1.4)
     expect(live.series.a?.[1]?.start).toBe(start + 3600)
@@ -145,7 +145,7 @@ describe('history', () => {
   })
 
   it('has every day of the week in which the clock changes', () => {
-    const week = energyHistory(file, { status: 'ready', fetched_at: null, readings: {}, start: '2026-10-18T22:00:00Z', end: '2026-10-25T23:00:00Z', series: {} }, 'week')
+    const week = energyHistory(file, { status: 'ready', newer: 'none', fetched_at: null, readings: {}, start: '2026-10-18T22:00:00Z', end: '2026-10-25T23:00:00Z', series: {} }, 'week')
     expect(week.bars.map((b) => b.tick)).toEqual(['ma', 'di', 'wo', 'do', 'vr', 'za', 'zo'])
     expect(week.bars[6]?.start).toBe(Date.parse('2026-10-24T22:00:00Z') / 1000)
   })

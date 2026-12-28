@@ -1,7 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 import { isPhone } from './support/phone'
+import { expect, test } from './support/test'
 
 const LIST = '/pwa/lijstjes/0193a1c2-7d4e-7f00-9000-000000000001'
 

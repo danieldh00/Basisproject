@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { reportIds } from './support/reports-mock'
+import { expect, test } from './support/test'
 
 /** Tagging with @name in a comment (ADR 0088), on the desktop and in the phone app. */
 for (const [name, path, label] of [
@@ -24,3 +23,15 @@ for (const [name, path, label] of [
     await expect(box).toBeFocused()
   })
 }
+
+/** The security policy has to allow the example, which is a picture that exists only in this browser. */
+test('shows the screenshot that is about to be added', async ({ page }) => {
+  await mockApi(page)
+  await page.goto(`/taken/${reportIds.other}`)
+  await page.getByText('Schermafbeelding toevoegen').first().click()
+  const pixel = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  await page.locator('#add-shot-file').setInputFiles({ name: 'scherm.png', mimeType: 'image/png', buffer: Buffer.from(pixel, 'base64') })
+  const example = page.getByAltText('Voorbeeld van de gekozen schermafbeelding')
+  await expect(example).toBeVisible()
+  await expect.poll(() => example.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1)
+})

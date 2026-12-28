@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 
+import { forgetHouse } from '@/api/houseStore'
 import { forgetKeptDrafts } from '@/composables/useKeptDraft'
 
 import { claimLists, clearLists } from './lists/store'
@@ -89,6 +90,7 @@ export async function claimCachedData(userId: string): Promise<void> {
   forgetKeptDrafts(userId)
   await endPushOfOthers()
   if (!claimLists(userId)) return
+  forgetHouse()
   forgetCook()
   await clearCachedAnswers()
 }

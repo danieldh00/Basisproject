@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { mainMenu, showList } from './support/phone'
+import { expect, test } from './support/test'
 
 /** Core flow external sources (ADR 0018): from the menu to a collection, edit a record, export to Excel. */
 test('opens a collection from the menu and edits a record via the queue', async ({ page }, testInfo) => {

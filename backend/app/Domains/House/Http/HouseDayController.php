@@ -22,8 +22,9 @@ final class HouseDayController
         HouseWatch::touch();
         $day = $request->day();
         $reading = HouseReading::named($day->key);
+        $settled = $day->settled($reading);
         $rest = $reading?->error !== null && $reading->tried_at?->addSeconds(self::RETRY_SECONDS)->isFuture() === true;
-        if (! $rest && ! $day->settled($reading)) {
+        if (! $rest && ! $settled) {
             HouseReading::query()->updateOrCreate(['key' => $day->key], ['wanted_at' => $reading->wanted_at ?? now()]);
         }
 
@@ -38,6 +39,12 @@ final class HouseDayController
                 $reading?->content !== null => 'ready',
                 $reading?->error !== null => 'failed',
                 default => 'pending',
+            },
+            // More than the kept answer: on its way, or not to be had for the moment.
+            'newer' => match (true) {
+                $settled => 'none',
+                $rest => 'failed',
+                default => 'coming',
             },
             'fetched_at' => $reading?->fetched_at?->utc()->toIso8601ZuluString(),
             'weather' => $reading->content['weather'] ?? [],

@@ -1,6 +1,6 @@
 import type { PerspectiveCamera, Scene } from 'three'
 
-import type { HouseDevices } from '../model/devices'
+import type { Device, HouseDevices } from '../model/devices'
 import { corners, routes, type Route } from '../model/routes'
 import type { HouseModel } from '../model/schema'
 import { Devices } from './devices'
@@ -17,6 +17,8 @@ export class Contents {
   routes: Route[] = []
   devices: Devices | null = null
   streams: Streams | null = null
+  /** What a lifelike room draws itself; also true for the devices of the next list. */
+  private elsewhere: (device: Device) => boolean = () => false
   editing: Editing = { on: false, device: null, stream: null, piece: null, furniture: false, together: true }
 
   constructor(private readonly scene: Scene, private readonly model: HouseModel, private readonly viewer: Viewer, private readonly calm: boolean, private readonly indoors: number[]) {
@@ -39,8 +41,15 @@ export class Contents {
       o.layers.set(LIVE)
     })
     this.resize()
+    this.devices.leave(this.elsewhere)
     this.devices.arrange(this.editing.on && !this.editing.furniture)
     this.open()
+  }
+
+  /** These devices are drawn elsewhere, so not a second time here. */
+  leave(elsewhere: (device: Device) => boolean): void {
+    this.elsewhere = elsewhere
+    this.devices?.leave(elsewhere)
   }
 
   resize(): void {

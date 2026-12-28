@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { showColumn } from './support/phone'
+import { expect, test } from './support/test'
 
 /**
  * Core flow (ADR 0036): the projects overview with one row per project, and per project its own page with the task

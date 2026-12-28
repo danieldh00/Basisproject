@@ -59,7 +59,8 @@ In development Vite proxies those paths to `php artisan serve` on port 8000.
 
 - Playwright runs against the production build (`vite preview`) at 1440 and 375 px. The API is mocked per test
   (`e2e/support/api-mock.ts`, visitor `owner`, `guest` or `owner-without-2fa`); no
-  backend needed.
+  backend needed. Import `test` and `expect` from `e2e/support/test.ts`: `vite preview` sends the CSP of the Caddyfile, and
+  that `test` fails on every violation. So no `style="..."` attribute in a template (`:style` is fine) and no other origin.
 - New route? Add the screen to `e2e/support/screens.ts` (with `visitor` if it is not the
   signed-in owner). It then automatically gets a
   layout test (overflow, overlap, truncated text, click targets ≥ 24 px; DOM/CSS, no screenshots) and an

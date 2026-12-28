@@ -499,7 +499,7 @@ export class HouseScene {
     }
     if (this.rooms?.step(seconds, this.calm, camera.position, { ...this.firmament.sun, clouds: Math.max(this.firmament.air.clouds, this.firmament.air.fog), sunlight: this.firmament.sunlight }, this.now?.open ?? true) === true) {
       busy = true
-      this.contents.devices?.leave((device) => this.rooms?.draws(device) ?? false)
+      this.contents.leave((device) => this.rooms?.draws(device) ?? false)
     }
     if (this.clearing.aim(false, this.last, this.now?.open ?? true)) busy = true
     const { turned } = this.viewer

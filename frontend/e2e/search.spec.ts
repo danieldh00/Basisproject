@@ -1,7 +1,6 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
 import { showList } from './support/phone'
+import { expect, test } from './support/test'
 
 /** Core flow search and tags (ADR 0024): find from the header, open a hit, filter on a tag. */
 test('finds a project from the header field and opens it with the keyboard', async ({ page }) => {

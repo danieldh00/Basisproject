@@ -165,7 +165,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
   function day(date: string): HouseDayLog {
     const now = clock()
     const [start, end] = boundsOf(date)
-    const log: HouseDayLog = { status: 'ready', fetched_at: new Date(now).toISOString(), weather: [], lamps: {}, persons: {} }
+    const log: HouseDayLog = { status: 'ready', newer: 'none', fetched_at: new Date(now).toISOString(), weather: [], lamps: {}, persons: {} }
     if (date < stepDate(isoDate(new Date(now)), 'day', -10)) return log
     for (let t = start, h = 0; t < Math.min(end, now); t += 3_600_000, h++) {
       const kind = weatherOf(date, h)
@@ -187,7 +187,7 @@ export function demoSource(file: HouseDevices, clock: () => number = Date.now): 
 
   function history(question: HistoryQuestion): HouseHistory {
     const now = clock()
-    const answer: HouseHistory = { status: 'ready', fetched_at: new Date(now).toISOString(), start: '', end: '', readings: {}, series: {} }
+    const answer: HouseHistory = { status: 'ready', newer: 'none', fetched_at: new Date(now).toISOString(), start: '', end: '', readings: {}, series: {} }
     const row = (start: number, change: number | null, mean: number | null = null, spread = 0): HouseHistory['series'][string][number] => ({ start, change, mean, min: mean === null ? null : mean - spread, max: mean === null ? null : mean + spread })
     if ('device' in question) {
       const device = file.devices.find((d) => d.id === question.device)

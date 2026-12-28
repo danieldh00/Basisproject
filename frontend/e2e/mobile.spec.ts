@@ -1,6 +1,5 @@
-import { expect, test } from '@playwright/test'
-
 import { mockApi } from './support/api-mock'
+import { expect, test } from './support/test'
 
 /** Phone layout (ADR 0032): folded main menu, panel as full screen, one board column at a time. */
 test.describe('phone layout', () => {

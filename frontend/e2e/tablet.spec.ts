@@ -1,10 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 import { mockApi } from './support/api-mock'
 import { mockKitchen, RECIPE, WINE } from './support/kitchen-mock'
 import { findLayoutProblems } from './support/layout'
 import { reportIds, reportProjectId } from './support/reports-mock'
+import { expect, test } from './support/test'
 
 /** The app on an iPad of 12.9 inch, upright and on its side, and beside another app (ADR 0105). */
 const LIST = '0193a1c2-7d4e-7f00-9000-000000000001'

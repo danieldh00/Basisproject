@@ -1,0 +1,3663 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "type": "object",
+ "properties": {
+  "version": {
+   "type": "number",
+   "const": 1
+  },
+  "name": {
+   "type": "string",
+   "minLength": 1,
+   "maxLength": 60
+  },
+  "estimates": {
+   "default": [],
+   "maxItems": 30,
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 200
+   }
+  },
+  "colours": {
+   "default": {},
+   "type": "object",
+   "propertyNames": {
+    "type": "string",
+    "enum": [
+     "brick",
+     "plaster",
+     "white",
+     "dark",
+     "trim",
+     "glass",
+     "frosted",
+     "planks",
+     "carpet",
+     "tiles",
+     "pavers",
+     "concrete",
+     "soil",
+     "grass",
+     "clinkers",
+     "corrugated",
+     "corrugated-roof",
+     "roof-tiles",
+     "roofing",
+     "metal",
+     "clay",
+     "solar",
+     "wood",
+     "cabinet",
+     "worktop",
+     "fabric",
+     "leaves",
+     "blossom",
+     "paint",
+     "paint-low",
+     "leather",
+     "cognac",
+     "mahogany",
+     "wenge",
+     "rug",
+     "cream",
+     "wallpaper",
+     "panelling",
+     "zebrano",
+     "rust",
+     "slate",
+     "marble",
+     "stone",
+     "pine",
+     "brass",
+     "lacquer",
+     "iron",
+     "navy",
+     "moss",
+     "forest",
+     "anthracite",
+     "sage",
+     "taupe",
+     "lime",
+     "jungle",
+     "tiles-wall",
+     "tiles-blue",
+     "asphalt",
+     "far-brick",
+     "far-roof",
+     "far-glass",
+     "far-wood"
+    ]
+   },
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^#[0-9a-fA-F]{6}$"
+   }
+  },
+  "levels": {
+   "minItems": 1,
+   "maxItems": 6,
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+     },
+     "short": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 14
+     },
+     "floor": {
+      "type": "number",
+      "minimum": -200,
+      "maximum": 200
+     },
+     "ceiling": {
+      "type": "number",
+      "minimum": 0.005,
+      "maximum": 200
+     },
+     "slab": {
+      "type": "object",
+      "properties": {
+       "outline": {
+        "minItems": 3,
+        "maxItems": 40,
+        "type": "array",
+        "items": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2
+        }
+       },
+       "thickness": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       },
+       "material": {
+        "default": "concrete",
+        "type": "string",
+        "enum": [
+         "brick",
+         "plaster",
+         "white",
+         "dark",
+         "trim",
+         "glass",
+         "frosted",
+         "planks",
+         "carpet",
+         "tiles",
+         "pavers",
+         "concrete",
+         "soil",
+         "grass",
+         "clinkers",
+         "corrugated",
+         "corrugated-roof",
+         "roof-tiles",
+         "roofing",
+         "metal",
+         "clay",
+         "solar",
+         "wood",
+         "cabinet",
+         "worktop",
+         "fabric",
+         "leaves",
+         "blossom",
+         "paint",
+         "paint-low",
+         "leather",
+         "cognac",
+         "mahogany",
+         "wenge",
+         "rug",
+         "cream",
+         "wallpaper",
+         "panelling",
+         "zebrano",
+         "rust",
+         "slate",
+         "marble",
+         "stone",
+         "pine",
+         "brass",
+         "lacquer",
+         "iron",
+         "navy",
+         "moss",
+         "forest",
+         "anthracite",
+         "sage",
+         "taupe",
+         "lime",
+         "jungle",
+         "tiles-wall",
+         "tiles-blue",
+         "asphalt",
+         "far-brick",
+         "far-roof",
+         "far-glass",
+         "far-wood"
+        ]
+       }
+      },
+      "required": [
+       "outline",
+       "thickness"
+      ],
+      "additionalProperties": false
+     },
+     "walls": {
+      "maxItems": 60,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "from": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "to": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2
+        },
+        "thickness": {
+         "type": "number",
+         "minimum": 0.005,
+         "maximum": 200
+        },
+        "base": {
+         "default": 0,
+         "type": "number",
+         "minimum": -200,
+         "maximum": 200
+        },
+        "height": {
+         "type": "number",
+         "minimum": 0.005,
+         "maximum": 200
+        },
+        "right": {
+         "default": "plaster",
+         "type": "string",
+         "enum": [
+          "brick",
+          "plaster",
+          "white",
+          "dark",
+          "trim",
+          "glass",
+          "frosted",
+          "planks",
+          "carpet",
+          "tiles",
+          "pavers",
+          "concrete",
+          "soil",
+          "grass",
+          "clinkers",
+          "corrugated",
+          "corrugated-roof",
+          "roof-tiles",
+          "roofing",
+          "metal",
+          "clay",
+          "solar",
+          "wood",
+          "cabinet",
+          "worktop",
+          "fabric",
+          "leaves",
+          "blossom",
+          "paint",
+          "paint-low",
+          "leather",
+          "cognac",
+          "mahogany",
+          "wenge",
+          "rug",
+          "cream",
+          "wallpaper",
+          "panelling",
+          "zebrano",
+          "rust",
+          "slate",
+          "marble",
+          "stone",
+          "pine",
+          "brass",
+          "lacquer",
+          "iron",
+          "navy",
+          "moss",
+          "forest",
+          "anthracite",
+          "sage",
+          "taupe",
+          "lime",
+          "jungle",
+          "tiles-wall",
+          "tiles-blue",
+          "asphalt",
+          "far-brick",
+          "far-roof",
+          "far-glass",
+          "far-wood"
+         ]
+        },
+        "left": {
+         "default": "plaster",
+         "type": "string",
+         "enum": [
+          "brick",
+          "plaster",
+          "white",
+          "dark",
+          "trim",
+          "glass",
+          "frosted",
+          "planks",
+          "carpet",
+          "tiles",
+          "pavers",
+          "concrete",
+          "soil",
+          "grass",
+          "clinkers",
+          "corrugated",
+          "corrugated-roof",
+          "roof-tiles",
+          "roofing",
+          "metal",
+          "clay",
+          "solar",
+          "wood",
+          "cabinet",
+          "worktop",
+          "fabric",
+          "leaves",
+          "blossom",
+          "paint",
+          "paint-low",
+          "leather",
+          "cognac",
+          "mahogany",
+          "wenge",
+          "rug",
+          "cream",
+          "wallpaper",
+          "panelling",
+          "zebrano",
+          "rust",
+          "slate",
+          "marble",
+          "stone",
+          "pine",
+          "brass",
+          "lacquer",
+          "iron",
+          "navy",
+          "moss",
+          "forest",
+          "anthracite",
+          "sage",
+          "taupe",
+          "lime",
+          "jungle",
+          "tiles-wall",
+          "tiles-blue",
+          "asphalt",
+          "far-brick",
+          "far-roof",
+          "far-glass",
+          "far-wood"
+         ]
+        },
+        "outer": {
+         "default": false,
+         "type": "boolean"
+        },
+        "underRoof": {
+         "default": false,
+         "type": "boolean"
+        },
+        "openings": {
+         "default": [],
+         "maxItems": 12,
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {
+           "from": {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           "to": {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           "sill": {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           "head": {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           "kind": {
+            "type": "string",
+            "enum": [
+             "open",
+             "window",
+             "door",
+             "glass-door"
+            ]
+           },
+           "mullions": {
+            "default": [],
+            "maxItems": 8,
+            "type": "array",
+            "items": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            }
+           },
+           "frame": {
+            "default": "white",
+            "type": "string",
+            "enum": [
+             "brick",
+             "plaster",
+             "white",
+             "dark",
+             "trim",
+             "glass",
+             "frosted",
+             "planks",
+             "carpet",
+             "tiles",
+             "pavers",
+             "concrete",
+             "soil",
+             "grass",
+             "clinkers",
+             "corrugated",
+             "corrugated-roof",
+             "roof-tiles",
+             "roofing",
+             "metal",
+             "clay",
+             "solar",
+             "wood",
+             "cabinet",
+             "worktop",
+             "fabric",
+             "leaves",
+             "blossom",
+             "paint",
+             "paint-low",
+             "leather",
+             "cognac",
+             "mahogany",
+             "wenge",
+             "rug",
+             "cream",
+             "wallpaper",
+             "panelling",
+             "zebrano",
+             "rust",
+             "slate",
+             "marble",
+             "stone",
+             "pine",
+             "brass",
+             "lacquer",
+             "iron",
+             "navy",
+             "moss",
+             "forest",
+             "anthracite",
+             "sage",
+             "taupe",
+             "lime",
+             "jungle",
+             "tiles-wall",
+             "tiles-blue",
+             "asphalt",
+             "far-brick",
+             "far-roof",
+             "far-glass",
+             "far-wood"
+            ]
+           },
+           "leaf": {
+            "default": "white",
+            "type": "string",
+            "enum": [
+             "brick",
+             "plaster",
+             "white",
+             "dark",
+             "trim",
+             "glass",
+             "frosted",
+             "planks",
+             "carpet",
+             "tiles",
+             "pavers",
+             "concrete",
+             "soil",
+             "grass",
+             "clinkers",
+             "corrugated",
+             "corrugated-roof",
+             "roof-tiles",
+             "roofing",
+             "metal",
+             "clay",
+             "solar",
+             "wood",
+             "cabinet",
+             "worktop",
+             "fabric",
+             "leaves",
+             "blossom",
+             "paint",
+             "paint-low",
+             "leather",
+             "cognac",
+             "mahogany",
+             "wenge",
+             "rug",
+             "cream",
+             "wallpaper",
+             "panelling",
+             "zebrano",
+             "rust",
+             "slate",
+             "marble",
+             "stone",
+             "pine",
+             "brass",
+             "lacquer",
+             "iron",
+             "navy",
+             "moss",
+             "forest",
+             "anthracite",
+             "sage",
+             "taupe",
+             "lime",
+             "jungle",
+             "tiles-wall",
+             "tiles-blue",
+             "asphalt",
+             "far-brick",
+             "far-roof",
+             "far-glass",
+             "far-wood"
+            ]
+           },
+           "handle": {
+            "default": "to",
+            "type": "string",
+            "enum": [
+             "from",
+             "to"
+            ]
+           },
+           "panes": {
+            "type": "object",
+            "properties": {
+             "x": {
+              "type": "array",
+              "prefixItems": [
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+               },
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+               }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2,
+              "x-ascending": true
+             },
+             "z": {
+              "type": "array",
+              "prefixItems": [
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+               },
+               {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+               }
+              ],
+              "items": false,
+              "minItems": 2,
+              "maxItems": 2,
+              "x-ascending": true
+             },
+             "across": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+             },
+             "down": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 6
+             }
+            },
+            "required": [
+             "x",
+             "z"
+            ],
+            "additionalProperties": false
+           },
+           "panels": {
+            "default": [],
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+             "type": "object",
+             "properties": {
+              "x": {
+               "type": "array",
+               "prefixItems": [
+                {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                },
+                {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                }
+               ],
+               "items": false,
+               "minItems": 2,
+               "maxItems": 2,
+               "x-ascending": true
+              },
+              "z": {
+               "type": "array",
+               "prefixItems": [
+                {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                },
+                {
+                 "type": "number",
+                 "minimum": 0,
+                 "maximum": 1
+                }
+               ],
+               "items": false,
+               "minItems": 2,
+               "maxItems": 2,
+               "x-ascending": true
+              }
+             },
+             "required": [
+              "x",
+              "z"
+             ],
+             "additionalProperties": false
+            }
+           }
+          },
+          "required": [
+           "from",
+           "to",
+           "sill",
+           "head",
+           "kind"
+          ],
+          "additionalProperties": false
+         }
+        }
+       },
+       "required": [
+        "from",
+        "to",
+        "thickness"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "rooms": {
+      "minItems": 1,
+      "maxItems": 30,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "id": {
+         "type": "string",
+         "pattern": "^[a-z0-9-]{1,40}$"
+        },
+        "name": {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60
+        },
+        "outline": {
+         "minItems": 3,
+         "maxItems": 40,
+         "type": "array",
+         "items": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+         }
+        },
+        "floor": {
+         "default": "planks",
+         "type": "string",
+         "enum": [
+          "brick",
+          "plaster",
+          "white",
+          "dark",
+          "trim",
+          "glass",
+          "frosted",
+          "planks",
+          "carpet",
+          "tiles",
+          "pavers",
+          "concrete",
+          "soil",
+          "grass",
+          "clinkers",
+          "corrugated",
+          "corrugated-roof",
+          "roof-tiles",
+          "roofing",
+          "metal",
+          "clay",
+          "solar",
+          "wood",
+          "cabinet",
+          "worktop",
+          "fabric",
+          "leaves",
+          "blossom",
+          "paint",
+          "paint-low",
+          "leather",
+          "cognac",
+          "mahogany",
+          "wenge",
+          "rug",
+          "cream",
+          "wallpaper",
+          "panelling",
+          "zebrano",
+          "rust",
+          "slate",
+          "marble",
+          "stone",
+          "pine",
+          "brass",
+          "lacquer",
+          "iron",
+          "navy",
+          "moss",
+          "forest",
+          "anthracite",
+          "sage",
+          "taupe",
+          "lime",
+          "jungle",
+          "tiles-wall",
+          "tiles-blue",
+          "asphalt",
+          "far-brick",
+          "far-roof",
+          "far-glass",
+          "far-wood"
+         ]
+        },
+        "estimated": {
+         "default": false,
+         "type": "boolean"
+        }
+       },
+       "required": [
+        "id",
+        "name",
+        "outline"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "stairs": {
+      "default": [],
+      "maxItems": 4,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "x": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2,
+         "x-ascending": true
+        },
+        "y": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2,
+         "x-ascending": true
+        },
+        "z": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2,
+         "x-ascending": true
+        },
+        "steps": {
+         "type": "integer",
+         "minimum": 2,
+         "maximum": 30
+        },
+        "up": {
+         "type": "string",
+         "enum": [
+          "front",
+          "back"
+         ]
+        },
+        "shape": {
+         "default": "straight",
+         "type": "string",
+         "enum": [
+          "straight",
+          "winder"
+         ]
+        },
+        "newel": {
+         "default": "left",
+         "type": "string",
+         "enum": [
+          "left",
+          "right"
+         ]
+        },
+        "material": {
+         "default": "planks",
+         "type": "string",
+         "enum": [
+          "brick",
+          "plaster",
+          "white",
+          "dark",
+          "trim",
+          "glass",
+          "frosted",
+          "planks",
+          "carpet",
+          "tiles",
+          "pavers",
+          "concrete",
+          "soil",
+          "grass",
+          "clinkers",
+          "corrugated",
+          "corrugated-roof",
+          "roof-tiles",
+          "roofing",
+          "metal",
+          "clay",
+          "solar",
+          "wood",
+          "cabinet",
+          "worktop",
+          "fabric",
+          "leaves",
+          "blossom",
+          "paint",
+          "paint-low",
+          "leather",
+          "cognac",
+          "mahogany",
+          "wenge",
+          "rug",
+          "cream",
+          "wallpaper",
+          "panelling",
+          "zebrano",
+          "rust",
+          "slate",
+          "marble",
+          "stone",
+          "pine",
+          "brass",
+          "lacquer",
+          "iron",
+          "navy",
+          "moss",
+          "forest",
+          "anthracite",
+          "sage",
+          "taupe",
+          "lime",
+          "jungle",
+          "tiles-wall",
+          "tiles-blue",
+          "asphalt",
+          "far-brick",
+          "far-roof",
+          "far-glass",
+          "far-wood"
+         ]
+        }
+       },
+       "required": [
+        "x",
+        "y",
+        "z",
+        "steps",
+        "up"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "items": {
+      "default": [],
+      "maxItems": 600,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "shape": {
+         "type": "string",
+         "enum": [
+          "box",
+          "cylinder",
+          "dome",
+          "bowl",
+          "toilet",
+          "basin",
+          "sofa",
+          "chesterfield",
+          "table",
+          "antique-table",
+          "steel-table",
+          "chair",
+          "steel-chair",
+          "folding-chair",
+          "office-chair",
+          "blinds",
+          "radiator",
+          "bed",
+          "pillow",
+          "duvet",
+          "curtain",
+          "plant",
+          "tube"
+         ]
+        },
+        "at": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 3,
+         "maxItems": 3
+        },
+        "size": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": 0.005,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": 0.005,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": 0.005,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 3,
+         "maxItems": 3
+        },
+        "turn": {
+         "default": 0,
+         "type": "number",
+         "minimum": -360,
+         "maximum": 360
+        },
+        "material": {
+         "default": "white",
+         "type": "string",
+         "enum": [
+          "brick",
+          "plaster",
+          "white",
+          "dark",
+          "trim",
+          "glass",
+          "frosted",
+          "planks",
+          "carpet",
+          "tiles",
+          "pavers",
+          "concrete",
+          "soil",
+          "grass",
+          "clinkers",
+          "corrugated",
+          "corrugated-roof",
+          "roof-tiles",
+          "roofing",
+          "metal",
+          "clay",
+          "solar",
+          "wood",
+          "cabinet",
+          "worktop",
+          "fabric",
+          "leaves",
+          "blossom",
+          "paint",
+          "paint-low",
+          "leather",
+          "cognac",
+          "mahogany",
+          "wenge",
+          "rug",
+          "cream",
+          "wallpaper",
+          "panelling",
+          "zebrano",
+          "rust",
+          "slate",
+          "marble",
+          "stone",
+          "pine",
+          "brass",
+          "lacquer",
+          "iron",
+          "navy",
+          "moss",
+          "forest",
+          "anthracite",
+          "sage",
+          "taupe",
+          "lime",
+          "jungle",
+          "tiles-wall",
+          "tiles-blue",
+          "asphalt",
+          "far-brick",
+          "far-roof",
+          "far-glass",
+          "far-wood"
+         ]
+        },
+        "hangs": {
+         "default": false,
+         "type": "boolean"
+        },
+        "path": {
+         "minItems": 2,
+         "maxItems": 12,
+         "type": "array",
+         "items": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+         }
+        },
+        "gather": {
+         "default": "both",
+         "type": "string",
+         "enum": [
+          "both",
+          "left",
+          "right"
+         ]
+        }
+       },
+       "required": [
+        "shape",
+        "at",
+        "size"
+       ],
+       "additionalProperties": false
+      }
+     },
+     "spots": {
+      "default": [],
+      "maxItems": 20,
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "entity": {
+         "type": "string",
+         "pattern": "^(light|switch)\\.[a-z0-9_]{1,200}$"
+        },
+        "at": {
+         "minItems": 1,
+         "maxItems": 40,
+         "type": "array",
+         "items": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 3,
+          "maxItems": 3
+         }
+        }
+       },
+       "required": [
+        "at"
+       ],
+       "additionalProperties": false
+      }
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "floor",
+     "ceiling",
+     "walls",
+     "rooms"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "places": {
+   "default": [],
+   "maxItems": 150,
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "entity": {
+      "type": "string",
+      "pattern": "^[a-z_]{1,40}\\.[a-z0-9_]{1,200}$"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "lamp",
+       "ceiling-lamp",
+       "outdoor-lamp",
+       "wall-switch",
+       "plug",
+       "remote",
+       "thermostat",
+       "motion",
+       "smoke-alarm",
+       "co-alarm",
+       "fridge",
+       "freezer",
+       "oven",
+       "dishwasher",
+       "washer",
+       "boiler",
+       "fryer",
+       "server",
+       "grid-meter",
+       "gas-meter",
+       "water-meter",
+       "inverter",
+       "solar-panels",
+       "automation",
+       "script"
+      ]
+     },
+     "level": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+     },
+     "room": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+     },
+     "at": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       }
+      ],
+      "items": false,
+      "minItems": 3,
+      "maxItems": 3
+     },
+     "turn": {
+      "default": 0,
+      "type": "number",
+      "minimum": -360,
+      "maximum": 360
+     },
+     "estimated": {
+      "default": true,
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "entity",
+     "level",
+     "at"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "unmeasured": {
+   "type": "object",
+   "properties": {
+    "level": {
+     "type": "string",
+     "pattern": "^[a-z0-9-]{1,40}$"
+    },
+    "at": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      }
+     ],
+     "items": false,
+     "minItems": 3,
+     "maxItems": 3
+    }
+   },
+   "required": [
+    "level",
+    "at"
+   ],
+   "additionalProperties": false
+  },
+  "routes": {
+   "default": {},
+   "type": "object",
+   "propertyNames": {
+    "type": "string",
+    "pattern": "^[a-z0-9-]{1,40}$"
+   },
+   "additionalProperties": {
+    "minItems": 1,
+    "maxItems": 16,
+    "type": "array",
+    "items": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      }
+     ],
+     "items": false,
+     "minItems": 3,
+     "maxItems": 3
+    }
+   }
+  },
+  "curtains": {
+   "type": "object",
+   "properties": {
+    "workdays": {
+     "type": "string",
+     "pattern": "^(0\\d|1[01]):[0-5]\\d$"
+    }
+   },
+   "required": [
+    "workdays"
+   ],
+   "additionalProperties": false
+  },
+  "roof": {
+   "type": "object",
+   "properties": {
+    "x": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      }
+     ],
+     "items": false,
+     "minItems": 2,
+     "maxItems": 2,
+     "x-ascending": true
+    },
+    "back": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      }
+     ],
+     "items": false,
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "ridge": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      }
+     ],
+     "items": false,
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "front": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      },
+      {
+       "type": "number",
+       "minimum": -200,
+       "maximum": 200
+      }
+     ],
+     "items": false,
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "thickness": {
+     "default": 0.22,
+     "type": "number",
+     "minimum": 0.005,
+     "maximum": 200
+    },
+    "material": {
+     "default": "roof-tiles",
+     "type": "string",
+     "enum": [
+      "brick",
+      "plaster",
+      "white",
+      "dark",
+      "trim",
+      "glass",
+      "frosted",
+      "planks",
+      "carpet",
+      "tiles",
+      "pavers",
+      "concrete",
+      "soil",
+      "grass",
+      "clinkers",
+      "corrugated",
+      "corrugated-roof",
+      "roof-tiles",
+      "roofing",
+      "metal",
+      "clay",
+      "solar",
+      "wood",
+      "cabinet",
+      "worktop",
+      "fabric",
+      "leaves",
+      "blossom",
+      "paint",
+      "paint-low",
+      "leather",
+      "cognac",
+      "mahogany",
+      "wenge",
+      "rug",
+      "cream",
+      "wallpaper",
+      "panelling",
+      "zebrano",
+      "rust",
+      "slate",
+      "marble",
+      "stone",
+      "pine",
+      "brass",
+      "lacquer",
+      "iron",
+      "navy",
+      "moss",
+      "forest",
+      "anthracite",
+      "sage",
+      "taupe",
+      "lime",
+      "jungle",
+      "tiles-wall",
+      "tiles-blue",
+      "asphalt",
+      "far-brick",
+      "far-roof",
+      "far-glass",
+      "far-wood"
+     ]
+    },
+    "gutter": {
+     "default": "trim",
+     "type": "string",
+     "enum": [
+      "brick",
+      "plaster",
+      "white",
+      "dark",
+      "trim",
+      "glass",
+      "frosted",
+      "planks",
+      "carpet",
+      "tiles",
+      "pavers",
+      "concrete",
+      "soil",
+      "grass",
+      "clinkers",
+      "corrugated",
+      "corrugated-roof",
+      "roof-tiles",
+      "roofing",
+      "metal",
+      "clay",
+      "solar",
+      "wood",
+      "cabinet",
+      "worktop",
+      "fabric",
+      "leaves",
+      "blossom",
+      "paint",
+      "paint-low",
+      "leather",
+      "cognac",
+      "mahogany",
+      "wenge",
+      "rug",
+      "cream",
+      "wallpaper",
+      "panelling",
+      "zebrano",
+      "rust",
+      "slate",
+      "marble",
+      "stone",
+      "pine",
+      "brass",
+      "lacquer",
+      "iron",
+      "navy",
+      "moss",
+      "forest",
+      "anthracite",
+      "sage",
+      "taupe",
+      "lime",
+      "jungle",
+      "tiles-wall",
+      "tiles-blue",
+      "asphalt",
+      "far-brick",
+      "far-roof",
+      "far-glass",
+      "far-wood"
+     ]
+    },
+    "panels": {
+     "default": [],
+     "maxItems": 60,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "side": {
+        "type": "string",
+        "enum": [
+         "back",
+         "front"
+        ]
+       },
+       "x": {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       "along": {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       "width": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       },
+       "height": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       }
+      },
+      "required": [
+       "side",
+       "x",
+       "along",
+       "width",
+       "height"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "windows": {
+     "default": [],
+     "maxItems": 12,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "side": {
+        "type": "string",
+        "enum": [
+         "back",
+         "front"
+        ]
+       },
+       "x": {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       "along": {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       "width": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       },
+       "height": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       }
+      },
+      "required": [
+       "side",
+       "x",
+       "along",
+       "width",
+       "height"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "dormers": {
+     "default": [],
+     "maxItems": 4,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "side": {
+        "type": "string",
+        "enum": [
+         "back",
+         "front"
+        ]
+       },
+       "x": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "y": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "z": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "material": {
+        "default": "trim",
+        "type": "string",
+        "enum": [
+         "brick",
+         "plaster",
+         "white",
+         "dark",
+         "trim",
+         "glass",
+         "frosted",
+         "planks",
+         "carpet",
+         "tiles",
+         "pavers",
+         "concrete",
+         "soil",
+         "grass",
+         "clinkers",
+         "corrugated",
+         "corrugated-roof",
+         "roof-tiles",
+         "roofing",
+         "metal",
+         "clay",
+         "solar",
+         "wood",
+         "cabinet",
+         "worktop",
+         "fabric",
+         "leaves",
+         "blossom",
+         "paint",
+         "paint-low",
+         "leather",
+         "cognac",
+         "mahogany",
+         "wenge",
+         "rug",
+         "cream",
+         "wallpaper",
+         "panelling",
+         "zebrano",
+         "rust",
+         "slate",
+         "marble",
+         "stone",
+         "pine",
+         "brass",
+         "lacquer",
+         "iron",
+         "navy",
+         "moss",
+         "forest",
+         "anthracite",
+         "sage",
+         "taupe",
+         "lime",
+         "jungle",
+         "tiles-wall",
+         "tiles-blue",
+         "asphalt",
+         "far-brick",
+         "far-roof",
+         "far-glass",
+         "far-wood"
+        ]
+       },
+       "windows": {
+        "default": 3,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 6
+       }
+      },
+      "required": [
+       "side",
+       "x",
+       "y",
+       "z"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "chimneys": {
+     "default": [],
+     "maxItems": 6,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "shape": {
+        "type": "string",
+        "enum": [
+         "box",
+         "cylinder",
+         "dome",
+         "bowl",
+         "toilet",
+         "basin",
+         "sofa",
+         "chesterfield",
+         "table",
+         "antique-table",
+         "steel-table",
+         "chair",
+         "steel-chair",
+         "folding-chair",
+         "office-chair",
+         "blinds",
+         "radiator",
+         "bed",
+         "pillow",
+         "duvet",
+         "curtain",
+         "plant",
+         "tube"
+        ]
+       },
+       "at": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "size": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "turn": {
+        "default": 0,
+        "type": "number",
+        "minimum": -360,
+        "maximum": 360
+       },
+       "material": {
+        "default": "white",
+        "type": "string",
+        "enum": [
+         "brick",
+         "plaster",
+         "white",
+         "dark",
+         "trim",
+         "glass",
+         "frosted",
+         "planks",
+         "carpet",
+         "tiles",
+         "pavers",
+         "concrete",
+         "soil",
+         "grass",
+         "clinkers",
+         "corrugated",
+         "corrugated-roof",
+         "roof-tiles",
+         "roofing",
+         "metal",
+         "clay",
+         "solar",
+         "wood",
+         "cabinet",
+         "worktop",
+         "fabric",
+         "leaves",
+         "blossom",
+         "paint",
+         "paint-low",
+         "leather",
+         "cognac",
+         "mahogany",
+         "wenge",
+         "rug",
+         "cream",
+         "wallpaper",
+         "panelling",
+         "zebrano",
+         "rust",
+         "slate",
+         "marble",
+         "stone",
+         "pine",
+         "brass",
+         "lacquer",
+         "iron",
+         "navy",
+         "moss",
+         "forest",
+         "anthracite",
+         "sage",
+         "taupe",
+         "lime",
+         "jungle",
+         "tiles-wall",
+         "tiles-blue",
+         "asphalt",
+         "far-brick",
+         "far-roof",
+         "far-glass",
+         "far-wood"
+        ]
+       },
+       "hangs": {
+        "default": false,
+        "type": "boolean"
+       },
+       "path": {
+        "minItems": 2,
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 3,
+         "maxItems": 3
+        }
+       },
+       "gather": {
+        "default": "both",
+        "type": "string",
+        "enum": [
+         "both",
+         "left",
+         "right"
+        ]
+       }
+      },
+      "required": [
+       "shape",
+       "at",
+       "size"
+      ],
+      "additionalProperties": false
+     }
+    }
+   },
+   "required": [
+    "x",
+    "back",
+    "ridge",
+    "front"
+   ],
+   "additionalProperties": false
+  },
+  "flatRoofs": {
+   "default": [],
+   "maxItems": 10,
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "level": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,40}$"
+     },
+     "x": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "x-ascending": true
+     },
+     "y": {
+      "type": "array",
+      "prefixItems": [
+       {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       {
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       }
+      ],
+      "items": false,
+      "minItems": 2,
+      "maxItems": 2,
+      "x-ascending": true
+     },
+     "z": {
+      "type": "number",
+      "minimum": -200,
+      "maximum": 200
+     },
+     "thickness": {
+      "type": "number",
+      "minimum": 0.005,
+      "maximum": 200
+     },
+     "edge": {
+      "default": "white",
+      "type": "string",
+      "enum": [
+       "brick",
+       "plaster",
+       "white",
+       "dark",
+       "trim",
+       "glass",
+       "frosted",
+       "planks",
+       "carpet",
+       "tiles",
+       "pavers",
+       "concrete",
+       "soil",
+       "grass",
+       "clinkers",
+       "corrugated",
+       "corrugated-roof",
+       "roof-tiles",
+       "roofing",
+       "metal",
+       "clay",
+       "solar",
+       "wood",
+       "cabinet",
+       "worktop",
+       "fabric",
+       "leaves",
+       "blossom",
+       "paint",
+       "paint-low",
+       "leather",
+       "cognac",
+       "mahogany",
+       "wenge",
+       "rug",
+       "cream",
+       "wallpaper",
+       "panelling",
+       "zebrano",
+       "rust",
+       "slate",
+       "marble",
+       "stone",
+       "pine",
+       "brass",
+       "lacquer",
+       "iron",
+       "navy",
+       "moss",
+       "forest",
+       "anthracite",
+       "sage",
+       "taupe",
+       "lime",
+       "jungle",
+       "tiles-wall",
+       "tiles-blue",
+       "asphalt",
+       "far-brick",
+       "far-roof",
+       "far-glass",
+       "far-wood"
+      ]
+     },
+     "top": {
+      "default": "roofing",
+      "type": "string",
+      "enum": [
+       "brick",
+       "plaster",
+       "white",
+       "dark",
+       "trim",
+       "glass",
+       "frosted",
+       "planks",
+       "carpet",
+       "tiles",
+       "pavers",
+       "concrete",
+       "soil",
+       "grass",
+       "clinkers",
+       "corrugated",
+       "corrugated-roof",
+       "roof-tiles",
+       "roofing",
+       "metal",
+       "clay",
+       "solar",
+       "wood",
+       "cabinet",
+       "worktop",
+       "fabric",
+       "leaves",
+       "blossom",
+       "paint",
+       "paint-low",
+       "leather",
+       "cognac",
+       "mahogany",
+       "wenge",
+       "rug",
+       "cream",
+       "wallpaper",
+       "panelling",
+       "zebrano",
+       "rust",
+       "slate",
+       "marble",
+       "stone",
+       "pine",
+       "brass",
+       "lacquer",
+       "iron",
+       "navy",
+       "moss",
+       "forest",
+       "anthracite",
+       "sage",
+       "taupe",
+       "lime",
+       "jungle",
+       "tiles-wall",
+       "tiles-blue",
+       "asphalt",
+       "far-brick",
+       "far-roof",
+       "far-glass",
+       "far-wood"
+      ]
+     }
+    },
+    "required": [
+     "level",
+     "x",
+     "y",
+     "z",
+     "thickness"
+    ],
+    "additionalProperties": false
+   }
+  },
+  "outside": {
+   "type": "object",
+   "properties": {
+    "ground": {
+     "type": "object",
+     "properties": {
+      "x": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "number",
+         "minimum": -200,
+         "maximum": 200
+        },
+        {
+         "type": "number",
+         "minimum": -200,
+         "maximum": 200
+        }
+       ],
+       "items": false,
+       "minItems": 2,
+       "maxItems": 2,
+       "x-ascending": true
+      },
+      "y": {
+       "type": "array",
+       "prefixItems": [
+        {
+         "type": "number",
+         "minimum": -200,
+         "maximum": 200
+        },
+        {
+         "type": "number",
+         "minimum": -200,
+         "maximum": 200
+        }
+       ],
+       "items": false,
+       "minItems": 2,
+       "maxItems": 2,
+       "x-ascending": true
+      }
+     },
+     "required": [
+      "x",
+      "y"
+     ],
+     "additionalProperties": false
+    },
+    "patches": {
+     "default": [],
+     "maxItems": 40,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "y": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "z": {
+        "default": 0,
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       "material": {
+        "type": "string",
+        "enum": [
+         "brick",
+         "plaster",
+         "white",
+         "dark",
+         "trim",
+         "glass",
+         "frosted",
+         "planks",
+         "carpet",
+         "tiles",
+         "pavers",
+         "concrete",
+         "soil",
+         "grass",
+         "clinkers",
+         "corrugated",
+         "corrugated-roof",
+         "roof-tiles",
+         "roofing",
+         "metal",
+         "clay",
+         "solar",
+         "wood",
+         "cabinet",
+         "worktop",
+         "fabric",
+         "leaves",
+         "blossom",
+         "paint",
+         "paint-low",
+         "leather",
+         "cognac",
+         "mahogany",
+         "wenge",
+         "rug",
+         "cream",
+         "wallpaper",
+         "panelling",
+         "zebrano",
+         "rust",
+         "slate",
+         "marble",
+         "stone",
+         "pine",
+         "brass",
+         "lacquer",
+         "iron",
+         "navy",
+         "moss",
+         "forest",
+         "anthracite",
+         "sage",
+         "taupe",
+         "lime",
+         "jungle",
+         "tiles-wall",
+         "tiles-blue",
+         "asphalt",
+         "far-brick",
+         "far-roof",
+         "far-glass",
+         "far-wood"
+        ]
+       }
+      },
+      "required": [
+       "x",
+       "y",
+       "material"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "fences": {
+     "default": [],
+     "maxItems": 20,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "from": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "to": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "height": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       },
+       "material": {
+        "default": "wood",
+        "type": "string",
+        "enum": [
+         "brick",
+         "plaster",
+         "white",
+         "dark",
+         "trim",
+         "glass",
+         "frosted",
+         "planks",
+         "carpet",
+         "tiles",
+         "pavers",
+         "concrete",
+         "soil",
+         "grass",
+         "clinkers",
+         "corrugated",
+         "corrugated-roof",
+         "roof-tiles",
+         "roofing",
+         "metal",
+         "clay",
+         "solar",
+         "wood",
+         "cabinet",
+         "worktop",
+         "fabric",
+         "leaves",
+         "blossom",
+         "paint",
+         "paint-low",
+         "leather",
+         "cognac",
+         "mahogany",
+         "wenge",
+         "rug",
+         "cream",
+         "wallpaper",
+         "panelling",
+         "zebrano",
+         "rust",
+         "slate",
+         "marble",
+         "stone",
+         "pine",
+         "brass",
+         "lacquer",
+         "iron",
+         "navy",
+         "moss",
+         "forest",
+         "anthracite",
+         "sage",
+         "taupe",
+         "lime",
+         "jungle",
+         "tiles-wall",
+         "tiles-blue",
+         "asphalt",
+         "far-brick",
+         "far-roof",
+         "far-glass",
+         "far-wood"
+        ]
+       },
+       "kind": {
+        "default": "boards",
+        "type": "string",
+        "enum": [
+         "boards",
+         "palisade"
+        ]
+       }
+      },
+      "required": [
+       "from",
+       "to",
+       "height"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "paths": {
+     "default": [],
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "line": {
+        "minItems": 2,
+        "maxItems": 30,
+        "type": "array",
+        "items": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2
+        }
+       },
+       "width": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       },
+       "z": {
+        "default": 0.02,
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       "material": {
+        "default": "pavers",
+        "type": "string",
+        "enum": [
+         "brick",
+         "plaster",
+         "white",
+         "dark",
+         "trim",
+         "glass",
+         "frosted",
+         "planks",
+         "carpet",
+         "tiles",
+         "pavers",
+         "concrete",
+         "soil",
+         "grass",
+         "clinkers",
+         "corrugated",
+         "corrugated-roof",
+         "roof-tiles",
+         "roofing",
+         "metal",
+         "clay",
+         "solar",
+         "wood",
+         "cabinet",
+         "worktop",
+         "fabric",
+         "leaves",
+         "blossom",
+         "paint",
+         "paint-low",
+         "leather",
+         "cognac",
+         "mahogany",
+         "wenge",
+         "rug",
+         "cream",
+         "wallpaper",
+         "panelling",
+         "zebrano",
+         "rust",
+         "slate",
+         "marble",
+         "stone",
+         "pine",
+         "brass",
+         "lacquer",
+         "iron",
+         "navy",
+         "moss",
+         "forest",
+         "anthracite",
+         "sage",
+         "taupe",
+         "lime",
+         "jungle",
+         "tiles-wall",
+         "tiles-blue",
+         "asphalt",
+         "far-brick",
+         "far-roof",
+         "far-glass",
+         "far-wood"
+        ]
+       }
+      },
+      "required": [
+       "line",
+       "width"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "items": {
+     "default": [],
+     "maxItems": 160,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "shape": {
+        "type": "string",
+        "enum": [
+         "box",
+         "cylinder",
+         "dome",
+         "bowl",
+         "toilet",
+         "basin",
+         "sofa",
+         "chesterfield",
+         "table",
+         "antique-table",
+         "steel-table",
+         "chair",
+         "steel-chair",
+         "folding-chair",
+         "office-chair",
+         "blinds",
+         "radiator",
+         "bed",
+         "pillow",
+         "duvet",
+         "curtain",
+         "plant",
+         "tube"
+        ]
+       },
+       "at": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "size": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 3,
+        "maxItems": 3
+       },
+       "turn": {
+        "default": 0,
+        "type": "number",
+        "minimum": -360,
+        "maximum": 360
+       },
+       "material": {
+        "default": "white",
+        "type": "string",
+        "enum": [
+         "brick",
+         "plaster",
+         "white",
+         "dark",
+         "trim",
+         "glass",
+         "frosted",
+         "planks",
+         "carpet",
+         "tiles",
+         "pavers",
+         "concrete",
+         "soil",
+         "grass",
+         "clinkers",
+         "corrugated",
+         "corrugated-roof",
+         "roof-tiles",
+         "roofing",
+         "metal",
+         "clay",
+         "solar",
+         "wood",
+         "cabinet",
+         "worktop",
+         "fabric",
+         "leaves",
+         "blossom",
+         "paint",
+         "paint-low",
+         "leather",
+         "cognac",
+         "mahogany",
+         "wenge",
+         "rug",
+         "cream",
+         "wallpaper",
+         "panelling",
+         "zebrano",
+         "rust",
+         "slate",
+         "marble",
+         "stone",
+         "pine",
+         "brass",
+         "lacquer",
+         "iron",
+         "navy",
+         "moss",
+         "forest",
+         "anthracite",
+         "sage",
+         "taupe",
+         "lime",
+         "jungle",
+         "tiles-wall",
+         "tiles-blue",
+         "asphalt",
+         "far-brick",
+         "far-roof",
+         "far-glass",
+         "far-wood"
+        ]
+       },
+       "hangs": {
+        "default": false,
+        "type": "boolean"
+       },
+       "path": {
+        "minItems": 2,
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 3,
+         "maxItems": 3
+        }
+       },
+       "gather": {
+        "default": "both",
+        "type": "string",
+        "enum": [
+         "both",
+         "left",
+         "right"
+        ]
+       }
+      },
+      "required": [
+       "shape",
+       "at",
+       "size"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "neighbours": {
+     "default": [],
+     "maxItems": 6,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "profile": {
+        "minItems": 3,
+        "maxItems": 12,
+        "type": "array",
+        "items": {
+         "type": "array",
+         "prefixItems": [
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          },
+          {
+           "type": "number",
+           "minimum": -200,
+           "maximum": 200
+          }
+         ],
+         "items": false,
+         "minItems": 2,
+         "maxItems": 2
+        }
+       }
+      },
+      "required": [
+       "x",
+       "profile"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "plants": {
+     "default": [],
+     "maxItems": 120,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "kind": {
+        "type": "string",
+        "enum": [
+         "shrub",
+         "tree",
+         "stems",
+         "dahlia",
+         "hydrangea",
+         "rose",
+         "lavender",
+         "cover"
+        ]
+       },
+       "at": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "radius": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       },
+       "height": {
+        "type": "number",
+        "minimum": 0.005,
+        "maximum": 200
+       },
+       "blossom": {
+        "default": false,
+        "type": "boolean"
+       },
+       "bloom": {
+        "type": "string",
+        "enum": [
+         "white",
+         "pink",
+         "crimson",
+         "red",
+         "orange",
+         "yellow",
+         "lime",
+         "purple"
+        ]
+       },
+       "evergreen": {
+        "type": "boolean"
+       },
+       "floor": {
+        "default": 0,
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       }
+      },
+      "required": [
+       "kind",
+       "at",
+       "radius",
+       "height"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "litter": {
+     "default": [],
+     "maxItems": 10,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "x": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "y": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2,
+        "x-ascending": true
+       },
+       "z": {
+        "default": 0.02,
+        "type": "number",
+        "minimum": -200,
+        "maximum": 200
+       },
+       "amount": {
+        "default": 1,
+        "type": "number",
+        "minimum": 0,
+        "maximum": 4
+       }
+      },
+      "required": [
+       "x",
+       "y"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "cars": {
+     "default": [],
+     "maxItems": 4,
+     "type": "array",
+     "items": {
+      "type": "object",
+      "properties": {
+       "model": {
+        "type": "string",
+        "enum": [
+         "hatchback",
+         "city"
+        ]
+       },
+       "paint": {
+        "type": "string",
+        "pattern": "^#[0-9a-fA-F]{6}$"
+       },
+       "at": {
+        "type": "array",
+        "prefixItems": [
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         },
+         {
+          "type": "number",
+          "minimum": -200,
+          "maximum": 200
+         }
+        ],
+        "items": false,
+        "minItems": 2,
+        "maxItems": 2
+       },
+       "turn": {
+        "default": 0,
+        "type": "number",
+        "minimum": -360,
+        "maximum": 360
+       },
+       "person": {
+        "type": "string",
+        "pattern": "^person\\.[a-z0-9_]{1,200}$"
+       }
+      },
+      "required": [
+       "model",
+       "paint",
+       "at",
+       "person"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "facing": {
+     "default": 0,
+     "type": "number",
+     "minimum": 0,
+     "maximum": 360
+    },
+    "location": {
+     "type": "array",
+     "prefixItems": [
+      {
+       "type": "number",
+       "minimum": -90,
+       "maximum": 90
+      },
+      {
+       "type": "number",
+       "minimum": -180,
+       "maximum": 180
+      }
+     ],
+     "items": false,
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "around": {
+     "default": {
+      "land": [],
+      "houses": [],
+      "trees": [],
+      "borders": []
+     },
+     "type": "object",
+     "properties": {
+      "land": {
+       "default": [],
+       "maxItems": 220,
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "outline": {
+          "minItems": 3,
+          "maxItems": 60,
+          "type": "array",
+          "items": {
+           "type": "array",
+           "prefixItems": [
+            {
+             "type": "number",
+             "minimum": -200,
+             "maximum": 200
+            },
+            {
+             "type": "number",
+             "minimum": -200,
+             "maximum": 200
+            }
+           ],
+           "items": false,
+           "minItems": 2,
+           "maxItems": 2
+          }
+         },
+         "material": {
+          "type": "string",
+          "enum": [
+           "brick",
+           "plaster",
+           "white",
+           "dark",
+           "trim",
+           "glass",
+           "frosted",
+           "planks",
+           "carpet",
+           "tiles",
+           "pavers",
+           "concrete",
+           "soil",
+           "grass",
+           "clinkers",
+           "corrugated",
+           "corrugated-roof",
+           "roof-tiles",
+           "roofing",
+           "metal",
+           "clay",
+           "solar",
+           "wood",
+           "cabinet",
+           "worktop",
+           "fabric",
+           "leaves",
+           "blossom",
+           "paint",
+           "paint-low",
+           "leather",
+           "cognac",
+           "mahogany",
+           "wenge",
+           "rug",
+           "cream",
+           "wallpaper",
+           "panelling",
+           "zebrano",
+           "rust",
+           "slate",
+           "marble",
+           "stone",
+           "pine",
+           "brass",
+           "lacquer",
+           "iron",
+           "navy",
+           "moss",
+           "forest",
+           "anthracite",
+           "sage",
+           "taupe",
+           "lime",
+           "jungle",
+           "tiles-wall",
+           "tiles-blue",
+           "asphalt",
+           "far-brick",
+           "far-roof",
+           "far-glass",
+           "far-wood"
+          ]
+         }
+        },
+        "required": [
+         "outline",
+         "material"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "houses": {
+       "default": [],
+       "maxItems": 150,
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "at": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "size": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": 0.005,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": 0.005,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "turn": {
+          "default": 0,
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360
+         },
+         "eave": {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         "ridge": {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         "dormers": {
+          "default": [],
+          "maxItems": 12,
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "side": {
+             "type": "string",
+             "enum": [
+              "back",
+              "front"
+             ]
+            },
+            "x": {
+             "type": "array",
+             "prefixItems": [
+              {
+               "type": "number",
+               "minimum": -200,
+               "maximum": 200
+              },
+              {
+               "type": "number",
+               "minimum": -200,
+               "maximum": 200
+              }
+             ],
+             "items": false,
+             "minItems": 2,
+             "maxItems": 2,
+             "x-ascending": true
+            },
+            "top": {
+             "type": "number",
+             "minimum": 0.005,
+             "maximum": 200
+            }
+           },
+           "required": [
+            "side",
+            "x",
+            "top"
+           ],
+           "additionalProperties": false
+          }
+         }
+        },
+        "required": [
+         "at",
+         "size",
+         "eave"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "trees": {
+       "default": [],
+       "maxItems": 250,
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "default": "tree",
+          "type": "string",
+          "enum": [
+           "tree",
+           "conifer",
+           "shrub"
+          ]
+         },
+         "at": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "radius": {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         "height": {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         },
+         "keep": {
+          "default": false,
+          "type": "boolean"
+         }
+        },
+        "required": [
+         "at",
+         "radius",
+         "height"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "borders": {
+       "default": [],
+       "maxItems": 200,
+       "type": "array",
+       "items": {
+        "type": "object",
+        "properties": {
+         "kind": {
+          "type": "string",
+          "enum": [
+           "hedge",
+           "fence"
+          ]
+         },
+         "from": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "to": {
+          "type": "array",
+          "prefixItems": [
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           },
+           {
+            "type": "number",
+            "minimum": -200,
+            "maximum": 200
+           }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "height": {
+          "type": "number",
+          "minimum": 0.005,
+          "maximum": 200
+         }
+        },
+        "required": [
+         "kind",
+         "from",
+         "to",
+         "height"
+        ],
+        "additionalProperties": false
+       }
+      }
+     },
+     "required": [],
+     "additionalProperties": false
+    }
+   },
+   "required": [
+    "ground"
+   ],
+   "additionalProperties": false
+  }
+ },
+ "required": [
+  "version",
+  "name",
+  "levels",
+  "outside"
+ ],
+ "additionalProperties": false
+}

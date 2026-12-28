@@ -2,7 +2,7 @@ import { computed, onScopeDispose, ref, shallowRef, type ComputedRef, type Ref, 
 
 import { ApiError } from '@/api/errors'
 
-import type { Layout, Placing } from './model/layout'
+import { sameLayout, type Layout, type Placing } from './model/layout'
 import type { HouseSource } from './source'
 
 export interface Arrange {
@@ -39,6 +39,10 @@ export function useArrange(deliver: () => HouseSource['place'] | null): Arrange 
     const rest = Object.fromEntries(Object.entries(layout.value).filter(([id]) => id !== item))
     layout.value = isEmpty(placing) ? rest : { ...rest, [item]: placing }
   }
+  /** Another layout builds every device again and ends what a finger is dragging, so the same one changes nothing. */
+  function take(next: Layout): void {
+    if (!sameLayout(layout.value, next)) layout.value = next
+  }
   async function deliverNow(item: string): Promise<void> {
     timers.delete(item)
     const old = before.get(item) ?? {}
@@ -46,7 +50,7 @@ export function useArrange(deliver: () => HouseSource['place'] | null): Arrange 
     try {
       const answer = await deliver()?.(item, layout.value[item] ?? {})
       problem.value = null
-      if (running.value === 1 && answer !== undefined) layout.value = answer
+      if (running.value === 1 && answer !== undefined) take(answer)
     } catch (e) {
       problem.value = `Opslaan mislukt. ${e instanceof ApiError ? e.userMessage : 'Probeer het opnieuw.'}`
       if (!timers.has(item)) put(item, old)
@@ -96,7 +100,7 @@ export function useArrange(deliver: () => HouseSource['place'] | null): Arrange 
     saving: computed(() => running.value > 0),
     problem,
     receive: (next) => {
-      if (running.value === 0) layout.value = next
+      if (running.value === 0) take(next)
     },
   }
 }
