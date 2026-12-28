@@ -27,7 +27,8 @@ final class ListSnapshot
         foreach (DB::table('list_members')->whereIn('list_id', $ids)->get(['list_id', 'user_id']) as $row) {
             $members[Cast::string($row->list_id)][] = Cast::string($row->user_id);
         }
-        $items = [];
+        // Every list has a row of items, also an empty one: the phone adds to it before the server answers.
+        $items = array_fill_keys($ids, []);
         foreach (ListItem::query()->select(ListItem::COLUMNS)->whereIn('list_id', $ids)->orderBy('position')->get() as $item) {
             $items[$item->list_id][] = [
                 'id' => $item->id,

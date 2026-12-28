@@ -228,6 +228,15 @@ describe('recipe screens', () => {
     expect(stopCookTimer).toHaveBeenCalledWith({ recipeId: recipe.id, position: 2 }, expect.anything())
   })
 
+  it('restores the chosen amount at the first step too (B-040)', async () => {
+    const first = await mountAt(CookView, `/recepten/${recipe.id}/koken?n=3600`, { id: recipe.id })
+    first.wrapper.unmount()
+    const second = await mountAt(CookView, `/recepten/${recipe.id}/koken`, { id: recipe.id })
+    await flushPromises()
+    expect(second.router.currentRoute.value.query).toMatchObject({ s: '0', n: '3600' })
+    second.wrapper.unmount()
+  })
+
   it('signals the end of a timer once, also after coming back', async () => {
     const vibrate = vi.fn()
     vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, { vibrate }))

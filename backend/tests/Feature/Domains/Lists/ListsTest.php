@@ -121,6 +121,52 @@ final class ListsTest extends TestCase
         $this->assertSame(0, ListItem::query()->where('list_id', $list)->count());
     }
 
+    public function test_a_long_name_with_a_shop_does_not_hold_up_the_queue(): void
+    {
+        $list = $this->createList($this->owner);
+        $long = str_repeat('Heel lange naam ', 12).'x';
+        $this->sync($this->owner, [
+            ['type' => 'add_item', 'item_id' => (string) Str::uuid(), 'list_id' => $list, 'name' => $long, 'store' => 'Slager'],
+            ['type' => 'add_item', 'item_id' => (string) Str::uuid(), 'list_id' => $list, 'name' => $long, 'store' => 'Bakker'],
+        ])->assertOk()->assertJsonPath('results.0.status', 'ok')->assertJsonPath('results.1.status', 'ok');
+        $product = DB::table('list_products')->where('list_id', $list)->sole();
+        $this->assertSame([100, 'Bakker'], [mb_strlen(Cast::string($product->name)), $product->store_name]);
+    }
+
+    public function test_a_change_the_database_refuses_is_dropped_and_the_rest_goes_on(): void
+    {
+        $list = $this->createList($this->owner);
+        DB::statement("ALTER TABLE list_items ADD CONSTRAINT test_refuses CHECK (name <> 'Kapot')");
+        $bad = ['id' => (string) Str::uuid(), 'type' => 'add_item', 'item_id' => (string) Str::uuid(), 'list_id' => $list, 'name' => 'Kapot'];
+        $good = ['id' => (string) Str::uuid(), 'type' => 'add_item', 'item_id' => (string) Str::uuid(), 'list_id' => $list, 'name' => 'Melk'];
+        $this->actingAs($this->owner)->postJson('/api/lists/sync', ['mutations' => [$bad, $good]])->assertOk()
+            ->assertJsonPath('results.0.status', 'dropped')->assertJsonPath('results.1.status', 'ok');
+        $this->assertSame(['Melk'], ListItem::query()->where('list_id', $list)->pluck('name')->all());
+        // Sent again it gets the same answer.
+        $this->actingAs($this->owner)->postJson('/api/lists/sync', ['mutations' => [$bad]])->assertOk()->assertJsonPath('results.0.status', 'dropped');
+    }
+
+    public function test_another_database_error_keeps_the_change_in_the_queue(): void
+    {
+        $list = $this->createList($this->owner);
+        // 42P01, not about the content: the phone may try again later.
+        DB::statement('ALTER TABLE list_item_history RENAME TO away');
+        $this->sync($this->owner, [['type' => 'add_item', 'item_id' => (string) Str::uuid(), 'list_id' => $list, 'name' => 'Melk']])->assertServerError();
+        $this->assertSame(0, ListItem::query()->where('list_id', $list)->count());
+    }
+
+    public function test_empty_lists_and_maps_are_objects_and_rows_in_the_answer(): void
+    {
+        $list = $this->createList($this->owner);
+        $content = $this->actingAs($this->owner)->getJson('/api/lists/content')->assertOk()->getContent();
+        $this->assertStringContainsString('"items":{"'.$list.'":[]}', (string) $content);
+
+        $sent = $this->actingAs($this->owner)->postJson("/api/lists/{$list}/ingredients", ['items' => [['name' => 'Rijst']]])->assertOk()->getContent();
+        $this->assertStringContainsString('"stores":{}', (string) $sent);
+        $again = $this->actingAs($this->owner)->postJson("/api/lists/{$list}/ingredients", ['items' => [['name' => 'Rijst']]])->assertOk()->getContent();
+        $this->assertStringContainsString('"matches":{}', (string) $again);
+    }
+
     public function test_items_move_between_their_neighbours(): void
     {
         $list = $this->createList($this->owner);

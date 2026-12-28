@@ -1,5 +1,7 @@
 import type { Appliance, HeatSource } from '@/api/recipes'
 
+import { parseDutchNumber } from '../number'
+
 /**
  * The wizard for a recipe written by hand (new recipe screen). The draft holds what the fields show (text), `toPayload`
  * turns it into the body of POST /api/recipes, and `problems` says per step what is still missing. The server checks
@@ -68,16 +70,8 @@ export function emptyDraft(): Draft {
   }
 }
 
-/** A decimal with a comma or a point ("1,5"), or null when it is not a number. */
-export function parseNumber(value: string): number | null {
-  const text = value.trim().replace(',', '.')
-  if (text === '') return null
-  const number = Number(text)
-  return Number.isFinite(number) ? number : null
-}
-
 function wholeNumber(value: string): number | null {
-  const number = parseNumber(value)
+  const number = parseDutchNumber(value)
   return number !== null && Number.isInteger(number) ? number : null
 }
 
@@ -97,7 +91,7 @@ export function problems(draft: Draft): string[][] {
   if (lines.length === 0) ingredients.push('Voeg minstens één ingrediënt toe.')
   for (const [index, line] of lines.entries()) {
     if (!filled(line.name)) ingredients.push(`Ingrediënt ${String(index + 1)} heeft geen naam.`)
-    if (filled(line.quantity) && (parseNumber(line.quantity) ?? -1) < 0) ingredients.push(`Hoeveelheid van "${line.name}" klopt niet.`)
+    if (filled(line.quantity) && (parseDutchNumber(line.quantity) ?? -1) < 0) ingredients.push(`Hoeveelheid van "${line.name}" klopt niet.`)
     if (filled(line.step) && (wholeNumber(line.step) ?? 0) < 1) ingredients.push(`Stapnummer van "${line.name}" klopt niet.`)
   }
 
@@ -106,7 +100,7 @@ export function problems(draft: Draft): string[][] {
   if (written.length === 0) steps.push('Voeg minstens één stap toe.')
   for (const [index, step] of draft.steps.entries()) {
     if (!filled(step.body) && (filled(step.timerMinutes) || filled(step.heatLevel) || filled(step.temperature) || filled(step.doneWhen))) steps.push(`Stap ${String(index + 1)} heeft geen tekst.`)
-    if (filled(step.timerMinutes) && (parseNumber(step.timerMinutes) ?? 0) <= 0) steps.push(`Timer van stap ${String(index + 1)} klopt niet.`)
+    if (filled(step.timerMinutes) && (parseDutchNumber(step.timerMinutes) ?? 0) <= 0) steps.push(`Timer van stap ${String(index + 1)} klopt niet.`)
     if (filled(step.heatLevel) && ((wholeNumber(step.heatLevel) ?? 0) < 1 || (wholeNumber(step.heatLevel) ?? 0) > 9)) steps.push(`Vuurstand van stap ${String(index + 1)} is 1 tot 9.`)
     if (filled(step.temperature) && wholeNumber(step.temperature) === null) steps.push(`Temperatuur van stap ${String(index + 1)} klopt niet.`)
   }
@@ -135,7 +129,7 @@ export function toPayload(draft: Draft): Record<string, unknown> {
     .filter((line) => filled(line.name))
     .map((line) => {
       const out: Record<string, unknown> = { name: line.name.trim() }
-      if (filled(line.quantity)) out.quantity = parseNumber(line.quantity)
+      if (filled(line.quantity)) out.quantity = parseDutchNumber(line.quantity)
       if (filled(line.unit)) out.unit = line.unit.trim()
       if (filled(line.step)) out.step = wholeNumber(line.step)
       return out
@@ -144,7 +138,7 @@ export function toPayload(draft: Draft): Record<string, unknown> {
     .filter((step) => filled(step.body))
     .map((step) => {
       const out: Record<string, unknown> = { body: step.body.trim() }
-      const minutes = parseNumber(step.timerMinutes)
+      const minutes = parseDutchNumber(step.timerMinutes)
       if (minutes !== null) {
         out.timer_seconds = Math.round(minutes * 60)
         // A timer of a weight recipe grows with the amount; the owner can change that later over MCP.

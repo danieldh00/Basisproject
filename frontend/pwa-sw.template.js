@@ -43,8 +43,9 @@ self.addEventListener('fetch', (event) => {
     return
   }
   if (url.pathname.startsWith('/api/')) {
-    // Only what the app itself asked for; the header proves it.
-    if (!request.headers.has('X-Pwa-Part') && url.pathname !== '/api/me') return
+    // Only what the app itself asked for; the header proves it. Who is signed in and which parts are on go without a
+    // header, and without them the app has no tabs offline.
+    if (!request.headers.has('X-Pwa-Part') && url.pathname !== '/api/me' && url.pathname !== '/api/pwa/config') return
     event.respondWith(networkFirst(request))
     return
   }
@@ -101,7 +102,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const target = new URL(event.notification.data && event.notification.data.url ? event.notification.data.url : '/pwa/', self.location.origin)
   // Only our own app paths; anything else opens the start screen.
-  const path = target.origin === self.location.origin && target.pathname.startsWith('/pwa/') ? target.pathname : '/pwa/'
+  const path = target.origin === self.location.origin && target.pathname.startsWith('/pwa/') ? target.pathname + target.search : '/pwa/'
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })

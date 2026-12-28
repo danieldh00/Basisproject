@@ -61,6 +61,8 @@ device and the title. So the words matter more than a drawing:
   and flat shapes only (`path`, `circle`, `ellipse`, `rect`, `line`, `polygon`, `text`, `g`, gradients), under 3,000
   characters. No scripts, links, images, `<style>` or filters: the server refuses the drawing when it is not a plain SVG.
 - With `update-recipe` a step without `illustration_svg` keeps its drawing (same position); an empty string removes it.
+- Inserting or deleting a step shifts the step numbers: send the full `ingredients` list along with the new `step` of each
+  line. The server refuses another number of steps without it when the ingredients name a step.
 
 ## Check before sending
 

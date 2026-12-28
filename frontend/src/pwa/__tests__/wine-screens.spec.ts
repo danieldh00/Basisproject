@@ -180,7 +180,13 @@ describe('wine screens', () => {
     expect(wrapper.text()).toContain('Kies wat voor wijn het is.')
 
     await wrapper.findAll('button').find((button) => button.text() === 'Rood')?.trigger('click')
-    await wrapper.find('#w-price').setValue('12,50')
+    // A price that cannot be read is said at the field, not left out (B-180).
+    await wrapper.find('#w-price').setValue('twaalf')
+    await save?.trigger('click')
+    expect(wrapper.get('#w-price-error').text()).toContain('Vul een bedrag in')
+    expect(createWine).not.toHaveBeenCalled()
+    await wrapper.find('#w-price').setValue('€ 12,50')
+    expect(wrapper.find('#w-price-error').exists()).toBe(false)
     await wrapper.find('#w-bottles').setValue('3')
     const file = new File(['x'], 'fles.jpg', { type: 'image/jpeg' })
     const input = wrapper.find('#w-photo')

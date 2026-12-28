@@ -29,7 +29,8 @@ final class CookTimerScheduler
         $token = (string) Str::uuid();
         Cache::put(self::cacheKey($user->id, $recipe->id, $position), $token, now()->addSeconds($seconds + 3600));
 
-        $path = "/recepten/{$recipe->id}/koken?s={$position}".($amount === null ? '' : '&n='.rtrim(rtrim(number_format($amount, 3, '.', ''), '0'), '.'));
+        // In the address of the cook view the first step is 0, a position starts at 1.
+        $path = "/recepten/{$recipe->id}/koken?s=".($position - 1).($amount === null ? '' : '&n='.rtrim(rtrim(number_format($amount, 3, '.', ''), '0'), '.'));
         SendCookTimerJob::dispatch($user->id, $recipe->id, $position, $token, $recipe->title, $step->body, $path)->delay(now()->addSeconds($seconds));
     }
 

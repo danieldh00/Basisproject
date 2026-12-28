@@ -108,9 +108,15 @@ final class RecipeToolsTest extends TestCase
         $this->assertSame(3, RecipeIngredient::query()->where('recipe_id', $recipe->id)->count());
         $this->assertSame(2, RecipeStep::query()->where('recipe_id', $recipe->id)->count());
 
-        DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => $recipe->id, 'steps' => [['body' => 'Only step']]])->assertOk();
+        DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => $recipe->id, 'steps' => [['body' => 'Only step']]])
+            ->assertHasErrors(['Send the full ingredients list too']);
+        $this->assertSame(2, RecipeStep::query()->where('recipe_id', $recipe->id)->count());
+        DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => $recipe->id, 'steps' => [['body' => 'Only step']], 'ingredients' => [['name' => 'Pork'], ['name' => 'Charcoal'], ['name' => 'Salt']]])->assertOk();
         $this->assertSame(['Only step'], RecipeStep::query()->where('recipe_id', $recipe->id)->pluck('body')->all());
         $this->assertSame(3, RecipeIngredient::query()->where('recipe_id', $recipe->id)->count());
+
+        // No ingredient names a step any more: the steps may change on their own.
+        DashboardServer::actingAs($this->owner)->tool(UpdateRecipeTool::class, ['recipe_id' => $recipe->id, 'steps' => [['body' => 'One'], ['body' => 'Two']]])->assertOk();
     }
 
     public function test_update_keeps_drawings_unless_sent_explicitly(): void

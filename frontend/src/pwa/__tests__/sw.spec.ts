@@ -161,6 +161,13 @@ describe('service worker of the mobile app', () => {
     await expect(dispatch(sw, { url: `${ORIGIN}/api/ideas`, headers: ['X-Pwa-Part'] })).rejects.toThrow('offline')
   })
 
+  it('keeps who is signed in and which parts are on, so the tabs are there offline (B-035)', async () => {
+    const sw = boot({ network: (url) => response(`fresh ${url}`) })
+    for (const path of ['/api/me', '/api/pwa/config']) await dispatch(sw, { url: `${ORIGIN}${path}` })
+    sw.fetchFake.mockImplementation(() => Promise.reject(new Error('offline')))
+    for (const path of ['/api/me', '/api/pwa/config']) expect((await dispatch(sw, { url: `${ORIGIN}${path}` }))?.body).toBe(`fresh ${ORIGIN}${path}`)
+  })
+
   it('does not keep an answer after the session ended', async () => {
     const sw = boot({ network: () => response('x') })
     const request = { url: `${ORIGIN}/api/projects`, headers: ['X-Pwa-Part'] }
@@ -202,9 +209,9 @@ describe('service worker of the mobile app', () => {
     await done
     sw.listeners.notificationclick?.({ notification: { close, data: { url: '/projecten' } }, waitUntil: wait })
     await done
-    sw.listeners.notificationclick?.({ notification: { close, data: { url: '/pwa/meldingen/x' } }, waitUntil: wait })
+    sw.listeners.notificationclick?.({ notification: { close, data: { url: '/pwa/recepten/x/koken?s=1&n=1500' } }, waitUntil: wait })
     await done
-    expect(sw.calls.opened).toEqual(['/pwa/', '/pwa/', '/pwa/meldingen/x'])
+    expect(sw.calls.opened).toEqual(['/pwa/', '/pwa/', '/pwa/recepten/x/koken?s=1&n=1500'])
     expect(close).toHaveBeenCalledTimes(3)
   })
 

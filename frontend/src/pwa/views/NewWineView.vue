@@ -6,6 +6,7 @@ import { createWine, wineKindLabels, wineKinds, type WineKind } from '@/api/wine
 import { useSubmit } from '@/composables/useSubmit'
 
 import { clientFor } from '../client'
+import { parseDutchNumber } from '../number'
 import { shrinkPhoto } from '../recipes/photo'
 import { offline, useDirty } from '../state'
 
@@ -30,6 +31,9 @@ const tried = ref(false)
 
 const preview = computed(() => (photo.value === null ? null : `data:image/jpeg;base64,${photo.value}`))
 const missing = computed(() => (name.value.trim() === '' ? 'Geef de wijn een naam.' : kind.value === null ? 'Kies wat voor wijn het is.' : null))
+/** A price that is not a number is said at the field; saving without it would lose it unnoticed. */
+const euros = computed(() => parseDutchNumber(price.value))
+const priceError = computed(() => (price.value.trim() !== '' && (euros.value === null || euros.value < 0) ? 'Vul een bedrag in, bijvoorbeeld 12,50.' : (fieldError('price_cents') ?? null)))
 useDirty(() => name.value.trim() !== '' || photo.value !== null)
 
 async function choosePhoto(event: Event): Promise<void> {
@@ -54,15 +58,14 @@ function payload(): Record<string, unknown> {
   const body: Record<string, unknown> = { name: name.value.trim(), kind: kind.value, bottles: Math.max(0, Math.round(Number(bottles.value) || 0)) }
   if (vintage.value.trim() !== '') body.vintage = Number(vintage.value)
   if (producer.value.trim() !== '') body.producer = producer.value.trim()
-  const euros = Number(price.value.replace(',', '.'))
-  if (price.value.trim() !== '' && Number.isFinite(euros)) body.price_cents = Math.round(euros * 100)
+  if (euros.value !== null) body.price_cents = Math.round(euros.value * 100)
   if (photo.value !== null) body.image = photo.value
   return body
 }
 
 async function save(): Promise<void> {
   tried.value = true
-  if (missing.value !== null) return
+  if (missing.value !== null || (price.value.trim() !== '' && (euros.value === null || euros.value < 0))) return
   const wine = await attempt(() => createWine(payload(), client))
   if (wine === null) return
   name.value = ''
@@ -181,8 +184,17 @@ async function save(): Promise<void> {
           v-model="price"
           class="input"
           inputmode="decimal"
-          maxlength="8"
+          maxlength="14"
+          :aria-invalid="tried && priceError ? 'true' : undefined"
+          :aria-describedby="tried && priceError ? 'w-price-error' : undefined"
         >
+        <p
+          v-if="tried && priceError"
+          id="w-price-error"
+          class="form-error"
+        >
+          {{ priceError }}
+        </p>
       </div>
     </section>
     <p
