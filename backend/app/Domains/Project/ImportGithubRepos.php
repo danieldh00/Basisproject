@@ -38,6 +38,8 @@ final class ImportGithubRepos
 
         $known = GithubRepoImport::query()->select(['id', 'repo_id', 'full_name'])
             ->whereIn('repo_id', array_column($repositories, 'id'))->get()->keyBy('repo_id');
+        // Renamed ones first: a new repository may carry a name that another project still has from before the rename.
+        usort($repositories, fn (array $a, array $b): int => $known->has($b['id']) <=> $known->has($a['id']));
         $created = [];
         foreach ($repositories as $repository) {
             $import = $known->get($repository['id']);
@@ -88,13 +90,18 @@ final class ImportGithubRepos
         });
     }
 
-    /** A renamed or transferred repository: the project follows, so its issue sync keeps working. */
+    /**
+     * A renamed or transferred repository: the project follows, so its issue sync keeps working. A project the owner has
+     * linked to another repository since (or to none) keeps that choice.
+     */
     private function followRename(GithubRepoImport $import, string $fullName): void
     {
         DB::transaction(function () use ($import, $fullName): void {
+            $before = mb_strtolower($import->full_name);
             $import->full_name = $fullName;
             $import->save();
             Project::query()->whereIn('id', GithubRepoImport::query()->select('project_id')->whereKey($import->id))
+                ->whereRaw('lower(github_repo) = ?', [$before])
                 ->update(['github_repo' => $fullName]);
         });
     }

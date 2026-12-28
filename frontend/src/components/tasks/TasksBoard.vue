@@ -26,13 +26,14 @@ import GithubSyncStatus from '@/components/projects/GithubSyncStatus.vue'
 import TaskArchive from './TaskArchive.vue'
 import TaskChips from './TaskChips.vue'
 import TaskColumn from './TaskColumn.vue'
-import { columnsOf, fitsChip, prefixedCount, sectionNames, statusColumnsOf, type ChipFacts, type TaskChange, type TaskChip } from './task-board'
+import { columnsOf, fitsChip, prefixedCount, sectionNames, statusColumnsOf, type ChipFacts, type Settle, type TaskChange, type TaskChip } from './task-board'
 
 /**
  * Task board of one project (ADR 0031): every task is its own card. Two views of the same cards: per status
  * (Te doen, Bezig, Wacht, Klaar; the section is the small heading on the card) or per section (the status is the
  * heading). Sits on the full width of the project page (ADR 0036). Emits `changed` after every change to
- * tasks, so the project's progress follows. A failed action shows one message for the board.
+ * tasks, so the project's progress follows. A failed action shows one message for the board; a form in a card or column
+ * shows its own and keeps what was typed.
  * `readonly` (members, ADR 0026): read and add tasks only.
  * Done tasks leave the board (ADR 0039): "Klaar" shows the last five and folds the rest; a card or "Afgeronde
  * archiveren" takes them off the board, and the server archives them a day after they were done. "Archief" shows them.
@@ -213,55 +214,78 @@ watch(
   () => load(),
 )
 
-/** Runs one action; API errors land in one message, the task list is reloaded after a failure. */
-async function act(action: () => Promise<void>, taskId: string | null = null): Promise<void> {
-  if (taskId !== null) {
-    if (busyIds.value.has(taskId)) return
-    busyIds.value.add(taskId)
-  }
+/** Runs one action and returns its API error, or null when it succeeded. */
+async function run(action: () => Promise<void>, taskId: string | null = null): Promise<ApiError | null> {
+  if (taskId !== null) busyIds.value.add(taskId)
   actionError.value = null
   try {
     await action()
     emit('changed')
+    return null
   } catch (e) {
     if (!(e instanceof ApiError)) throw e
-    actionError.value = e.userMessage
-    await load()
+    return e
   } finally {
     if (taskId !== null) busyIds.value.delete(taskId)
   }
+}
+
+/** An action without a form: the error lands in one message above the board and the task list is reloaded. */
+async function act(action: () => Promise<void>, taskId: string | null = null): Promise<void> {
+  if (taskId !== null && busyIds.value.has(taskId)) return
+  const error = await run(action, taskId)
+  if (error === null) return
+  actionError.value = error.userMessage
+  await load()
 }
 
 function replaceTask(updated: Task): void {
   tasks.value = (tasks.value ?? []).map((t) => (t.id === updated.id ? updated : t))
 }
 
-function onAdd(column: BoardColumn, title: string): Promise<void> {
-  return act(async () => {
+async function onAdd(column: BoardColumn, title: string, settle: Settle): Promise<void> {
+  const error = await run(async () => {
     await createTask(projectId.value, { title, sectionId: column.sectionId, status: column.status ?? undefined })
     // A task added to a section shifts positions after it; reload to keep one consistent order.
     await load()
   })
+  settle(error?.userMessage ?? null)
+}
+
+/** Changes a task; the reload brings its report card along (status, who has to act). */
+async function change(task: Task, update: Parameters<typeof updateTask>[2]): Promise<void> {
+  replaceTask(await updateTask(projectId.value, task.id, update))
+  await load()
 }
 
 function onToggle(task: Task): Promise<void> {
-  return act(async () => {
-    replaceTask(await updateTask(projectId.value, task.id, { done: !task.done }))
-  }, task.id)
+  return act(() => change(task, { done: !task.done }), task.id)
 }
 
-function onSave(task: Task, change: TaskChange): Promise<void> {
-  return act(async () => {
+async function onSave(task: Task, wanted: TaskChange, settle: Settle): Promise<void> {
+  const progress = { textSaved: false }
+  const error = await run(async () => {
     const update: Parameters<typeof updateTask>[2] = {}
-    if (change.title !== null) update.title = change.title
-    if (change.description !== undefined) update.description = change.description
-    if (change.status !== null) update.status = change.status
-    if (Object.keys(update).length > 0) replaceTask(await updateTask(projectId.value, task.id, update))
-    if (change.sectionId !== task.section_id) {
-      await moveTask(projectId.value, task.id, change.sectionId)
+    if (wanted.title !== null) update.title = wanted.title
+    if (wanted.description !== undefined) update.description = wanted.description
+    if (wanted.status !== null) update.status = wanted.status
+    if (Object.keys(update).length > 0) {
+      await change(task, update)
+      progress.textSaved = true
+    }
+    if (wanted.sectionId !== task.section_id) {
+      await moveTask(projectId.value, task.id, wanted.sectionId)
       await load()
     }
   }, task.id)
+  if (error !== null && (progress.textSaved || error.status === 404)) {
+    // Only the section failed, or the task is gone: nothing typed is left to keep in the card.
+    settle(null)
+    actionError.value = error.userMessage
+    await load()
+    return
+  }
+  settle(error?.userMessage ?? null)
 }
 
 function onRemove(task: Task): Promise<void> {
@@ -317,9 +341,7 @@ function onDrop(column: BoardColumn, beforeId: string | null): Promise<void> {
     if (task.github_issue_number !== null && (task.done || status === 'done')) return Promise.resolve()
     // A task a reporter filed follows its conversation (ADR 0033).
     if (isReported(task)) return Promise.resolve()
-    return act(async () => {
-      replaceTask(await updateTask(projectId.value, task.id, { status }))
-    }, task.id)
+    return act(() => change(task, { status }), task.id)
   }
   const sectionId = column.sectionId
   return act(async () => {
@@ -353,11 +375,12 @@ function onAddSection(): Promise<void> {
   })
 }
 
-function onRename(section: TaskSection, name: string): Promise<void> {
-  return act(async () => {
+async function onRename(section: TaskSection, name: string, settle: Settle): Promise<void> {
+  const error = await run(async () => {
     const updated = await updateSection(projectId.value, section.id, { name })
     sections.value = sections.value.map((s) => (s.id === updated.id ? updated : s))
   })
+  settle(error?.userMessage ?? null)
 }
 
 function onShift(section: TaskSection, position: number): Promise<void> {
@@ -560,7 +583,8 @@ function onDismiss(): void {
     >
       Taken laden…
     </p>
-    <template v-else>
+    <!-- A failed reload keeps the board: a card may hold text that is not saved yet. -->
+    <template v-if="tasks !== null">
       <div
         class="column-picker"
         role="group"
@@ -602,7 +626,7 @@ function onDismiss(): void {
           :busy-ids="busyIds"
           :dragging="dragged !== null"
           :readonly="readonly"
-          @add="(title) => onAdd(column, title)"
+          @add="(title, settle) => onAdd(column, title, settle)"
           @toggle="onToggle"
           @save="onSave"
           @remove="onRemove"
@@ -610,7 +634,7 @@ function onDismiss(): void {
           @dragstart="onDragStart"
           @dragend="dragged = null"
           @drop="(beforeId) => onDrop(column, beforeId)"
-          @rename="(name) => column.section && onRename(column.section, name)"
+          @rename="(name, settle) => column.section && onRename(column.section, name, settle)"
           @shift="(position) => column.section && onShift(column.section, position)"
           @remove-section="column.section && onRemoveSection(column.section)"
         />

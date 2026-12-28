@@ -7,12 +7,12 @@ import { waitingLabel } from '@/api/reports'
 import { taskStatuses, taskStatusLabels, type ReportCard, type Task, type TaskSection, type TaskStatus } from '@/api/tasks'
 import ReportStatusPill from '@/components/reports/ReportStatusPill.vue'
 
-import type { TaskChange } from './task-board'
+import type { Settle, TaskChange } from './task-board'
 
 /**
  * One task as its own card on the board (ADR 0031): a small heading (the section in the status view, the status in
  * the section view), the title, an optional description and the issue link. Clicking the title opens editing in
- * place (title, description, status, section, delete); the selects are also the keyboard way to move a card.
+ * place (title, description, status, section, delete after a confirmation); the selects are also the keyboard way to move a card.
  * GitHub issue tasks follow GitHub (ADR 0017): no title, description, done or delete here; their open column can
  * change. `readonly` (members, ADR 0026): no checkbox, no editing, no dragging.
  * Every task is a report too (ADR 0057): the card shows its code and status, and "Gesprek" (or the number of replies)
@@ -35,7 +35,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   toggle: []
-  save: [change: TaskChange]
+  save: [change: TaskChange, settle: Settle]
   remove: []
   archive: []
   dragstart: [event: DragEvent]
@@ -60,6 +60,12 @@ const prUrl = computed(() =>
   props.task.pr_url ?? (props.repo === null || props.task.pr_number === null ? null : `https://github.com/${props.repo}/pull/${String(props.task.pr_number)}`),
 )
 const commentCount = computed(() => props.task.comment_count)
+/** Deleting takes the conversation and its images along. */
+const deleteWarning = computed(() => {
+  const replies = commentCount.value
+  const talk = replies === 0 ? 'het gesprek' : `het gesprek (${String(replies)} ${replies === 1 ? 'reactie' : 'reacties'})`
+  return `De taak, ${talk} en de afbeeldingen verdwijnen. Dit kun je niet ongedaan maken.`
+})
 const issueUrl = computed(() =>
   props.repo === null || props.task.github_issue_number === null
     ? null
@@ -71,6 +77,8 @@ const statusChoices = computed(() =>
 )
 
 const editing = ref(false)
+const saveError = ref<string | null>(null)
+const confirmingDelete = ref(false)
 const draftTitle = ref('')
 const draftDescription = ref('')
 const draftStatus = ref<TaskStatus>('todo')
@@ -85,6 +93,8 @@ async function startEdit(): Promise<void> {
   draftDescription.value = props.task.description ?? ''
   draftStatus.value = props.task.status
   draftSection.value = props.task.section_id ?? ''
+  saveError.value = null
+  confirmingDelete.value = false
   editing.value = true
   await nextTick()
   ;(fromGithub.value ? (statusField.value ?? sectionField.value) : titleField.value)?.focus()
@@ -96,17 +106,21 @@ async function stopEdit(): Promise<void> {
   opener.value?.focus()
 }
 
-async function onSave(): Promise<void> {
+function onSave(): void {
   const title = draftTitle.value.trim()
   if (!fromGithub.value && title === '') return
   const description = draftDescription.value.trim()
-  emit('save', {
+  saveError.value = null
+  const change: TaskChange = {
     title: fromGithub.value || title === props.task.title ? null : title,
     description: fromGithub.value || description === (props.task.description ?? '') ? undefined : description === '' ? null : description,
     status: draftStatus.value === props.task.status ? null : draftStatus.value,
     sectionId: draftSection.value === '' ? null : draftSection.value,
+  }
+  emit('save', change, (error) => {
+    saveError.value = error
+    if (error === null && editing.value) void stopEdit()
   })
-  await stopEdit()
 }
 </script>
 
@@ -189,6 +203,13 @@ async function onSave(): Promise<void> {
             </select>
           </label>
         </div>
+        <p
+          v-if="saveError"
+          class="form-error"
+          role="alert"
+        >
+          Opslaan mislukt: {{ saveError }}
+        </p>
         <div class="actions">
           <button
             type="submit"
@@ -205,14 +226,41 @@ async function onSave(): Promise<void> {
             Annuleren
           </button>
           <button
-            v-if="!fromGithub"
+            v-if="!fromGithub && !confirmingDelete"
             type="button"
             class="btn-link danger"
             :disabled="busy"
-            @click="emit('remove')"
+            @click="confirmingDelete = true"
           >
             Verwijderen
           </button>
+        </div>
+        <div
+          v-if="confirmingDelete"
+          class="confirm"
+          role="group"
+          aria-label="Verwijderen bevestigen"
+        >
+          <p class="hint">
+            {{ deleteWarning }}
+          </p>
+          <div class="actions">
+            <button
+              type="button"
+              class="btn btn-danger"
+              :disabled="busy"
+              @click="emit('remove')"
+            >
+              Definitief verwijderen
+            </button>
+            <button
+              type="button"
+              class="btn btn-secondary"
+              @click="confirmingDelete = false"
+            >
+              Niet verwijderen
+            </button>
+          </div>
         </div>
       </form>
     </template>
@@ -552,6 +600,12 @@ textarea.input {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
 }
 

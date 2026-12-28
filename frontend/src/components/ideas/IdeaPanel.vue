@@ -20,6 +20,7 @@ const emit = defineEmits<{ saved: [idea: Idea]; archived: [idea: Idea] }>()
 const loaded = ref<Idea | null>(null)
 const loadError = ref<string | null>(null)
 const heading = ref<HTMLElement | null>(null)
+const form = ref<{ saveChanges: () => Promise<boolean> } | null>(null)
 const archiving = useSubmit()
 const converting = useSubmit()
 
@@ -73,6 +74,8 @@ async function onConvert(): Promise<void> {
   const current = idea.value
   if (current === null) return
   const converted = await converting.attempt(async () => {
+    // Text that was typed but not saved yet belongs to the project too.
+    if ((await form.value?.saveChanges()) === false) return null
     try {
       return await convertIdea(current.id)
     } catch (e) {
@@ -87,7 +90,7 @@ async function onConvert(): Promise<void> {
 async function onArchive(): Promise<void> {
   const current = idea.value
   if (current === null) return
-  const archived = await archiving.attempt(() => archiveIdea(current.id))
+  const archived = await archiving.attempt(async () => ((await form.value?.saveChanges()) === false ? null : archiveIdea(current.id)))
   if (archived !== null) emit('archived', archived)
 }
 </script>
@@ -144,6 +147,7 @@ async function onArchive(): Promise<void> {
         Dit idee is gearchiveerd. Zet het terug via het archief.
       </p>
       <IdeaForm
+        ref="form"
         :key="`${idea.id}-${idea.status}`"
         :idea="idea"
         @saved="onSaved"

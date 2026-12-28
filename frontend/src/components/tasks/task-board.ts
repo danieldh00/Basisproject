@@ -30,6 +30,12 @@ export function columnsOf(tasks: readonly Task[], sections: readonly TaskSection
   return loose.open.length + loose.done.length > 0 || columns.length === 0 ? [loose, ...columns] : columns
 }
 
+/**
+ * How the board answers a form in a card or column: null once it is saved, otherwise the message to show there. The form
+ * closes only after null, so typed text survives a failed save.
+ */
+export type Settle = (error: string | null) => void
+
 /** What the edit form of a card changed; null (or undefined for the description) = unchanged. */
 export interface TaskChange {
   title: string | null

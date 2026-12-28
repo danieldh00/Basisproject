@@ -11,6 +11,9 @@ const validationBodySchema = z.object({
   errors: z.record(z.string(), z.array(z.string())),
 })
 
+/** A refusal the API explains itself: a machine-readable code and a Dutch message for the user. */
+const explainedBodySchema = z.object({ code: z.string().min(1), message: z.string().min(1) })
+
 export type FieldErrors = Record<string, string[]>
 
 /** `status` is the HTTP status, or 0 only for a network failure (no response at all). */
@@ -66,6 +69,7 @@ export function errorFromResponse(path: string, status: number, body: unknown): 
       return new ApiValidationError(parsed.data.errors, 'Controleer de invoer.')
     }
   }
-  const userMessage = userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.'
+  const explained = explainedBodySchema.safeParse(body)
+  const userMessage = explained.success ? explained.data.message : (userMessages[status] ?? 'Er ging iets mis. Probeer het later opnieuw.')
   return new ApiError(`Request to ${path} failed with HTTP ${String(status)}`, status, userMessage)
 }

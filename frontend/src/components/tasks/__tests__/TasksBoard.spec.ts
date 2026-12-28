@@ -106,11 +106,14 @@ describe('TasksBoard', () => {
 
   it('changes the status and description from the edit form', async () => {
     const open = task(1)
-    const bodies = recordBodies({
+    const saved = { ...open, status: 'doing' as const, description: 'Notitie' }
+    const routes: Routes = {
       [`GET ${base}`]: [200, { data: [open], sections: [], reports: {} }],
-      [`PATCH ${base}/${open.id}`]: [200, { data: { ...open, status: 'doing', description: 'Notitie' } }],
-    })
+      [`PATCH ${base}/${open.id}`]: [200, { data: saved }],
+    }
+    const bodies = recordBodies(routes)
     const wrapper = await mountBoard('status')
+    routes[`GET ${base}`] = [200, { data: [saved], sections: [], reports: {} }]
     await wrapper.get('.task-card .title button').trigger('click')
     await wrapper.get('.task-card textarea').setValue('Notitie')
     await wrapper.get('.task-card select').setValue('doing')
@@ -250,32 +253,124 @@ describe('TasksBoard', () => {
 
   it('ticks off and removes a task, and shows an error after a failed change', async () => {
     const open = task(1)
-    const calls = stubFetch({
+    const done = { ...open, status: 'done' as const, done: true, done_at: '2026-12-07T11:00:00Z' }
+    const routes: Routes = {
       [`GET ${base}`]: [200, { data: [open, task(2)], sections: [], reports: {} }],
-      [`PATCH ${base}/${open.id}`]: [200, { data: { ...open, status: 'done', done: true, done_at: '2026-12-07T11:00:00Z' } }],
+      [`PATCH ${base}/${open.id}`]: [200, { data: done }],
       [`DELETE ${base}/${task(2).id}`]: [500, { message: 'Kapot' }],
-    })
+    }
+    const calls = stubFetch(routes)
     const wrapper = await mountBoard('status')
+    routes[`GET ${base}`] = [200, { data: [done, task(2)], sections: [], reports: {} }]
     await wrapper.get(`#task-${open.id}`).trigger('change')
     await flushPromises()
     expect(wrapper.findAll('.column')[3]?.text()).toContain('Taak 1')
 
     await wrapper.findAll('.task-card .title button')[0]?.trigger('click')
     await wrapper.get('.task-card .danger').trigger('click')
+    // Deleting takes the conversation along, so it asks first (B-096).
+    expect(calls).not.toContain(`DELETE ${base}/${task(2).id}`)
+    await wrapper.get('.task-card .confirm .btn-danger').trigger('click')
     await flushPromises()
     expect(calls).toContain(`DELETE ${base}/${task(2).id}`)
     expect(wrapper.find('[role="alert"]').exists()).toBe(true)
   })
 
+  it('keeps the typed text and shows the error in the form when saving fails (B-018)', async () => {
+    const open = task(1)
+    const routes: Routes = {
+      [`GET ${base}`]: [200, { data: [open], sections: [woning], reports: {} }],
+      [`PATCH ${base}/${open.id}`]: [503, {}],
+      [`POST ${base}`]: [503, {}],
+      [`PATCH /api/projects/${project.id}/task-sections/${woning.id}`]: [503, {}],
+    }
+    stubFetch(routes)
+    const wrapper = await mountBoard('section')
+    // The server is away: a reload would fail as well.
+    routes[`GET ${base}`] = [503, {}]
+
+    await wrapper.get('.task-card .title button').trigger('click')
+    await wrapper.get('.task-card textarea').setValue('Lange toelichting')
+    await wrapper.get('.task-card form').trigger('submit')
+    await flushPromises()
+    expect((wrapper.get('.task-card textarea').element as HTMLTextAreaElement).value).toBe('Lange toelichting')
+    expect(wrapper.get('.task-card [role="alert"]').text()).toContain('Opslaan mislukt')
+
+    await wrapper.get('.add-open').trigger('click')
+    await wrapper.get('.add input').setValue('Switch')
+    await wrapper.get('.add').trigger('submit')
+    await flushPromises()
+    expect((wrapper.get('.add input').element as HTMLInputElement).value).toBe('Switch')
+    expect(wrapper.get('.add [role="alert"]').text()).toContain('Toevoegen mislukt')
+
+    await wrapper.get('button[aria-label="Sectie Woning wijzigen"]').trigger('click')
+    await wrapper.get('.rename input').setValue('Garage')
+    await wrapper.get('.rename').trigger('submit')
+    await flushPromises()
+    expect((wrapper.get('.rename input').element as HTMLInputElement).value).toBe('Garage')
+    expect(wrapper.get('.rename [role="alert"]').text()).toContain('Hernoemen mislukt')
+
+    routes[`GET ${base}`] = [200, { data: [{ ...open, description: 'Lange toelichting' }], sections: [woning], reports: {} }]
+    routes[`PATCH ${base}/${open.id}`] = [200, { data: { ...open, description: 'Lange toelichting' } }]
+    await wrapper.get('.task-card form').trigger('submit')
+    await flushPromises()
+    expect(wrapper.find('.task-card form').exists()).toBe(false)
+  })
+
+  it('shows the error above the board when only the section of a saved card failed', async () => {
+    const open = task(1)
+    const saved = { ...open, title: 'Nieuw' }
+    const routes: Routes = {
+      [`GET ${base}`]: [200, { data: [open], sections: [woning], reports: {} }],
+      [`PATCH ${base}/${open.id}`]: [200, { data: saved }],
+      [`POST ${base}/${open.id}/move`]: [503, {}],
+    }
+    stubFetch(routes)
+    const wrapper = await mountBoard('section')
+    routes[`GET ${base}`] = [200, { data: [saved], sections: [woning], reports: {} }]
+    await wrapper.get('.task-card .title button').trigger('click')
+    await wrapper.get('.task-card input[type="text"]').setValue('Nieuw')
+    await wrapper.findAll('.task-card select')[1]?.setValue(woning.id)
+    await wrapper.get('.task-card form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.find('.task-card form').exists()).toBe(false)
+    expect(wrapper.get('.task-card').text()).toContain('Nieuw')
+    expect(wrapper.get('[role="alert"]').text()).toContain('Er ging iets mis')
+  })
+
+  it('shows the new status and who has to act after a status change (B-022)', async () => {
+    const waiting = task(1, { status: 'waiting' })
+    waiting.report_id = waiting.id
+    const card = { id: waiting.id, code: 'TAK-0001', status: 'te testen', waiting_on: 'you', reporter: null, reported: false, mine: false, approved: false }
+    const doing = { ...waiting, status: 'doing' as const }
+    const routes: Routes = {
+      [`GET ${base}`]: [200, { data: [waiting], sections: [], reports: { [waiting.id]: card } }],
+      [`PATCH ${base}/${waiting.id}`]: [200, { data: doing }],
+    }
+    stubFetch(routes)
+    const wrapper = await mountBoard('status')
+    expect(wrapper.get('.task-card').classes()).toContain('lit')
+    routes[`GET ${base}`] = [200, { data: [doing], sections: [], reports: { [waiting.id]: { ...card, status: 'in bouw', waiting_on: null } } }]
+    await wrapper.get('.task-card').trigger('dragstart')
+    await wrapper.findAll('.column')[1]?.trigger('drop')
+    await flushPromises()
+
+    expect(wrapper.get('.task-card .pill').text()).toBe('in bouw')
+    expect(wrapper.get('.task-card').classes()).not.toContain('lit')
+  })
+
   it('drops a card on another status column or before a card in another section', async () => {
     const first = task(1)
     const second = task(2, { section_id: woning.id })
-    const calls = stubFetch({
+    const routes: Routes = {
       [`GET ${base}`]: [200, { data: [first, second], sections: [woning], reports: {} }],
       [`PATCH ${base}/${first.id}`]: [200, { data: { ...first, status: 'doing' } }],
       [`POST ${base}/${first.id}/move`]: [200, { data: { ...first, section_id: woning.id } }],
-    })
+    }
+    const calls = stubFetch(routes)
     const wrapper = await mountBoard('status')
+    routes[`GET ${base}`] = [200, { data: [{ ...first, status: 'doing' }, second], sections: [woning], reports: {} }]
     await wrapper.get(`[data-task-id="${first.id}"]`).trigger('dragstart')
     await wrapper.findAll('.column')[1]?.trigger('drop')
     await flushPromises()

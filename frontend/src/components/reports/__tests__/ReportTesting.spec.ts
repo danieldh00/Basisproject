@@ -45,6 +45,19 @@ describe('ReportTesting', () => {
     expect(wrapper.find('.test-report').exists()).toBe(false)
   })
 
+  it('keeps a half typed reason when the report is refreshed, and clears it for a new round (B-021)', async () => {
+    const report = makeReport({ status: 'te testen', test, approval: waiting, mine: false, may_judge: true })
+    const wrapper = mount(ReportTesting, { props: { report } })
+    await wrapper.findAll('button').find((button) => button.text() === 'Niet goed')?.trigger('click')
+    await wrapper.get('textarea').setValue('De knop doet')
+
+    await wrapper.setProps({ report: { ...report, comments: [comment] } })
+    expect((wrapper.get('textarea').element as HTMLTextAreaElement).value).toBe('De knop doet')
+
+    await wrapper.setProps({ report: { ...report, test: { ...test, round: 3 } } })
+    expect(wrapper.find('textarea').exists()).toBe(false)
+  })
+
   it('shows no buttons to someone who may not judge', () => {
     const report = makeReport({ status: 'te testen', test, approval: waiting, mine: true, may_judge: false, reporter: 'Compagnon' })
     const wrapper = mount(ReportTesting, { props: { report } })
