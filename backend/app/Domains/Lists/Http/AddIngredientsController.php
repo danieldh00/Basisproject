@@ -32,6 +32,9 @@ final class AddIngredientsController
         }
         $source = $request->validated('source');
 
-        return new JsonResponse(['data' => $add->run($user, $found, $items, is_string($source) ? mb_substr($source, 0, 100) : null)]);
+        $result = $add->run($user, $found, $items, is_string($source) ? mb_substr($source, 0, 100) : null);
+
+        // Maps by item text: also an object in JSON when they are empty.
+        return new JsonResponse(['data' => ['stores' => (object) $result['stores'], 'matches' => (object) $result['matches']] + $result]);
     }
 }

@@ -10,6 +10,8 @@ import type { ListInfo, ListItem, ListSnapshot, Mutation } from '@/api/lists'
  */
 export function project(base: ListSnapshot, queue: readonly Mutation[]): ListSnapshot {
   const state = structuredClone(toRaw(base))
+  // A copy saved by an older version has no row for an empty list; without one an added item would not show.
+  for (const list of state.lists) state.items[list.id] ??= []
   for (const mutation of queue) apply(state, mutation)
   for (const list of state.lists) {
     const items = state.items[list.id] ?? []

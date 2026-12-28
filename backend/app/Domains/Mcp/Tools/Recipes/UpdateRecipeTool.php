@@ -21,7 +21,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent(true)]
 #[Name('update-recipe')]
-#[Description('Changes a recipe. Send only the fields that change; ingredients and steps are replaced as a whole list, so get the current recipe with get-recipe first and send the full list. A step without illustration_svg keeps the drawing at the same position; an empty string removes it. If you insert or delete a step, resend the drawings so they stay with the right step.')]
+#[Description('Changes a recipe. Send only the fields that change; ingredients and steps are replaced as a whole list, so get the current recipe with get-recipe first and send the full list. A step without illustration_svg keeps the drawing at the same position; an empty string removes it. If you insert or delete a step, resend the drawings and the ingredients (with their step numbers) so they stay with the right step; without the ingredients another number of steps is refused when they name a step.')]
 final class UpdateRecipeTool extends Tool
 {
     public function shouldRegister(): bool
@@ -39,6 +39,9 @@ final class UpdateRecipeTool extends Tool
             return Response::error('Recipe not found. Use list-recipes to see the ids.');
         }
         unset($input['recipe_id']);
+        if ($writer->stepsWithoutIngredients($recipe, $input)) {
+            return Response::error('The number of steps changes, and the ingredients name the step they belong to. Send the full ingredients list too, with the new step numbers.');
+        }
         $updated = $writer->update($recipe, $input);
         $audit->record($request, 'recipe_updated', ['recipe' => $updated->id]);
 

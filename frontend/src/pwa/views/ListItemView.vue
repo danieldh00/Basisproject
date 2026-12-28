@@ -20,17 +20,33 @@ const name = ref('')
 const shop = ref('')
 const note = ref('')
 const due = ref('')
-let filled = false
+/**
+ * What the form was filled with. Only fields that differ from this are sent: the item itself may change meanwhile on
+ * another phone, and an untouched field must not put that change back (ADR 0073).
+ */
+const opened = ref<{ name: string; shop: string; note: string; due: string } | null>(null)
 watch(original, (item) => {
-  if (item === null || filled) return
-  filled = true
+  if (item === null || opened.value !== null) return
+  opened.value = { name: item.name, shop: item.store ?? '', note: item.note, due: item.due_date ?? '' }
   name.value = item.name
   shop.value = item.store ?? ''
   note.value = item.note
   due.value = item.due_date ?? ''
 }, { immediate: true })
 
-const changed = computed(() => original.value !== null && (name.value.trim() !== original.value.name || shop.value !== (original.value.store ?? '') || note.value.trim() !== original.value.note || due.value !== (original.value.due_date ?? '')))
+/** The touched fields, as they go in the queue. */
+const fields = computed(() => {
+  const start = opened.value
+  const touched: Parameters<typeof editItem>[1] = {}
+  if (start === null) return touched
+  if (name.value.trim() !== start.name) touched.name = name.value.trim()
+  if (note.value.trim() !== start.note) touched.note = note.value.trim()
+  // Without shops switched on the form has no shop field: the stored shop stays as it is.
+  if (storesOn.value && shop.value !== start.shop) touched.store = shop.value === '' ? null : shop.value
+  if (due.value !== start.due) touched.due_date = due.value === '' ? null : due.value
+  return touched
+})
+const changed = computed(() => original.value !== null && Object.keys(fields.value).length > 0)
 useDirty(() => changed.value)
 
 function back(): void {
@@ -40,13 +56,7 @@ function back(): void {
 function save(): void {
   const item = original.value
   if (item === null || name.value.trim() === '') return
-  const fields: Parameters<typeof editItem>[1] = {}
-  if (name.value.trim() !== item.name) fields.name = name.value.trim()
-  if (note.value.trim() !== item.note) fields.note = note.value.trim()
-  // Without shops switched on the form has no shop field: the stored shop stays as it is.
-  if (storesOn.value && shop.value !== (item.store ?? '')) fields.store = shop.value === '' ? null : shop.value
-  if (due.value !== (item.due_date ?? '')) fields.due_date = due.value === '' ? null : due.value
-  editItem(item.id, fields)
+  if (changed.value) editItem(item.id, fields.value)
   back()
 }
 

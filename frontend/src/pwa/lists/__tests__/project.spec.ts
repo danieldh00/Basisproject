@@ -39,6 +39,13 @@ describe('project: server copy plus the queue', () => {
     expect(subtitle(view.lists[0] ?? ({} as never))).toBe('3 open · 1 afgevinkt')
   })
 
+  it('shows an item added to an empty list whose copy has no row of items (B-038)', () => {
+    const empty = { ...base(), items: {} }
+    const view = project(empty, [m({ type: 'add_item', item_id: id(4), list_id: L, name: 'Melk' }, 1)])
+    expect(view.items[L]?.map((item) => item.name)).toEqual(['Melk'])
+    expect(view.lists[0]?.open_count).toBe(1)
+  })
+
   it('never lets a stale server copy put a queued change back', () => {
     const stale = base()
     const queued = [m({ type: 'update_item', item_id: id(2), name: 'Gehakt 500 g' }, 1)]

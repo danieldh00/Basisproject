@@ -8,7 +8,8 @@ use Illuminate\Support\Str;
 /**
  * Creates and replaces recipes (ADR 0054). Ingredients and steps are replaced as a whole when a list is sent: the
  * list order is the position, so Claude sends the full list and never has to address single lines. A step without
- * `illustration_svg` keeps the drawing of the step at the same position.
+ * `illustration_svg` keeps the drawing of the step at the same position. Ingredients name their step by number, so another
+ * number of steps needs the ingredients too (stepsWithoutIngredients()).
  */
 final class RecipeWriter
 {
@@ -48,6 +49,22 @@ final class RecipeWriter
 
             return Recipe::findDetailed($recipe->id);
         });
+    }
+
+    /**
+     * Whether this update changes the number of steps but leaves the ingredients out, while those name their step: they
+     * would end up with the wrong step. Refuse such an update.
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function stepsWithoutIngredients(Recipe $recipe, array $input): bool
+    {
+        if (! isset($input['steps']) || ! is_array($input['steps']) || isset($input['ingredients'])) {
+            return false;
+        }
+
+        return count($input['steps']) !== RecipeStep::query()->where('recipe_id', $recipe->id)->count()
+            && RecipeIngredient::query()->where('recipe_id', $recipe->id)->whereNotNull('step_position')->exists();
     }
 
     /**

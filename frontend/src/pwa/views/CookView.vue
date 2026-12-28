@@ -65,8 +65,8 @@ function secondsOf(candidate: { timer_seconds: number | null; timer_scales: bool
   return candidate.timer_scales ? scaledSeconds(candidate.timer_seconds, scaleFactor.value) : candidate.timer_seconds
 }
 
-// Back from another screen without a step in the address: pick up where you were.
-if (route.query.s === undefined && session.step > 0) void router.replace({ query: { ...route.query, s: String(session.step), ...(route.query.n === undefined && session.amount !== null ? { n: String(session.amount) } : {}) } })
+// Back from another screen without a step in the address: pick up where you were, with the amount you chose.
+if (route.query.s === undefined && (session.step > 0 || (route.query.n === undefined && session.amount !== null))) void router.replace({ query: { ...route.query, s: String(session.step), ...(route.query.n === undefined && session.amount !== null ? { n: String(session.amount) } : {}) } })
 watch(index, (value) => {
   session.step = value
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
 import { createIdea } from '@/api/ideas'
 import { listProjects } from '@/api/projects'
@@ -12,7 +12,8 @@ import { offline, useDirty } from '../state'
 
 /**
  * Vastleggen (ADR 0053), mobile only: a thought as an idea, or a task on a project, in two taps. Writes are disabled
- * offline and never queued, so nothing can be saved twice.
+ * offline and never queued, so nothing can be saved twice. A task needs a chosen project: a builder may pick it up as
+ * approved work, so it never goes to a project nobody chose.
  */
 const client = clientFor('capture')
 const kind = ref<'idea' | 'task'>('idea')
@@ -25,21 +26,27 @@ const projects = useLive(() => listProjects({ status: 'active' }, client), 300_0
 
 useDirty(() => title.value.trim() !== '' || description.value.trim() !== '')
 
-const target = computed(() => projectId.value || projects.data.value?.[0]?.id || '')
+const chosen = computed(() => projects.data.value?.find((project) => project.id === projectId.value) ?? null)
+// With a single project there is nothing to choose.
+watch(projects.data, (list) => {
+  const only = list?.length === 1 ? list[0] : undefined
+  if (projectId.value === '' && only !== undefined) projectId.value = only.id
+})
 
 async function save(): Promise<void> {
   const value = title.value.trim()
-  if (value === '' || offline.value) return
+  const project = chosen.value
+  if (value === '' || offline.value || (kind.value === 'task' && project === null)) return
   done.value = null
   const ok = await run(() =>
-    kind.value === 'idea'
+    kind.value === 'idea' || project === null
       ? createIdea({ title: value, description: description.value.trim() || null }, client)
-      : createTask(target.value, { title: value, description: description.value.trim() || null }, client),
+      : createTask(project.id, { title: value, description: description.value.trim() || null }, client),
   )
   if (!ok) return
   title.value = ''
   description.value = ''
-  done.value = kind.value === 'idea' ? 'Idee opgeslagen.' : 'Taak toegevoegd.'
+  done.value = kind.value === 'idea' || project === null ? 'Idee opgeslagen.' : `Taak toegevoegd aan ${project.name}.`
 }
 </script>
 
@@ -76,6 +83,12 @@ async function save(): Promise<void> {
           v-model="projectId"
           class="input"
         >
+          <option
+            value=""
+            disabled
+          >
+            Kies een project
+          </option>
           <option
             v-for="project in projects.data.value ?? []"
             :key="project.id"
@@ -119,7 +132,7 @@ async function save(): Promise<void> {
       <button
         type="submit"
         class="btn primary"
-        :disabled="busy || offline || title.trim() === '' || (kind === 'task' && target === '')"
+        :disabled="busy || offline || title.trim() === '' || (kind === 'task' && chosen === null)"
       >
         Opslaan
       </button>

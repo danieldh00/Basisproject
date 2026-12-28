@@ -45,7 +45,7 @@ final class CookTimerPushTest extends TestCase
         $this->postJson('/api/recipes/timers', ['recipe_id' => $this->recipe->id, 'position' => 1, 'seconds' => 600, 'amount' => 1500])
             ->assertOk()->assertJsonPath('data.scheduled', true);
 
-        Queue::assertPushed(SendCookTimerJob::class, fn (SendCookTimerJob $job): bool => $job->delay !== null && $job->path === '/recepten/'.$this->recipe->id.'/koken?s=1&n=1500');
+        Queue::assertPushed(SendCookTimerJob::class, fn (SendCookTimerJob $job): bool => $job->delay !== null && $job->path === '/recepten/'.$this->recipe->id.'/koken?s=0&n=1500');
 
         Queue::fake();
         $this->postJson('/api/recipes/timers', ['recipe_id' => $this->recipe->id, 'position' => 1, 'seconds' => 600])->assertOk();

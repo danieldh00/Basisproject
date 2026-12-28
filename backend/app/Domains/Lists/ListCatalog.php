@@ -87,10 +87,11 @@ final class ListCatalog
 
     /**
      * An item with a shop was added or edited: the product gets that shop and the typed name as alias, or a new product is made.
-     * Returns the product id.
+     * Returns the product id. An item name may be longer than a product name (100); the product keeps the start of it.
      */
     public function remember(string $listId, string $name, string $store): ?string
     {
+        $name = mb_substr(trim($name), 0, 100);
         $key = self::normalize($name);
         if ($key === '' || trim($store) === '') {
             return null;
@@ -111,7 +112,8 @@ final class ListCatalog
 
             return $found['id'];
         }
-        $clean = self::cleanName($name);
+        // Uppercasing the first letter can make a name longer (ß becomes SS).
+        $clean = mb_substr(self::cleanName($name), 0, 100);
         $product = ListProduct::query()->firstOrCreate(
             ['list_id' => $listId, 'name_key' => ProductMatcher::key($clean) ?: self::normalize($clean)],
             ['name' => $clean, 'store_name' => $store],

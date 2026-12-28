@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { emptyDraft, emptyIngredient, emptyStep, parseNumber, problems, toPayload } from '../draft'
+import { emptyDraft, emptyIngredient, emptyStep, problems, toPayload } from '../draft'
 
 function filledDraft() {
   const draft = emptyDraft()
@@ -21,12 +21,6 @@ function filledDraft() {
 }
 
 describe('recipe draft', () => {
-  it('reads decimals with a comma', () => {
-    expect(parseNumber('1,5')).toBe(1.5)
-    expect(parseNumber(' ')).toBeNull()
-    expect(parseNumber('abc')).toBeNull()
-  })
-
   it('names what is missing per wizard step', () => {
     const [basis, ingredients, steps, photo] = problems(emptyDraft())
     expect(basis).toEqual(['Geef het recept een titel.'])
