@@ -11,5 +11,7 @@ final readonly class GithubIssue
         public int $number,
         public string $title,
         public ?CarbonImmutable $closedAt,
+        /** Written by somebody who does not work on the repository: anyone can open an issue on a public one. */
+        public bool $fromOutsider = false,
     ) {}
 }

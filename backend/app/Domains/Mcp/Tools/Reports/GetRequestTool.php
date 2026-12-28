@@ -42,7 +42,8 @@ final class GetRequestTool extends Tool
             return $report;
         }
 
-        $responses = [Response::json(['request' => $reports->detail($report, $this->actor($request))])];
+        $responses = [Response::json(['request' => $reports->detail($report, $this->actor($request))]
+            + ($report->github_issue_number === null ? [] : ['github_note' => ListOpenRequestsTool::GITHUB_NOTE]))];
         $images = $reports->images($report, self::MAX_IMAGES, self::MAX_IMAGE_BYTES);
         foreach ($images['images'] as $image) {
             $caption = $image['kind'] === 'option' ? 'Option '.$image['label'] : 'Screenshot';

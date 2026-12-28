@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Validator;
  */
 final class GithubIssueClient
 {
+    /** Who works on a repository (author_association); anybody else, also with an earlier pull request, is an outsider. */
+    private const array INSIDERS = ['OWNER', 'MEMBER', 'COLLABORATOR'];
+
     private const int PER_PAGE = 100;
 
     /** Enough for a personal repository; a sync never runs away on a huge one. */
@@ -100,11 +103,12 @@ final class GithubIssueClient
             'title' => ['required', 'string'],
             'state' => ['required', 'in:open,closed'],
             'closed_at' => ['nullable', 'date'],
+            'author_association' => ['nullable', 'string'],
         ]);
         if ($validator->fails()) {
             throw new GithubSyncFailed(GithubSyncError::InvalidResponse, 'issue: '.implode(', ', $validator->errors()->keys()));
         }
-        /** @var array{number: int, title: string, state: string, closed_at?: string|null} $valid */
+        /** @var array{number: int, title: string, state: string, closed_at?: string|null, author_association?: string|null} $valid */
         $valid = $validator->validated();
         $closedAt = $valid['state'] === 'closed'
             ? CarbonImmutable::parse($valid['closed_at'] ?? 'now')
@@ -112,6 +116,6 @@ final class GithubIssueClient
 
         $title = mb_substr(trim($valid['title']), 0, 500);
 
-        return new GithubIssue($valid['number'], $title === '' ? "Issue #{$valid['number']}" : $title, $closedAt);
+        return new GithubIssue($valid['number'], $title === '' ? "Issue #{$valid['number']}" : $title, $closedAt, ! in_array($valid['author_association'] ?? null, self::INSIDERS, true));
     }
 }

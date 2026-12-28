@@ -387,6 +387,8 @@ final class ReportReader
             'status' => $report->status->label(),
             'reported' => $report->reporter_id !== null,
             'title' => $report->title,
+            // Set when the title comes from a GitHub issue, so from anyone who can open one there (ADR 0017).
+            'github_issue_number' => $report->github_issue_number,
             'page' => $report->page,
             'device' => match ($report->device) {
                 'phone' => 'telefoon',

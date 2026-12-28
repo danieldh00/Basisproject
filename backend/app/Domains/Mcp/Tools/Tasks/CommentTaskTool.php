@@ -23,7 +23,7 @@ use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
  */
 #[IsIdempotent(false)]
 #[Name('comment-task')]
-#[Description('Posts a comment on a task: a question for the owner, progress or an explanation. If you ask a question, then set the task to waiting with set-task-status. Write @name to notify someone by push and mail; the names are under "people" in get-request. Same as comment-request (a task and a request are the same thing, code TAK-…).')]
+#[Description('Posts a comment on a task: a question for the owner, progress or an explanation. If you ask a question, then set the task to question with set-request-status (request = the TAK code): the owner gets a notification and the answer puts the task back to accepted. set-task-status waiting notifies nobody. Write @name to notify someone by push and mail; the names are under "people" in get-request. Same as comment-request (a task and a request are the same thing, code TAK-…).')]
 final class CommentTaskTool extends Tool
 {
     use TaskToolSupport;
