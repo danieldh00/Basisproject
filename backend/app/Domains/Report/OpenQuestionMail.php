@@ -3,6 +3,7 @@
 namespace App\Domains\Report;
 
 use App\Domains\Mail\MailLayout;
+use App\Support\TextMarks;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -34,7 +35,7 @@ final class OpenQuestionMail extends Mailable
         $title = e($this->title);
         $askedBy = $this->askedBy !== null ? ' van '.e($this->askedBy) : '';
         $question = $this->question !== null
-            ? MailLayout::quote(nl2br(e($this->question)))
+            ? MailLayout::quote(TextMarks::html($this->question))
             : '<p style="margin:0 0 12px">Kies een van de opties bij de melding.</p>';
         $footer = $this->canReplyByMail
             ? 'Je kunt ook op deze mail antwoorden, vanaf het adres van je dashboardaccount. Je antwoord komt dan als reactie bij de melding. Laat de TAK-code in het onderwerp staan.'

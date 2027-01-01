@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import type { ActivitySummary } from '@/api/activity'
 import { ApiError } from '@/api/errors'
 import { archiveProject, fetchProject, projectStatusLabels, type Project } from '@/api/projects'
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { formatDateTime } from '@/format'
 import { isMember } from '@/session'
@@ -141,12 +142,10 @@ async function onArchive(): Promise<void> {
         <p class="status">
           {{ project.name }} · {{ projectStatusLabels[project.status] }}
         </p>
-        <p
+        <MarkdownText
           v-if="project.description"
-          class="description"
-        >
-          {{ project.description }}
-        </p>
+          :text="project.description"
+        />
       </div>
       <ProjectForm
         v-else
@@ -252,11 +251,6 @@ h2:focus {
 
 .summary p {
   margin: 0;
-}
-
-.description {
-  white-space: pre-line;
-  overflow-wrap: anywhere;
 }
 
 .tasks {

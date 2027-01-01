@@ -16,3 +16,6 @@ De SPA toonde ze als platte tekst.
   http(s)-links (`rel="noopener noreferrer"`). Al het andere, ook ruwe HTML en `javascript:`-links, blijft zichtbare tekst.
 - Geen nieuwe dependency (beslisladder): markdown-it of DOMPurify is voor deze subset niet nodig.
 - Gebruikt in ReportFacts, ReportTimeline, ReportOpenQuestion en TaskCard. Het invoerveld blijft platte tekst.
+- Aanvulling 2027-01-01: ook in de app (`/pwa`) bij reacties, de open vraag en taakomschrijvingen, en bij projectbeschrijvingen
+  in het dashboard en de app. Mails (vraag, tag, te testen, goedgekeurd door Claude) tonen vet, cursief, code en koppen; de
+  tekst wordt eerst ge-escapet. Pushmeldingen kennen geen opmaak en laten de tekens weg (`App\Support\TextMarks`).

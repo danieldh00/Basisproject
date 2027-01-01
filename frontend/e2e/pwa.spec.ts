@@ -133,10 +133,13 @@ test('opens a project, has a back arrow and an action bar above the tab bar, and
   await expect(page).toHaveURL(/\/pwa\/projecten$/)
 })
 
-test('cuts a long project description and opens it with "Meer lezen"', async ({ page }) => {
+for (const [kind, description] of [
+  ['one paragraph', 'Een lange beschrijving die flink doorgaat. '.repeat(40)],
+  ['paragraphs and a list', '**Doel**: een korte alinea.\n\nNog een alinea.\n\n' + '- een punt\n'.repeat(20)],
+] as const) test(`cuts a long project description and opens it with "Meer lezen" (${kind})`, async ({ page }) => {
   const state = await mockApi(page)
   const project = state.projects.find((item) => item.id === PROJECT)
-  if (project) project.description = 'Een lange beschrijving die flink doorgaat. '.repeat(40)
+  if (project) project.description = description
   await page.goto(`/pwa/projecten/${PROJECT}`)
   const text = page.locator('.clamp-text').first()
   await expect(page.getByRole('button', { name: 'Meer lezen' })).toBeVisible()

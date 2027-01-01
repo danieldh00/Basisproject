@@ -11,6 +11,9 @@ for (const [name, path, label] of [
     await mockApi(page)
     await page.goto(path)
     await expect(page.locator('.tagged')).toHaveText('@Compagnon')
+    // Markdown in a comment is shown, not its marks (ADR 0042).
+    await expect(page.locator('strong', { hasText: /^Vraag$/ })).toBeVisible()
+    await expect(page.getByText('**')).toHaveCount(0)
 
     const box = page.getByRole('textbox', { name: label })
     await box.click()

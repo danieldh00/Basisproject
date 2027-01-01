@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 
 import { attachmentUrl, authorNote, commentOnReport, fetchReport } from '@/api/reports'
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import MentionField from '@/components/common/MentionField.vue'
-import TaggedText from '@/components/common/TaggedText.vue'
 import ImageLightbox from '@/components/reports/ImageLightbox.vue'
 import ReportFacts from '@/components/reports/ReportFacts.vue'
 import ReportTesting from '@/components/reports/ReportTesting.vue'
@@ -84,7 +84,7 @@ async function send(): Promise<void> {
       >
         <span class="who">Open vraag van {{ report.data.value.open_question.asked_by ?? 'Claude' }}</span>
         <ClampText :lines="8">
-          {{ report.data.value.open_question.body ?? 'Kies een optie op de computer.' }}
+          <MarkdownText :text="report.data.value.open_question.body ?? 'Kies een optie op de computer.'" />
         </ClampText>
       </section>
       <ul
@@ -113,7 +113,7 @@ async function send(): Promise<void> {
         >
           <span class="who">{{ comment.author ?? 'Onbekend' }}<template v-if="authorNote(comment.author_role, comment.via)"> · {{ authorNote(comment.author_role, comment.via) }}</template> · {{ formatDateTime(comment.created_at) }}</span>
           <ClampText :lines="8">
-            <TaggedText
+            <MarkdownText
               :text="comment.body"
               :tags="comment.mentions"
             />
