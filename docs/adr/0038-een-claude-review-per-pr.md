@@ -31,6 +31,8 @@ nieuwe nitpicks, nieuwe fix. Veel rondes, veel verbruik, weinig winst.
 
 - Een push na een geslaagde review wordt niet meer door Claude bekeken. Bewust geaccepteerd: CI, CodeQL, Semgrep,
   Trivy en de vangrails draaien wel bij elke push. Bij een grote wijziging na de review: label weghalen.
+- Uitzondering sinds ADR 0110: een PR die `ops/` of `.github/` raakt, krijgt bij elke push een nieuwe review. De poort op de
+  Proxmox-host draait `ops/` als root en ziet alleen of de check op de laatste commit groen is.
 - De job heeft geen label-filter op jobniveau: een overgeslagen job telt als geslaagd en zou een mislukte review
   overschrijven. Het weghalen van een ander label draait daarom de poortstap opnieuw.
 - Deze PR wijzigt `claude-*.yml`, dus de reviews kunnen hier niet slagen (ADR 0004): mergen met de ruleset tijdelijk
