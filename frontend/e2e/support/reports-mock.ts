@@ -81,7 +81,7 @@ const other = {
   task_id: '0193a1c2-7d4e-7f00-8f00-000000000032',
   open_question: null,
   comments: [
-    { id: '0193a1c2-7d4e-7f00-8c10-000000000004', kind: 'comment', author: 'Eigenaar', author_role: 'owner', via: 'dashboard', body: 'Kijk jij even mee, @Compagnon?', mentions: ['@Compagnon'], created_at: '2026-12-08T10:40:00+00:00' },
+    { id: '0193a1c2-7d4e-7f00-8c10-000000000004', kind: 'comment', author: 'Eigenaar', author_role: 'owner', via: 'dashboard', body: '**Vraag**: kijk jij even mee, @Compagnon?', mentions: ['@Compagnon'], created_at: '2026-12-08T10:40:00+00:00' },
   ],
   attachments: [],
 }

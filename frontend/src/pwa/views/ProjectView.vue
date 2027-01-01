@@ -4,6 +4,7 @@ import { onBeforeRouteLeave, RouterLink } from 'vue-router'
 
 import { fetchProject } from '@/api/projects'
 import { createTask, listTasks, taskStatusLabels, taskStatuses, updateTask, type ReportCard, type Task, type TaskStatus } from '@/api/tasks'
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import { useSubmit } from '@/composables/useSubmit'
 import { session } from '@/session'
 
@@ -114,7 +115,7 @@ function setStatus(task: Task, next: TaskStatus): void {
       class="hint"
       :lines="3"
     >
-      {{ project.data.value.description }}
+      <MarkdownText :text="project.data.value.description" />
     </ClampText>
     <div
       v-if="!wide"
@@ -287,7 +288,7 @@ function setStatus(task: Task, next: TaskStatus): void {
             <h3 v-if="section.heading">
               {{ section.heading }}
             </h3>
-            <p>{{ section.body }}</p>
+            <MarkdownText :text="section.body" />
           </section>
           <template v-if="canEdit && opened.github_issue_number === null">
             <h3>Status</h3>
@@ -489,11 +490,6 @@ function setStatus(task: Task, next: TaskStatus): void {
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.sheet-section p {
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 @media (width >= 744px) and (height >= 600px) {
