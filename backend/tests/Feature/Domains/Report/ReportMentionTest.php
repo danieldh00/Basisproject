@@ -160,19 +160,19 @@ final class ReportMentionTest extends TestCase
             'p256dh' => 'p',
             'auth' => 'a',
         ]);
-        app(Reports::class)->comment($this->owner, $this->report, '@Anna kijk <b>even</b>');
+        app(Reports::class)->comment($this->owner, $this->report, '@Anna **Vraag**: kijk <b>even</b>');
         Mail::fake();
 
         $this->runJob($this->member);
 
         Queue::assertPushed(SendPushJob::class, fn (SendPushJob $job): bool => $job->message['title'] === 'Eigenaar heeft je getagd'
             && $job->message['url'] === '/pwa/meldingen/'.$this->report->id
-            && str_contains($job->message['body'], '@Anna kijk'));
+            && str_contains($job->message['body'], '@Anna Vraag: kijk'));
         Mail::assertSent(MentionMail::class, function (MentionMail $mail): bool {
             $html = $mail->render();
 
             return $mail->hasTo('anna@example.com') && $mail->envelope()->subject === 'Dashboard: je bent getagd bij '.$this->report->code
-                && str_contains($html, '&lt;b&gt;even&lt;/b&gt;')
+                && str_contains($html, '<strong>Vraag</strong>: kijk &lt;b&gt;even&lt;/b&gt;')
                 && str_contains($html, '/projecten/'.$this->project->id.'/melding/'.$this->report->id);
         });
     }

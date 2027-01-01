@@ -3,6 +3,7 @@
 namespace App\Domains\Report;
 
 use App\Domains\Mail\MailLayout;
+use App\Support\TextMarks;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -35,7 +36,7 @@ final class TestRequestMail extends Mailable
         return new Content(htmlString: MailLayout::wrap(
             heading: "{$code} testen",
             bodyHtml: "<p style=\"margin:0 0 12px\">Melding <strong>{$code}</strong> ({$title}) staat klaar om te testen. Controleer dit:</p>"
-                .MailLayout::quote(nl2br(e($this->instructions))).$where,
+                .MailLayout::quote(TextMarks::html($this->instructions)).$where,
             button: ['label' => 'Akkoord of niet goed geven', 'url' => $this->link],
             footer: 'Akkoord geven kan alleen in het dashboard, via de knop hierboven. Een antwoord per mail telt niet als akkoord.',
         ));

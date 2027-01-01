@@ -7,6 +7,7 @@ use App\Domains\Push\PushPreferences;
 use App\Domains\Push\PushTopic;
 use App\Domains\Team\UserRole;
 use App\Models\User;
+use App\Support\TextMarks;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -42,12 +43,12 @@ class ReportPush
     /** The tag is per comment: a second tag on the same task is a new notification, not a replacement. */
     public function mention(Report $report, User $recipient, string $author, ReportComment $comment): void
     {
-        $this->push->notify($recipient, PushTopic::Mentions, $author.' heeft je getagd', $report->code.' · '.$comment->body, '/meldingen/'.$report->id, 'mention-'.$comment->id);
+        $this->push->notify($recipient, PushTopic::Mentions, $author.' heeft je getagd', $report->code.' · '.TextMarks::plain($comment->body), '/meldingen/'.$report->id, 'mention-'.$comment->id);
     }
 
     public function question(Report $report, User $recipient, ?string $question): void
     {
-        $this->push->notify($recipient, PushTopic::Questions, 'Open vraag', $report->code.' · '.($question ?? $report->title), '/meldingen/'.$report->id, 'question-'.$report->id);
+        $this->push->notify($recipient, PushTopic::Questions, 'Open vraag', $report->code.' · '.($question === null ? $report->title : TextMarks::plain($question)), '/meldingen/'.$report->id, 'question-'.$report->id);
     }
 
     /**

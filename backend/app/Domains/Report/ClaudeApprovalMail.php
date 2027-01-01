@@ -3,6 +3,7 @@
 namespace App\Domains\Report;
 
 use App\Domains\Mail\MailLayout;
+use App\Support\TextMarks;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -32,7 +33,7 @@ final class ClaudeApprovalMail extends Mailable
         return new Content(htmlString: MailLayout::wrap(
             heading: "{$code} goedgekeurd door Claude",
             bodyHtml: "<p style=\"margin:0 0 12px\">Claude heeft namens {$account} melding <strong>{$code}</strong> ({$title}) getest en goedgekeurd:</p>"
-                .MailLayout::quote(nl2br(e($this->testReport))),
+                .MailLayout::quote(TextMarks::html($this->testReport)),
             button: ['label' => 'Melding openen', 'url' => $this->link],
             footer: 'Klopt het niet? Kies in het dashboard "Toch niet goed". De eigenaar en testers kunnen het akkoord ook intrekken. Een antwoord op deze mail verandert het akkoord niet.',
         ));

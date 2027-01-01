@@ -3,6 +3,7 @@
 namespace App\Domains\Report;
 
 use App\Domains\Mail\MailLayout;
+use App\Support\TextMarks;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
@@ -37,7 +38,7 @@ final class MentionMail extends Mailable
         return new Content(htmlString: MailLayout::wrap(
             heading: "Getagd bij {$code}",
             bodyHtml: "<p style=\"margin:0 0 12px\">{$author} heeft je getagd in een reactie bij <strong>{$code}</strong> ({$title}):</p>"
-                .MailLayout::quote(nl2br(e($this->comment))),
+                .MailLayout::quote(TextMarks::html($this->comment)),
             button: ['label' => 'Taak openen', 'url' => $this->link],
             footer: $footer,
         ));
