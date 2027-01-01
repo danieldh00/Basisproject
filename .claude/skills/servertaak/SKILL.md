@@ -5,8 +5,8 @@ description: Record server work as a version-controlled server task with a check
 
 # Server task
 
-Claude never runs commands on a server (guardrail `server-commands`). Server work is a script that Daniël runs from a fixed
-commit SHA.
+Claude never runs loose commands on a server (guardrail `server-commands`). Server work is a script that runs from a fixed
+commit SHA, started by Claude through the gate on the Proxmox host (connector Servertaken) or by Daniël (ADR 0110).
 
 1. Create `ops/servertaken/NNNN-<description>.sh` (next free number). The script:
    - starts with `#!/usr/bin/env bash` and `set -euo pipefail`
@@ -16,6 +16,10 @@ commit SHA.
    - logs every step readably
 2. **No hostnames, IP addresses, user names or secrets** in the script: the repository is public. Read them from the server
    (a file under `/etc/` or environment variables) and document which.
-3. Add the task to the checklist in `ops/README.md`: number, goal, commit SHA to run, check afterwards.
-4. Put the exact call in the PR, for example:
-   `git -C /opt/<project> fetch && git -C /opt/<project> checkout <sha> && ops/servertaken/NNNN-....sh`
+3. Add it to `ops/servertaken.sh`: an id `NNN-<description>` in `TASKS`, `open_<id>` that looks at the server and changes
+   nothing (0 = open, 1 = done), and `run_<id>` that calls the script. A changed file in `ops/` needs no task of its own:
+   `001-ops-bijwerken` notices it.
+4. Only when the task deletes nothing and can be undone: a line with the reason in `ops/zonder-akkoord.txt`. Otherwise it waits
+   for a yes from Daniël.
+5. Extend `ops/servertaken/tests/servertaken.test.sh`, and the tables in `ops/README.md`.
+6. After the merge: ask the gate what is open, tell Daniël in plain words what needs his yes, start it, and report how it ended.

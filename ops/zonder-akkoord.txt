@@ -1,0 +1,4 @@
+# Server tasks that Claude may start without asking the owner first (ADR 0110). One task per line: <id>|<why it can be undone>
+# Only a task that deletes nothing and that can be undone belongs here. A task that is not in this list waits for the owner's yes.
+# The gate on the Proxmox host reads this file at the same commit as the tasks themselves.
+# 001-ops-bijwerken is left out on purpose: it installs the newest images and can run migrations.

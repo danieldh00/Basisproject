@@ -7,8 +7,8 @@ Instructions for Daniël: `ops/README.md`.
 
 - **No hostnames, IP addresses, tokens or secrets** in this folder: the repo is public. Everything that
   differs per server lives in `<stackfolder>/.env` and `<stackfolder>/secrets/` on the server.
-- Claude never runs commands on the server. Server work = a server task in `servertaken/`
-  (skill `/servertaak`), which Daniël runs from a fixed commit SHA.
+- Claude never runs loose commands on the server. Server work = a server task in `servertaken/` plus an entry in
+  `servertaken.sh` (skill `/servertaak`), started through the owner's gate or by Daniël, from a fixed commit SHA (ADR 0110).
 - Base images and actions pinned to digest/SHA. Update them in their own PR.
 - Containers run as non-root, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`. Exception: `db`
   (entrypoint starts as root, keeps only CHOWN/DAC_OVERRIDE/FOWNER/SETGID/SETUID, not read_only). No

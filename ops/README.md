@@ -183,6 +183,18 @@ processors, hooguit 3 GB geheugen, en krijgt alleen tijd die andere containers n
   begint en klaar is.
 - Stoppen: `docker stop <stack>-light-1`; de volgende ronde van 0002 start hem weer en hij gaat verder waar hij was.
 
+## Servertaken via de poort (ADR 0110)
+
+Claude kan zien wat er openstaat en het starten, via de poort op de Proxmox-host. Die draait `ops/servertaken.sh` op apps01,
+op een commit van `master` met beide Claude-reviews groen.
+
+| Taak | Staat open als | Doet | Eerst akkoord |
+|---|---|---|---|
+| `001-ops-bijwerken` | een stack een oudere `ops/` gebruikt | servertaak 0003 per stack die achterloopt: nieuwste images, migraties, herstart, controle | ja |
+
+- Met de hand, als root op apps01: `TASKS_REF=<sha> bash ops/servertaken.sh status` (alleen lezen), of `openstaand-check` en `openstaand-run`.
+- De poort heeft nodig: script `ops/servertaken.sh`, lijst `ops/zonder-akkoord.txt`, map `/opt/dashboard` als `BASE_DIR`.
+
 ## Servertaken
 
 | Taak | Doel |
