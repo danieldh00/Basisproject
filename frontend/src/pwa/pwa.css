@@ -55,6 +55,17 @@ body {
 }
 
 /*
+ * Not on iOS (only that knows touch-callout): after a reload an installed app in Chrome on Android gets a dvh that is some
+ * 50px too tall, which puts the tab bar below the screen. The height of the page is right there. On iOS it is the other way
+ * around: the height of the page can be too short, so that keeps dvh.
+ */
+@supports not (-webkit-touch-callout: none) {
+  #app {
+    height: 100%;
+  }
+}
+
+/*
  * Phone tilted on a screen that stays upright (upright.ts): the frame gets the portrait size and is turned back.
  * The notch is then at the top of the frame again; iOS reports it on both sides, so the bottom is capped.
  */
