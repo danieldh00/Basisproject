@@ -2,6 +2,8 @@
 # in the master ruleset. Once a review passes, the workflow sets label `claude-review-ok`; later pushes then
 # report success without running Claude. While the review has blocking issues, each push reviews again.
 # Removing the label asks for a fresh review. Only blocking issues get inline comments: no nitpicks.
+# Exception (ADR 0110): a PR that touches ops/ or .github/ is reviewed on every push. The owner's gate runs ops/ as root on the
+# server and only looks whether this check is green on the last commit.
 name: Claude code review
 
 on:
@@ -31,10 +33,18 @@ jobs:
         id: gate
         env:
           REVIEWED: ${{ contains(github.event.pull_request.labels.*.name, 'claude-review-ok') }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           if [ "$REVIEWED" = "true" ]; then
-            echo "Earlier review passed (label claude-review-ok); no new review for this push."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
+            # Renamed files count under both names. Without an answer from GitHub this step fails, and so does the check.
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)')
+            if grep -qE '^(ops|\.github)/' <<<"$files"; then
+              echo "This PR touches ops/ or .github/: reviewed again, also with the label claude-review-ok."
+            else
+              echo "Earlier review passed (label claude-review-ok); no new review for this push."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
       - if: steps.gate.outputs.skip != 'true'
