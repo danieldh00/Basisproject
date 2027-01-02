@@ -69,6 +69,24 @@ test('keeps the header and the tab bar in place while a long screen scrolls', as
   await expect.poll(() => page.locator('.app-scroll').evaluate((element) => element.scrollTop)).toBe(0)
 })
 
+test('keeps the tab bar in view when the browser reports a dvh that is too tall', async ({ page }) => {
+  // Chrome does this in an installed app on Android after a reload; a browser here cannot, so the stylesheet plays it.
+  let raised = 0
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace(/\b100dvh\b/g, () => { raised += 1; return 'calc(100dvh + 56px)' })
+    await route.fulfill({ response, body })
+  })
+  await mockApi(page)
+  await page.goto('/pwa/')
+  const tabs = page.getByRole('navigation', { name: 'Hoofdmenu' })
+  await expect(tabs).toBeVisible()
+  expect(raised).toBeGreaterThan(0)
+
+  const bar = await tabs.boundingBox()
+  expect(bar && bar.y + bar.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0)
+})
+
 test('chooses per kind which notifications arrive', async ({ page }) => {
   // A browser that is subscribed already; the real push service is out of reach here.
   await page.addInitScript(() => {

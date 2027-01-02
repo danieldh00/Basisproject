@@ -2,6 +2,7 @@
 
 Bijwerken na elke gemergde PR.
 
+- Tabbalk van de app op Android in beeld (geen ADR, geen migratie): `#app` in `/pwa` is buiten iOS `100%` hoog in plaats van `100dvh`. Chrome op Android geeft in een geïnstalleerde app na herladen soms een te grote `dvh`, waardoor de balk onder de schermrand viel. iPhone en iPad houden `100dvh`. Niet getest: echte Android-telefoon.
 - Een PR die `ops/` of `.github/` raakt, krijgt bij elke push een nieuwe Claude-review, ook met het label (aanvulling in ADR 0038, geen migratie, geen app-wijziging): de poort voor servertaken vertrouwt op de check van de laatste commit.
 - Servertaken via de poort op de Proxmox-host (ADR 0110, geen migratie): `ops/servertaken.sh` zegt wat er op de server openstaat en doet het, `ops/zonder-akkoord.txt` noemt wat zonder vraag vooraf mag (nu niets). Eerste taak: `001-ops-bijwerken`, als een stack een oudere `ops/` gebruikt. Niet getest: de echte server.
 - Opmaak in de app, mails en pushmeldingen (aanvulling in ADR 0042, geen migratie): reacties, de open vraag en taakomschrijvingen in `/pwa` tonen vet, lijsten en links in plaats van sterretjes, met behoud van de @naam-tags; projectbeschrijvingen ook op de pc. Alles via `MarkdownText.vue`. Mails tonen vet, cursief, code en koppen, pushmeldingen laten de tekens weg (`App\Support\TextMarks`). Niet getest: echte iPhone, echte mail.
